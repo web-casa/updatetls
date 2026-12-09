@@ -148,6 +148,14 @@ const jsonLd = {
         <p class="mt-4 text-[14px] sm:text-[16px] text-[#3E3E3E] leading-relaxed">
           {copy.sub}
         </p>
+        <div class="mt-5 flex flex-wrap justify-center gap-2 font-mono text-xs">
+          <a href={buildCanonicalPath(lang, 'chrome-2027/leaf-vs-ca')} class="px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            {lang === 'zh' ? '指南：P-256 叶子证书 vs CA 密钥区别 →' : 'Guide: P-256 Leaf vs CA Keys →'}
+          </a>
+          <a href={buildCanonicalPath(lang, 'chrome-2027/check-chain')} class="px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            {lang === 'zh' ? '指南：如何用 CLI / OpenSSL 排查证书链 →' : 'Guide: Audit Chain via CLI / OpenSSL →'}
+          </a>
+        </div>
       </div>
 
       <!-- Interactive Chrome 2027 Checker Card -->
@@ -357,16 +365,16 @@ const jsonLd = {
           pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#B45309] text-white';
           const hasUnconstrainedSafe = (c.safePathCount || 0) > 0;
           pill.textContent = hasUnconstrainedSafe
-            ? (lang === 'zh' ? '部分路径受影响（有无约束安全替代链）' : 'PARTIAL (SAFE ALT PATH EXISTS)')
-            : (lang === 'zh' ? '部分路径受影响（替代链带 Chrome 约束/未确认）' : 'PARTIAL (ALT PATHS CONSTRAINED / UNVERIFIED)');
+            ? (lang === 'zh' ? '存在替代验证路径（部分路径受影响）' : 'ALTERNATE PATH AVAILABLE (PARTIAL)')
+            : (lang === 'zh' ? '潜在受影响（替代路径带 Chrome 约束/未确认）' : 'POTENTIALLY AFFECTED (ALT CONSTRAINED)');
         } else if (c.status === 'constrained_verified') {
           box.className = 'rounded-2xl p-5 border bg-[#FFFBEB] border-[#B45309]/30';
           pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#B45309] text-white';
-          pill.textContent = lang === 'zh' ? '需核验 Chrome CT/SCT 根约束' : 'INDETERMINATE (ROOT CONSTRAINED)';
+          pill.textContent = lang === 'zh' ? '潜在受影响 / 需核验 Chrome CT/SCT 根约束' : 'POTENTIALLY AFFECTED (ROOT CONSTRAINED)';
         } else if (c.status === 'not_affected_verified') {
           box.className = 'rounded-2xl p-5 border bg-[#F0FDF4] border-[#1D8C00]/30';
           pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#1D8C00] text-white';
-          pill.textContent = lang === 'zh' ? '已验证安全（无 P-256 CA）' : 'VERIFIED SAFE';
+          pill.textContent = lang === 'zh' ? '当前验证路径未发现受影响 CA' : 'NO AFFECTED CA OBSERVED';
         } else {
           box.className = 'rounded-2xl p-5 border bg-[#F4F5F6] border-black/15';
           pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#4A4A4A] text-white';

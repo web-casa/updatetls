@@ -1,19 +1,24 @@
-# Stage 1: Build Go 1.27 static single binary (CGO_ENABLED=0)
-FROM golang:1.27-bookworm AS go-builder
+# Stage 1: Build Go 1.27.5 static single binary (CGO_ENABLED=0)
+FROM golang:1.27.5-bookworm AS go-builder
+ARG VERSION=v2.6.0
+ARG COMMIT=docker
 WORKDIR /src/engine
-COPY engine/go.mod ./
+COPY engine/go.mod engine/go.sum ./
+RUN go mod download
 COPY engine/ ./
 RUN CGO_ENABLED=0 go test ./... && \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/updatetls ./cmd/updatetls
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o /out/updatetls ./cmd/updatetls
 
-# Stage 2: Build Astro SSR bundle
+# Stage 2: Build Astro SSR bundle (includes monorepo data/ & local @fontsource fonts)
 FROM node:24-bookworm-slim AS web-builder
 WORKDIR /src
 RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY astro.config.mjs tsconfig.json ./
+COPY data ./data
 COPY src ./src
+COPY scripts/validate-data.mjs ./scripts/validate-data.mjs
 RUN pnpm check && pnpm build && pnpm prune --prod
 
 # Stage 3: Minimal Node 24 runtime (non-root user, CA roots, zero build tools)
@@ -35,6 +40,8 @@ ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=4321
 ENV UPDATETLS_BIN=/app/bin/updatetls
+# Fail-closed in production: set ENABLE_PUBLIC_SCANNER=true ONLY after egress isolation & Turnstile are configured
+ENV ENABLE_PUBLIC_SCANNER=false
 
 EXPOSE 4321
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

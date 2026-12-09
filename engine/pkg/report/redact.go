@@ -14,6 +14,11 @@ var (
 	ipv6Pattern            = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b`)
 	// subject= is always the final field in EvidenceDetail; match to end-of-line so spaces inside CN/O/OU never leak (Pi P1-2).
 	certSubjectPattern = regexp.MustCompile(`subject=[^\r\n]*`)
+	// Scrub local OS user home directory names (/home/<user>, /Users/<user>, C:\Users\<user>) in full redaction mode (v2.6 P0/P2).
+	// Two RE2-safe patterns: first captures multi-word macOS/Windows usernames followed by a path separator,
+	// second captures single-token bare home paths without over-consuming trailing tokens.
+	userHomePathSlashPattern = regexp.MustCompile(`(?i)([a-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\s/\\,;:'"\[\]\)]+(?: [^\s/\\=,;:'"\[\]\)]+)*)([\\/])`)
+	userHomePathBarePattern  = regexp.MustCompile(`(?i)([a-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\s/\\,;:'"\[\]\)]+)`)
 )
 
 func isBenignLoopbackOrAny(raw string) bool {
@@ -68,6 +73,9 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 	case "host":
 		r.RedactionMode = "host"
 		r.Hostname = "[REDACTED-HOST]"
+		if r.AssetIdentity != nil {
+			r.AssetIdentity.Redacted = true
+		}
 		if origHost != "" && origHost != "unknown-host" {
 			scrubLiteral(r, origHost, "[REDACTED-HOST]")
 			scrubIDLiteral(r, sanitizedHost, "redacted-host")
@@ -76,6 +84,9 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 	case "full":
 		r.RedactionMode = "full"
 		r.Hostname = "[REDACTED-HOST]"
+		if r.AssetIdentity != nil {
+			r.AssetIdentity.Redacted = true
+		}
 		r.PrivacyBoundary = "Zero telemetry, redacted shareable mode (--redact). Note: OS versions, installed software versions, and port topology may still be identifying."
 
 		ipMap := make(map[string]string)
@@ -143,23 +154,30 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 		}
 
 		for i := range r.ListenersFound {
-			r.ListenersFound[i] = replaceIP(r.ListenersFound[i])
+			r.ListenersFound[i] = redactUserHomePaths(replaceIP(r.ListenersFound[i]))
 		}
 		for i := range r.Warnings {
-			r.Warnings[i] = replaceIP(r.Warnings[i])
+			r.Warnings[i] = redactUserHomePaths(replaceIP(r.Warnings[i]))
 		}
 		for i := range r.Findings {
 			f := &r.Findings[i]
-			f.Name = replaceIP(f.Name)
-			f.Version = replaceIP(f.Version)
-			f.Source = replaceIP(f.Source)
-			f.Endpoint = replaceIP(f.Endpoint)
-			f.Summary = replaceIP(f.Summary)
-			f.EvidenceDetail = redactCertSubjects(replaceIP(f.EvidenceDetail))
-			f.Limitations = replaceIP(f.Limitations)
+			f.ID = redactUserHomePaths(f.ID)
+			f.Name = redactUserHomePaths(replaceIP(f.Name))
+			f.Version = redactUserHomePaths(replaceIP(f.Version))
+			f.Source = redactUserHomePaths(replaceIP(f.Source))
+			f.Endpoint = redactUserHomePaths(replaceIP(f.Endpoint))
+			f.Summary = redactUserHomePaths(replaceIP(f.Summary))
+			f.EvidenceDetail = redactUserHomePaths(redactCertSubjects(replaceIP(f.EvidenceDetail)))
+			f.Limitations = redactUserHomePaths(replaceIP(f.Limitations))
+			f.Remediation = redactUserHomePaths(replaceIP(f.Remediation))
+			if f.EvidenceModel != nil {
+				f.EvidenceModel.Asset.Product = redactUserHomePaths(replaceIP(f.EvidenceModel.Asset.Product))
+				f.EvidenceModel.Asset.Runtime = redactUserHomePaths(replaceIP(f.EvidenceModel.Asset.Runtime))
+				f.EvidenceModel.Asset.ServiceID = redactUserHomePaths(replaceIP(f.EvidenceModel.Asset.ServiceID))
+			}
 		}
 
-		// Deterministic descending-length, boundary-aware ID redaction (Pi P1-3)
+		// Deterministic descending-length, boundary-aware ID redaction (Pi P1-3 + Codex P1-1)
 		rawIPs := make([]string, 0, len(ipIDMap))
 		for rawIP := range ipIDMap {
 			rawIPs = append(rawIPs, rawIP)
@@ -170,8 +188,7 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 			}
 			return rawIPs[i] < rawIPs[j]
 		})
-		for i := range r.Findings {
-			id := r.Findings[i].ID
+		redactIDIPs := func(id string) string {
 			for _, rawIP := range rawIPs {
 				sanIP := strings.NewReplacer(":", "-", ".", "_").Replace(strings.ToLower(rawIP))
 				id = replaceIDToken(id, sanIP, ipIDMap[rawIP])
@@ -184,7 +201,13 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 				_, idTok := registerIP(dotIP)
 				return idTok
 			})
-			r.Findings[i].ID = id
+			return id
+		}
+		for i := range r.Findings {
+			r.Findings[i].ID = redactIDIPs(r.Findings[i].ID)
+			if r.Findings[i].EvidenceModel != nil && r.Findings[i].EvidenceModel.Asset.ServiceID != "" {
+				r.Findings[i].EvidenceModel.Asset.ServiceID = redactIDIPs(r.Findings[i].EvidenceModel.Asset.ServiceID)
+			}
 		}
 	default:
 		if r.RedactionMode == "" {
@@ -215,6 +238,12 @@ func scrubLiteral(r *HostAuditReport, needle, replacement string) {
 		f.Summary = rep(f.Summary)
 		f.EvidenceDetail = rep(f.EvidenceDetail)
 		f.Limitations = rep(f.Limitations)
+		f.Remediation = rep(f.Remediation)
+		if f.EvidenceModel != nil {
+			f.EvidenceModel.Asset.Product = rep(f.EvidenceModel.Asset.Product)
+			f.EvidenceModel.Asset.Runtime = rep(f.EvidenceModel.Asset.Runtime)
+			f.EvidenceModel.Asset.ServiceID = rep(f.EvidenceModel.Asset.ServiceID)
+		}
 	}
 }
 
@@ -224,9 +253,17 @@ func scrubIDLiteral(r *HostAuditReport, needle, replacement string) {
 	}
 	for i := range r.Findings {
 		r.Findings[i].ID = replaceIDToken(r.Findings[i].ID, needle, replacement)
+		if r.Findings[i].EvidenceModel != nil && r.Findings[i].EvidenceModel.Asset.ServiceID != "" {
+			r.Findings[i].EvidenceModel.Asset.ServiceID = replaceIDToken(r.Findings[i].EvidenceModel.Asset.ServiceID, needle, replacement)
+		}
 	}
 }
 
 func redactCertSubjects(s string) string {
 	return certSubjectPattern.ReplaceAllString(s, "subject=[REDACTED-CERT]")
+}
+
+func redactUserHomePaths(s string) string {
+	s = userHomePathSlashPattern.ReplaceAllString(s, "${1}[REDACTED-USER]${3}")
+	return userHomePathBarePattern.ReplaceAllString(s, "${1}[REDACTED-USER]")
 }

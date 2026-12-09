@@ -3,6 +3,8 @@ package probe
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/netip"
@@ -38,7 +40,7 @@ const (
 )
 
 // EngineVersion is overridden at build time via ldflags for tagged releases.
-var EngineVersion = "2.0.0-go1.27"
+var EngineVersion = "2.6.0-dev"
 
 var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
@@ -49,9 +51,10 @@ type ProbeOptions struct {
 	TargetAddr       string        // Legacy single target field (appended to Targets if non-empty)
 	TargetSNI        string        // Legacy --sni (valid only with single bare target)
 	AllowNonLoopback bool          // Explicit opt-in to dial non-loopback addresses
-	NoExec           bool          // Disable external read-only helper commands (openssl/ssh)
+	NoExec           bool          // Disable external read-only helper commands (openssl/ssh/rpm)
 	RedactHost       bool          // Redact OS hostname only
-	RedactFull       bool          // Redact hostname, IPs, SNIs, cert subjects across all artifacts
+	RedactFull       bool          // Redact hostname, IPs, SNIs, cert subjects, user paths across all artifacts
+	HostSalt         string        // Optional local/org salt for deterministic anonymous AssetIdentity
 	GlobalTimeout    time.Duration // Optional overall active-probe timeout override
 	CBOMSpec         string        // CycloneDX specVersion: "1.7" (default) | "1.6"
 	ProcRoot         string        // Injectable /proc path for testing (defaults to /proc)
@@ -92,6 +95,22 @@ func readCryptoPolicy() string {
 		return ""
 	}
 	return strings.TrimSpace(string(b))
+}
+
+func readMachineID() string {
+	for _, p := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
+		if b, err := os.ReadFile(p); err == nil {
+			if s := strings.TrimSpace(string(b)); s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+func stableShortHash(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:4])
 }
 
 // findTrustedBinary resolves a read-only system binary strictly inside trusted OS directories.
@@ -173,6 +192,11 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		hostname = "unknown-host"
 	}
 
+	salt := strings.TrimSpace(opts.HostSalt)
+	if salt == "" {
+		salt = strings.TrimSpace(os.Getenv("UPDATETLS_HOST_SALT"))
+	}
+
 	rep := &HostAuditReport{
 		Schema:          AuditSchemaVersion,
 		RulesVersion:    RulesVersion,
@@ -180,6 +204,7 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		ClientProfile:   "go-tls-1.27-hybrid-mlkem+ssh-kexinit+pg-starttls",
 		GoRuntime:       runtime.Version(),
 		RedactionMode:   "none",
+		AssetIdentity:   report.BuildStableAssetIdentity(hostname, readMachineID(), salt, opts.RedactHost || opts.RedactFull),
 		Hostname:        hostname,
 		OS:              readOSPrettyName(),
 		Kernel:          readKernelRelease(),
@@ -218,27 +243,35 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 
 	seenDeletedLib := make(map[string]bool)
 	seenGoProc := make(map[string]bool)
+	seenELFProc := make(map[string]bool)
 	for _, l := range disc.Listeners {
 		rep.ListenersFound = append(rep.ListenersFound, fmt.Sprintf("%s (%s)", l.Addr, l.Family))
 		for _, owner := range l.Owners {
-			// Flag unlinked ("(deleted)") crypto libraries honestly
+			exeStable := owner.ExePath
+			if exeStable == "" {
+				exeStable = owner.Comm
+			}
+			exeHash := stableShortHash(exeStable)
+
+			// Flag unlinked ("(deleted)") crypto libraries honestly using a PID-free stable ID scoped by exe + path/inode (Codex P2-7).
 			for _, lib := range owner.CryptoLibs {
 				if lib.Deleted {
-					key := fmt.Sprintf("deleted-lib-%d-%s", owner.PID, filepath.Base(lib.Path))
+					libHash := stableShortHash(lib.Path + ":" + lib.DeviceInode)
+					key := fmt.Sprintf("deleted-lib-%s-%s-%s", owner.Comm, exeHash, libHash)
 					if !seenDeletedLib[key] {
 						seenDeletedLib[key] = true
 						rep.Findings = append(rep.Findings, AuditFinding{
 							ID:              sanitizeID(key),
 							Category:        "Runtime Memory",
-							Name:            fmt.Sprintf("%s (PID %d) Unlinked %s", owner.Comm, owner.PID, lib.LibraryKind),
+							Name:            fmt.Sprintf("%s Unlinked %s", owner.Comm, lib.LibraryKind),
 							Version:         filepath.Base(lib.Path) + " (deleted)",
 							EvidenceState:   "unknown",
 							EvidenceKind:    "binary_capability",
-							EvidenceLabel:   "Mapped File Deleted on Disk",
+							EvidenceLabel:   "Mapped File Deleted on Disk (Restart Check)",
 							Method:          "Linux /proc/<pid>/maps inspection",
-							Source:          fmt.Sprintf("/proc/%d/maps", owner.PID),
+							Source:          lib.Path,
 							Confidence:      "high",
-							Summary:         fmt.Sprintf("Process %s (PID %d) maps %s marked (deleted); the backing file was unlinked on disk (possible library upgrade or file replacement while process remained running).", owner.Comm, owner.PID, lib.Path),
+							Summary:         fmt.Sprintf("Process %s maps %s marked (deleted); the backing file was unlinked on disk (possible library upgrade while daemon remained running).", owner.Comm, lib.Path),
 							EvidenceDetail:  fmt.Sprintf("pid=%d comm=%s path=%s dev_inode=%s deleted=true", owner.PID, owner.Comm, lib.Path, lib.DeviceInode),
 							Limitations:     "Unlinked mapping does not prove which package version is active; verify service restart requirements and probe the listening socket live.",
 							AlgorithmsFound: []string{},
@@ -247,16 +280,27 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 					}
 				}
 			}
-			// Attribute Go listening binaries via debug/buildinfo
+			// Attribute Go listening binaries via debug/buildinfo with PID-free stable ID (exe hash)
 			if owner.GoVersion != "" {
-				key := fmt.Sprintf("proc-go-%s-%d", owner.Comm, owner.PID)
+				key := fmt.Sprintf("proc-go-%s-%s", owner.Comm, exeHash)
 				if !seenGoProc[key] {
 					seenGoProc[key] = true
-					rep.Findings = append(rep.Findings, buildGoBinaryFinding(key, owner.Comm, owner.ExePath, owner.GoVersion))
+					rep.Findings = append(rep.Findings, buildGoBinaryFinding(key, owner.Comm, owner.ExePath, owner.GoVersion, owner.PID))
+				}
+			}
+			// Attribute ELF CryptoHints (BoringSSL/AWS-LC/Rustls) & DT_NEEDED crypto libs (v2.6 P0/P1)
+			if len(owner.CryptoHints) > 0 || len(owner.DTNeeded) > 0 {
+				key := fmt.Sprintf("proc-elf-crypto-%s-%s", owner.Comm, exeHash)
+				if !seenELFProc[key] {
+					seenELFProc[key] = true
+					rep.Findings = append(rep.Findings, buildELFCryptoFinding(key, owner))
 				}
 			}
 		}
 	}
+
+	// 1b. Read-only OS package database discovery (pure Go dpkg/apk + trusted read-only rpm)
+	inspectInstalledCryptoPackages(rep, opts.NoExec)
 
 	// 2. Trusted-path, sanitized-env read-only CLI capability checks (unless --no-exec)
 	if !opts.NoExec {
@@ -307,6 +351,7 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	})
 
 	rep.RecomputeCoverage()
+	rep.PopulateEvidenceModels()
 
 	// 6. Apply structured redaction BEFORE persistence or stdout emission
 	// Collect BOTH explicit SNIs AND non-loopback target hostnames (Pi P1-1) so internal DNS targets never leak!
@@ -349,27 +394,31 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	return rep, nil
 }
 
-func buildGoBinaryFinding(id, comm, exePath, goVer string) AuditFinding {
+func buildGoBinaryFinding(id, comm, exePath, goVer string, pid int) AuditFinding {
 	state := "unknown"
 	label := "Go Binary (Version Unparsed)"
 	summary := fmt.Sprintf("Listening binary %s includes Go buildinfo (%s).", comm, goVer)
 	algs := []string{}
+	capStatus := "unknown"
 	if strings.HasPrefix(goVer, "go1.") {
 		parts := strings.Split(strings.TrimPrefix(goVer, "go1."), ".")
 		if minor, err := strconv.Atoi(parts[0]); err == nil {
 			if minor >= 24 {
 				state = "capable"
-				label = "Binary Capable (Go >= 1.24)"
-				summary = fmt.Sprintf("Listening binary %s was built with %s, whose stdlib crypto/tls supports X25519MLKEM768 by default.", comm, goVer)
+				capStatus = "inferred"
+				label = "Toolchain Capable (Go >= 1.24 · Activation Unknown)"
+				summary = fmt.Sprintf("Listening binary %s was compiled with %s, whose stdlib crypto/tls supports X25519MLKEM768 by default (runtime activation unverified).", comm, goVer)
 				algs = []string{"X25519MLKEM768"}
 			} else {
-				state = "classical_only"
-				label = "Binary Predates Go 1.24 ML-KEM"
-				summary = fmt.Sprintf("Listening binary %s was built with %s, which predates Go 1.24 native X25519MLKEM768.", comm, goVer)
+				// Do NOT assert classical_only from toolchain alone: third-party crypto libs (e.g. circl) could exist!
+				state = "unknown"
+				capStatus = "inferred"
+				label = "Stdlib Predates Go 1.24 ML-KEM (Verify Live)"
+				summary = fmt.Sprintf("Listening binary %s was compiled with %s (stdlib predates Go 1.24 native ML-KEM); runtime TLS posture requires live probing.", comm, goVer)
 			}
 		}
 	}
-	return AuditFinding{
+	f := AuditFinding{
 		ID:              sanitizeID(id),
 		Category:        "Listening Binary",
 		Name:            fmt.Sprintf("Go Service (%s)", comm),
@@ -381,10 +430,164 @@ func buildGoBinaryFinding(id, comm, exePath, goVer string) AuditFinding {
 		Source:          exePath,
 		Confidence:      "high",
 		Summary:         summary,
-		EvidenceDetail:  fmt.Sprintf("exe=%s build=%s", exePath, goVer),
-		Limitations:     "Embedded Go buildinfo proves toolchain capability, not that runtime TLS config has not restricted CurvePreferences.",
+		EvidenceDetail:  fmt.Sprintf("exe=%s build=%s pid=%d", exePath, goVer, pid),
+		Limitations:     "Embedded Go buildinfo proves compiler toolchain version only — NOT that the app serves TLS, uses stdlib crypto/tls, or has not disabled ML-KEM.",
 		AlgorithmsFound: algs,
 		Remediation:     "Confirm live negotiation against the listening address using --target.",
+	}
+	em := report.DeriveEvidenceModel(&f)
+	em.Asset.Type = "process"
+	em.Asset.Product = comm
+	em.Asset.Runtime = goVer
+	em.Capability.Status = capStatus
+	em.Capability.Scope = "toolchain"
+	em.Activation.Status = "unknown"
+	em.Verification.Status = "not_tested"
+	em.PolicyResult = "unknown"
+	f.EvidenceModel = em
+	return f
+}
+
+func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
+	details := []string{fmt.Sprintf("pid=%d", owner.PID)}
+	if len(owner.DTNeeded) > 0 {
+		details = append(details, "dt_needed="+strings.Join(owner.DTNeeded, ","))
+	}
+	if len(owner.CryptoHints) > 0 {
+		details = append(details, "hints="+strings.Join(owner.CryptoHints, "; "))
+	}
+
+	state := "unknown"
+	label := "Linked Crypto Library Observed (Verify Live)"
+	algs := []string{}
+	capStatus := "unknown"
+	joinedHints := strings.ToLower(strings.Join(owner.CryptoHints, " "))
+
+	switch {
+	case strings.Contains(joinedHints, "aws-lc-with-mlkem") || strings.Contains(joinedHints, "boringssl-with-mlkem") || strings.Contains(joinedHints, "rustls-aws-lc-rs"):
+		state = "capable"
+		capStatus = "inferred"
+		label = "Inferred Bundled PQC Crypto (Static ELF Markers)"
+		algs = []string{"X25519MLKEM768"}
+	case strings.Contains(joinedHints, "rustls-ring"):
+		// Conservative: ring lacks ML-KEM, but static markers cannot exclude hybrid provider/external TLS termination
+		state = "unknown"
+		capStatus = "inferred"
+		label = "Inferred Rustls + ring (Likely Classical · Verify Live)"
+	case strings.Contains(joinedHints, "boringssl-bundled"):
+		state = "unknown"
+		capStatus = "inferred"
+		label = "Bundled BoringSSL Detected (Version Unverified)"
+	}
+
+	f := AuditFinding{
+		ID:              sanitizeID(id),
+		Category:        "Listening Binary",
+		Name:            fmt.Sprintf("ELF Crypto Attribution (%s)", owner.Comm),
+		Version:         strings.Join(append(append([]string{}, owner.DTNeeded...), owner.CryptoHints...), " | "),
+		EvidenceState:   state,
+		EvidenceKind:    "binary_capability",
+		EvidenceLabel:   label,
+		Method:          "ELF DT_NEEDED & conservative .rodata multi-marker inspection",
+		Source:          owner.ExePath,
+		Confidence:      "medium",
+		Summary:         fmt.Sprintf("Listening process %s links/bundles cryptographic stack metadata (%s). Static markers are inferred capability hints, not runtime negotiation proof.", owner.Comm, strings.Join(details, " ")),
+		EvidenceDetail:  strings.Join(details, " "),
+		Limitations:     "Static ELF DT_NEEDED and .rodata markers cannot prove whether ML-KEM is enabled at runtime or which version of an independent library is active.",
+		AlgorithmsFound: algs,
+		Remediation:     "Verify actual listening port handshake with `updatetls probe --target`.",
+	}
+	em := report.DeriveEvidenceModel(&f)
+	em.Asset.Type = "process"
+	em.Asset.Product = owner.Comm
+	em.Capability.Status = capStatus
+	em.Capability.Scope = "library"
+	em.Activation.Status = "unknown"
+	em.Verification.Status = "not_tested"
+	em.PolicyResult = "unknown"
+	f.EvidenceModel = em
+	return f
+}
+
+func inspectInstalledCryptoPackages(rep *HostAuditReport, noExec bool) {
+	pkgs := host.DiscoverLocalPureGoPackages()
+	if len(pkgs) == 0 && !noExec {
+		if rpmPath, ok := findTrustedBinary("rpm", &rep.Warnings); ok {
+			if out, err := runTrustedReadOnlyCmd(4*time.Second, rpmPath, "-qa", "--qf", "%{NAME}\t%{VERSION}-%{RELEASE}\n"); err == nil && out != "" {
+				pkgs = host.ParseRPMQueryOutput(out)
+			}
+		}
+	}
+	for _, pkg := range pkgs {
+		low := strings.ToLower(pkg.Name)
+		state := "unknown"
+		label := fmt.Sprintf("Installed Package (%s)", pkg.Ecosystem)
+		algs := []string{}
+		capStatus := "unknown"
+		maj, min, hasVer := host.ExtractLeadingSemver(pkg.Version)
+
+		switch {
+		case low == "openssl" || low == "openssl-libs" || strings.HasPrefix(low, "libssl3") || low == "libcrypto3":
+			if hasVer && (maj > 3 || (maj == 3 && min >= 5)) {
+				state = "capable"
+				capStatus = "inferred"
+				label = "Package Capable (OpenSSL >= 3.5)"
+				algs = []string{"ML-KEM-768", "X25519MLKEM768"}
+			} else if hasVer {
+				// Conservative: upstream < 3.5 lacks native ML-KEM, but distro backports or OQS providers cannot be ruled out from version alone (Codex P2-6).
+				state = "unknown"
+				capStatus = "inferred"
+				label = "Upstream OpenSSL < 3.5 (Verify Distro Backports / Live Probe)"
+			}
+		case low == "libssl1.1":
+			state = "unknown"
+			capStatus = "inferred"
+			label = "Legacy Package (OpenSSL 1.1.x · Verify Live)"
+		case low == "openssh-server" || low == "openssh":
+			if hasVer && (maj > 9 || (maj == 9 && min >= 9)) {
+				state = "capable"
+				capStatus = "inferred"
+				label = "Package Capable (OpenSSH >= 9.9 ML-KEM)"
+				algs = []string{"mlkem768x25519-sha256"}
+			} else if hasVer && maj == 9 {
+				state = "capable"
+				capStatus = "inferred"
+				label = "Package Interim PQC (OpenSSH 9.0–9.8 sntrup761)"
+				algs = []string{"sntrup761x25519-sha512"}
+			} else if hasVer {
+				state = "unknown"
+				capStatus = "inferred"
+				label = "Upstream OpenSSH < 9.0 (Verify Distro Backports / Live Probe)"
+			}
+		}
+
+		f := AuditFinding{
+			ID:              sanitizeID(fmt.Sprintf("pkg-%s-%s", pkg.Ecosystem, pkg.Name)),
+			Category:        "Installed Package",
+			Name:            fmt.Sprintf("Package %s (%s)", pkg.Name, pkg.Ecosystem),
+			Version:         pkg.Version,
+			EvidenceState:   state,
+			EvidenceKind:    "package_db",
+			EvidenceLabel:   label,
+			Method:          fmt.Sprintf("Read-only %s package database inspection", pkg.Ecosystem),
+			Source:          pkg.Source,
+			Confidence:      "high",
+			Summary:         fmt.Sprintf("OS %s package database records %s version %s. Installed package version does not guarantee running daemons were restarted or have PQC enabled.", pkg.Ecosystem, pkg.Name, pkg.Version),
+			EvidenceDetail:  fmt.Sprintf("ecosystem=%s package=%s version=%s", pkg.Ecosystem, pkg.Name, pkg.Version),
+			Limitations:     "Package database reflects installed files on disk; running services may still map older libraries or restrict curves via config/crypto-policies.",
+			AlgorithmsFound: algs,
+			Remediation:     "Cross-check running daemons and verify live negotiation with `updatetls probe --target`.",
+		}
+		em := report.DeriveEvidenceModel(&f)
+		em.Asset.Type = "package"
+		em.Asset.Product = pkg.Name
+		em.Asset.Runtime = pkg.Version
+		em.Capability.Status = capStatus
+		em.Capability.Scope = "package"
+		em.Activation.Status = "unknown"
+		em.Verification.Status = "not_tested"
+		f.EvidenceModel = em
+		rep.Findings = append(rep.Findings, f)
 	}
 }
 

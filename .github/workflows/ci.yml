@@ -21,7 +21,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
           cache-dependency-path: engine/go.mod
 
       - name: Go vet & unit tests (race detector)
@@ -102,7 +102,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
           cache-dependency-path: engine/go.mod
 
       - name: Build static linux/amd64 (GOAMD64=v1)
@@ -148,3 +148,39 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: node scripts/validate-data.mjs && pnpm check && pnpm build
+
+  docker-build-smoke:
+    name: Full Docker Image Build & Fail-Closed Health Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build --build-arg VERSION="ci-${GITHUB_SHA::7}" -t updatetls:ci .
+
+      - name: Boot container and verify healthcheck, routes, robots.txt & fail-closed /api/scan
+        run: |
+          docker run -d --name updatetls-smoke -p 127.0.0.1:14321:4321 updatetls:ci
+          trap 'docker logs updatetls-smoke || true; docker rm -f updatetls-smoke || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:14321/en/ >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:14321/en/ | grep -q "UpdateTLS"
+          for route in /en/ /zh/audit/ /en/chrome-2027/; do
+            BODY=$(curl -fsS "http://127.0.0.1:14321${route}")
+            if printf '%s' "$BODY" | grep -qiE "fonts\.googleapis\.com|fonts\.gstatic\.com"; then
+              echo "FAIL: external Google Fonts reference found on ${route}" >&2
+              exit 1
+            fi
+          done
+          curl -fsS http://127.0.0.1:14321/robots.txt | grep -q "Sitemap:"
+          curl -fsS http://127.0.0.1:14321/api/v1/matrix | grep -q "debian-13"
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"host":"cloudflare.com"}' http://127.0.0.1:14321/api/scan)
+          if [ "$STATUS" != "503" ]; then
+            echo "FAIL: expected fail-closed 503 when ENABLE_PUBLIC_SCANNER=false, got $STATUS" >&2
+            exit 1
+          fi
+          echo "PASS: Docker image build, zero-Google-Fonts offline audit page, robots.txt, and fail-closed /api/scan verified!"

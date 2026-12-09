@@ -13,6 +13,8 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [Live TLS Observation (EN)](${base}/en/): Single-resolution pinned-IP Go 1.27 TLS 1.3 hybrid ML-KEM, pure MLKEM1024, UDP HTTP/3 QUIC (quic-go), and Chrome Root Store v45 trust-path observation.`,
     `- [Live TLS Observation (ZH)](${base}/zh/): 中文实时后量子 TLS 握手观测（TCP 混合/纯 ML-KEM + UDP HTTP/3 QUIC）与 Chrome 2027 信任路径检查。`,
     `- [Chrome 2027 P-256 CA Compatibility Checker (EN)](${base}/en/chrome-2027/): Verified trust-path check against embedded Chrome Root Store v45 (95 roots, anchor-constraint aware) for Chrome’s planned March 15, 2027 ECDSA P-256 CA distrust.`,
+    `- [Guide: P-256 Leaf vs CA Keys (EN)](${base}/en/chrome-2027/leaf-vs-ca/): Why Chrome 164+ blocks ECDSA P-256 CA keys separately from subscriber leaf keys.`,
+    `- [Guide: Audit Your Chain via CLI (EN)](${base}/en/chrome-2027/check-chain/): Hands-on OpenSSL, UpdateTLS CLI & ZLint commands for verifying Chrome 2027 chains.`,
     `- [Chrome 2027 证书兼容检测 (ZH)](${base}/zh/chrome-2027/): 基于内置 Chrome Root Store v45 真实构建 VerifiedChains，排查 2027-03-15 ECDSA P-256 CA 停信影响。`,
     `- [PQC Compatibility Matrix (EN)](${base}/en/matrix/): Linux distro packaging facts for Debian 11–13, Rocky Linux 8–10, Ubuntu 20.04–26.04, OpenSSL 3.5, Go 1.27, Nginx, Caddy & OpenSSH.`,
     `- [Safe Upgrade Config Recipes](${base}/en/generator/): Tested config diffs, syntax pre-flight checks, and rollback commands.`,

@@ -101,7 +101,8 @@ func main() {
 		allowNonLoopback := fs.Bool("allow-non-loopback", false, "Explicitly permit probing non-loopback addresses")
 		noExec := fs.Bool("no-exec", false, "Disable external read-only helper commands (openssl/ssh)")
 		redactHost := fs.Bool("redact-host", false, "Redact OS hostname only")
-		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects)")
+		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects, user paths)")
+		hostSalt := fs.String("host-salt", "", "Optional org/local salt for deterministic anonymous assetIdentity.assetId (or env UPDATETLS_HOST_SALT)")
 		pgDir := fs.String("postgres-dir", "", "Optional explicit PostgreSQL config directory containing postgresql.conf")
 		cbomSpec := fs.String("cbom-spec", "1.7", "CycloneDX CBOM spec version (1.7 default, or 1.6 for legacy compatibility)")
 		timeoutSec := fs.Int("timeout", 0, "Optional global timeout in seconds for active --target probes (0 = auto-scaled)")
@@ -130,6 +131,7 @@ func main() {
 			NoExec:           *noExec,
 			RedactHost:       *redactHost,
 			RedactFull:       *redactFull,
+			HostSalt:         *hostSalt,
 			GlobalTimeout:    time.Duration(*timeoutSec) * time.Second,
 			CBOMSpec:         *cbomSpec,
 			PostgresDir:      *pgDir,

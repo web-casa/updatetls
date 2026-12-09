@@ -8,22 +8,22 @@ if (!lang) return new Response('Not Found', { status: 404 });
 const copy =
   lang === 'zh'
     ? {
-        title: '项目依赖后量子密码审计（100% 浏览器本地 · 零上传）',
-        desc: '纯浏览器本地解析 go.mod、Cargo.lock、package-lock.json、requirements.txt、composer.lock、pom.xml，零代码上传即刻识别密码学依赖（rustls/ring/aws-lc-rs/Node 24/OpenJDK 25/国密）并导出 CycloneDX 1.7 CBOM。',
-        pill: 'Project Dependency Crypto Audit · 0B Uploaded · CycloneDX 1.7',
-        h1: '项目依赖后量子密码审计',
-        sub: '直接拖入或粘贴 go.mod / Cargo.lock / package-lock.json / requirements.txt / pom.xml，全部解析在本地浏览器内存完成，0 字节上传服务器。支持一键导出 CycloneDX 1.7 CBOM 并导入离线审计台做对比。',
+        title: '依赖快速检查（Dependency Quick Check · 100% 浏览器本地）',
+        desc: '0 字节上传的轻量密码学依赖快速检查器：解析 go.mod、Cargo.lock、package-lock.json、requirements.txt、composer.lock、pom.xml 并导出 CycloneDX 1.7 CBOM；深度源码/容器盘点可导入 Trivy、CBOMkit 或 cdxgen 报告。',
+        pill: 'Dependency Quick Check · 0B Uploaded · Pairs with Trivy / CBOMkit',
+        h1: '依赖快速检查（Dependency Quick Check）',
+        sub: '直接拖入或粘贴 go.mod / Cargo.lock / package-lock.json / requirements.txt / composer.lock / pom.xml，100% 浏览器本地快速筛查 ~25 个高频密码学依赖并导出 CycloneDX 1.7 CBOM。注：本工具定位为轻量依赖清单快查，非完整源码 AST 扫描器；完整代码或镜像盘点请运行 CBOMkit / Trivy / cdxgen 并把 CBOM 导入“离线审计台”。',
         dropLabel: '拖入或点击选择依赖清单文件（≤ 5 MB）',
         pastePh: '或直接粘贴 go.mod / Cargo.lock / package.json / requirements.txt 内容...',
         analyzeBtn: '本地分析密码依赖',
         exportBtn: '↓ 导出 CycloneDX 1.7 CBOM',
       }
     : {
-        title: 'Project Dependency Post-Quantum Crypto Audit (100% Browser-Local)',
-        desc: 'Parse go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock, and pom.xml locally in your browser (0 bytes uploaded) to audit PQC readiness and export CycloneDX 1.7 CBOM.',
-        pill: 'Project Dependency Crypto Audit · 0B Uploaded · CycloneDX 1.7',
-        h1: 'Project Dependency PQC Auditor',
-        sub: 'Drop or paste go.mod, Cargo.lock, package-lock.json, requirements.txt, or pom.xml. All parsing runs strictly inside your browser with zero upload, exporting CycloneDX 1.7 CBOMs ready for /audit/.',
+        title: 'Dependency Quick Check (100% Browser-Local PQC Manifest Screener)',
+        desc: '0-byte upload lightweight manifest screener for go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock, and pom.xml with CycloneDX 1.7 CBOM export. Pair with Trivy/CBOMkit/cdxgen for full source/container audits.',
+        pill: 'Dependency Quick Check · 0B Uploaded · Pairs with Trivy / CBOMkit',
+        h1: 'Dependency Quick Check',
+        sub: 'Drop or paste go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock, or pom.xml for fast, 100% browser-local screening of ~25 common cryptographic libraries and CycloneDX 1.7 CBOM export. Scope note: lightweight manifest screener (not a full AST source scanner) — import Trivy, CBOMkit, or cdxgen CBOMs in /audit/ for deep audits.',
         dropLabel: 'Drop or select a dependency manifest (≤ 5 MB)',
         pastePh: 'Or paste go.mod / Cargo.lock / package.json / requirements.txt contents here...',
         analyzeBtn: 'Audit Dependencies Locally',

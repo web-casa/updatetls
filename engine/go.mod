@@ -1,6 +1,6 @@
 module github.com/updatetls/updatetls/engine
 
-go 1.27.0
+go 1.27.5
 
 require github.com/quic-go/quic-go v0.66.0
 

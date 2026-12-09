@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -271,5 +272,28 @@ func TestChromeRootsEmbeddedConstraintsAndCount(t *testing.T) {
 	}
 	if c := chromeroots.ConstraintCount(); c < 40 {
 		t.Fatalf("expected >=40 constrained Chrome trust anchors loaded from constraints.json, got %d", c)
+	}
+}
+
+func TestGoAndELFFindingsHonestyAndStableIDs(t *testing.T) {
+	// Go < 1.24 MUST NOT blindly claim classical_only (third-party libs may exist)
+	fOld := buildGoBinaryFinding("proc-go-app-"+stableShortHash("/usr/local/bin/app"), "app", "/usr/local/bin/app", "go1.22.5", 4242)
+	if fOld.EvidenceState != "unknown" || fOld.EvidenceModel == nil || fOld.EvidenceModel.Capability.Scope != "toolchain" {
+		t.Fatalf("Go < 1.24 must be conservative unknown/toolchain, got: %+v", fOld)
+	}
+	if strings.Contains(fOld.ID, "4242") {
+		t.Fatalf("Finding ID must NOT contain transient PID: %s", fOld.ID)
+	}
+
+	// ELF BoringSSL/Rustls hints must populate conservative inferred Finding
+	elfF := buildELFCryptoFinding("proc-elf-crypto-envoy-"+stableShortHash("/usr/bin/envoy"), host.ProcessOwner{
+		PID:         9911,
+		Comm:        "envoy",
+		ExePath:     "/usr/bin/envoy",
+		DTNeeded:    []string{"libssl.so.3"},
+		CryptoHints: []string{"hint:boringssl-with-mlkem (static .rodata markers)"},
+	})
+	if elfF.EvidenceState != "capable" || elfF.EvidenceModel == nil || elfF.EvidenceModel.Capability.Status != "inferred" || elfF.EvidenceModel.Verification.Status != "not_tested" {
+		t.Fatalf("ELF crypto hint must remain inferred/not_tested: %+v", elfF)
 	}
 }

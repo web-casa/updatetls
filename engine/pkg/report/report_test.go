@@ -141,11 +141,15 @@ func TestWriteArtifactsNoOverwriteAndFullRedaction(t *testing.T) {
 		},
 	}
 	rep.RecomputeCoverage()
+	rep.PopulateEvidenceModels()
 	ApplyRedaction(rep, "full", []string{"payments.corp.internal"})
 
-	// Verify prefix-collision ID redaction produced clean distinct IDs (Pi P1-3)
+	// Verify prefix-collision ID redaction produced clean distinct IDs in BOTH Finding.ID and EvidenceModel.Asset.ServiceID (Pi P1-3 + Codex P1-1)
 	if rep.Findings[0].ID != "live-tls-1-redacted-ip-1-443" || rep.Findings[1].ID != "live-tls-2-redacted-ip-2-443" {
 		t.Fatalf("prefix IP redaction corrupted IDs: %q vs %q", rep.Findings[0].ID, rep.Findings[1].ID)
+	}
+	if rep.Findings[0].EvidenceModel.Asset.ServiceID != "live-tls-1-redacted-ip-1-443" || strings.Contains(rep.Findings[0].EvidenceModel.Asset.Product, "secret-prod-edge-07") {
+		t.Fatalf("evidenceModel leaked sensitive identifier: %+v", rep.Findings[0].EvidenceModel.Asset)
 	}
 
 	// First write succeeds
@@ -245,7 +249,7 @@ func TestDiffReportsExitCodesAndRegressions(t *testing.T) {
 	bRule.RulesVersion = "updatetls.rules.2026-12-01.1"
 	aRule.RulesVersion = "updatetls.rules.2026-12-09.1"
 	dRule := DiffReports(&bRule, &aRule)
-	if len(dRule.Warnings) == 0 || !strings.Contains(dRule.Warnings[0], "rulesVersion") {
+	if !strings.Contains(strings.Join(dRule.Warnings, " "), "rulesVersion") {
 		t.Fatalf("expected rulesVersion mismatch warning, got %+v", dRule.Warnings)
 	}
 }
@@ -280,5 +284,172 @@ func TestCycloneDX17Fields(t *testing.T) {
 		if !strings.Contains(s, needle) {
 			t.Fatalf("CycloneDX 1.7 missing expected field %s in: %s", needle, s)
 		}
+	}
+}
+
+func TestEvidenceModelRedactionHomePathAndSemanticDiff(t *testing.T) {
+	// 1. User home directory path MUST be redacted in --redact full mode
+	r1 := &HostAuditReport{
+		Schema:        AuditSchemaVersion,
+		Hostname:      "app-node-1",
+		AssetIdentity: BuildStableAssetIdentity("app-node-1", "mid-aaa-111", "org-salt", false),
+		Findings: []AuditFinding{
+			{
+				ID:             "proc-go-proxy-abcd1234",
+				Category:       "Listening Binary",
+				Name:           "Go Service (proxy)",
+				Version:        "go1.26.3",
+				EvidenceState:  "capable",
+				EvidenceKind:   "binary_capability",
+				EvidenceLabel:  "Binary Capable",
+				Method:         "Go debug/buildinfo on /proc/<pid>/exe",
+				Source:         "/home/alice/bin/proxy",
+				EvidenceDetail: "exe=/home/alice/bin/proxy build=go1.26.3",
+				Confidence:     "high",
+			},
+			{
+				ID:            "live-ssh-22",
+				Category:      "Live SSH",
+				Name:          "OpenSSH Daemon",
+				Version:       "OpenSSH_10.0",
+				EvidenceState: "observed_live",
+				EvidenceKind:  "advertised",
+				EvidenceLabel: "Advertised ML-KEM",
+				Method:        "SSH KEXINIT",
+				Confidence:    "high",
+			},
+		},
+	}
+	r1.PopulateEvidenceModels()
+	if r1.Findings[0].EvidenceModel.Capability.Scope != "toolchain" || r1.Findings[0].EvidenceModel.Activation.Status != "unknown" {
+		t.Fatalf("Go binary evidenceModel must separate toolchain capability from unknown activation: %+v", r1.Findings[0].EvidenceModel)
+	}
+	if r1.Findings[1].EvidenceModel.Verification.Status != "advertised_only" || r1.Findings[1].EvidenceModel.Activation.Status != "advertised" {
+		t.Fatalf("SSH KEXINIT must be advertised_only, not negotiated: %+v", r1.Findings[1].EvidenceModel)
+	}
+
+	ApplyRedaction(r1, "full", nil)
+	if strings.Contains(r1.Findings[0].Source, "alice") || strings.Contains(r1.Findings[0].EvidenceDetail, "alice") {
+		t.Fatalf("full redaction MUST scrub /home/<user> path, got source=%q detail=%q", r1.Findings[0].Source, r1.Findings[0].EvidenceDetail)
+	}
+
+	// 2. Two DIFFERENT redacted hosts with distinct AssetIdentity MUST be Incomparable (exit 3)
+	rOther := &HostAuditReport{
+		Schema:        AuditSchemaVersion,
+		RedactionMode: "full",
+		Hostname:      "[REDACTED-HOST]",
+		AssetIdentity: BuildStableAssetIdentity("app-node-2", "mid-bbb-222", "org-salt", true),
+		Findings:      r1.Findings,
+	}
+	diffDifferentHosts := DiffReports(r1, rOther)
+	if diffDifferentHosts.Comparable || diffDifferentHosts.ExitCode != DiffExitIncomparable {
+		t.Fatalf("two different redacted hosts MUST be incomparable (exit 3), got: %+v", diffDifferentHosts)
+	}
+
+	// 3. capable -> observed_live on SAME host MUST classify as EvidenceStrengthened (NOT Improved!)
+	rAfter := &HostAuditReport{
+		Schema:        AuditSchemaVersion,
+		RedactionMode: "full",
+		Hostname:      "[REDACTED-HOST]",
+		AssetIdentity: BuildStableAssetIdentity("app-node-1", "mid-aaa-111", "org-salt", true),
+		Findings: []AuditFinding{
+			{
+				ID:            "proc-go-proxy-abcd1234",
+				Name:          "Go Service (proxy)",
+				EvidenceState: "observed_live",
+				EvidenceKind:  "negotiated",
+				EvidenceLabel: "Observed Live (X25519MLKEM768)",
+			},
+			r1.Findings[1],
+		},
+	}
+	diffSame := DiffReports(r1, rAfter)
+	if !diffSame.Comparable || len(diffSame.EvidenceStrengthened) != 1 || len(diffSame.Improved) != 0 {
+		t.Fatalf("capable -> observed_live MUST be EvidenceStrengthened (not Improved): %+v", diffSame)
+	}
+}
+
+func TestCodexReviewRegressions(t *testing.T) {
+	// P1-2: single classical TLS negotiation must NOT assert unsupported/disabled/non_compliant
+	clsTLS := &AuditFinding{
+		ID:            "live-tls-1",
+		Name:          "TLS 127.0.0.1:443",
+		EvidenceState: "classical_only",
+		EvidenceKind:  "negotiated",
+		Confidence:    "high",
+	}
+	emTLS := DeriveEvidenceModel(clsTLS)
+	if emTLS.Capability.Status != "unknown" || emTLS.Activation.Status != "unknown" || emTLS.PolicyResult != "unknown" {
+		t.Fatalf("single classical TLS negotiation must stay conservative unknown, got: %+v", emTLS)
+	}
+
+	// P2-5: SSH interim PQC (sntrup761x25519) advertised + capable must stay advertised_only (NOT failed!)
+	sshInterim := &AuditFinding{
+		ID:              "live-ssh-22",
+		Name:            "OpenSSH",
+		EvidenceState:   "capable",
+		EvidenceKind:    "advertised",
+		AlgorithmsFound: []string{"sntrup761x25519-sha512"},
+		Confidence:      "high",
+	}
+	emSSH := DeriveEvidenceModel(sshInterim)
+	if emSSH.Verification.Status != "advertised_only" || emSSH.Capability.Status != "supported" || emSSH.Activation.Status != "advertised" || emSSH.PolicyResult != "unknown" {
+		t.Fatalf("SSH interim PQC advertisement misclassified: %+v", emSSH)
+	}
+
+	// P1-1 (--redact-host) & P2-4 (Linux/macOS-spaced/Windows home paths across Warnings, Remediation, ID, EvidenceModel)
+	rep := &HostAuditReport{
+		Schema:   AuditSchemaVersion,
+		Hostname: "edge-secret-01",
+		Warnings: []string{
+			`skipped /Users/Jane Doe/custom/bin/nginx`,
+			`checked C:\Users\Alice Smith\tools\updatetls.exe and /home/bob build=1`,
+		},
+		Findings: []AuditFinding{
+			{
+				ID:             "proc-edge-secret-01-/home/bob/app",
+				Name:           "App on edge-secret-01",
+				Version:        "1.0",
+				EvidenceState:  "capable",
+				EvidenceKind:   "binary_capability",
+				Source:         `C:\Users\Alice Smith\app.exe`,
+				EvidenceDetail: `exe=/Users/Jane Doe/bin/app dir=/home/bob build=go1.27`,
+				Remediation:    `Restart /Users/Jane Doe/bin/app on edge-secret-01`,
+				Confidence:     "high",
+			},
+		},
+	}
+	rep.PopulateEvidenceModels()
+	ApplyRedaction(rep, "full", nil)
+	b, _ := json.Marshal(rep)
+	s := string(b)
+	for _, forbidden := range []string{"edge-secret-01", "Jane Doe", "Alice Smith", "/home/bob"} {
+		if strings.Contains(s, forbidden) {
+			t.Fatalf("full redaction leaked %q in serialized JSON: %s", forbidden, s)
+		}
+	}
+	if !strings.Contains(rep.Warnings[1], "build=1") {
+		t.Fatalf("user path regex over-consumed trailing tokens: %q", rep.Warnings[1])
+	}
+
+	// Verify host-only redaction also scrubs EvidenceModel.Asset
+	repHost := &HostAuditReport{
+		Schema:   AuditSchemaVersion,
+		Hostname: "internal-db-99",
+		Findings: []AuditFinding{
+			{
+				ID:            "svc-internal-db-99-5432",
+				Name:          "Postgres on internal-db-99",
+				EvidenceState: "configured",
+				EvidenceKind:  "configured",
+				Remediation:   "Reload internal-db-99",
+			},
+		},
+	}
+	repHost.PopulateEvidenceModels()
+	ApplyRedaction(repHost, "host", nil)
+	bh, _ := json.Marshal(repHost)
+	if strings.Contains(string(bh), "internal-db-99") {
+		t.Fatalf("host-only redaction leaked hostname in JSON: %s", string(bh))
 	}
 }

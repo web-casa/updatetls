@@ -5,6 +5,7 @@ import {
   checkTargetRateLimit,
   extractTrustedClientIp,
   getCachedScan,
+  isPublicScannerEnabled,
   normalizeTargetKey,
   releaseScanSlot,
   setCachedScan,
@@ -93,6 +94,17 @@ export const GET: APIRoute = async () => {
 };
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
+  // 0. Explicit fail-closed production gate: public scanning stays disabled until operator sets ENABLE_PUBLIC_SCANNER=true
+  if (!isPublicScannerEnabled()) {
+    return new Response(
+      JSON.stringify({
+        error:
+          'Public online scanner is disabled on this instance (ENABLE_PUBLIC_SCANNER!=true). Configure network egress isolation and Cloudflare Turnstile, or run `updatetls scan` / `updatetls probe` locally.',
+      }),
+      { status: 503, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const clientIp = extractTrustedClientIp(request, clientAddress);
 
   // 1. Cheap pre-gate IP sliding-window rate limit (before DNS / Turnstile)

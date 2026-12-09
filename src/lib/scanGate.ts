@@ -197,6 +197,14 @@ export function releaseScanSlot(): void {
   if (activeScans > 0) activeScans--;
 }
 
+export function isPublicScannerEnabled(): boolean {
+  const flag = process.env.ENABLE_PUBLIC_SCANNER?.trim().toLowerCase();
+  if (flag === 'false' || flag === '0') return false;
+  if (flag === 'true' || flag === '1') return true;
+  // Fail-closed in production (or any non-development NODE_ENV) unless ENABLE_PUBLIC_SCANNER=true is explicitly opted in.
+  return process.env.NODE_ENV === 'development';
+}
+
 export function isTurnstileEnforced(): boolean {
   // Explicit allowlist: ONLY NODE_ENV === 'development' without secret key bypasses Turnstile (Pi P1-2)
   if (process.env.NODE_ENV === 'development' && !process.env.TURNSTILE_SECRET_KEY?.trim()) {

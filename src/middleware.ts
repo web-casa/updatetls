@@ -8,13 +8,13 @@ export const onRequest = defineMiddleware(async ({ url }, next) => {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-  // Strict CSP allowing self, Google Fonts, and Cloudflare Turnstile widget
+  // Strict CSP: zero external font/analytics requests; only self + Cloudflare Turnstile widget
   const csp = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: https:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
+    "img-src 'self' data:",
     "connect-src 'self' https://challenges.cloudflare.com",
     "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",

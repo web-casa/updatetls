@@ -31,19 +31,23 @@ type DiffEntry struct {
 	AfterDetail  string `json:"afterDetail,omitempty"`
 }
 
-// DiffResult summarizes an offline before/after report comparison.
+// DiffResult summarizes an offline before/after report comparison, explicitly separating
+// genuine security improvements/regressions from evidence strengthening (e.g. capable -> observed_live).
 type DiffResult struct {
 	Comparable            bool        `json:"comparable"`
 	IncomparabilityReason []string    `json:"incomparabilityReasons,omitempty"`
 	Warnings              []string    `json:"warnings,omitempty"`
 	BeforeHostname        string      `json:"beforeHostname"`
 	AfterHostname         string      `json:"afterHostname"`
+	BeforeAssetID         string      `json:"beforeAssetId,omitempty"`
+	AfterAssetID          string      `json:"afterAssetId,omitempty"`
 	BeforeScannedAt       string      `json:"beforeScannedAt"`
 	AfterScannedAt        string      `json:"afterScannedAt"`
 	BeforeRulesVersion    string      `json:"beforeRulesVersion,omitempty"`
 	AfterRulesVersion     string      `json:"afterRulesVersion,omitempty"`
 	Improved              []DiffEntry `json:"improved"`
 	Regressed             []DiffEntry `json:"regressed"`
+	EvidenceStrengthened  []DiffEntry `json:"evidenceStrengthened"`
 	ChangedOther          []DiffEntry `json:"changedOther"`
 	Added                 []DiffEntry `json:"added"`
 	Removed               []DiffEntry `json:"removed"`
@@ -116,12 +120,13 @@ func LoadReportFile(path string) (*HostAuditReport, error) {
 // regressions, neutral/algorithm changes, additions, removals, and incomparability conditions.
 func DiffReports(before, after *HostAuditReport) *DiffResult {
 	res := &DiffResult{
-		Comparable:   true,
-		Improved:     []DiffEntry{},
-		Regressed:    []DiffEntry{},
-		ChangedOther: []DiffEntry{},
-		Added:        []DiffEntry{},
-		Removed:      []DiffEntry{},
+		Comparable:           true,
+		Improved:             []DiffEntry{},
+		Regressed:            []DiffEntry{},
+		EvidenceStrengthened: []DiffEntry{},
+		ChangedOther:         []DiffEntry{},
+		Added:                []DiffEntry{},
+		Removed:              []DiffEntry{},
 	}
 	if before == nil || after == nil {
 		res.Comparable = false
@@ -135,6 +140,20 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 	res.AfterScannedAt = after.ScannedAt
 	res.BeforeRulesVersion = before.RulesVersion
 	res.AfterRulesVersion = after.RulesVersion
+	if before.AssetIdentity != nil {
+		res.BeforeAssetID = before.AssetIdentity.AssetID
+	}
+	if after.AssetIdentity != nil {
+		res.AfterAssetID = after.AssetIdentity.AssetID
+	}
+	// Prevent comparing two DIFFERENT redacted hosts that both carry "[REDACTED-HOST]"!
+	if res.BeforeAssetID != "" && res.AfterAssetID != "" && res.BeforeAssetID != res.AfterAssetID {
+		res.Comparable = false
+		res.IncomparabilityReason = append(res.IncomparabilityReason,
+			fmt.Sprintf("mismatched host assetId: before=%q vs after=%q (reports originate from different hosts)", res.BeforeAssetID, res.AfterAssetID))
+	} else if before.Hostname == "[REDACTED-HOST]" && after.Hostname == "[REDACTED-HOST]" && (res.BeforeAssetID == "" || res.AfterAssetID == "") {
+		res.Warnings = append(res.Warnings, "both reports are redacted without assetIdentity.assetId (pre-v2.6 report); cannot cryptographically confirm both snapshots came from the same host.")
+	}
 	if before.RulesVersion != after.RulesVersion && (before.RulesVersion != "" || after.RulesVersion != "") {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("rulesVersion changed between snapshots (before=%q vs after=%q); some label or classification changes may reflect updated detection rules rather than host changes.", before.RulesVersion, after.RulesVersion))
 	}
@@ -248,19 +267,36 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 				entry.Direction = "regressed"
 				res.Regressed = append(res.Regressed, entry)
 			case !bKnown && aKnown:
-				if aRank >= 3 { // unknown -> capable/configured/observed_live
-					entry.Direction = "improved"
-					res.Improved = append(res.Improved, entry)
-				} else { // unknown -> classical_only/plaintext: newly observed, not an upgrade
+				if aRank >= 3 { // unknown -> capable/configured/observed_live: gained verification evidence!
+					entry.Direction = "evidence_strengthened"
+					res.EvidenceStrengthened = append(res.EvidenceStrengthened, entry)
+				} else { // unknown -> classical_only/plaintext: newly observed classical posture
 					entry.Direction = "changed"
 					res.ChangedOther = append(res.ChangedOther, entry)
 				}
-			case bKnown && aKnown && aRank > bRank:
+			case bKnown && aKnown && bRank <= 2 && aRank >= 3:
+				// Genuine security upgrade: classical_only/refused_tls -> capable/configured/observed_live PQC!
 				entry.Direction = "improved"
 				res.Improved = append(res.Improved, entry)
-			case bKnown && aKnown && aRank < bRank:
+			case bKnown && aKnown && bRank >= 3 && aRank > bRank:
+				// Stronger proof of an already capable/configured PQC component (e.g. capable -> observed_live)
+				// Classify honestly as evidence_strengthened rather than claiming a software security upgrade!
+				entry.Direction = "evidence_strengthened"
+				res.EvidenceStrengthened = append(res.EvidenceStrengthened, entry)
+			case bKnown && aKnown && aRank <= 2 && bRank >= 3:
+				// Genuine security regression: PQC -> classical_only/plaintext
 				entry.Direction = "regressed"
 				res.Regressed = append(res.Regressed, entry)
+			case bKnown && aKnown && aRank < bRank:
+				// Lower rank within classical (e.g. classical TLS -> refused_tls) is a regression;
+				// lowering only evidence tier (observed_live -> configured) is a neutral scope/evidence change.
+				if bRank <= 2 {
+					entry.Direction = "regressed"
+					res.Regressed = append(res.Regressed, entry)
+				} else {
+					entry.Direction = "changed"
+					res.ChangedOther = append(res.ChangedOther, entry)
+				}
 			default:
 				// Same rank, but algorithm, label, or certVerifyStatus changed (Pi P1-5)
 				entry.Direction = "changed"
@@ -271,7 +307,7 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 
 	if !res.Comparable {
 		res.ExitCode = DiffExitIncomparable
-	} else if len(res.Improved) > 0 || len(res.Regressed) > 0 || len(res.ChangedOther) > 0 || len(res.Added) > 0 || len(res.Removed) > 0 {
+	} else if len(res.Improved) > 0 || len(res.Regressed) > 0 || len(res.EvidenceStrengthened) > 0 || len(res.ChangedOther) > 0 || len(res.Added) > 0 || len(res.Removed) > 0 {
 		res.ExitCode = DiffExitChanged
 	} else {
 		res.ExitCode = DiffExitUnchanged
@@ -279,7 +315,7 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 	return res
 }
 
-// FormatDiffText renders a clear terminal diff separating improvements, regressions, additions, and removals.
+// FormatDiffText renders a clear terminal diff separating improvements, regressions, evidence strengthening, additions, and removals.
 func FormatDiffText(d *DiffResult) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "UpdateTLS Offline Diff: %s (%s) -> %s (%s)\n", d.BeforeHostname, d.BeforeScannedAt, d.AfterHostname, d.AfterScannedAt)
@@ -289,11 +325,14 @@ func FormatDiffText(d *DiffResult) string {
 			fmt.Fprintf(&sb, "  ! %s\n", r)
 		}
 	}
-	fmt.Fprintf(&sb, "Summary: %d improved · %d regressed · %d added · %d removed · %d other · %d unchanged\n",
-		len(d.Improved), len(d.Regressed), len(d.Added), len(d.Removed), len(d.ChangedOther), d.UnchangedCount)
+	fmt.Fprintf(&sb, "Summary: %d improved · %d regressed · %d evidence strengthened · %d added · %d removed · %d other · %d unchanged\n",
+		len(d.Improved), len(d.Regressed), len(d.EvidenceStrengthened), len(d.Added), len(d.Removed), len(d.ChangedOther), d.UnchangedCount)
 
 	for _, e := range d.Improved {
 		fmt.Fprintf(&sb, "  [+] IMPROVED  [%s] %s: %s -> %s\n", e.ID, e.Name, e.BeforeLabel, e.AfterLabel)
+	}
+	for _, e := range d.EvidenceStrengthened {
+		fmt.Fprintf(&sb, "  [^] EVIDENCE  [%s] %s: %s -> %s\n", e.ID, e.Name, e.BeforeLabel, e.AfterLabel)
 	}
 	for _, e := range d.Regressed {
 		fmt.Fprintf(&sb, "  [!] REGRESSED [%s] %s: %s -> %s\n", e.ID, e.Name, e.BeforeLabel, e.AfterLabel)

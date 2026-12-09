@@ -113,7 +113,7 @@ const copy =
         desc: '面向 Rocky Linux 8、Ubuntu 20.04、Debian 11–13 的 CGO_ENABLED=0 静态单二进制离线探针：本地写入 0600 权限 JSON/MD/HTML/CycloneDX 1.6 CBOM，支持浏览器纯本地 Before/After 升级前后对比，零数据上传。',
         pill: 'Go 1.27 Static Binary · Zero Telemetry · Local Before/After Diff',
         h1: '老系统零依赖离线探针 & 本地对比',
-        sub: '无需宿主机新版 OpenSSL，不上传任何服务器数据。本机产出 0600 权限 JSON / MD / HTML（打印 PDF）与合法 CycloneDX 1.6 CBOM；可把升级前后的两份 report.json 拖进下方纯浏览器本地做 Diff。',
+        sub: '无需宿主机新版 OpenSSL，不上传任何服务器数据。本机产出 0600 权限 JSON / MD / HTML（打印 PDF）与合法 CycloneDX 1.7（默认）/ 1.6 CBOM；可把升级前后的两份 report.json 或第三方 Trivy/CBOMkit CBOM 拖进下方纯浏览器本地工作台。',
         dropA: '导入 Baseline（升级前 report.json）',
         dropB: '导入 After（升级后 report.json 触发 Diff）',
         clearDb: '清除本地 IndexedDB 历史',
@@ -354,10 +354,17 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       algorithmsFound: string[];
       remediation: string;
     }
+    interface ClientAssetIdentity {
+      assetId: string;
+      identitySource?: string;
+      redacted?: boolean;
+      scanId?: string;
+    }
     interface ClientReport {
       schema: string;
       rulesVersion?: string;
       redactionMode: string;
+      assetIdentity?: ClientAssetIdentity;
       clientProfile?: string;
       hostname: string;
       os: string;
@@ -378,7 +385,7 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 
     const MAX_FILE_BYTES = 5 * 1024 * 1024;
     const VALID_STATES = new Set(['observed_live', 'configured', 'capable', 'classical_only', 'unknown']);
-    const VALID_KINDS = new Set(['negotiated', 'advertised', 'configured', 'binary_capability', 'unknown']);
+    const VALID_KINDS = new Set(['negotiated', 'advertised', 'configured', 'binary_capability', 'package_db', 'unknown']);
     const demoPayload = JSON.parse(document.getElementById('audit-demo-data')?.textContent || '{}') as {
       demoBefore: ClientReport;
       demoAfter: ClientReport;
@@ -649,10 +656,25 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         else cov.unknown++;
       });
 
+      let assetIdentity: ClientAssetIdentity | undefined;
+      if (obj.assetIdentity && typeof obj.assetIdentity === 'object' && !Array.isArray(obj.assetIdentity)) {
+        const ai = obj.assetIdentity as Record<string, unknown>;
+        const assetId = clampStr(ai.assetId, 96);
+        if (assetId) {
+          assetIdentity = {
+            assetId,
+            identitySource: clampStr(ai.identitySource, 48) || undefined,
+            redacted: typeof ai.redacted === 'boolean' ? ai.redacted : undefined,
+            scanId: clampStr(ai.scanId, 64) || undefined,
+          };
+        }
+      }
+
       return {
         schema: schemaVer,
         rulesVersion: clampStr(obj.rulesVersion, 64) || undefined,
         redactionMode: clampStr(obj.redactionMode, 24) || 'none',
+        assetIdentity,
         clientProfile: clampStr(obj.clientProfile, 120) || undefined,
         hostname,
         os: clampStr(obj.os, 140) || 'Linux',
@@ -814,20 +836,44 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 
       const bRedact = baselineReport.redactionMode || 'none';
       const aRedact = compareReport.redactionMode || 'none';
-      const incompNote = bRedact !== aRedact ? ` · ⚠ Redaction mismatch (${bRedact} vs ${aRedact})` : '';
+      const bAssetId = baselineReport.assetIdentity?.assetId || '';
+      const aAssetId = compareReport.assetIdentity?.assetId || '';
+
+      // Enforce CLI comparability rules: mismatched redaction modes or distinct host assetIds are INCOMPARABLE (Codex P1-3)
+      if (bRedact !== aRedact) {
+        setText('diff-headline', `⚠ INCOMPARABLE: redactionMode mismatch (${bRedact} vs ${aRedact}). Re-export both reports with the same redaction mode.`);
+        const warnRow = document.createElement('div');
+        warnRow.className = 'p-4 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] text-xs font-mono text-[#C81E1E] font-bold';
+        warnRow.textContent = 'Cannot diff reports with mismatched redaction modes — Finding IDs would not align reliably.';
+        rowsEl.appendChild(warnRow);
+        return;
+      }
+      if (bAssetId && aAssetId && bAssetId !== aAssetId) {
+        setText('diff-headline', `⚠ INCOMPARABLE: different hosts detected (${bAssetId} ≠ ${aAssetId}).`);
+        const warnRow = document.createElement('div');
+        warnRow.className = 'p-4 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] text-xs font-mono text-[#C81E1E] font-bold';
+        warnRow.textContent = `Refusing to diff snapshots from two different hosts (Before: ${bAssetId}, After: ${aAssetId}). Even when redacted as [REDACTED-HOST], host identities differ.`;
+        rowsEl.appendChild(warnRow);
+        return;
+      }
+
+      const idWarn =
+        (bRedact !== 'none' || aRedact !== 'none') && (!bAssetId || !aAssetId)
+          ? ' · ⚠ Redacted report lacks assetIdentity.assetId (verify same host)'
+          : '';
       const bRules = baselineReport.rulesVersion || '';
       const aRules = compareReport.rulesVersion || '';
       const rulesNote = bRules && aRules && bRules !== aRules ? ` · ⚠ Rules changed (${bRules} → ${aRules})` : '';
       const dLive = compareReport.coverage.observedLive - baselineReport.coverage.observedLive;
       const dCls = compareReport.coverage.classicalOnly - baselineReport.coverage.classicalOnly;
-      setText(
-        'diff-headline',
-        `${baselineReport.hostname} → ${compareReport.hostname} | Observed Live: ${dLive >= 0 ? '+' : ''}${dLive} · Classical: ${dCls >= 0 ? '+' : ''}${dCls}${incompNote}${rulesNote}`
-      );
 
       const beforeMap = new Map<string, ClientFinding>(baselineReport.findings.map((f: ClientFinding) => [f.id, f]));
       const afterMap = new Map<string, ClientFinding>(compareReport.findings.map((f: ClientFinding) => [f.id, f]));
       const allIds = Array.from(new Set([...beforeMap.keys(), ...afterMap.keys()]));
+
+      let improvedCount = 0;
+      let strengthenedCount = 0;
+      let regressedCount = 0;
 
       allIds.forEach((id) => {
         const beforeItem = beforeMap.get(id);
@@ -863,17 +909,27 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
             right.textContent = `${beforeItem.evidenceLabel}  (unchanged)`;
           } else if (bR.known && !aR.known) {
             // Never paint classical_only -> unknown as IMPROVED! (Pi P2-8)
+            regressedCount++;
             row.className = 'p-3.5 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
             right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED (UNKNOWN)`;
             right.className = 'font-bold text-[#C81E1E]';
-          } else if ((!bR.known && aR.known && aR.rank >= 3) || (bR.known && aR.known && aR.rank > bR.rank)) {
-            row.className = 'p-3.5 rounded-2xl bg-white border-2 border-[#3CD600] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
-            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ✓ IMPROVED`;
-            right.className = 'font-bold text-[#1D8C00]';
           } else if (bR.known && aR.known && aR.rank < bR.rank) {
+            regressedCount++;
             row.className = 'p-3.5 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
             right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED`;
             right.className = 'font-bold text-[#C81E1E]';
+          } else if (beforeItem.evidenceState === 'classical_only' && aR.known && aR.rank >= 3) {
+            // Mirror CLI DiffReports: only classical_only -> PQC counts as Posture Improved (Codex P1-3)
+            improvedCount++;
+            row.className = 'p-3.5 rounded-2xl bg-white border-2 border-[#3CD600] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ✓ IMPROVED`;
+            right.className = 'font-bold text-[#1D8C00]';
+          } else if ((!bR.known && aR.known && aR.rank >= 3) || (bR.known && aR.known && aR.rank > bR.rank)) {
+            // Mirror CLI DiffReports: capable/configured/unknown -> stronger observation is Evidence Strengthened, NOT remediation proof
+            strengthenedCount++;
+            row.className = 'p-3.5 rounded-2xl bg-[#EEF4FF] border-2 border-[#1D4ED8]/50 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ↑ EVIDENCE STRENGTHENED`;
+            right.className = 'font-bold text-[#1D4ED8]';
           } else {
             row.className = 'p-3.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#B45309]/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
             right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ~ CHANGED`;
@@ -884,6 +940,12 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         row.append(left, right);
         rowsEl.appendChild(row);
       });
+
+      const hostLabel = bAssetId ? `${baselineReport.hostname} (${bAssetId})` : `${baselineReport.hostname} → ${compareReport.hostname}`;
+      setText(
+        'diff-headline',
+        `${hostLabel} | Improved: ${improvedCount} · Evidence+: ${strengthenedCount} · Regressed: ${regressedCount} | Live: ${dLive >= 0 ? '+' : ''}${dLive} · Classical: ${dCls >= 0 ? '+' : ''}${dCls}${idWarn}${rulesNote}`
+      );
     }
 
     function renderAll() {

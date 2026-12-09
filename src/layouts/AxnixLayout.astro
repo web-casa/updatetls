@@ -13,7 +13,7 @@ interface Props {
   lang: Lang;
   title: string;
   description: string;
-  subPath: string; // e.g. "" | "chrome-2027" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "project" | "browser" | "gm" | "fleet" | "roadmap"
+  subPath: string;
   activeNav: 'diagnostics' | 'chrome2027' | 'matrix' | 'generator' | 'audit' | 'project' | 'browser' | 'gm' | 'fleet' | 'roadmap';
   jsonLd?: Record<string, unknown>;
   includeTurnstileScript?: boolean;
@@ -36,16 +36,73 @@ const canonicalUrl = `${siteBase}${buildCanonicalPath(lang, subPath)}`;
 const hreflangs = buildHreflangLinks(siteBase, subPath);
 const switchPath = buildCanonicalPath(otherLang, subPath);
 
-const navItems = [
+// Clean 5-group top-level navigation (Check · Knowledge · Upgrade · Audit · Developers)
+const checkActive = activeNav === 'diagnostics' || activeNav === 'chrome2027' || activeNav === 'browser';
+const knowledgeActive = activeNav === 'matrix' || activeNav === 'roadmap' || activeNav === 'gm';
+const upgradeActive = activeNav === 'generator';
+const auditActive = activeNav === 'audit' || activeNav === 'project' || activeNav === 'fleet';
+
+const navGroups = [
+  {
+    id: 'check',
+    label: t.nav.groups.check,
+    active: checkActive,
+    items: [
+      { id: 'diagnostics', href: buildCanonicalPath(lang, ''), label: t.nav.diagnostics },
+      { id: 'chrome2027', href: buildCanonicalPath(lang, 'chrome-2027'), label: t.nav.chrome2027 },
+      { id: 'browser', href: buildCanonicalPath(lang, 'browser'), label: t.nav.browser },
+    ],
+  },
+  {
+    id: 'knowledge',
+    label: t.nav.groups.knowledge,
+    active: knowledgeActive,
+    items: [
+      { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
+      { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
+      { id: 'gm', href: buildCanonicalPath(lang, 'gm'), label: t.nav.gm },
+    ],
+  },
+  {
+    id: 'upgrade',
+    label: t.nav.groups.upgrade,
+    active: upgradeActive,
+    href: buildCanonicalPath(lang, 'generator'),
+    items: [],
+  },
+  {
+    id: 'audit',
+    label: t.nav.groups.audit,
+    active: auditActive,
+    items: [
+      { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },
+      { id: 'project', href: buildCanonicalPath(lang, 'project'), label: t.nav.project },
+      { id: 'fleet', href: buildCanonicalPath(lang, 'fleet'), label: t.nav.fleet },
+    ],
+  },
+  {
+    id: 'developers',
+    label: t.nav.groups.developers,
+    active: false,
+    items: [
+      { id: 'mcp', href: `${buildCanonicalPath(lang, 'roadmap')}#mcp-server`, label: lang === 'zh' ? 'MCP Server & Skill' : 'MCP Server & Skill' },
+      { id: 'api', href: '/api/v1/matrix', label: 'JSON API (/api/v1/matrix)' },
+      { id: 'feeds', href: '/feeds/standards.json', label: 'Standards Feeds (Atom/RSS/JSON)' },
+      { id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository ↗', external: true },
+    ],
+  },
+] as const;
+
+const flatMobileNav = [
   { id: 'diagnostics', href: buildCanonicalPath(lang, ''), label: t.nav.diagnostics },
   { id: 'chrome2027', href: buildCanonicalPath(lang, 'chrome-2027'), label: t.nav.chrome2027 },
   { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
   { id: 'generator', href: buildCanonicalPath(lang, 'generator'), label: t.nav.generator },
   { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },
   { id: 'project', href: buildCanonicalPath(lang, 'project'), label: t.nav.project },
+  { id: 'fleet', href: buildCanonicalPath(lang, 'fleet'), label: t.nav.fleet },
   { id: 'browser', href: buildCanonicalPath(lang, 'browser'), label: t.nav.browser },
   { id: 'gm', href: buildCanonicalPath(lang, 'gm'), label: t.nav.gm },
-  { id: 'fleet', href: buildCanonicalPath(lang, 'fleet'), label: t.nav.fleet },
   { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
 ] as const;
 ---
@@ -57,16 +114,17 @@ const navItems = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title} — UpdateTLS</title>
     <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={`${title} — UpdateTLS`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta name="twitter:card" content="summary" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" hreflang="en" href={hreflangs.en} />
     <link rel="alternate" hreflang="zh-Hans" href={hreflangs.zh} />
     <link rel="alternate" hreflang="x-default" href={hreflangs.xDefault} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="alternate" type="application/atom+xml" title="UpdateTLS Standards Tracker (Atom)" href="/feeds/standards.xml" />
+    <link rel="alternate" type="application/feed+json" title="UpdateTLS Standards Tracker (JSON Feed)" href="/feeds/standards.json" />
     {includeTurnstileScript && (
       <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     )}
@@ -90,8 +148,8 @@ const navItems = [
       </div>
     </div>
 
-    <!-- Axnix Clean Top Navbar -->
-    <header class="sticky top-0 z-40 bg-[#F6F6F6]/88 backdrop-blur-md border-b border-black/6">
+    <!-- Axnix Clean 5-Group Top Navbar (Zero External Fonts) -->
+    <header class="sticky top-0 z-40 bg-[#F6F6F6]/90 backdrop-blur-md border-b border-black/6">
       <div class="max-w-[1260px] mx-auto px-4 sm:px-8 h-[72px] flex items-center justify-between gap-4">
         <a href={buildCanonicalPath(lang, '')} class="flex items-center gap-2.5 shrink-0">
           <span class="w-8 h-8 rounded-full bg-[#3CD600] text-white flex items-center justify-center font-bold text-base shadow-xs">↗</span>
@@ -101,23 +159,53 @@ const navItems = [
           </span>
         </a>
 
-        <nav aria-label="Primary" class="hidden lg:flex items-center gap-0.5 p-1 rounded-full bg-white/85 border border-black/8 shadow-2xs">
-          {navItems.map((item) => {
-            const isActive = item.id === activeNav;
-            return (
+        <!-- Desktop 5-Group Nav -->
+        <nav aria-label="Primary" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-white/90 border border-black/8 shadow-2xs">
+          {navGroups.map((g) =>
+            'href' in g ? (
               <a
-                href={item.href}
+                href={g.href}
                 class:list={[
-                  'px-2 xl:px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors whitespace-nowrap',
-                  isActive
-                    ? 'bg-[#111111] text-white'
-                    : 'text-[#525252] hover:text-[#111111]',
+                  'px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors whitespace-nowrap',
+                  g.active ? 'bg-[#111111] text-white' : 'text-[#525252] hover:text-[#111111]',
                 ]}
               >
-                {item.label}
+                {g.label}
               </a>
-            );
-          })}
+            ) : (
+              <div class="relative group">
+                <button
+                  type="button"
+                  class:list={[
+                    'px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors whitespace-nowrap flex items-center gap-1 cursor-pointer',
+                    g.active ? 'bg-[#111111] text-white' : 'text-[#525252] hover:text-[#111111]',
+                  ]}
+                >
+                  <span>{g.label}</span>
+                  <span class="text-[10px] opacity-60">▾</span>
+                </button>
+                <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-all duration-150 absolute left-0 top-full pt-2 w-56 z-50">
+                  <div class="rounded-2xl bg-white border border-black/10 shadow-[0_14px_34px_rgba(0,0,0,0.08)] p-1.5 space-y-0.5">
+                    {g.items.map((sub) => (
+                      <a
+                        href={sub.href}
+                        target={'external' in sub && sub.external ? '_blank' : undefined}
+                        rel={'external' in sub && sub.external ? 'noopener noreferrer' : undefined}
+                        class:list={[
+                          'block px-3 py-2 rounded-xl text-xs font-semibold transition-colors',
+                          sub.id === activeNav
+                            ? 'bg-[#111111] text-white'
+                            : 'text-[#404040] hover:bg-[#F4F5F6] hover:text-[#111111]',
+                        ]}
+                      >
+                        {sub.label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )
+          )}
         </nav>
 
         <div class="flex items-center gap-2.5 shrink-0">
@@ -140,7 +228,7 @@ const navItems = [
       <!-- Mobile nav -->
       <div class="lg:hidden border-t border-black/6 bg-white/80 overflow-x-auto">
         <div class="max-w-[1260px] mx-auto px-4 py-2 flex items-center gap-1.5 min-w-max">
-          {navItems.map((item) => (
+          {flatMobileNav.map((item) => (
             <a
               href={item.href}
               class:list={[
@@ -166,6 +254,7 @@ const navItems = [
           <div class="flex items-center gap-2">
             <span class="w-6 h-6 rounded-full bg-[#3CD600] text-white flex items-center justify-center font-bold text-xs">↗</span>
             <span class="font-extrabold text-base text-[#141414]">UpdateTLS</span>
+            <span class="font-mono text-[10px] text-[#787878]">v2.6.0</span>
           </div>
           <p class="text-[#5E5E5E] leading-relaxed text-xs sm:text-sm">{t.footer.desc}</p>
           <p class="text-[11px] font-mono text-[#737373] leading-relaxed p-3 rounded-xl bg-[#F6F6F6] border border-black/6">
@@ -176,7 +265,7 @@ const navItems = [
         <div class="md:col-span-3 space-y-2">
           <div class="font-mono text-[11px] uppercase tracking-wider text-[#737373] font-semibold">{t.footer.modules}</div>
           <ul class="space-y-1.5 text-xs text-[#525252]">
-            {navItems.map((item) => (
+            {flatMobileNav.map((item) => (
               <li><a href={item.href} class="hover:text-[#111111] font-medium">{item.label}</a></li>
             ))}
           </ul>
@@ -185,10 +274,10 @@ const navItems = [
         <div class="md:col-span-4 space-y-2">
           <div class="font-mono text-[11px] uppercase tracking-wider text-[#737373] font-semibold">{t.footer.endpoints}</div>
           <div class="space-y-1.5 font-mono text-[11px] text-[#525252]">
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6">POST /api/scan (Go 1.27 TCP + UDP QUIC)</div>
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6">POST /api/scan (Go 1.27.5 TCP + UDP QUIC)</div>
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/api/v1/matrix" class="hover:underline">GET /api/v1/matrix</a> · <a href="/api/v1/policies" class="hover:underline">/policies</a> · <a href="/api/v1/browser-tls" class="hover:underline">/browser-tls</a></div>
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/feeds/standards.xml" class="hover:underline">Atom</a> · <a href="/feeds/standards.rss" class="hover:underline">RSS</a> · <a href="/feeds/standards.json" class="hover:underline">JSON Feed</a></div>
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/llms.txt" class="hover:underline">GET /llms.txt</a> · <a href="/sitemap-index.xml" class="hover:underline">sitemap-index.xml</a></div>
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/llms.txt" class="hover:underline">GET /llms.txt</a> · <a href="/robots.txt" class="hover:underline">robots.txt</a> · <a href="/sitemap-index.xml" class="hover:underline">sitemap</a></div>
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener" class="hover:underline">GitHub: web-casa/updatetls ↗</a></div>
           </div>
         </div>
