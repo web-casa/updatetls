@@ -13,8 +13,8 @@ interface Props {
   lang: Lang;
   title: string;
   description: string;
-  subPath: string; // e.g. "" | "chrome-2027" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "project" | "browser" | "gm" | "roadmap"
-  activeNav: 'diagnostics' | 'chrome2027' | 'matrix' | 'generator' | 'audit' | 'project' | 'browser' | 'gm' | 'roadmap';
+  subPath: string; // e.g. "" | "chrome-2027" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "project" | "browser" | "gm" | "fleet" | "roadmap"
+  activeNav: 'diagnostics' | 'chrome2027' | 'matrix' | 'generator' | 'audit' | 'project' | 'browser' | 'gm' | 'fleet' | 'roadmap';
   jsonLd?: Record<string, unknown>;
   includeTurnstileScript?: boolean;
 }
@@ -45,6 +45,7 @@ const navItems = [
   { id: 'project', href: buildCanonicalPath(lang, 'project'), label: t.nav.project },
   { id: 'browser', href: buildCanonicalPath(lang, 'browser'), label: t.nav.browser },
   { id: 'gm', href: buildCanonicalPath(lang, 'gm'), label: t.nav.gm },
+  { id: 'fleet', href: buildCanonicalPath(lang, 'fleet'), label: t.nav.fleet },
   { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
 ] as const;
 ---
@@ -107,7 +108,7 @@ const navItems = [
               <a
                 href={item.href}
                 class:list={[
-                  'px-2.5 xl:px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors whitespace-nowrap',
+                  'px-2 xl:px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold transition-colors whitespace-nowrap',
                   isActive
                     ? 'bg-[#111111] text-white'
                     : 'text-[#525252] hover:text-[#111111]',

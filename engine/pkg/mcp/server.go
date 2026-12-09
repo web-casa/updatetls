@@ -56,8 +56,8 @@ func (s *Server) ServeStdio(r io.Reader, w io.Writer) error {
 		if line == "" {
 			continue
 		}
-		var req rpcRequest
-		if err := json.Unmarshal([]byte(line), &req); err != nil {
+		var rawObj map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &rawObj); err != nil {
 			_ = enc.Encode(rpcResponse{
 				JSONRPC: "2.0",
 				ID:      json.RawMessage("null"),
@@ -66,8 +66,34 @@ func (s *Server) ServeStdio(r io.Reader, w io.Writer) error {
 			continue
 		}
 
-		// JSON-RPC notifications omit "id" and MUST NOT receive a response
-		if len(req.ID) == 0 || string(req.ID) == "null" && strings.HasPrefix(req.Method, "notifications/") {
+		// Validate JSON-RPC 2.0 shape & ID type BEFORE deciding notification suppression (Codex P2-3)
+		var req rpcRequest
+		if err := json.Unmarshal([]byte(line), &req); err != nil {
+			_ = enc.Encode(rpcResponse{
+				JSONRPC: "2.0",
+				ID:      json.RawMessage("null"),
+				Error:   &rpcError{Code: -32600, Message: "invalid request: " + err.Error()},
+			})
+			continue
+		}
+
+		_, hasID := rawObj["id"]
+		validID := !hasID || isValidRPCID(req.ID)
+		if req.JSONRPC != "2.0" || strings.TrimSpace(req.Method) == "" || !validID {
+			respID := json.RawMessage("null")
+			if hasID && validID {
+				respID = req.ID
+			}
+			_ = enc.Encode(rpcResponse{
+				JSONRPC: "2.0",
+				ID:      respID,
+				Error:   &rpcError{Code: -32600, Message: "invalid JSON-RPC 2.0 request (requires jsonrpc='2.0', non-empty method, and string/number/null id)"},
+			})
+			continue
+		}
+
+		// Suppress response ONLY for valid JSON-RPC notifications (omitted "id")
+		if !hasID {
 			continue
 		}
 
@@ -77,6 +103,22 @@ func (s *Server) ServeStdio(r io.Reader, w io.Writer) error {
 		}
 	}
 	return sc.Err()
+}
+
+func isValidRPCID(raw json.RawMessage) bool {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return true
+	}
+	if s[0] == '"' {
+		var str string
+		return json.Unmarshal(raw, &str) == nil
+	}
+	if s[0] == '-' || (s[0] >= '0' && s[0] <= '9') {
+		var num json.Number
+		return json.Unmarshal(raw, &num) == nil
+	}
+	return false
 }
 
 func (s *Server) handleRequest(req rpcRequest) rpcResponse {

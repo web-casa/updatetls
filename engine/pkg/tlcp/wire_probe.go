@@ -88,7 +88,12 @@ func ProbeTLCPWire(ctx context.Context, dialHost string, serverName string, port
 		base.Host = serverName
 	}
 
-	d := &net.Dialer{Timeout: 4 * time.Second}
+	// Enforce the earlier of ctx.Deadline() and the 4s adapter bound on ALL TCP I/O (Codex P1-2)
+	deadline := time.Now().Add(4 * time.Second)
+	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
+		deadline = ctxDeadline
+	}
+	d := &net.Dialer{Deadline: deadline}
 	start := time.Now()
 	conn, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
@@ -99,7 +104,7 @@ func ProbeTLCPWire(ctx context.Context, dialHost string, serverName string, port
 		return base
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(4 * time.Second))
+	_ = conn.SetDeadline(deadline)
 
 	ch := buildTLCPClientHello(serverName)
 	if _, err := conn.Write(ch); err != nil {
@@ -155,14 +160,21 @@ func ProbeTLCPWire(ctx context.Context, dialHost string, serverName string, port
 		return base
 	}
 
-	// Parse ServerHello body:
-	// payload[0]=2, [1..4]=hsLen, [4..6]=server_version, [6..38]=random, [38]=sessIDLen
+	// Validate ServerHello handshake message length strictly before reading version & cipher (Codex P1-3)
+	// Handshake header: payload[0]=2 (ServerHello), [1..4]=uint24 hsLen
+	// Minimum valid ServerHello body = 2(ver) + 32(random) + 1(sessIDLen) + 2(cipher) + 1(comp) = 38 bytes
+	hsLen := int(payload[1])<<16 | int(payload[2])<<8 | int(payload[3])
+	if hsLen < 38 || 4+hsLen > len(payload) {
+		base.Status = "probe_failed"
+		base.Summary = fmt.Sprintf("Malformed or fragmented ServerHello from %s (declared hsLen=%d, recordLen=%d).", addr, hsLen, len(payload))
+		return base
+	}
 	serverVer := binary.BigEndian.Uint16(payload[4:6])
 	sessIDLen := int(payload[38])
 	cipherOff := 39 + sessIDLen
-	if cipherOff+2 > len(payload) {
+	if cipherOff+3 > 4+hsLen {
 		base.Status = "probe_failed"
-		base.Summary = "Malformed ServerHello payload (truncated cipher suite)."
+		base.Summary = fmt.Sprintf("Malformed ServerHello from %s (cipher/compression extends past declared hsLen=%d).", addr, hsLen)
 		return base
 	}
 	chosenCipher := binary.BigEndian.Uint16(payload[cipherOff : cipherOff+2])
@@ -177,8 +189,8 @@ func ProbeTLCPWire(ctx context.Context, dialHost string, serverName string, port
 	}
 
 	// Opportunistically check if a Certificate handshake message (dual-cert: signing + encryption)
-	// follows in the same record or the next record (best-effort with short read deadline).
-	certCount := countCertsInHandshakeStream(payload, conn)
+	// follows in the same record or the next record (strictly bounded by deadline).
+	certCount := countCertsInHandshakeStream(payload, conn, deadline)
 
 	base.Status = "tlcp_server_hello_observed"
 	base.ProtocolVersion = "TLCP 1.1 (0x0101)"
@@ -190,7 +202,7 @@ func ProbeTLCPWire(ctx context.Context, dialHost string, serverName string, port
 	return base
 }
 
-func countCertsInHandshakeStream(firstRecordPayload []byte, conn net.Conn) int {
+func countCertsInHandshakeStream(firstRecordPayload []byte, conn net.Conn, maxDeadline time.Time) int {
 	// Walk handshake messages inside firstRecordPayload first
 	checkBuf := func(buf []byte) int {
 		pos := 0
@@ -213,8 +225,15 @@ func countCertsInHandshakeStream(firstRecordPayload []byte, conn net.Conn) int {
 		return n
 	}
 
-	// Read up to 1 follow-up record (short timeout) for Certificate message
-	_ = conn.SetReadDeadline(time.Now().Add(400 * time.Millisecond))
+	// Read up to 1 follow-up record bounded by min(now+400ms, maxDeadline)
+	certDeadline := time.Now().Add(400 * time.Millisecond)
+	if maxDeadline.Before(certDeadline) {
+		certDeadline = maxDeadline
+	}
+	if time.Until(certDeadline) <= 0 {
+		return 0
+	}
+	_ = conn.SetReadDeadline(certDeadline)
 	hdr := make([]byte, 5)
 	if _, err := io.ReadFull(conn, hdr); err != nil || hdr[0] != 22 {
 		return 0

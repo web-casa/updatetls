@@ -124,22 +124,42 @@
       "lastVerifiedAt": "2026-12-09"
     },
     {
-      "id": "china-ngcc-gbt-38636",
+      "id": "china-gbt-38636-tlcp",
+      "authority": "SAMR / OSCCA",
+      "region": "cn",
+      "status": "published",
+      "publishedDate": "2020-04-28",
+      "effectiveDate": "2020-11-01",
+      "title": {
+        "en": "GB/T 38636-2020: Information Security Technology — Transport Layer Cryptography Protocol (TLCP 1.1)",
+        "zh": "GB/T 38636-2020：信息安全技术 传输层密码协议（TLCP 1.1）"
+      },
+      "summary": {
+        "en": "National standard specifying dual-certificate SM2/SM3/SM4 transport security (wire version 0x0101), widely mandated in Chinese regulated financial and government compliance assessments.",
+        "zh": "中国国家标准，规定基于 SM2 双证书与 SM3/SM4 的传输层密码协议（线缆版本 0x0101），为现网政企金融密评核心协议。"
+      },
+      "scope": "Chinese Commercial Cryptography Transport Protocol (TLCP)",
+      "affectedSoftware": ["Tongsuo 8.4+", "GmSSL", "openHiTLS", "openEuler", "Kylin V10", "UOS"],
+      "officialUrl": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=778097598DA2761E94A5FF3F77BD66DA",
+      "lastVerifiedAt": "2026-12-09"
+    },
+    {
+      "id": "china-ngcc-pqc",
       "authority": "OSCCA / China NGCC",
       "region": "cn",
       "status": "evaluating",
       "publishedDate": "2025-01-01",
-      "effectiveDate": "2028-01-01",
+      "effectiveDate": "TBD",
       "title": {
-        "en": "China NGCC Post-Quantum Evaluation & GB/T 38636 (TLCP 1.1) / RFC 8998",
-        "zh": "中国下一代商用密码 (NGCC) 评估与 GB/T 38636 (TLCP 1.1) / RFC 8998"
+        "en": "China NGCC Post-Quantum Cryptography Algorithm Solicitation & Evaluation",
+        "zh": "中国下一代商用密码（NGCC）抗量子算法公开征集与评估"
       },
       "summary": {
-        "en": "Tracks China's Next-Generation Commercial Cryptography (NGCC) post-quantum algorithm standardization alongside existing GB/T 38636 TLCP dual-cert compliance and RFC 8998 TLS 1.3 ShangMi suites.",
-        "zh": "跟踪中国下一代商用密码（NGCC）抗量子算法标准化进程，并统筹现网 GB/T 38636 TLCP 双证书密评与 RFC 8998 TLS 1.3 商密套件演进。"
+        "en": "Tracks China's Next-Generation Commercial Cryptography (NGCC) post-quantum KEM and signature evaluation process alongside RFC 8998 TLS 1.3 ShangMi evolution.",
+        "zh": "跟踪中国下一代商用密码（NGCC）抗量子 KEM 与签名算法多轮评估及标准化进程，并配合 RFC 8998 TLS 1.3 商密套件演进。"
       },
-      "scope": "Chinese Commercial Cryptography & Xinchuang Compliance",
-      "affectedSoftware": ["Tongsuo 8.4+", "GmSSL", "openHiTLS", "openEuler", "Kylin V10", "UOS"],
+      "scope": "Chinese Post-Quantum Standardization",
+      "affectedSoftware": ["Tongsuo", "openHiTLS", "Domestic HSM / KMS", "Xinchuang OS"],
       "officialUrl": "https://www.oscca.gov.cn/",
       "lastVerifiedAt": "2026-12-09"
     }

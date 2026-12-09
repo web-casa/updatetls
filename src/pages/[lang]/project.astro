@@ -307,13 +307,19 @@ const copy =
 
     exportBtn?.addEventListener('click', () => {
       if (!lastResult || typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') return;
-      // Export packages as CycloneDX "library" components and create "cryptographic-asset" components ONLY for
-      // concrete identified algorithms with supported primitives/levels (Codex P2-5).
+      if (lastResult.findings.length > 5000) {
+        if (errEl) {
+          errEl.textContent = `Refusing CBOM export: ${lastResult.findings.length} findings exceeds 5,000 browser export safety limit (no silent truncation).`;
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      // Export ALL findings (never silently applying the 250-card UI render cap to exported CBOM data — Codex P2-5).
       const components: Array<Record<string, unknown>> = [];
       const dependencies: Array<{ ref: string; dependsOn: string[] }> = [];
       const algRefs = new Map<string, string>();
 
-      lastResult.findings.slice(0, 250).forEach((f, idx) => {
+      lastResult.findings.forEach((f, idx) => {
         const libRef = `pkg-${idx}-${f.id.replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
         components.push({
           type: 'library',

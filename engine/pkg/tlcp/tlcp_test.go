@@ -90,3 +90,33 @@ func TestProbeTLCPWireRejectsTLSAlert(t *testing.T) {
 		t.Fatalf("expected not_tlcp on TLS alert, got %+v", obs)
 	}
 }
+
+func TestProbeTLCPWireRejectsMalformedZeroLengthServerHello(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _ = io.ReadAtLeast(conn, make([]byte, 5), 5)
+		// Malformed 42-byte record: ServerHello declaring hsLen=0 followed by 0x0101 padding (Codex P1-3)
+		payload := make([]byte, 42)
+		payload[0] = 2 // ServerHello
+		// payload[1..3] = 0 (invalid zero-length body!)
+		payload[4], payload[5] = 0x01, 0x01
+		rec := append([]byte{0x16, 0x01, 0x01, 0x00, 42}, payload...)
+		_, _ = conn.Write(rec)
+	}()
+
+	tcpAddr := ln.Addr().(*net.TCPAddr)
+	obs := ProbeTLCPWire(context.Background(), "127.0.0.1", "bad.example.cn", tcpAddr.Port)
+	if obs.Status != "probe_failed" {
+		t.Fatalf("malformed zero-length ServerHello MUST be probe_failed, got %+v", obs)
+	}
+}

@@ -7,11 +7,13 @@ type TLCPObservation struct {
 	Host            string `json:"host"`
 	Port            int    `json:"port"`
 	AdapterMode     string `json:"adapterMode"` // "wire-probe-pure-go" | "cgo-tongsuo-ntls"
-	Status          string `json:"status"`      // "tlcp_full_handshake_verified" | "tlcp_server_hello_observed" | "not_tlcp" | "probe_failed"
+	Status          string `json:"status"`      // "tlcp_full_handshake_verified" | "tlcp_handshake_unverified_cert" | "tlcp_server_hello_observed" | "not_tlcp" | "probe_failed"
 	ProtocolVersion string `json:"protocolVersion,omitempty"`
 	CipherSuite     string `json:"cipherSuite,omitempty"`
 	CipherSuiteHex  string `json:"cipherSuiteHex,omitempty"`
 	DualCertCount   int    `json:"dualCertCount,omitempty"`
+	CertVerified    bool   `json:"certVerified"`
+	CertVerifyError string `json:"certVerifyError,omitempty"`
 	HandshakeMs     int64  `json:"handshakeMs"`
 	Error           string `json:"error,omitempty"`
 	Summary         string `json:"summary"`

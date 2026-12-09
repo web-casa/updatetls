@@ -450,41 +450,54 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         );
       }
 
-      if (utApps.length > 0) {
-        utApps.forEach((c, idx) => {
-          const props = (c.properties as Array<Record<string, unknown>>) || [];
-          const getP = (k: string) => clampStr(props.find((p) => clampStr(p?.name, 64) === k)?.value, 160);
-          const ref = clampStr(c['bom-ref'], 128);
-          const linkedAlgs = (depTargets.get(ref) || [])
-            .map((tRef) => clampStr(byRef.get(tRef)?.name, 64))
-            .filter(Boolean);
-          const state = VALID_STATES.has(getP('updatetls:evidence_state')) ? getP('updatetls:evidence_state') : 'unknown';
-          const kind = VALID_KINDS.has(getP('updatetls:evidence_kind')) ? getP('updatetls:evidence_kind') : 'unknown';
-          findings.push({
-            id: pushUniqueId(ref.replace(/^svc-/, ''), idx),
-            category: `CBOM ${specVer} (${sourceTool})`,
-            name: clampStr(c.name, 140) || `Component #${idx + 1}`,
-            version: clampStr(c.version, 140) || 'unknown',
-            evidenceState: state,
-            evidenceKind: kind,
-            evidenceLabel: linkedAlgs.length > 0 ? `${state} (${linkedAlgs.join(', ')})` : state,
-            method: getP('updatetls:method') || `Imported CycloneDX ${specVer} CBOM`,
-            source: ref || `cbom-${specVer}`,
-            certVerifyStatus: getP('updatetls:cert_verify_status') || undefined,
-            confidence: getP('updatetls:confidence') || 'medium',
-            summary: `Imported from CycloneDX ${specVer} CBOM (${sourceTool}).`,
-            evidenceDetail: linkedAlgs.length > 0 ? `algorithms=${linkedAlgs.join(', ')}` : 'Imported component metadata',
-            limitations: 'Imported from CBOM; re-run updatetls probe locally for live wire verification.',
-            algorithmsFound: linkedAlgs,
-            remediation: 'Verify live runtime negotiation with updatetls probe --target.',
-          });
+      if (utApps.length === 0 && cryptoAssets.length === 0) {
+        throw new Error(`CycloneDX ${specVer} file has no UpdateTLS application or cryptographic-asset components (is it an SBOM without CBOM data?).`);
+      }
+
+      // Import UpdateTLS application components first and track all linked cryptographic-asset refs
+      // so mixed CBOMs also import any unlinked cryptographic assets without silent loss (Codex P2-6).
+      const linkedCryptoRefs = new Set<string>();
+      utApps.forEach((c, idx) => {
+        const props = (c.properties as Array<Record<string, unknown>>) || [];
+        const getP = (k: string) => clampStr(props.find((p) => clampStr(p?.name, 64) === k)?.value, 160);
+        const ref = clampStr(c['bom-ref'], 128);
+        const targetRefs = depTargets.get(ref) || [];
+        targetRefs.forEach((tRef) => linkedCryptoRefs.add(tRef));
+        const linkedAlgs = targetRefs
+          .map((tRef) => clampStr(byRef.get(tRef)?.name, 64))
+          .filter(Boolean);
+        const state = VALID_STATES.has(getP('updatetls:evidence_state')) ? getP('updatetls:evidence_state') : 'unknown';
+        const kind = VALID_KINDS.has(getP('updatetls:evidence_kind')) ? getP('updatetls:evidence_kind') : 'unknown';
+        findings.push({
+          id: pushUniqueId(ref.replace(/^svc-/, ''), idx),
+          category: `CBOM ${specVer} (${sourceTool})`,
+          name: clampStr(c.name, 140) || `Component #${idx + 1}`,
+          version: clampStr(c.version, 140) || 'unknown',
+          evidenceState: state,
+          evidenceKind: kind,
+          evidenceLabel: linkedAlgs.length > 0 ? `${state} (${linkedAlgs.join(', ')})` : state,
+          method: getP('updatetls:method') || `Imported CycloneDX ${specVer} CBOM`,
+          source: ref || `cbom-${specVer}`,
+          certVerifyStatus: getP('updatetls:cert_verify_status') || undefined,
+          confidence: getP('updatetls:confidence') || 'medium',
+          summary: `Imported from CycloneDX ${specVer} CBOM (${sourceTool}).`,
+          evidenceDetail: linkedAlgs.length > 0 ? `algorithms=${linkedAlgs.join(', ')}` : 'Imported component metadata',
+          limitations: 'Imported from CBOM; re-run updatetls probe locally for live wire verification.',
+          algorithmsFound: linkedAlgs,
+          remediation: 'Verify live runtime negotiation with updatetls probe --target.',
         });
-      } else {
-        // Case 2: External CycloneDX CBOM (Trivy / CBOMkit / cdxgen cryptographic-asset components)
-        if (cryptoAssets.length === 0) {
-          throw new Error(`CycloneDX ${specVer} file has no cryptographic-asset components (is it an SBOM without CBOM data?).`);
-        }
-        cryptoAssets.forEach((c, idx) => {
+      });
+
+      // Import external / unlinked cryptographic-asset components (Trivy / CBOMkit / cdxgen / mixed CBOMs)
+      const unlinkedCryptoAssets =
+        utApps.length > 0
+          ? cryptoAssets.filter((c) => {
+              const ref = clampStr(c['bom-ref'], 128);
+              return !ref || !linkedCryptoRefs.has(ref);
+            })
+          : cryptoAssets;
+      if (unlinkedCryptoAssets.length > 0) {
+        unlinkedCryptoAssets.forEach((c, idx) => {
           const cp = (c.cryptoProperties && typeof c.cryptoProperties === 'object' ? c.cryptoProperties : {}) as Record<string, unknown>;
           const assetType = clampStr(cp.assetType, 48) || 'cryptographic-asset';
           const ap = (cp.algorithmProperties && typeof cp.algorithmProperties === 'object' ? cp.algorithmProperties : {}) as Record<string, unknown>;

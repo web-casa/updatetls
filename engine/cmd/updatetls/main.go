@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/updatetls/updatetls/engine/pkg/container"
 	"github.com/updatetls/updatetls/engine/pkg/mcp"
 	"github.com/updatetls/updatetls/engine/pkg/probe"
 	"github.com/updatetls/updatetls/engine/pkg/report"
@@ -222,6 +223,75 @@ func main() {
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(obs)
 
+	case "image-scan":
+		fs := flag.NewFlagSet("image-scan", flag.ContinueOnError)
+		tarPath := fs.String("tar", "", "Path to Docker save or OCI layout tarball (no Docker daemon needed)")
+		outDir := fs.String("out", "", "Optional output directory for 0600 report.json / cbom.cyclonedx.json / report.md / report.html")
+		overwrite := fs.Bool("overwrite", false, "Allow overwriting existing report files in --out")
+		cbomSpec := fs.String("cbom-spec", "1.7", "CycloneDX CBOM spec version (1.7 or 1.6)")
+		jsonOut := fs.Bool("json", false, "Print report JSON to stdout")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		if strings.TrimSpace(*tarPath) == "" {
+			fmt.Fprintln(os.Stderr, "image-scan failed: missing --tar <path>")
+			os.Exit(2)
+		}
+		if *cbomSpec != "1.7" && *cbomSpec != "1.6" {
+			fmt.Fprintln(os.Stderr, "image-scan failed: --cbom-spec must be 1.7 or 1.6")
+			os.Exit(2)
+		}
+		rep, err := container.ScanImageTar(*tarPath, *outDir, *overwrite, *cbomSpec)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "image-scan failed: %v\n", err)
+			os.Exit(1)
+		}
+		if *jsonOut || *outDir == "" {
+			b, _ := json.MarshalIndent(rep, "", "  ")
+			fmt.Println(string(b))
+			return
+		}
+		fmt.Printf("Image Scan: %s | Base OS: %s (%s)\n", rep.Hostname, rep.OS, rep.Kernel)
+		fmt.Printf("Coverage: %d Configured · %d Capable · %d Classical · %d Unknown (Total %d)\n",
+			rep.Coverage.Configured, rep.Coverage.Capable, rep.Coverage.ClassicalOnly, rep.Coverage.Unknown, rep.Coverage.TotalItems)
+		fmt.Printf("Local 0600 artifacts written to: %s\n", *outDir)
+
+	case "fleet-summary":
+		fs := flag.NewFlagSet("fleet-summary", flag.ContinueOnError)
+		dir := fs.String("dir", "", "Directory containing UpdateTLS report.json files")
+		format := fs.String("format", "json", "Output format: json | md | csv")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		if strings.TrimSpace(*dir) == "" {
+			fmt.Fprintln(os.Stderr, "fleet-summary failed: missing --dir <directory>")
+			os.Exit(2)
+		}
+		reps, skipped, err := report.LoadReportsFromDir(*dir)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fleet-summary failed: %v\n", err)
+			os.Exit(1)
+		}
+		sum := report.BuildFleetSummary(reps, skipped)
+		switch strings.ToLower(strings.TrimSpace(*format)) {
+		case "md", "markdown":
+			fmt.Print(report.FormatFleetMarkdown(sum))
+		case "csv":
+			fmt.Print(report.FormatFleetCSV(sum))
+		case "json":
+			b, _ := json.MarshalIndent(sum, "", "  ")
+			fmt.Println(string(b))
+		default:
+			fmt.Fprintf(os.Stderr, "fleet-summary failed: unsupported --format %q (use json, md, or csv)\n", *format)
+			os.Exit(2)
+		}
+
 	case "mcp":
 		srv := mcp.NewServer(version)
 		if err := srv.ServeStdio(os.Stdin, os.Stdout); err != nil {
@@ -237,11 +307,13 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|tlcp-probe|mcp|version> [flags]")
-	fmt.Fprintln(os.Stderr, "  probe       Offline host-local PQC discovery & bounded loopback protocol observation")
-	fmt.Fprintln(os.Stderr, "  diff        Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
-	fmt.Fprintln(os.Stderr, "  scan        Online public domain PQC TLS + UDP HTTP/3 QUIC observation")
-	fmt.Fprintln(os.Stderr, "  tlcp-probe  GB/T 38636 TLCP 1.1 wire probe (or full CGO/Tongsuo NTLS when built with -tags tongsuo)")
-	fmt.Fprintln(os.Stderr, "  mcp         Run strictly read-only MCP JSON-RPC 2.0 server over stdio")
-	fmt.Fprintln(os.Stderr, "  version     Print engine version and build mode")
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|tlcp-probe|image-scan|fleet-summary|mcp|version> [flags]")
+	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC discovery & bounded loopback protocol observation")
+	fmt.Fprintln(os.Stderr, "  diff           Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
+	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS + UDP HTTP/3 QUIC observation")
+	fmt.Fprintln(os.Stderr, "  tlcp-probe     GB/T 38636 TLCP 1.1 wire probe (or full CGO/Tongsuo NTLS when built with -tags tongsuo)")
+	fmt.Fprintln(os.Stderr, "  image-scan     Air-gapped Docker/OCI container image tar crypto & OpenSSL/Go binary scanner")
+	fmt.Fprintln(os.Stderr, "  fleet-summary  Aggregate a directory of offline report.json files into JSON, Markdown, or CSV")
+	fmt.Fprintln(os.Stderr, "  mcp            Run strictly read-only MCP JSON-RPC 2.0 server over stdio")
+	fmt.Fprintln(os.Stderr, "  version        Print engine version and build mode")
 }

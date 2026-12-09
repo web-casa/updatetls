@@ -1,0 +1,509 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { parseLang } from '../../i18n/config';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return Astro.redirect('/en/fleet/', 301);
+
+const copy = lang === 'zh'
+  ? {
+      title: '多主机与容器离线 Fleet 聚合工作台',
+      desc: '0 字节上传、免登录的多服务器与容器镜像后量子就绪度汇总平台。一次性拖入多份 updatetls probe 或 image-scan 生成的 report.json，本地生成舰队总览、待升级清单与 Markdown/CSV/JSON 交付报告。',
+      pill: '0 字节上传 · 免登录 · 多主机 + 容器镜像聚合',
+      h1: '多主机与容器离线 Fleet 聚合台',
+      sub: '无需搭建中心数据库或上传内网资产。直接把 Ansible / SSH 批量采集的多份 `report.json`（含 `updatetls image-scan` 容器镜像报告）拖入浏览器，100% 本地汇总并导出管理层交付报告。',
+      dropBtn: '选择多份 report.json（最多 200 份）',
+      demoBtn: '加载 4 资产演示舰队（含容器）',
+      clearBtn: '清空',
+      exportMd: '导出 Markdown 报告',
+      exportCsv: '导出 CSV 表格',
+      exportJson: '导出 Fleet JSON',
+      cliTitle: '离线 CLI 批量扫描容器镜像与聚合目录（零 Docker 依赖）',
+    }
+  : {
+      title: 'Zero-Upload Multi-Host & Container Fleet Aggregator',
+      desc: '100% browser-local fleet PQC readiness aggregator. Drop multiple updatetls probe or image-scan report.json files to compute fleet KPIs, OS distribution, blocker queues, and Markdown/CSV/JSON executive reports with zero uploads.',
+      pill: '0-Byte Upload · No Login · Hosts + Container Images',
+      h1: 'Offline Multi-Host & Container Fleet Workbench',
+      sub: 'No central database, no accounts, no telemetry. Drop multiple `report.json` files from `updatetls probe` or `updatetls image-scan` directly into your browser to aggregate fleet PQC posture and export reports locally.',
+      dropBtn: 'Select Multiple report.json Files (Max 200)',
+      demoBtn: 'Load 4-Asset Demo Fleet',
+      clearBtn: 'Clear',
+      exportMd: 'Export Markdown',
+      exportCsv: 'Export CSV',
+      exportJson: 'Export Fleet JSON',
+      cliTitle: 'Air-Gapped CLI: Container Image Tar Scan & Fleet Directory Summary',
+    };
+---
+
+<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="fleet" activeNav="fleet">
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-12 space-y-6">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-black/8 font-mono text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+        <span>{copy.pill}</span>
+      </div>
+      <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold tracking-[-0.03em] text-[#141414]">{copy.h1}</h1>
+      <p class="mt-3 text-[#5E5E5E] max-w-3xl text-sm sm:text-base leading-relaxed">{copy.sub}</p>
+    </div>
+
+    <!-- Input Bar -->
+    <div class="ax-card rounded-[24px] p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-4 py-2.5 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white text-xs font-extrabold cursor-pointer transition-colors">
+            <span>{copy.dropBtn}</span>
+            <input id="fl-files" type="file" multiple accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="fl-demo" type="button" class="px-4 py-2.5 rounded-full bg-[#F6F6F6] hover:bg-[#111111] hover:text-white border border-black/10 text-xs font-bold cursor-pointer transition-colors">
+            {copy.demoBtn}
+          </button>
+          <button id="fl-clear" type="button" class="px-3.5 py-2.5 rounded-full bg-white hover:bg-[#FEF2F2] hover:text-[#C81E1E] border border-black/10 text-xs font-semibold cursor-pointer transition-colors">
+            {copy.clearBtn}
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="fl-exp-md" type="button" disabled class="px-3.5 py-2 rounded-full bg-white border border-black/15 font-mono text-xs font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F6F6F6]">
+            {copy.exportMd}
+          </button>
+          <button id="fl-exp-csv" type="button" disabled class="px-3.5 py-2 rounded-full bg-white border border-black/15 font-mono text-xs font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F6F6F6]">
+            {copy.exportCsv}
+          </button>
+          <button id="fl-exp-json" type="button" disabled class="px-3.5 py-2 rounded-full bg-white border border-black/15 font-mono text-xs font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F6F6F6]">
+            {copy.exportJson}
+          </button>
+        </div>
+      </div>
+
+      <div id="fl-err" class="hidden p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 font-mono text-xs text-[#C81E1E]"></div>
+      <div id="fl-warn" class="hidden p-3.5 rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-xs text-[#B45309]"></div>
+    </div>
+
+    <!-- Results Area -->
+    <div id="fl-results" class="hidden space-y-6">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 font-mono">
+        <div class="ax-card rounded-[20px] p-5">
+          <div class="text-[11px] text-[#787878]">{lang === 'zh' ? '纳管资产（主机/容器）' : 'TOTAL ASSETS'}</div>
+          <div id="fl-kpi-total" class="text-3xl font-extrabold text-[#141414] mt-1">0</div>
+          <div id="fl-kpi-split" class="text-[11px] text-[#5E5E5E] mt-1">0 hosts · 0 containers</div>
+        </div>
+        <div class="ax-card rounded-[20px] p-5">
+          <div class="text-[11px] text-[#787878]">{lang === 'zh' ? '实测通过（Live PQC）' : 'LIVE PQC VERIFIED'}</div>
+          <div id="fl-kpi-live" class="text-3xl font-extrabold text-[#1D8C00] mt-1">0</div>
+          <div id="fl-kpi-cap" class="text-[11px] text-[#5E5E5E] mt-1">0 capable</div>
+        </div>
+        <div class="ax-card rounded-[20px] p-5">
+          <div class="text-[11px] text-[#787878]">{lang === 'zh' ? '待升级资产' : 'UPGRADE NEEDED'}</div>
+          <div id="fl-kpi-upg" class="text-3xl font-extrabold text-[#C81E1E] mt-1">0</div>
+          <div id="fl-kpi-unk" class="text-[11px] text-[#5E5E5E] mt-1">0 unknown</div>
+        </div>
+        <div class="ax-card rounded-[20px] p-5">
+          <div class="text-[11px] text-[#787878]">{lang === 'zh' ? '经典阻塞项总数' : 'CLASSICAL BLOCKERS'}</div>
+          <div id="fl-kpi-blk" class="text-3xl font-extrabold text-[#B45309] mt-1">0</div>
+          <div id="fl-kpi-find" class="text-[11px] text-[#5E5E5E] mt-1">0 total findings</div>
+        </div>
+      </div>
+
+      <!-- OS Breakdown -->
+      <div class="ax-card rounded-[24px] p-6">
+        <h2 class="text-base font-extrabold text-[#141414] mb-3">{lang === 'zh' ? '操作系统 / 镜像基底分布' : 'OS & Container Base Distribution'}</h2>
+        <div id="fl-os-chips" class="flex flex-wrap gap-2 font-mono text-xs"></div>
+      </div>
+
+      <!-- Inventory Table -->
+      <div class="ax-card rounded-[24px] p-6 overflow-x-auto">
+        <h2 class="text-base font-extrabold text-[#141414] mb-4">{lang === 'zh' ? '资产就绪度清单（按阻塞项优先排序）' : 'Asset Readiness Inventory (Blockers First)'}</h2>
+        <table class="w-full text-left border-collapse font-mono text-xs">
+          <thead>
+            <tr class="border-b border-black/10 text-[#787878]">
+              <th class="py-2 pr-3">ASSET</th>
+              <th class="py-2 pr-3">KIND</th>
+              <th class="py-2 pr-3">OS / BASE</th>
+              <th class="py-2 pr-3">STATUS</th>
+              <th class="py-2 pr-2 text-right">LIVE</th>
+              <th class="py-2 pr-2 text-right">CFG</th>
+              <th class="py-2 pr-2 text-right">CAP</th>
+              <th class="py-2 text-right">CLASSICAL</th>
+            </tr>
+          </thead>
+          <tbody id="fl-tbody" class="divide-y divide-black/6"></tbody>
+        </table>
+      </div>
+
+      <!-- Priority Blockers -->
+      <div class="ax-card rounded-[24px] p-6">
+        <h2 class="text-base font-extrabold text-[#141414] mb-3">{lang === 'zh' ? '优先修复清单（Classical-Only 阻塞项）' : 'Priority Remediation Queue (Classical-Only Blockers)'}</h2>
+        <div id="fl-blockers" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- CLI Usage Box -->
+    <div class="ax-terminal rounded-[24px] p-6 space-y-3">
+      <div class="font-mono text-xs font-bold text-[#A5FD02]">{copy.cliTitle}</div>
+      <pre class="p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Scan a saved Docker/OCI container image tarball completely offline (no Docker daemon needed!)
+docker save myapp:prod -o myapp.tar
+updatetls image-scan --tar myapp.tar --out ./fleet-reports/myapp-image
+
+# 2. Aggregate an entire directory of host & container report.json files offline
+updatetls fleet-summary --dir ./fleet-reports --format md > fleet-report.md
+updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv`}</pre>
+    </div>
+  </section>
+
+  <script>
+    type MiniReport = {
+      schema: string;
+      hostname: string;
+      os: string;
+      arch: string;
+      scannedAt: string;
+      coverage: { observedLive: number; configured: number; capable: number; classicalOnly: number; unknown: number; totalItems: number };
+      findings: Array<{ name: string; category: string; version: string; evidenceState: string; remediation: string }>;
+    };
+
+    const MAX_FILES = 200;
+    const MAX_FILE_BYTES = 5 * 1024 * 1024;
+    let loadedReports: MiniReport[] = [];
+
+    const DEMO_FLEET: MiniReport[] = [
+      {
+        schema: 'updatetls.audit.v1',
+        hostname: 'edge-nginx-fra01',
+        os: 'Debian GNU/Linux 13 (trixie)',
+        arch: 'amd64',
+        scannedAt: '2026-12-09T14:20:00Z',
+        coverage: { observedLive: 2, configured: 1, capable: 1, classicalOnly: 0, unknown: 0, totalItems: 4 },
+        findings: [
+          { name: 'Nginx TLS 443', category: 'Live Loopback TLS', version: '1.26.3', evidenceState: 'observed_live', remediation: 'Verified X25519MLKEM768.' },
+        ],
+      },
+      {
+        schema: 'updatetls.audit.v1',
+        hostname: 'db-pg18-nyc02',
+        os: 'Ubuntu 26.04 LTS (Resolute Raccoon)',
+        arch: 'amd64',
+        scannedAt: '2026-12-09T14:22:00Z',
+        coverage: { observedLive: 2, configured: 1, capable: 1, classicalOnly: 0, unknown: 0, totalItems: 4 },
+        findings: [
+          { name: 'PostgreSQL 18.7 TLS', category: 'Live Loopback PostgreSQL', version: '18.7', evidenceState: 'observed_live', remediation: 'Verified X25519MLKEM768.' },
+        ],
+      },
+      {
+        schema: 'updatetls.audit.v1',
+        hostname: 'legacy-app-03',
+        os: 'Rocky Linux 8.10 (Green Obsidian)',
+        arch: 'amd64',
+        scannedAt: '2026-12-09T14:25:00Z',
+        coverage: { observedLive: 0, configured: 0, capable: 0, classicalOnly: 2, unknown: 0, totalItems: 2 },
+        findings: [
+          { name: 'System OpenSSL 1.1.1k', category: 'Crypto Library', version: '1.1.1k', evidenceState: 'classical_only', remediation: 'Upgrade OS to Rocky Linux 10 or front with Caddy (Go 1.24+) edge proxy.' },
+          { name: 'OpenSSH 8.0p1', category: 'SSH Daemon', version: '8.0p1', evidenceState: 'classical_only', remediation: 'Plan OS migration to OpenSSH 9.9+/10.0 for mlkem768x25519-sha256.' },
+        ],
+      },
+      {
+        schema: 'updatetls.audit.v1',
+        hostname: 'container:nginx:1.27-bookworm',
+        os: 'Debian GNU/Linux 12 (bookworm)',
+        arch: 'amd64',
+        scannedAt: '2026-12-09T14:28:00Z',
+        coverage: { observedLive: 0, configured: 0, capable: 0, classicalOnly: 1, unknown: 0, totalItems: 1 },
+        findings: [
+          { name: 'Container OpenSSL (libcrypto.so.3)', category: 'Container Crypto Library', version: '3.0.15', evidenceState: 'classical_only', remediation: 'Rebuild container FROM debian:trixie or alpine:3.22+ (OpenSSL 3.5+).' },
+        ],
+      },
+    ];
+
+    const filesInput = document.getElementById('fl-files') as HTMLInputElement | null;
+    const errEl = document.getElementById('fl-err');
+    const warnEl = document.getElementById('fl-warn');
+    const resultsEl = document.getElementById('fl-results');
+    const expMdBtn = document.getElementById('fl-exp-md') as HTMLButtonElement | null;
+    const expCsvBtn = document.getElementById('fl-exp-csv') as HTMLButtonElement | null;
+    const expJsonBtn = document.getElementById('fl-exp-json') as HTMLButtonElement | null;
+
+    function setText(id: string, val: string) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function safeCsvCell(s: string): string {
+      const clean = String(s || '').trim();
+      const guarded = /^[=+\-@\t\r]/.test(clean) ? `'${clean}` : clean;
+      return `"${guarded.replace(/"/g, '""')}"`;
+    }
+
+    function computeFleet() {
+      let hostCount = 0;
+      let containerCount = 0;
+      let liveAssets = 0;
+      let capAssets = 0;
+      let upgAssets = 0;
+      let unkAssets = 0;
+      let totalFindings = 0;
+      const osCounts = new Map<string, number>();
+      const blockers: Array<{ hostname: string; os: string; name: string; version: string; remediation: string }> = [];
+
+      const rows = loadedReports.map((r) => {
+        const kind = r.hostname.startsWith('container:') ? 'container' : 'host';
+        if (kind === 'container') containerCount++;
+        else hostCount++;
+        const osName = (r.os || 'Unknown OS').trim();
+        osCounts.set(osName, (osCounts.get(osName) || 0) + 1);
+        const cov = r.coverage || { observedLive: 0, configured: 0, capable: 0, classicalOnly: 0, unknown: 0, totalItems: 0 };
+        totalFindings += cov.totalItems || 0;
+
+        let status = 'unknown';
+        if (cov.classicalOnly > 0) {
+          status = 'upgrade_needed';
+          upgAssets++;
+        } else if (cov.observedLive > 0) {
+          status = 'live_pqc_verified';
+          liveAssets++;
+        } else if (cov.configured > 0 || cov.capable > 0) {
+          status = 'pqc_capable';
+          capAssets++;
+        } else {
+          unkAssets++;
+        }
+
+        (r.findings || []).forEach((f) => {
+          if (f.evidenceState === 'classical_only') {
+            blockers.push({
+              hostname: r.hostname,
+              os: osName,
+              name: f.name,
+              version: f.version,
+              remediation: f.remediation,
+            });
+          }
+        });
+
+        return { hostname: r.hostname, kind, os: osName, arch: r.arch || '', scannedAt: r.scannedAt || '', status, cov };
+      });
+
+      rows.sort((a, b) => (b.cov.classicalOnly - a.cov.classicalOnly) || a.hostname.localeCompare(b.hostname));
+      return { hostCount, containerCount, liveAssets, capAssets, upgAssets, unkAssets, totalFindings, osCounts, rows, blockers };
+    }
+
+    function renderFleet() {
+      const hasData = loadedReports.length > 0;
+      resultsEl?.classList.toggle('hidden', !hasData);
+      if (expMdBtn) expMdBtn.disabled = !hasData;
+      if (expCsvBtn) expCsvBtn.disabled = !hasData;
+      if (expJsonBtn) expJsonBtn.disabled = !hasData;
+      if (!hasData) return;
+
+      const f = computeFleet();
+      setText('fl-kpi-total', String(loadedReports.length));
+      setText('fl-kpi-split', `${f.hostCount} hosts · ${f.containerCount} containers`);
+      setText('fl-kpi-live', String(f.liveAssets));
+      setText('fl-kpi-cap', `${f.capAssets} capable`);
+      setText('fl-kpi-upg', String(f.upgAssets));
+      setText('fl-kpi-unk', `${f.unkAssets} unknown`);
+      setText('fl-kpi-blk', String(f.blockers.length));
+      setText('fl-kpi-find', `${f.totalFindings} total findings`);
+
+      const osBox = document.getElementById('fl-os-chips');
+      if (osBox) {
+        osBox.textContent = '';
+        [...f.osCounts.entries()].sort((a, b) => b[1] - a[1]).forEach(([osName, cnt]) => {
+          const chip = document.createElement('span');
+          chip.className = 'px-3 py-1 rounded-full bg-[#F6F6F6] border border-black/10 text-[#141414]';
+          chip.textContent = `${osName} × ${cnt}`;
+          osBox.appendChild(chip);
+        });
+      }
+
+      const tbody = document.getElementById('fl-tbody');
+      if (tbody) {
+        tbody.textContent = '';
+        f.rows.forEach((row) => {
+          const tr = document.createElement('tr');
+          const cells = [
+            row.hostname,
+            row.kind,
+            row.os,
+            row.status,
+            String(row.cov.observedLive),
+            String(row.cov.configured),
+            String(row.cov.capable),
+            String(row.cov.classicalOnly),
+          ];
+          cells.forEach((txt, idx) => {
+            const td = document.createElement('td');
+            td.className = idx >= 4 ? 'py-2.5 pr-2 text-right' : 'py-2.5 pr-3';
+            if (idx === 0) td.className += ' font-bold text-[#141414]';
+            if (idx === 3) {
+              const badge = document.createElement('span');
+              badge.className =
+                row.status === 'live_pqc_verified'
+                  ? 'px-2 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-bold text-[10px]'
+                  : row.status === 'upgrade_needed'
+                    ? 'px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-bold text-[10px]'
+                    : 'px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-bold text-[10px]';
+              badge.textContent = txt;
+              td.appendChild(badge);
+            } else {
+              td.textContent = txt;
+            }
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+      }
+
+      const blkBox = document.getElementById('fl-blockers');
+      if (blkBox) {
+        blkBox.textContent = '';
+        if (f.blockers.length === 0) {
+          const ok = document.createElement('div');
+          ok.className = 'p-4 rounded-xl bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+          ok.textContent = 'Zero classical-only blockers found across loaded fleet assets.';
+          blkBox.appendChild(ok);
+        } else {
+          f.blockers.slice(0, 200).forEach((b) => {
+            const card = document.createElement('div');
+            card.className = 'p-4 rounded-xl bg-[#FAFAFA] border border-[#C81E1E]/20';
+            const hdr = document.createElement('div');
+            hdr.className = 'font-mono text-xs font-bold text-[#C81E1E]';
+            hdr.textContent = `${b.hostname} (${b.os}) — ${b.name} [${b.version}]`;
+            const rem = document.createElement('div');
+            rem.className = 'mt-1 text-xs text-[#4A4A4A]';
+            rem.textContent = b.remediation;
+            card.append(hdr, rem);
+            blkBox.appendChild(card);
+          });
+        }
+      }
+    }
+
+    function downloadText(filename: string, mime: string, text: string) {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    filesInput?.addEventListener('change', async () => {
+      errEl?.classList.add('hidden');
+      warnEl?.classList.add('hidden');
+      const list = Array.from(filesInput.files || []);
+      if (list.length === 0) return;
+      if (list.length > MAX_FILES) {
+        if (errEl) {
+          errEl.textContent = `Selected ${list.length} files, exceeding browser limit of ${MAX_FILES} (use CLI \`updatetls fleet-summary\` for larger fleets).`;
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const parsed: MiniReport[] = [];
+      const skipped: string[] = [];
+      for (const file of list) {
+        if (file.size > MAX_FILE_BYTES) {
+          skipped.push(`${file.name} (>5MB)`);
+          continue;
+        }
+        try {
+          const raw = JSON.parse(await file.text());
+          if (!raw || typeof raw.schema !== 'string' || !raw.schema.startsWith('updatetls.audit.')) {
+            skipped.push(`${file.name} (not updatetls report.json)`);
+            continue;
+          }
+          parsed.push(raw as MiniReport);
+        } catch {
+          skipped.push(`${file.name} (invalid JSON)`);
+        }
+      }
+
+      loadedReports = parsed;
+      if (skipped.length > 0 && warnEl) {
+        warnEl.textContent = `Skipped ${skipped.length} file(s): ${skipped.slice(0, 10).join(', ')}`;
+        warnEl.classList.remove('hidden');
+      }
+      if (parsed.length === 0 && errEl) {
+        errEl.textContent = 'No valid UpdateTLS report.json files found in selection.';
+        errEl.classList.remove('hidden');
+      }
+      renderFleet();
+    });
+
+    document.getElementById('fl-demo')?.addEventListener('click', () => {
+      errEl?.classList.add('hidden');
+      warnEl?.classList.add('hidden');
+      loadedReports = DEMO_FLEET;
+      renderFleet();
+    });
+
+    document.getElementById('fl-clear')?.addEventListener('click', () => {
+      loadedReports = [];
+      if (filesInput) filesInput.value = '';
+      errEl?.classList.add('hidden');
+      warnEl?.classList.add('hidden');
+      renderFleet();
+    });
+
+    expMdBtn?.addEventListener('click', () => {
+      const f = computeFleet();
+      const lines = [
+        '# UpdateTLS Offline Fleet Readiness Summary',
+        '',
+        `- Assets: **${loadedReports.length}** (${f.hostCount} hosts, ${f.containerCount} containers)`,
+        `- Live PQC Verified: **${f.liveAssets}** | Capable: **${f.capAssets}** | Upgrade Needed: **${f.upgAssets}** | Blockers: **${f.blockers.length}**`,
+        '',
+        '| Asset | Kind | OS | Status | Live | Classical |',
+        '| --- | --- | --- | --- | ---: | ---: |',
+        ...f.rows.map((r) => `| ${r.hostname.replace(/\|/g, '\\|')} | ${r.kind} | ${r.os.replace(/\|/g, '\\|')} | \`${r.status}\` | ${r.cov.observedLive} | ${r.cov.classicalOnly} |`),
+      ];
+      if (f.blockers.length > 0) {
+        lines.push('', '## Priority Blockers', '');
+        f.blockers.forEach((b) => lines.push(`- **${b.hostname}** (${b.os}) — ${b.name} (${b.version}): ${b.remediation}`));
+      }
+      downloadText('updatetls-fleet-summary.md', 'text/markdown;charset=utf-8', lines.join('\n') + '\n');
+    });
+
+    expCsvBtn?.addEventListener('click', () => {
+      const f = computeFleet();
+      const header = ['hostname', 'asset_kind', 'os', 'arch', 'status', 'observed_live', 'configured', 'capable', 'classical_only', 'unknown', 'scanned_at'].join(',');
+      const body = f.rows.map((r) =>
+        [
+          safeCsvCell(r.hostname),
+          safeCsvCell(r.kind),
+          safeCsvCell(r.os),
+          safeCsvCell(r.arch),
+          safeCsvCell(r.status),
+          r.cov.observedLive,
+          r.cov.configured,
+          r.cov.capable,
+          r.cov.classicalOnly,
+          r.cov.unknown,
+          safeCsvCell(r.scannedAt),
+        ].join(',')
+      );
+      downloadText('updatetls-fleet-inventory.csv', 'text/csv;charset=utf-8', [header, ...body].join('\n') + '\n');
+    });
+
+    expJsonBtn?.addEventListener('click', () => {
+      const f = computeFleet();
+      const payload = {
+        schema: 'updatetls.fleet-summary.v1',
+        generatedAt: new Date().toISOString(),
+        totalAssets: loadedReports.length,
+        hostCount: f.hostCount,
+        containerCount: f.containerCount,
+        livePqcAssets: f.liveAssets,
+        capableAssets: f.capAssets,
+        upgradeNeeded: f.upgAssets,
+        totalBlockers: f.blockers.length,
+        hosts: f.rows,
+        blockers: f.blockers,
+      };
+      downloadText('updatetls-fleet-summary.json', 'application/json', JSON.stringify(payload, null, 2));
+    });
+  </script>
+</AxnixLayout>

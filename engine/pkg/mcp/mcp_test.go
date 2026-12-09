@@ -42,12 +42,12 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 		t.Fatalf("unexpected protocolVersion: %v", res1["protocolVersion"])
 	}
 
-	// Check tools/list returns all 6 read-only tools
+	// Check tools/list returns all 8 read-only tools
 	var r2 map[string]any
 	_ = json.Unmarshal([]byte(lines[1]), &r2)
 	tools := r2["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 6 {
-		t.Fatalf("expected 6 MCP tools, got %d", len(tools))
+	if len(tools) != 8 {
+		t.Fatalf("expected 8 MCP tools, got %d", len(tools))
 	}
 
 	// Check gm-crypto matrix query returned non-empty result
@@ -72,9 +72,40 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 	if !strings.Contains(lines[4], "X25519MLKEM768") {
 		t.Fatalf("expected X25519MLKEM768 in upgrade recipe: %s", lines[4])
 	}
-	// Check China NGCC standard policy
-	if !strings.Contains(lines[5], "china-ngcc-gbt-38636") {
-		t.Fatalf("expected china-ngcc-gbt-38636 in migration policy: %s", lines[5])
+	// Check China GB/T 38636 + NGCC standard policies
+	if !strings.Contains(lines[5], "china-gbt-38636-tlcp") || !strings.Contains(lines[5], "china-ngcc-pqc") {
+		t.Fatalf("expected split china-gbt-38636-tlcp and china-ngcc-pqc in migration policy: %s", lines[5])
+	}
+}
+
+func TestMCPRejectsInvalidRPCAndInvalidToolArgTypes(t *testing.T) {
+	input := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":2}`,                                                                                   // missing method -> -32600
+		`{"foo":"bar"}`,                                                                                              // invalid object without id -> -32600 with id:null
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_pqc_matrix","arguments":{"verifiedOnly":"true"}}}`, // wrong bool type -> isError:true
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_upgrade_recipe","arguments":{"policy":12}}}`,       // wrong string type -> isError:true
+	}, "\n") + "\n"
+
+	var out bytes.Buffer
+	srv := NewServer("v2.5.0-test")
+	if err := srv.ServeStdio(strings.NewReader(input), &out); err != nil {
+		t.Fatalf("ServeStdio failed: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("expected 4 responses, got %d:\n%s", len(lines), out.String())
+	}
+	if !strings.Contains(lines[0], `-32600`) {
+		t.Fatalf("missing method must return -32600, got: %s", lines[0])
+	}
+	if !strings.Contains(lines[1], `-32600`) || !strings.Contains(lines[1], `"id":null`) {
+		t.Fatalf("invalid object without id must return -32600 with id:null, got: %s", lines[1])
+	}
+	if !strings.Contains(lines[2], `"isError":true`) {
+		t.Fatalf("verifiedOnly='true' string must return isError:true, got: %s", lines[2])
+	}
+	if !strings.Contains(lines[3], `"isError":true`) {
+		t.Fatalf("policy=12 number must return isError:true, got: %s", lines[3])
 	}
 }
 

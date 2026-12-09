@@ -214,34 +214,84 @@ function parseNodeJson(text: string, fileName: string): ProjectAuditResult {
   const findings: DepFinding[] = [];
   const deps = new Map<string, string>();
 
-  // package.json engines.node — inspect ALL major version branches so "24 || 22" is never falsely marked 24-ready (Codex P1-3)
+  // package.json engines.node — real semver-range branch evaluation (Codex P1-3 + P2-4):
+  // Every `||` branch MUST have an explicit lower bound >= 24 (so "<25" or "24 || 22" is NEVER falsely marked Node 24+).
   const engines = (obj.engines && typeof obj.engines === 'object' ? obj.engines : null) as Record<string, unknown> | null;
   if (engines && typeof engines.node === 'string') {
     const rawNode = engines.node.trim();
-    const majorMatches = [...rawNode.matchAll(/(?:^|[^0-9.])(\d{1,2})(?:\.\d+|\.x|\b)/g)].map((m) => parseInt(m[1], 10));
-    const hasMixedOrLow = majorMatches.length > 0 && Math.min(...majorMatches) < 24;
-    const allAtLeast24 = majorMatches.length > 0 && Math.min(...majorMatches) >= 24 && !/<\s*24/.test(rawNode);
-    const status = allAtLeast24 ? 'pqc_ready' : hasMixedOrLow ? 'upgrade_needed' : 'runtime_dependent';
+    const branches = rawNode.split('||').map((b) => b.trim()).filter(Boolean);
+    let everyBranchRequires24Plus = branches.length > 0;
+    let definitelyAllowsLegacy = false;
+
+    for (const br of branches) {
+      // Check hyphen range: "20 - 24" or "24.0.0 - 26.0.0"
+      const hyp = br.match(/^(\d+)(?:\.\d+)?(?:\.\d+)?\s+-\s+(\d+)/);
+      if (hyp) {
+        const lo = parseInt(hyp[1], 10);
+        if (lo < 24) {
+          everyBranchRequires24Plus = false;
+          definitelyAllowsLegacy = true;
+        }
+        continue;
+      }
+      if (br === '*' || br.toLowerCase() === 'x') {
+        everyBranchRequires24Plus = false;
+        definitelyAllowsLegacy = true;
+        continue;
+      }
+      const tokens = br.split(/\s+/).filter(Boolean);
+      let branchLowerBound: number | null = null;
+      let branchUpperOnly = false;
+      for (const tok of tokens) {
+        const m = tok.match(/^(>=|>|<=|<|\^|~|=)?v?(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?$/i);
+        if (!m) {
+          everyBranchRequires24Plus = false;
+          continue;
+        }
+        const op = m[1] || '=';
+        const maj = parseInt(m[2], 10);
+        if (op === '<' || op === '<=') {
+          branchUpperOnly = true;
+          if (maj <= 24) definitelyAllowsLegacy = true;
+        } else if (op === '>') {
+          const effectiveLo = maj + 1;
+          branchLowerBound = branchLowerBound === null ? effectiveLo : Math.max(branchLowerBound, effectiveLo);
+        } else {
+          // >=, ^, ~, =, exact, or 24.x
+          branchLowerBound = branchLowerBound === null ? maj : Math.max(branchLowerBound, maj);
+        }
+      }
+      if (branchLowerBound === null) {
+        // e.g. "<25" has no lower bound -> allows Node 22/20/18!
+        everyBranchRequires24Plus = false;
+        if (branchUpperOnly) definitelyAllowsLegacy = true;
+      } else if (branchLowerBound < 24) {
+        everyBranchRequires24Plus = false;
+        definitelyAllowsLegacy = true;
+      }
+    }
+
+    const status = everyBranchRequires24Plus ? 'pqc_ready' : definitelyAllowsLegacy ? 'upgrade_needed' : 'runtime_dependent';
     findings.push({
       id: 'node-engine',
       ecosystem: 'Node.js',
       pkg: 'node (engines.node)',
       version: rawNode,
       status,
-      statusLabel: allAtLeast24
+      statusLabel: everyBranchRequires24Plus
         ? 'Node 24+ (OpenSSL 3.5)'
-        : hasMixedOrLow
+        : definitelyAllowsLegacy
           ? 'Allows Node < 24 (OpenSSL 3.0)'
           : 'Unresolved Node Range',
-      summary: allAtLeast24
-        ? 'All allowed engines.node versions are Node.js 24 LTS+ (bundled OpenSSL 3.5 with native X25519MLKEM768).'
-        : hasMixedOrLow
+      summary: everyBranchRequires24Plus
+        ? 'Every semver branch in engines.node requires Node.js 24 LTS+ (bundled OpenSSL 3.5 with native X25519MLKEM768).'
+        : definitelyAllowsLegacy
           ? `Range "${rawNode}" permits Node.js < 24, which bundles OpenSSL 3.0 (no native ML-KEM even on OpenSSL 3.5 hosts).`
           : `Could not statically prove Node.js >= 24 from range "${rawNode}".`,
-      remediation: allAtLeast24
+      remediation: everyBranchRequires24Plus
         ? 'Verify runtime via `node -p process.versions.openssl`.'
         : 'Tighten engines.node to >=24.0.0 and verify production runtime uses Node.js 24 LTS+.',
-      algorithms: allAtLeast24 ? ['X25519MLKEM768'] : hasMixedOrLow ? ['X25519'] : [],
+      algorithms: everyBranchRequires24Plus ? ['X25519MLKEM768'] : definitelyAllowsLegacy ? ['X25519'] : [],
     });
   }
 

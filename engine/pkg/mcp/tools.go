@@ -1,14 +1,18 @@
 package mcp
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 
+	"github.com/updatetls/updatetls/engine/pkg/container"
 	"github.com/updatetls/updatetls/engine/pkg/probe"
 	"github.com/updatetls/updatetls/engine/pkg/report"
 )
@@ -172,7 +176,7 @@ func toolDefinitions() []map[string]any {
 		},
 		{
 			"name":        "get_migration_policy",
-			"description": "Query tracked global & Chinese PQC standardization milestones (NIST FIPS 203/204/205, NIST IR 8547, Chrome March 15 2027 P-256 CA, Let's Encrypt MTC, UK NCSC, China NGCC). Read-only.",
+			"description": "Query tracked global & Chinese PQC standardization milestones (NIST FIPS 203/204/205, NIST IR 8547, Chrome March 15 2027 P-256 CA, Let's Encrypt MTC, UK NCSC, China GB/T 38636 & NGCC). Read-only.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -181,7 +185,42 @@ func toolDefinitions() []map[string]any {
 				},
 			},
 		},
+		{
+			"name":        "scan_image_tar",
+			"description": "Inspect a local saved Docker/OCI container image tarball offline (no Docker daemon needed) for base OS, OpenSSL ELF banners, Go buildinfo, and baked-in TLS configs. Read-only, rejects symlinks.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"tarPath"},
+				"properties": map[string]any{
+					"tarPath": map[string]any{"type": "string", "description": "Local path to saved Docker/OCI image tarball (.tar)"},
+				},
+			},
+		},
+		{
+			"name":        "summarize_fleet",
+			"description": "Aggregate a local directory of UpdateTLS report.json files (hosts & container scans) into an offline fleet PQC readiness summary. Read-only, rejects symlinks.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"dirPath"},
+				"properties": map[string]any{
+					"dirPath": map[string]any{"type": "string", "description": "Local directory containing UpdateTLS report.json files"},
+				},
+			},
+		},
 	}
+}
+
+func decodeToolArgs(raw json.RawMessage, dst any) error {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return fmt.Errorf("invalid tool arguments: %w", err)
+	}
+	return nil
 }
 
 func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
@@ -194,7 +233,9 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			Query        string `json:"query"`
 			VerifiedOnly bool   `json:"verifiedOnly"`
 		}
-		_ = json.Unmarshal(rawArgs, &args)
+		if err := decodeToolArgs(rawArgs, &args); err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
 		cat := strings.ToLower(strings.TrimSpace(args.Category))
 		st := strings.ToLower(strings.TrimSpace(args.Status))
 		q := strings.ToLower(strings.TrimSpace(args.Query))
@@ -227,8 +268,8 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 		var args struct {
 			Product string `json:"product"`
 		}
-		if err := json.Unmarshal(rawArgs, &args); err != nil || strings.TrimSpace(args.Product) == "" {
-			return map[string]string{"error": "missing required argument: product"}, true
+		if err := decodeToolArgs(rawArgs, &args); err != nil || strings.TrimSpace(args.Product) == "" {
+			return map[string]string{"error": "missing or invalid required argument: product"}, true
 		}
 		q := strings.ToLower(strings.TrimSpace(args.Product))
 		var matches []kbMatrixEntry
@@ -254,7 +295,9 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			Policy string `json:"policy"`
 			OS     string `json:"os"`
 		}
-		_ = json.Unmarshal(rawArgs, &args)
+		if err := decodeToolArgs(rawArgs, &args); err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
 		polID := strings.ToLower(strings.TrimSpace(args.Policy))
 		if polID == "" {
 			polID = "pqc-preferred"
@@ -304,7 +347,9 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			Redact *bool `json:"redact"`
 			NoExec bool  `json:"noExec"`
 		}
-		_ = json.Unmarshal(rawArgs, &args)
+		if err := decodeToolArgs(rawArgs, &args); err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
 		doRedact := true
 		if args.Redact != nil {
 			doRedact = *args.Redact
@@ -327,22 +372,16 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			BeforePath string `json:"beforePath"`
 			AfterPath  string `json:"afterPath"`
 		}
-		if err := json.Unmarshal(rawArgs, &args); err != nil || args.BeforePath == "" || args.AfterPath == "" {
+		if err := decodeToolArgs(rawArgs, &args); err != nil || args.BeforePath == "" || args.AfterPath == "" {
 			return map[string]string{"error": "beforePath and afterPath are required"}, true
 		}
-		if err := validateSafeLocalJSONPath(args.BeforePath); err != nil {
+		before, err := loadSafeReportSingleOpen(args.BeforePath)
+		if err != nil {
 			return map[string]string{"error": "beforePath rejected: " + err.Error()}, true
 		}
-		if err := validateSafeLocalJSONPath(args.AfterPath); err != nil {
+		after, err := loadSafeReportSingleOpen(args.AfterPath)
+		if err != nil {
 			return map[string]string{"error": "afterPath rejected: " + err.Error()}, true
-		}
-		before, err := report.LoadReportFile(args.BeforePath)
-		if err != nil {
-			return map[string]string{"error": "load beforePath: " + err.Error()}, true
-		}
-		after, err := report.LoadReportFile(args.AfterPath)
-		if err != nil {
-			return map[string]string{"error": "load afterPath: " + err.Error()}, true
 		}
 		return report.DiffReports(before, after), false
 
@@ -351,7 +390,9 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			Region string `json:"region"`
 			Status string `json:"status"`
 		}
-		_ = json.Unmarshal(rawArgs, &args)
+		if err := decodeToolArgs(rawArgs, &args); err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
 		reg := strings.ToLower(strings.TrimSpace(args.Region))
 		st := strings.ToLower(strings.TrimSpace(args.Status))
 		var out []kbStandardEntry
@@ -371,28 +412,89 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			"standards": out,
 		}, false
 
+	case "scan_image_tar":
+		var args struct {
+			TarPath string `json:"tarPath"`
+		}
+		if err := decodeToolArgs(rawArgs, &args); err != nil || strings.TrimSpace(args.TarPath) == "" {
+			return map[string]string{"error": "missing or invalid required argument: tarPath"}, true
+		}
+		rep, err := container.ScanImageTar(args.TarPath, "", false, "1.7")
+		if err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		return rep, false
+
+	case "summarize_fleet":
+		var args struct {
+			DirPath string `json:"dirPath"`
+		}
+		if err := decodeToolArgs(rawArgs, &args); err != nil || strings.TrimSpace(args.DirPath) == "" {
+			return map[string]string{"error": "missing or invalid required argument: dirPath"}, true
+		}
+		reps, skipped, err := report.LoadReportsFromDir(args.DirPath)
+		if err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		return report.BuildFleetSummary(reps, skipped), false
+
 	default:
 		return map[string]string{"error": "unknown tool: " + name}, true
 	}
 }
 
-func validateSafeLocalJSONPath(p string) error {
+// loadSafeReportSingleOpen eliminates check/open TOCTOU races and parent-symlink bypasses (Codex P2-1):
+// verifies parent directory has no symlink redirection, opens ONCE with O_NOFOLLOW|O_NONBLOCK,
+// checks fstat regular file + <=5MB cap on the opened descriptor, and reads directly from that fd.
+func loadSafeReportSingleOpen(p string) (*report.HostAuditReport, error) {
 	clean := filepath.Clean(strings.TrimSpace(p))
 	if !strings.HasSuffix(strings.ToLower(clean), ".json") {
-		return fmt.Errorf("only .json report files are permitted")
+		return nil, fmt.Errorf("only .json report files are permitted")
 	}
-	info, err := os.Lstat(clean)
+	absPath, err := filepath.Abs(clean)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("symlinks are rejected for safety")
+	parentDir := filepath.Dir(absPath)
+	resolvedParent, err := filepath.EvalSymlinks(parentDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve parent directory: %w", err)
+	}
+	if resolvedParent != parentDir {
+		return nil, fmt.Errorf("symlink in parent directory path is rejected for safety")
+	}
+
+	f, err := os.OpenFile(absPath, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, fmt.Errorf("safe open failed (symlinks rejected): %w", err)
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("must be a regular file")
+		return nil, fmt.Errorf("must be a regular file (FIFO/device/dir rejected)")
 	}
-	if info.Size() > 5*1024*1024 {
-		return fmt.Errorf("file exceeds 5 MB safety limit")
+	const maxBytes = 5 * 1024 * 1024
+	if info.Size() > maxBytes {
+		return nil, fmt.Errorf("file exceeds 5 MB safety limit")
 	}
-	return nil
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxBytes {
+		return nil, fmt.Errorf("file exceeds 5 MB safety limit")
+	}
+
+	var rep probe.HostAuditReport
+	if err := json.Unmarshal(data, &rep); err != nil {
+		return nil, fmt.Errorf("invalid report.json: %w", err)
+	}
+	if rep.Schema == "" {
+		return nil, fmt.Errorf("missing UpdateTLS report schema field")
+	}
+	return &rep, nil
 }

@@ -37,7 +37,9 @@ Add to Claude Code, Codex, or Antigravity MCP config:
 | `get_upgrade_recipe` | Retrieve TLSRef-style policy settings (`compatible`, `modern`, `pqc-preferred`, `pqc-required`) and distro notes |
 | `audit_local_host` | Run the local read-only host audit engine on this machine (zero upload) |
 | `compare_reports` | Compute a deterministic Before/After diff between two local `report.json` paths |
-| `get_migration_policy` | Query NIST IR 8547, Chrome March 15 2027 P-256 CA, Let's Encrypt MTC, UK NCSC, and China NGCC milestones |
+| `get_migration_policy` | Query NIST IR 8547, Chrome March 15 2027 P-256 CA, Let's Encrypt MTC, UK NCSC, GB/T 38636, and China NGCC milestones |
+| `scan_image_tar` | Scan a saved Docker/OCI container image tarball offline (zero Docker daemon needed) |
+| `summarize_fleet` | Aggregate a local directory of `report.json` files into a fleet PQC readiness summary |
 
 ## Option B: Direct CLI Workflow
 
@@ -53,4 +55,9 @@ updatetls diff --before /tmp/ut-before/report.json --after /tmp/ut-after/report.
 
 # 4. GB/T 38636 TLCP 1.1 wire probe (or full CGO/Tongsuo NTLS if built with scripts/build-tongsuo.sh)
 updatetls tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn
+
+# 5. Offline container image scan & multi-host fleet summary
+docker save myapp:prod -o /tmp/myapp.tar
+updatetls image-scan --tar /tmp/myapp.tar --out /tmp/fleet/myapp
+updatetls fleet-summary --dir /tmp/fleet --format md > /tmp/fleet-report.md
 ```
