@@ -14,6 +14,9 @@ const (
 	MaxProbeTargets = 32
 )
 
+// ErrInvalidTargetSpec is wrapped on all CLI target specification/usage errors so callers can map exit code 2 cleanly.
+var ErrInvalidTargetSpec = errors.New("invalid target specification")
+
 // TargetSpec represents a validated, normalized active-probe target for offline/local host auditing.
 type TargetSpec struct {
 	Raw        string `json:"raw"`
@@ -42,18 +45,18 @@ func isLoopbackHost(host string) bool {
 // loopback boundary checks, and backward-compatible single bare host:port + --sni support.
 func ParseTargets(rawTargets []string, legacySNI string, allowNonLoopback bool) ([]TargetSpec, error) {
 	if len(rawTargets) > MaxProbeTargets {
-		return nil, fmt.Errorf("too many --target values (%d > max %d)", len(rawTargets), MaxProbeTargets)
+		return nil, fmt.Errorf("%w: too many --target values (%d > max %d)", ErrInvalidTargetSpec, len(rawTargets), MaxProbeTargets)
 	}
 	trimmedLegacySNI := strings.TrimSpace(legacySNI)
 	if trimmedLegacySNI != "" && len(rawTargets) > 1 {
-		return nil, errors.New("ambiguous --sni flag with multiple --target arguments; attach ?sni=<hostname> to each target URL instead")
+		return nil, fmt.Errorf("%w: ambiguous --sni flag with multiple --target arguments; attach ?sni=<hostname> to each target URL instead", ErrInvalidTargetSpec)
 	}
 
 	out := make([]TargetSpec, 0, len(rawTargets))
 	for _, raw := range rawTargets {
 		spec, err := parseOneTarget(raw, trimmedLegacySNI, allowNonLoopback)
 		if err != nil {
-			return nil, fmt.Errorf("invalid --target %q: %w", raw, err)
+			return nil, fmt.Errorf("%w: invalid --target %q: %v", ErrInvalidTargetSpec, raw, err)
 		}
 		out = append(out, spec)
 	}
@@ -192,6 +195,13 @@ func parseOneTarget(raw string, legacySNI string, allowNonLoopback bool) (Target
 
 	if spec.SNI == "" && legacySNI != "" && scheme != "ssh" {
 		spec.SNI = legacySNI
+	}
+
+	// Shard1 P2-7: verify=strict without SNI on a raw IP always fails Go tls.Config validation; catch at CLI parse time
+	if spec.VerifyMode == "strict" && spec.SNI == "" {
+		if _, ipErr := netip.ParseAddr(spec.Host); ipErr == nil {
+			return TargetSpec{}, errors.New("verify=strict on a literal IP address requires an explicit ?sni=<hostname>")
+		}
 	}
 
 	if !spec.IsLoopback && !allowNonLoopback {

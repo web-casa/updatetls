@@ -10,16 +10,17 @@ import {
   setCachedScan,
   verifyTurnstileToken,
 } from '../../lib/scanGate';
-import { runGoUnifiedScan } from '../../lib/goBridge';
+import { GoScanError, runGoUnifiedScan } from '../../lib/goBridge';
 
 const MAX_REQUEST_BODY_BYTES = 2048;
+const BODY_READ_TIMEOUT_MS = 5000;
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store, no-cache, must-revalidate',
 };
 
-async function readBoundedText(request: Request, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false; status: 400 | 413; error: string }> {
+async function readBoundedText(request: Request, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false; status: 400 | 408 | 413; error: string }> {
   const clHeader = request.headers.get('content-length');
   if (clHeader !== null) {
     const declared = Number.parseInt(clHeader, 10);
@@ -35,9 +36,18 @@ async function readBoundedText(request: Request, maxBytes: number): Promise<{ ok
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
+  let timedOut = false;
+  const deadlineTimer = setTimeout(() => {
+    timedOut = true;
+    void reader.cancel().catch(() => {});
+  }, BODY_READ_TIMEOUT_MS);
+
   try {
     while (true) {
       const { done, value } = await reader.read();
+      if (timedOut) {
+        return { ok: false, status: 408, error: 'Request body read timed out.' };
+      }
       if (done) break;
       if (value) {
         total += value.byteLength;
@@ -49,7 +59,12 @@ async function readBoundedText(request: Request, maxBytes: number): Promise<{ ok
       }
     }
   } catch {
+    if (timedOut) {
+      return { ok: false, status: 408, error: 'Request body read timed out.' };
+    }
     return { ok: false, status: 400, error: 'Failed to read request body.' };
+  } finally {
+    clearTimeout(deadlineTimer);
   }
 
   const merged = new Uint8Array(total);
@@ -204,9 +219,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       headers: NO_STORE_HEADERS,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'TLS observation failed.';
-    return new Response(JSON.stringify({ error: message }), {
-      status: 400,
+    if (err instanceof GoScanError) {
+      return new Response(JSON.stringify({ error: err.publicMessage }), {
+        status: err.status,
+        headers: NO_STORE_HEADERS,
+      });
+    }
+    return new Response(JSON.stringify({ error: 'TLS observation failed.' }), {
+      status: 502,
       headers: NO_STORE_HEADERS,
     });
   } finally {

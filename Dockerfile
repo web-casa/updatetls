@@ -14,7 +14,7 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY astro.config.mjs tsconfig.json ./
 COPY src ./src
-RUN pnpm check && pnpm build
+RUN pnpm check && pnpm build && pnpm prune --prod
 
 # Stage 3: Minimal Node 24 runtime (non-root user, CA roots, zero build tools)
 FROM node:24-slim AS runtime
@@ -37,4 +37,6 @@ ENV PORT=4321
 ENV UPDATETLS_BIN=/app/bin/updatetls
 
 EXPOSE 4321
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||'4321')+'/en/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "/app/dist/server/entry.mjs"]

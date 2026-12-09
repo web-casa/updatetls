@@ -3,14 +3,17 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
 	"github.com/updatetls/updatetls/engine/pkg/probe"
 	"github.com/updatetls/updatetls/engine/pkg/report"
+	"github.com/updatetls/updatetls/engine/pkg/wire"
 )
 
 var (
@@ -37,18 +40,38 @@ func main() {
 	}
 
 	switch os.Args[1] {
+	case "help", "-h", "--help":
+		printUsage()
+		return
+
 	case "version", "-v", "--version":
-		fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=0 unified PQC engine)\n", version, commit, buildDate)
+		cgoState := "unknown"
+		if bi, ok := debug.ReadBuildInfo(); ok && bi != nil {
+			for _, s := range bi.Settings {
+				if s.Key == "CGO_ENABLED" {
+					cgoState = s.Value
+					break
+				}
+			}
+		}
+		fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=%s unified PQC engine)\n", version, commit, buildDate, cgoState)
 
 	case "scan":
 		fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 		host := fs.String("host", "", "Public domain name (or domain:port) for ONLINE observation")
-		timeoutSec := fs.Int("timeout", 10, "End-to-end timeout in seconds")
+		timeoutSec := fs.Int("timeout", 15, "End-to-end timeout in seconds (1-300)")
 		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
 			os.Exit(2)
 		}
 		if *host == "" {
 			fmt.Fprintln(os.Stderr, `{"error":"missing --host flag"}`)
+			os.Exit(2)
+		}
+		if *timeoutSec < 1 || *timeoutSec > 300 {
+			fmt.Fprintln(os.Stderr, `{"error":"--timeout must be between 1 and 300 seconds"}`)
 			os.Exit(2)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(*timeoutSec)*time.Second)
@@ -75,8 +98,16 @@ func main() {
 		redactHost := fs.Bool("redact-host", false, "Redact OS hostname only")
 		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects)")
 		pgDir := fs.String("postgres-dir", "", "Optional explicit PostgreSQL config directory containing postgresql.conf")
+		timeoutSec := fs.Int("timeout", 0, "Optional global timeout in seconds for active --target probes (0 = auto-scaled)")
 		jsonOut := fs.Bool("json", false, "Print report JSON to stdout")
 		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		if *timeoutSec < 0 || *timeoutSec > 600 {
+			fmt.Fprintln(os.Stderr, "probe failed: --timeout must be between 0 and 600 seconds")
 			os.Exit(2)
 		}
 
@@ -89,11 +120,12 @@ func main() {
 			NoExec:           *noExec,
 			RedactHost:       *redactHost,
 			RedactFull:       *redactFull,
+			GlobalTimeout:    time.Duration(*timeoutSec) * time.Second,
 			PostgresDir:      *pgDir,
 		})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "probe failed: %v\n", err)
-			if strings.Contains(err.Error(), "invalid --target") || strings.Contains(err.Error(), "ambiguous --sni") {
+			if errors.Is(err, wire.ErrInvalidTargetSpec) {
 				os.Exit(2)
 			}
 			os.Exit(1)
@@ -115,6 +147,9 @@ func main() {
 		fs := flag.NewFlagSet("diff", flag.ContinueOnError)
 		jsonOut := fs.Bool("json", false, "Output structured diff as JSON")
 		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
 			os.Exit(report.DiffExitError)
 		}
 		if fs.NArg() != 2 {

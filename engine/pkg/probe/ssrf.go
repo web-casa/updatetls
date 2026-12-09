@@ -50,7 +50,10 @@ var (
 		"100::/64",      // Discard-only
 		"2001::/32",     // Teredo
 		"2001:2::/48",   // Benchmarking
+		"2001:20::/28",  // ORCHIDv2 (RFC 7343)
 		"2001:db8::/32", // Documentation
+		"2002::/16",     // 6to4 (can embed private/metadata IPv4)
+		"3fff::/20",     // Documentation (RFC 9637)
 		"fc00::/7",      // Unique local
 		"fe80::/10",     // Link-local
 		"fec0::/10",     // Site-local deprecated

@@ -2,10 +2,10 @@
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { parseLang } from '../../i18n/config';
 import {
+  ALL_CONFIG_RECIPES,
   GENERATOR_OS_OPTIONS,
   GENERATOR_SERVICE_OPTIONS,
   GENERATOR_TOPOLOGY_OPTIONS,
-  buildConfigRecipe,
 } from '../../data/configRecipes';
 import { safeJsonForScript } from '../../lib/safeJson';
 
@@ -16,15 +16,7 @@ const initialOs = Astro.url.searchParams.get('os') ?? 'debian-13';
 const initialService = Astro.url.searchParams.get('service') ?? 'nginx';
 const initialTopology = Astro.url.searchParams.get('topology') ?? 'cloudflare';
 
-const allRecipes: Record<string, ReturnType<typeof buildConfigRecipe>> = {};
-for (const os of GENERATOR_OS_OPTIONS) {
-  for (const svc of GENERATOR_SERVICE_OPTIONS) {
-    for (const topo of GENERATOR_TOPOLOGY_OPTIONS) {
-      allRecipes[`${os.id}|${svc.id}|${topo.id}`] = buildConfigRecipe(os.id, svc.id, topo.id);
-    }
-  }
-}
-
+const allRecipes = ALL_CONFIG_RECIPES;
 const initialKey = allRecipes[`${initialOs}|${initialService}|${initialTopology}`]
   ? `${initialOs}|${initialService}|${initialTopology}`
   : 'debian-13|nginx|cloudflare';

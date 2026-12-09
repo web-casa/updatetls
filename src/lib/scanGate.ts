@@ -16,7 +16,8 @@ interface CacheEntry {
 const IP_WINDOW_MS = 60_000;
 const IP_MAX_REQ_PER_MIN = 15;
 const TARGET_WINDOW_MS = 60_000;
-const TARGET_MAX_REQ_PER_MIN = 6;
+const TARGET_PER_IP_MAX_REQ_PER_MIN = 6;
+const TARGET_GLOBAL_MAX_REQ_PER_MIN = 30;
 const CACHE_TTL_MS = 5 * 60_000;
 const CACHE_MAX_ITEMS = 500;
 const MAX_CONCURRENT_SCANS = 8;
@@ -28,9 +29,11 @@ const ALLOWED_PUBLIC_PORTS = new Set([443, 8443, 853, 465, 993, 995]);
 const DOMAIN_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const BLOCKED_INTERNAL_SUFFIXES = ['.local', '.internal', '.localhost', '.lan', '.home', '.arpa'];
 const IPV4_LITERAL_REGEX = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const CF_RAY_REGEX = /^[0-9a-f]{16,32}-[A-Z]{3}$/i;
 
 const ipBuckets = new Map<string, number[]>();
 const targetBuckets = new Map<string, number[]>();
+const globalTargetBuckets = new Map<string, number[]>();
 const scanCache = new Map<string, CacheEntry>();
 const consumedTurnstileTokens = new Map<string, number>();
 let activeScans = 0;
@@ -89,8 +92,12 @@ export function normalizeTargetKey(raw: string): string | null {
 export function extractTrustedClientIp(request: Request, fallbackAddress?: string): string {
   const trustCf = process.env.TRUST_CLOUDFLARE_PROXY === 'true';
   if (trustCf) {
+    const cfRay = request.headers.get('cf-ray')?.trim() ?? '';
     const cfIp = request.headers.get('cf-connecting-ip')?.trim();
-    if (cfIp && cfIp.length <= 64) return cfIp;
+    // Require valid Cloudflare Ray ID header alongside CF-Connecting-IP (Pi P1-1)
+    if (cfIp && cfIp.length <= 64 && CF_RAY_REGEX.test(cfRay)) {
+      return cfIp;
+    }
   }
   return fallbackAddress || 'unknown-client';
 }
@@ -118,21 +125,38 @@ export function checkPreGateRateLimit(clientIp: string): GateCheckResult {
 
 export function checkTargetRateLimit(normalizedHost: string, clientIp: string): GateCheckResult {
   const now = Date.now();
-  const prev = pruneTimestamps(targetBuckets.get(normalizedHost) ?? [], TARGET_WINDOW_MS, now);
-  if (prev.length >= TARGET_MAX_REQ_PER_MIN) {
-    targetBuckets.set(normalizedHost, prev);
+  const perIpKey = `${clientIp}|${normalizedHost}`;
+  const prevIp = pruneTimestamps(targetBuckets.get(perIpKey) ?? [], TARGET_WINDOW_MS, now);
+  if (prevIp.length >= TARGET_PER_IP_MAX_REQ_PER_MIN) {
+    targetBuckets.set(perIpKey, prevIp);
     return {
       ok: false,
       status: 429,
-      error: 'This target domain was probed repeatedly within the last minute. Please try again shortly.',
+      error: 'You probed this target domain repeatedly within the last minute. Please try again shortly.',
       retryAfterSec: 20,
       clientIp,
     };
   }
-  prev.push(now);
-  targetBuckets.delete(normalizedHost);
-  targetBuckets.set(normalizedHost, prev);
+  const prevGlobal = pruneTimestamps(globalTargetBuckets.get(normalizedHost) ?? [], TARGET_WINDOW_MS, now);
+  if (prevGlobal.length >= TARGET_GLOBAL_MAX_REQ_PER_MIN) {
+    globalTargetBuckets.set(normalizedHost, prevGlobal);
+    return {
+      ok: false,
+      status: 429,
+      error: 'This target domain is temporarily rate-limited across probes. Please try again shortly.',
+      retryAfterSec: 20,
+      clientIp,
+    };
+  }
+  prevIp.push(now);
+  targetBuckets.delete(perIpKey);
+  targetBuckets.set(perIpKey, prevIp);
   evictExpiredOrOldest(targetBuckets, TARGET_BUCKET_MAX, TARGET_WINDOW_MS, now);
+
+  prevGlobal.push(now);
+  globalTargetBuckets.delete(normalizedHost);
+  globalTargetBuckets.set(normalizedHost, prevGlobal);
+  evictExpiredOrOldest(globalTargetBuckets, TARGET_BUCKET_MAX, TARGET_WINDOW_MS, now);
   return { ok: true, clientIp };
 }
 
@@ -174,8 +198,11 @@ export function releaseScanSlot(): void {
 }
 
 export function isTurnstileEnforced(): boolean {
-  if (process.env.NODE_ENV === 'production') return true;
-  return Boolean(process.env.TURNSTILE_SECRET_KEY && process.env.TURNSTILE_SECRET_KEY.trim().length > 0);
+  // Explicit allowlist: ONLY NODE_ENV === 'development' without secret key bypasses Turnstile (Pi P1-2)
+  if (process.env.NODE_ENV === 'development' && !process.env.TURNSTILE_SECRET_KEY?.trim()) {
+    return false;
+  }
+  return true;
 }
 
 export function getTurnstileSiteKey(): string {
@@ -183,22 +210,20 @@ export function getTurnstileSiteKey(): string {
 }
 
 export async function verifyTurnstileToken(token: string | undefined, clientIp: string): Promise<{ ok: boolean; error?: string }> {
-  const isProd = process.env.NODE_ENV === 'production';
+  const isDev = process.env.NODE_ENV === 'development';
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim() || '';
   const siteKey = process.env.TURNSTILE_SITE_KEY?.trim() || '';
   const expectedHost = process.env.TURNSTILE_EXPECTED_HOSTNAME?.trim().toLowerCase() || '';
 
-  if (isProd) {
-    // Production MUST fail closed unless all Turnstile parameters are configured (no env bypass flag)
-    if (!secret || !siteKey || !expectedHost) {
-      return {
-        ok: false,
-        error: 'Server Turnstile configuration is incomplete (TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, and TURNSTILE_EXPECTED_HOSTNAME are required in production).',
-      };
-    }
-  } else if (!secret) {
-    // Non-production local development fallback when Turnstile keys are not set
+  if (isDev && !secret) {
     return { ok: true };
+  }
+
+  if (!secret || !siteKey || !expectedHost) {
+    return {
+      ok: false,
+      error: 'Server Turnstile configuration is incomplete (TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, and TURNSTILE_EXPECTED_HOSTNAME are required).',
+    };
   }
 
   if (!token || typeof token !== 'string' || token.length < 10 || token.length > 4096) {
@@ -241,6 +266,7 @@ export async function verifyTurnstileToken(token: string | undefined, clientIp: 
       signal: controller.signal,
     });
     if (!res.ok) {
+      consumedTurnstileTokens.delete(digest);
       return { ok: false, error: 'Turnstile verification service error. Please retry.' };
     }
     const data = (await res.json()) as {
@@ -258,6 +284,7 @@ export async function verifyTurnstileToken(token: string | undefined, clientIp: 
 
     return { ok: true };
   } catch {
+    consumedTurnstileTokens.delete(digest);
     return { ok: false, error: 'Turnstile verification timed out. Please retry.' };
   } finally {
     clearTimeout(timer);

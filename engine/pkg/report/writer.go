@@ -101,58 +101,76 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 		"report.html":         htmlBytes,
 	}
 
+	// 5. Two-phase atomic commit: stage & fsync ALL temp files first, then rename all, then fsync parent dir (Pi P2-1 & P2-2).
+	staged := make(map[string]string, len(artifactFilenames))
+	cleanupStaged := func() {
+		for _, tmp := range staged {
+			_ = root.Remove(tmp)
+		}
+	}
+
 	for _, name := range artifactFilenames {
-		if err := writeAtomicallyInRoot(root, name, files[name], opts.Overwrite); err != nil {
+		tmpName, err := stageTempInRoot(root, name, files[name], opts.Overwrite)
+		if err != nil {
+			cleanupStaged()
 			return err
 		}
+		staged[name] = tmpName
+	}
+
+	for _, name := range artifactFilenames {
+		tmpName := staged[name]
+		if err := root.Rename(tmpName, name); err != nil {
+			cleanupStaged()
+			return fmt.Errorf("failed atomic rename %s -> %s: %w", tmpName, name, err)
+		}
+		delete(staged, name)
+	}
+
+	// Best-effort parent directory fsync for crash durability of rename metadata.
+	if dirF, err := os.Open(outDir); err == nil {
+		_ = dirF.Sync()
+		_ = dirF.Close()
 	}
 	return nil
 }
 
-func writeAtomicallyInRoot(root *os.Root, finalName string, data []byte, overwrite bool) error {
+func stageTempInRoot(root *os.Root, finalName string, data []byte, overwrite bool) (string, error) {
 	// Reject existing symlink destination inside root even when --overwrite is set
 	if st, err := root.Lstat(finalName); err == nil {
 		if st.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("refusing to overwrite symlink destination %s", finalName)
+			return "", fmt.Errorf("refusing to overwrite symlink destination %s", finalName)
 		}
 		if !overwrite {
-			return fmt.Errorf("destination file %s already exists", finalName)
+			return "", fmt.Errorf("destination file %s already exists", finalName)
 		}
 	}
 
 	var rnd [8]byte
 	if _, err := rand.Read(rnd[:]); err != nil {
-		return fmt.Errorf("failed generating temp file token: %w", err)
+		return "", fmt.Errorf("failed generating temp file token: %w", err)
 	}
 	tmpName := fmt.Sprintf(".%s.%s.tmp", finalName, hex.EncodeToString(rnd[:]))
 
 	f, err := root.OpenFile(tmpName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return fmt.Errorf("failed creating temp artifact %s: %w", tmpName, err)
+		return "", fmt.Errorf("failed creating temp artifact %s: %w", tmpName, err)
 	}
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = root.Remove(tmpName)
-		}
-	}()
-
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
-		return fmt.Errorf("failed writing %s: %w", tmpName, err)
+		_ = root.Remove(tmpName)
+		return "", fmt.Errorf("failed writing %s: %w", tmpName, err)
 	}
 	if err := f.Sync(); err != nil {
 		_ = f.Close()
-		return fmt.Errorf("failed fsync %s: %w", tmpName, err)
+		_ = root.Remove(tmpName)
+		return "", fmt.Errorf("failed fsync %s: %w", tmpName, err)
 	}
 	if err := f.Close(); err != nil {
-		return fmt.Errorf("failed closing %s: %w", tmpName, err)
+		_ = root.Remove(tmpName)
+		return "", fmt.Errorf("failed closing %s: %w", tmpName, err)
 	}
-	if err := root.Rename(tmpName, finalName); err != nil {
-		return fmt.Errorf("failed atomic rename %s -> %s: %w", tmpName, finalName, err)
-	}
-	cleanup = false
-	return nil
+	return tmpName, nil
 }
 
 // RenderMarkdown produces a clean, scannable Markdown report.

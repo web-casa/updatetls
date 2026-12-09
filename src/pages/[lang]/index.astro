@@ -180,7 +180,9 @@ const jsonLd = {
               <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
             ) : (
               <span class="font-mono text-[11px] text-[#787878]">
-                {turnstileEnforced ? 'Turnstile Active' : lang === 'zh' ? '防刷网关已启用 · 5m 缓存' : 'Abuse Gate Active · 5m Cache'}
+                {turnstileEnforced
+                  ? lang === 'zh' ? 'Turnstile 强制校验（未配置密钥将 fail-closed）' : 'Turnstile Enforced (Fail-Closed)'
+                  : lang === 'zh' ? '开发模式 · 免 Turnstile · 5m 缓存' : 'Dev Mode · No Turnstile · 5m Cache'}
               </span>
             )}
           </div>

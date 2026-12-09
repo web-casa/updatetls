@@ -2,6 +2,8 @@ package report
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -169,11 +171,12 @@ func lookupAlgorithm(raw string) AlgMeta {
 		return meta
 	}
 
-	// Unknown algorithm: honest primitive="unknown", omit nistQuantumSecurityLevel
+	// Unknown algorithm: honest primitive="unknown", omit nistQuantumSecurityLevel, and append short hash to prevent bom-ref collisions (Pi P2-22)
 	sanitized := strings.NewReplacer(" ", "-", "/", "-", "(", "", ")", "", "@", "-", ":", "-").Replace(strings.ToLower(clean))
+	h := sha256.Sum256([]byte(clean))
 	return AlgMeta{
 		CanonicalName: clean,
-		BomRef:        "crypto-unknown-" + sanitized,
+		BomRef:        "crypto-unknown-" + sanitized + "-" + hex.EncodeToString(h[:3]),
 		Primitive:     "unknown",
 		HasNISTLevel:  false,
 	}

@@ -254,3 +254,16 @@ export function buildConfigRecipe(osId: string, serviceId: string, topologyId: s
     rollbackCmd: `sudo cp /etc/nginx/conf.d/tls-pqc.conf.bak /etc/nginx/conf.d/tls-pqc.conf && sudo nginx -t && sudo systemctl reload nginx`,
   };
 }
+
+// Precomputed ONCE at module initialization (eliminates 108x per-request recipe rebuild in SSR; Pi P1-3)
+export const ALL_CONFIG_RECIPES: Readonly<Record<string, ConfigRecipeResult>> = (() => {
+  const map: Record<string, ConfigRecipeResult> = {};
+  for (const os of GENERATOR_OS_OPTIONS) {
+    for (const svc of GENERATOR_SERVICE_OPTIONS) {
+      for (const topo of GENERATOR_TOPOLOGY_OPTIONS) {
+        map[`${os.id}|${svc.id}|${topo.id}`] = buildConfigRecipe(os.id, svc.id, topo.id);
+      }
+    }
+  }
+  return map;
+})();

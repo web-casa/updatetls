@@ -63,13 +63,17 @@ http {
 func TestSSHDParserFirstMatchAndModifiers(t *testing.T) {
 	root := t.TempDir()
 	_ = os.MkdirAll(filepath.Join(root, "sshd_config.d"), 0o700)
-	_ = os.WriteFile(filepath.Join(root, "sshd_config.d", "10-pqc.conf"), []byte("KexAlgorithms +mlkem768x25519-sha256\n"), 0o600)
+	// Pi P1-4: Match block inside an early Include MUST NOT poison parent top-level KexAlgorithms!
+	_ = os.WriteFile(filepath.Join(root, "sshd_config.d", "05-match.conf"), []byte("Match User git\n  KexAlgorithms curve25519-sha256\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(root, "sshd_config.d", "10-pqc.conf"), []byte("KexAlgorithms +mlkem768x25519-sha256 # ops comment\n"), 0o600)
 	_ = os.WriteFile(filepath.Join(root, "sshd_config.d", "20-legacy.conf"), []byte("KexAlgorithms curve25519-sha256\n"), 0o600)
 	_ = os.WriteFile(filepath.Join(root, "sshd_config"), []byte(`
 Include sshd_config.d/*.conf
 KexAlgorithms diffie-hellman-group14-sha256
 Match User ops
   KexAlgorithms mlkem768x25519-sha256
+Match all
+  KexAlgorithms sntrup761x25519-sha512
 `), 0o600)
 
 	res, err := ParseSSHDConfig(root, "sshd_config")
@@ -77,10 +81,14 @@ Match User ops
 		t.Fatal(err)
 	}
 	if res.EffectiveKex == nil || res.EffectiveKex.RawValue != "+mlkem768x25519-sha256" || res.EffectiveKex.Modifier != "+" {
-		t.Fatalf("expected first-match-wins +mlkem768x25519-sha256, got %+v", res.EffectiveKex)
+		t.Fatalf("expected first-match-wins +mlkem768x25519-sha256 (with inline comment stripped & unaffected by 05-match.conf), got %+v", res.EffectiveKex)
 	}
-	if !res.HasMatchBlocks || len(res.AllKexDirectives) != 4 {
-		t.Fatalf("expected Match block + 4 total KexAlgorithms entries, got %+v", res)
+	if !res.HasMatchBlocks || len(res.AllKexDirectives) != 6 {
+		t.Fatalf("expected Match block + 6 total KexAlgorithms entries, got %+v", res)
+	}
+	// Verify Match all reset InMatchBlock back to false for the last directive
+	if res.AllKexDirectives[5].InMatchBlock {
+		t.Fatalf("expected Match all to reset InMatchBlock=false, got %+v", res.AllKexDirectives[5])
 	}
 }
 

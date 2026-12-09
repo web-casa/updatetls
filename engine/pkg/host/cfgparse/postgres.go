@@ -2,6 +2,7 @@ package cfgparse
 
 import (
 	"bufio"
+	"errors"
 	"io/fs"
 	"path"
 	"path/filepath"
@@ -30,6 +31,9 @@ type PGConfigResult struct {
 
 // ParsePostgresConfig inspects postgresql.conf and its includes inside rootDir (plus postgresql.auto.conf if present).
 func ParsePostgresConfig(rootDir, entryRel string) (*PGConfigResult, error) {
+	if strings.TrimSpace(rootDir) == "" {
+		return nil, errors.New("postgres config rootDir is required")
+	}
 	if entryRel == "" {
 		entryRel = "postgresql.conf"
 	}

@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/binary"
+	"errors"
 	"io"
 	"math/big"
 	"net"
@@ -51,12 +52,15 @@ func TestParseTargetsContract(t *testing.T) {
 	if _, err := ParseTargets([]string{"https://10.0.0.5:443"}, "", true); err != nil {
 		t.Fatalf("expected non-loopback opt-in to succeed: %v", err)
 	}
-	// Reject credentials & unknown query keys
-	if _, err := ParseTargets([]string{"https://user:pass@127.0.0.1:443"}, "", false); err == nil {
-		t.Fatal("expected credentials in target URL to fail")
+	// Reject credentials, unknown query keys, & verify=strict on raw IP without ?sni= (Pi P2-7/P2-13)
+	if _, err := ParseTargets([]string{"https://user:pass@127.0.0.1:443"}, "", false); err == nil || !errors.Is(err, ErrInvalidTargetSpec) {
+		t.Fatalf("expected ErrInvalidTargetSpec for credentials, got %v", err)
 	}
-	if _, err := ParseTargets([]string{"https://127.0.0.1:443?evil=1"}, "", false); err == nil {
-		t.Fatal("expected unknown query param to fail")
+	if _, err := ParseTargets([]string{"https://127.0.0.1:443?evil=1"}, "", false); err == nil || !errors.Is(err, ErrInvalidTargetSpec) {
+		t.Fatalf("expected ErrInvalidTargetSpec for unknown query param, got %v", err)
+	}
+	if _, err := ParseTargets([]string{"https://127.0.0.1:443?verify=strict"}, "", false); err == nil || !errors.Is(err, ErrInvalidTargetSpec) {
+		t.Fatalf("expected ErrInvalidTargetSpec for verify=strict without sni on literal IP, got %v", err)
 	}
 }
 

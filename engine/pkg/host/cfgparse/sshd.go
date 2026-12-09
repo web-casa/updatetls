@@ -49,14 +49,14 @@ func ParseSSHDConfig(rootDir, entryRel string) (*SSHDConfigResult, error) {
 		AllKexDirectives: []SSHDDirective{},
 	}
 
-	inMatch := false
-	matchCond := ""
-	parseSSHDFile(reader, entryRel, 0, &inMatch, &matchCond, res)
+	parseSSHDFile(reader, entryRel, 0, false, "", res)
 	res.IncompleteIncludes = reader.IncompleteIncludes
 	return res, nil
 }
 
-func parseSSHDFile(reader *SafeRootReader, relPath string, depth int, inMatch *bool, matchCond *string, res *SSHDConfigResult) {
+// parseSSHDFile passes inMatch/matchCond by value so a Match block inside an Included drop-in
+// cannot poison subsequent top-level directives in the parent sshd_config (Pi P1-4).
+func parseSSHDFile(reader *SafeRootReader, relPath string, depth int, inMatch bool, matchCond string, res *SSHDConfigResult) {
 	data, err := reader.ReadFileBounded(relPath, depth)
 	if err != nil {
 		return
@@ -69,8 +69,8 @@ func parseSSHDFile(reader *SafeRootReader, relPath string, depth int, inMatch *b
 	lineNo := 0
 	for sc.Scan() {
 		lineNo++
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
+		line := strings.TrimSpace(stripSSHDComment(sc.Text()))
+		if line == "" {
 			continue
 		}
 		key, val := splitSSHDDirective(line)
@@ -80,17 +80,21 @@ func parseSSHDFile(reader *SafeRootReader, relPath string, depth int, inMatch *b
 		lowKey := strings.ToLower(key)
 		switch lowKey {
 		case "match":
-			*inMatch = true
-			*matchCond = val
-			res.HasMatchBlocks = true
+			// OpenSSH `Match all` resets conditional scope back to unconditional rules (Pi P1-4).
+			if strings.EqualFold(strings.TrimSpace(val), "all") {
+				inMatch = false
+				matchCond = ""
+			} else {
+				inMatch = true
+				matchCond = val
+				res.HasMatchBlocks = true
+			}
 		case "include":
 			// OpenSSH Include takes one or more whitespace-separated glob patterns resolved relative to /etc/ssh
 			for _, pat := range strings.Fields(val) {
 				pat = strings.Trim(pat, "\"'")
 				matches, _ := reader.GlobInsideRoot(pat, "")
 				for _, m := range matches {
-					// OpenSSH resets Match context inside top-level includes unless the include itself is inside Match;
-					// we preserve the caller's Match context conservatively.
 					parseSSHDFile(reader, m, depth+1, inMatch, matchCond, res)
 				}
 			}
@@ -104,13 +108,13 @@ func parseSSHDFile(reader *SafeRootReader, relPath string, depth int, inMatch *b
 				Key:          "KexAlgorithms",
 				RawValue:     cleanVal,
 				Modifier:     mod,
-				InMatchBlock: *inMatch,
-				MatchCond:    *matchCond,
+				InMatchBlock: inMatch,
+				MatchCond:    matchCond,
 				File:         displayFile,
 				Line:         lineNo,
 			}
 			// OpenSSH global semantics: first obtained value wins!
-			if !*inMatch && res.EffectiveKex == nil {
+			if !inMatch && res.EffectiveKex == nil {
 				d.Effective = true
 				cp := d
 				res.EffectiveKex = &cp
@@ -118,6 +122,18 @@ func parseSSHDFile(reader *SafeRootReader, relPath string, depth int, inMatch *b
 			res.AllKexDirectives = append(res.AllKexDirectives, d)
 		}
 	}
+}
+
+func stripSSHDComment(line string) string {
+	inDouble := false
+	for i := 0; i < len(line); i++ {
+		if line[i] == '"' {
+			inDouble = !inDouble
+		} else if line[i] == '#' && !inDouble {
+			return line[:i]
+		}
+	}
+	return line
 }
 
 func splitSSHDDirective(line string) (string, string) {

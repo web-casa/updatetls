@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"net"
@@ -106,10 +107,20 @@ func probePGSSLRequest(ctx context.Context, spec TargetSpec, reqMode string) (*P
 		obs.DurationMs = time.Since(start).Milliseconds()
 		return obs, nil
 	case 'E':
-		// Read bounded error message body if server responded with ErrorResponse
-		errBuf := make([]byte, 256)
-		n, _ := rawConn.Read(errBuf)
-		obs.ServerError = sanitizePrintable(errBuf[:n])
+		// Frame PostgreSQL ErrorResponse properly: 4-byte big-endian length (includes the 4 length bytes)
+		var lenHdr [4]byte
+		if _, lErr := io.ReadFull(rawConn, lenHdr[:]); lErr == nil {
+			msgLen := binary.BigEndian.Uint32(lenHdr[:])
+			if msgLen > 4 {
+				bodyLen := msgLen - 4
+				if bodyLen > 256 {
+					bodyLen = 256
+				}
+				errBuf := make([]byte, bodyLen)
+				n, _ := io.ReadFull(rawConn, errBuf)
+				obs.ServerError = sanitizePrintable(errBuf[:n])
+			}
+		}
 		obs.DurationMs = time.Since(start).Milliseconds()
 		return obs, fmt.Errorf("server returned PostgreSQL ErrorResponse to SSLRequest: %s", obs.ServerError)
 	case 'S':

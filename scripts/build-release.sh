@@ -3,6 +3,10 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="${VERSION:-v2.0.0-dev}"
+if ! [[ "$VERSION" =~ ^([a-zA-Z0-9][a-zA-Z0-9._+-]{0,63})$ ]]; then
+  echo "ERROR: Unsafe VERSION value: $VERSION" >&2
+  exit 1
+fi
 COMMIT="${COMMIT:-$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo "dev")}"
 BUILD_DATE="${BUILD_DATE:-$(date -u +"%Y-%m-%dT%H:%M:%SZ")}"
 OUT_DIR="${OUT_DIR:-$ROOT_DIR/dist-release}"

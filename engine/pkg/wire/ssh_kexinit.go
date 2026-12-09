@@ -82,16 +82,18 @@ func ProbeSSHKexInit(ctx context.Context, addr string) (*SSHKexObservation, erro
 	br := bufio.NewReaderSize(conn, 4096)
 
 	// 1. Read bounded pre-banner lines until "SSH-" identification line (RFC 4253 §4.2).
+	// RFC 4253 §4.2 caps the SSH- identification line at 255 bytes; pre-banner notice lines may be longer (bounded by sshMaxPreBannerBytes).
 	totalBannerBytes := 0
 	for lineCount := 0; lineCount <= sshMaxPreBannerLines; lineCount++ {
-		line, err := readBoundedLine(br, sshMaxBannerLineBytes+2)
+		remaining := sshMaxPreBannerBytes - totalBannerBytes
+		if remaining <= 0 {
+			return nil, errors.New("SSH server pre-banner output exceeded 8 KiB bound")
+		}
+		line, err := readBoundedLine(br, remaining)
 		if err != nil {
 			return nil, fmt.Errorf("failed reading SSH server banner: %w", err)
 		}
 		totalBannerBytes += len(line)
-		if totalBannerBytes > sshMaxPreBannerBytes {
-			return nil, errors.New("SSH server pre-banner output exceeded 8 KiB bound")
-		}
 		trimmed := strings.TrimRight(line, "\r\n")
 		if strings.HasPrefix(trimmed, "SSH-") {
 			if len(trimmed) > sshMaxBannerLineBytes {
@@ -114,10 +116,10 @@ func ProbeSSHKexInit(ctx context.Context, addr string) (*SSHKexObservation, erro
 			return nil, fmt.Errorf("failed reading SSH packet length: %w", err)
 		}
 		pktLen := binary.BigEndian.Uint32(lenBuf[:])
-		if pktLen < 2 || int(pktLen)+4 > sshMaxPacketBytes {
+		if pktLen < 2 || uint64(pktLen)+4 > sshMaxPacketBytes {
 			return nil, fmt.Errorf("invalid SSH binary packet length %d", pktLen)
 		}
-		if (4+int(pktLen))%8 != 0 {
+		if (uint64(pktLen)+4)%8 != 0 {
 			return nil, fmt.Errorf("unaligned unencrypted SSH packet length %d", pktLen)
 		}
 		cumulativeBytes += 4 + int(pktLen)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/updatetls/updatetls/engine/pkg/host"
@@ -38,22 +40,23 @@ const (
 // EngineVersion is overridden at build time via ldflags for tagged releases.
 var EngineVersion = "2.0.0-go1.27"
 
-var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin"}
+var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
 type ProbeOptions struct {
 	OutDir           string
 	Overwrite        bool
-	Targets          []string // Repeatable --target specs (URL or legacy ip:port)
-	TargetAddr       string   // Legacy single target field (appended to Targets if non-empty)
-	TargetSNI        string   // Legacy --sni (valid only with single bare target)
-	AllowNonLoopback bool     // Explicit opt-in to dial non-loopback addresses
-	NoExec           bool     // Disable external read-only helper commands (openssl/ssh)
-	RedactHost       bool     // Redact OS hostname only
-	RedactFull       bool     // Redact hostname, IPs, SNIs, cert subjects across all artifacts
-	ProcRoot         string   // Injectable /proc path for testing (defaults to /proc)
-	NginxRoot        string   // Injectable nginx config root (defaults to /etc/nginx)
-	SSHRoot          string   // Injectable ssh config root (defaults to /etc/ssh)
-	PostgresDir      string   // Optional explicit PostgreSQL config directory
+	Targets          []string      // Repeatable --target specs (URL or legacy ip:port)
+	TargetAddr       string        // Legacy single target field (appended to Targets if non-empty)
+	TargetSNI        string        // Legacy --sni (valid only with single bare target)
+	AllowNonLoopback bool          // Explicit opt-in to dial non-loopback addresses
+	NoExec           bool          // Disable external read-only helper commands (openssl/ssh)
+	RedactHost       bool          // Redact OS hostname only
+	RedactFull       bool          // Redact hostname, IPs, SNIs, cert subjects across all artifacts
+	GlobalTimeout    time.Duration // Optional overall active-probe timeout override
+	ProcRoot         string        // Injectable /proc path for testing (defaults to /proc)
+	NginxRoot        string        // Injectable nginx config root (defaults to /etc/nginx)
+	SSHRoot          string        // Injectable ssh config root (defaults to /etc/ssh)
+	PostgresDir      string        // Optional explicit PostgreSQL config directory
 }
 
 // WriteOfflineArtifacts writes report.json, cbom.cyclonedx.json, report.md, and report.html safely.
@@ -90,15 +93,28 @@ func readCryptoPolicy() string {
 	return strings.TrimSpace(string(b))
 }
 
-// findTrustedBinary resolves a read-only system binary strictly inside trusted absolute directories,
-// refusing relative paths or arbitrary untrusted PATH entries when invoked as root.
-func findTrustedBinary(name string) (string, bool) {
+// findTrustedBinary resolves a read-only system binary strictly inside trusted OS directories.
+// When running as root (euid==0), it additionally enforces root ownership (Uid==0) and rejects
+// group/world-writable binaries (Mode&0o022 != 0) to prevent untrusted execution.
+func findTrustedBinary(name string, warnings *[]string) (string, bool) {
+	isRoot := os.Geteuid() == 0
 	for _, dir := range trustedBinDirs {
 		cand := filepath.Join(dir, name)
 		st, err := os.Stat(cand)
-		if err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {
-			return cand, true
+		if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0o111 == 0 {
+			continue
 		}
+		if isRoot {
+			if sys, ok := st.Sys().(*syscall.Stat_t); ok {
+				if sys.Uid != 0 || st.Mode().Perm()&0o022 != 0 {
+					if warnings != nil {
+						*warnings = append(*warnings, fmt.Sprintf("skipped untrusted helper binary %s (uid=%d mode=%04o)", cand, sys.Uid, st.Mode().Perm()))
+					}
+					continue
+				}
+			}
+		}
+		return cand, true
 	}
 	return "", false
 }
@@ -252,8 +268,18 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	inspectStaticConfigs(rep, opts)
 
 	// 4. Bounded concurrent active local/explicit --target handshakes
+	// Dynamic global timeout ensures up to MaxProbeTargets (32) all get a fair dial budget unless overridden.
 	if len(specs) > 0 {
-		globalCtx, cancel := context.WithTimeout(context.Background(), probeGlobalTimeout)
+		timeout := opts.GlobalTimeout
+		if timeout <= 0 {
+			rounds := (len(specs) + probeConcurrencyLimit - 1) / probeConcurrencyLimit
+			computed := time.Duration(rounds)*probePerTargetTimeout + 5*time.Second
+			timeout = probeGlobalTimeout
+			if computed > timeout {
+				timeout = computed
+			}
+		}
+		globalCtx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		activeFindings := runBoundedTargetProbes(globalCtx, specs)
 		rep.Findings = append(rep.Findings, activeFindings...)
@@ -281,14 +307,29 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	rep.RecomputeCoverage()
 
 	// 6. Apply structured redaction BEFORE persistence or stdout emission
-	var explicitSNIs []string
-	for _, sp := range specs {
-		if sp.SNI != "" {
-			explicitSNIs = append(explicitSNIs, sp.SNI)
+	// Collect BOTH explicit SNIs AND non-loopback target hostnames (Pi P1-1) so internal DNS targets never leak!
+	var redactionTerms []string
+	seenTerm := make(map[string]bool)
+	addTerm := func(v string) {
+		v = strings.TrimSpace(v)
+		if v == "" || seenTerm[v] {
+			return
 		}
+		if strings.EqualFold(v, "localhost") {
+			return
+		}
+		if _, ipErr := netip.ParseAddr(v); ipErr == nil {
+			return // IP literals are handled by IP redaction map
+		}
+		seenTerm[v] = true
+		redactionTerms = append(redactionTerms, v)
+	}
+	for _, sp := range specs {
+		addTerm(sp.SNI)
+		addTerm(sp.Host)
 	}
 	if opts.RedactFull {
-		report.ApplyRedaction(rep, "full", explicitSNIs)
+		report.ApplyRedaction(rep, "full", redactionTerms)
 	} else if opts.RedactHost {
 		report.ApplyRedaction(rep, "host", nil)
 	}
@@ -345,7 +386,7 @@ func buildGoBinaryFinding(id, comm, exePath, goVer string) AuditFinding {
 }
 
 func inspectOpenSSLCLI(rep *HostAuditReport) {
-	osslPath, ok := findTrustedBinary("openssl")
+	osslPath, ok := findTrustedBinary("openssl", &rep.Warnings)
 	if !ok {
 		return
 	}
@@ -461,7 +502,7 @@ func inspectOpenSSLCLI(rep *HostAuditReport) {
 }
 
 func inspectOpenSSHCLI(rep *HostAuditReport) {
-	sshPath, ok := findTrustedBinary("ssh")
+	sshPath, ok := findTrustedBinary("ssh", &rep.Warnings)
 	if !ok {
 		return
 	}
@@ -725,8 +766,17 @@ func runBoundedTargetProbes(ctx context.Context, specs []wire.TargetSpec) []Audi
 		wg.Add(1)
 		go func(idx int, sp wire.TargetSpec) {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				results[idx] = buildBudgetSkippedFinding(idx, sp)
+				return
+			}
+			if ctx.Err() != nil {
+				results[idx] = buildBudgetSkippedFinding(idx, sp)
+				return
+			}
 
 			tCtx, cancel := context.WithTimeout(ctx, probePerTargetTimeout)
 			defer cancel()
@@ -743,6 +793,37 @@ func runBoundedTargetProbes(ctx context.Context, specs []wire.TargetSpec) []Audi
 	}
 	wg.Wait()
 	return results
+}
+
+func buildBudgetSkippedFinding(idx int, sp wire.TargetSpec) AuditFinding {
+	prefix := "live-tls"
+	cat := "Live Endpoint (TLS)"
+	if sp.Scheme == "ssh" {
+		prefix = "live-ssh"
+		cat = "Live Endpoint (SSH)"
+	} else if sp.Scheme == "postgres" {
+		prefix = "live-pg"
+		cat = "Live Endpoint (PostgreSQL)"
+	}
+	return AuditFinding{
+		ID:               sanitizeID(fmt.Sprintf("%s-%d-%s", prefix, idx+1, sp.Addr)),
+		Category:         cat,
+		Name:             fmt.Sprintf("Endpoint %s", sp.Addr),
+		Version:          "skipped",
+		EvidenceState:    "unknown",
+		EvidenceKind:     "unknown",
+		EvidenceLabel:    "Skipped (Probe Budget Exhausted)",
+		Method:           "Skipped before dial (global deadline reached)",
+		Source:           sp.Addr,
+		Endpoint:         sp.Raw,
+		CertVerifyStatus: "not_attempted",
+		Confidence:       "low",
+		Summary:          fmt.Sprintf("Target %s was not dialed because the global probe timeout expired while queued.", sp.Addr),
+		EvidenceDetail:   "budget_exhausted_before_dial",
+		Limitations:      "Endpoint was never contacted; re-run with fewer targets or a larger --timeout.",
+		AlgorithmsFound:  []string{},
+		Remediation:      "Increase --timeout or split targets into smaller batches.",
+	}
 }
 
 func executeTLSTarget(ctx context.Context, idx int, sp wire.TargetSpec) AuditFinding {
@@ -944,17 +1025,17 @@ func executePostgresTarget(ctx context.Context, idx int, sp wire.TargetSpec) Aud
 			Category:         "Live Endpoint (PostgreSQL)",
 			Name:             fmt.Sprintf("PostgreSQL %s", sp.Addr),
 			Version:          "SSLRequest declined ('N')",
-			EvidenceState:    "classical_only",
-			EvidenceKind:     "negotiated",
-			EvidenceLabel:    "SSLRequest Declined ('N' on This Endpoint)",
+			EvidenceState:    "classical_only", // v1 compatibility bucket; EvidenceKind="refused_tls" distinguishes plaintext from classical TLS
+			EvidenceKind:     "refused_tls",
+			EvidenceLabel:    "Plaintext Only — SSLRequest Declined ('N')",
 			Method:           fmt.Sprintf("PostgreSQL SSLRequest (mode=%s)", obs.ModeRequested),
 			Source:           sp.Addr,
 			Endpoint:         sp.Raw,
 			CertVerifyStatus: "not_attempted",
 			Confidence:       "high",
-			Summary:          "Endpoint responded 'N' to PostgreSQL SSLRequest (no credentials sent).",
+			Summary:          "Endpoint responded 'N' to PostgreSQL SSLRequest (TLS refused / plaintext only; no credentials sent).",
 			EvidenceDetail:   fmt.Sprintf("modeRequested=%s response=N (%dms)", obs.ModeRequested, obs.DurationMs),
-			Limitations:      "'N' indicates this endpoint declined SSLRequest; a separate listener or PG 17+ Direct ALPN proxy might still support TLS.",
+			Limitations:      "'N' indicates this endpoint declined SSLRequest (no TLS negotiated); a separate listener or PG 17+ Direct ALPN proxy might still support TLS.",
 			AlgorithmsFound:  []string{},
 			Remediation:      "Enable `ssl = on` and `ssl_min_protocol_version = 'TLSv1.3'` in postgresql.conf.",
 		}

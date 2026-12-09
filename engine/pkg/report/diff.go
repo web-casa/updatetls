@@ -3,6 +3,7 @@ package report
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strings"
@@ -47,35 +48,53 @@ type DiffResult struct {
 	ExitCode              int         `json:"exitCode"`
 }
 
-func stateRank(state string) int {
+// effectiveRank orders known PQC evidence states strictly without ranking "unknown" above "classical_only".
+// "unknown" is handled explicitly by classifyTransition so broken/unreachable endpoints never appear as improvements!
+func effectiveRank(state, kind string) (int, bool) {
+	if state == "unknown" {
+		return 0, false
+	}
 	switch state {
 	case "observed_live":
-		return 4
+		return 5, true
 	case "configured":
-		return 3
+		return 4, true
 	case "capable":
-		return 2
-	case "unknown":
-		return 1
+		return 3, true
 	case "classical_only":
-		return 0
+		if kind == "refused_tls" {
+			return 1, true // plaintext / TLS refused < classical TLS negotiated
+		}
+		return 2, true
 	default:
-		return 1
+		return 0, false
 	}
 }
 
-// LoadReportFile reads and validates an updatetls.audit.v1 JSON report from disk (bounded to 5 MiB).
+func sortedAlgsKey(algs []string) string {
+	if len(algs) == 0 {
+		return ""
+	}
+	cp := append([]string(nil), algs...)
+	sort.Strings(cp)
+	return strings.Join(cp, ",")
+}
+
+// LoadReportFile reads and validates an updatetls.audit.v1 JSON report from disk using a strict 5 MiB LimitReader.
 func LoadReportFile(path string) (*HostAuditReport, error) {
-	info, err := os.Stat(path)
+	const maxBytes = 5 * 1024 * 1024
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	if info.Size() > 5*1024*1024 {
+	defer f.Close()
+
+	b, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > maxBytes {
 		return nil, fmt.Errorf("report file %s exceeds 5 MiB limit", path)
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
 	}
 	var rep HostAuditReport
 	if err := json.Unmarshal(b, &rep); err != nil {
@@ -91,19 +110,31 @@ func LoadReportFile(path string) (*HostAuditReport, error) {
 }
 
 // DiffReports compares two HostAuditReport snapshots, strictly separating improvements,
-// regressions, additions, removals, and incomparability conditions.
+// regressions, neutral/algorithm changes, additions, removals, and incomparability conditions.
 func DiffReports(before, after *HostAuditReport) *DiffResult {
 	res := &DiffResult{
-		Comparable:      true,
-		BeforeHostname:  before.Hostname,
-		AfterHostname:   after.Hostname,
-		BeforeScannedAt: before.ScannedAt,
-		AfterScannedAt:  after.ScannedAt,
-		Improved:        []DiffEntry{},
-		Regressed:       []DiffEntry{},
-		ChangedOther:    []DiffEntry{},
-		Added:           []DiffEntry{},
-		Removed:         []DiffEntry{},
+		Comparable:   true,
+		Improved:     []DiffEntry{},
+		Regressed:    []DiffEntry{},
+		ChangedOther: []DiffEntry{},
+		Added:        []DiffEntry{},
+		Removed:      []DiffEntry{},
+	}
+	if before == nil || after == nil {
+		res.Comparable = false
+		res.IncomparabilityReason = append(res.IncomparabilityReason, "before or after report is nil")
+		res.ExitCode = DiffExitIncomparable
+		return res
+	}
+	res.BeforeHostname = before.Hostname
+	res.AfterHostname = after.Hostname
+	res.BeforeScannedAt = before.ScannedAt
+	res.AfterScannedAt = after.ScannedAt
+
+	if before.Schema != after.Schema || (before.Schema != "" && before.Schema != AuditSchemaVersion) {
+		res.Comparable = false
+		res.IncomparabilityReason = append(res.IncomparabilityReason,
+			fmt.Sprintf("incompatible schema versions: before=%q vs after=%q", before.Schema, after.Schema))
 	}
 
 	bRedact := before.RedactionMode
@@ -182,12 +213,17 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 				BeforeDetail: bItem.EvidenceDetail,
 			})
 		default:
-			if bItem.EvidenceState == aItem.EvidenceState && bItem.EvidenceKind == aItem.EvidenceKind {
+			sameState := bItem.EvidenceState == aItem.EvidenceState &&
+				bItem.EvidenceKind == aItem.EvidenceKind &&
+				bItem.EvidenceLabel == aItem.EvidenceLabel &&
+				bItem.CertVerifyStatus == aItem.CertVerifyStatus &&
+				sortedAlgsKey(bItem.AlgorithmsFound) == sortedAlgsKey(aItem.AlgorithmsFound)
+			if sameState {
 				res.UnchangedCount++
 				continue
 			}
-			bRank := stateRank(bItem.EvidenceState)
-			aRank := stateRank(aItem.EvidenceState)
+			bRank, bKnown := effectiveRank(bItem.EvidenceState, bItem.EvidenceKind)
+			aRank, aKnown := effectiveRank(aItem.EvidenceState, aItem.EvidenceKind)
 			entry := DiffEntry{
 				ID:           id,
 				Name:         aItem.Name,
@@ -198,13 +234,27 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 				BeforeDetail: bItem.EvidenceDetail,
 				AfterDetail:  aItem.EvidenceDetail,
 			}
-			if aRank > bRank {
-				entry.Direction = "improved"
-				res.Improved = append(res.Improved, entry)
-			} else if aRank < bRank {
+			switch {
+			case bKnown && !aKnown:
+				// Lost visibility / endpoint became unreachable/unknown -> never an improvement!
 				entry.Direction = "regressed"
 				res.Regressed = append(res.Regressed, entry)
-			} else {
+			case !bKnown && aKnown:
+				if aRank >= 3 { // unknown -> capable/configured/observed_live
+					entry.Direction = "improved"
+					res.Improved = append(res.Improved, entry)
+				} else { // unknown -> classical_only/plaintext: newly observed, not an upgrade
+					entry.Direction = "changed"
+					res.ChangedOther = append(res.ChangedOther, entry)
+				}
+			case bKnown && aKnown && aRank > bRank:
+				entry.Direction = "improved"
+				res.Improved = append(res.Improved, entry)
+			case bKnown && aKnown && aRank < bRank:
+				entry.Direction = "regressed"
+				res.Regressed = append(res.Regressed, entry)
+			default:
+				// Same rank, but algorithm, label, or certVerifyStatus changed (Pi P1-5)
 				entry.Direction = "changed"
 				res.ChangedOther = append(res.ChangedOther, entry)
 			}

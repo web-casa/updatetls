@@ -70,7 +70,17 @@ func TestCycloneDX16CBOMSemanticRegistry(t *testing.T) {
 	checkLevel("crypto-x25519", "key-agree", true, 0)
 	checkLevel("crypto-x25519mlkem768", "combiner", false, 0)
 	checkLevel("crypto-sntrup761x25519-sha512", "combiner", false, 0)
-	checkLevel("crypto-unknown-custom-kex-xyz", "unknown", false, 0)
+	// Verify unknown ref starts with crypto-unknown-custom-kex-xyz- and avoids collisions (Pi P2-22)
+	unknownRef := ""
+	for ref := range byRef {
+		if strings.HasPrefix(ref, "crypto-unknown-custom-kex-xyz-") {
+			unknownRef = ref
+		}
+	}
+	if unknownRef == "" {
+		t.Fatalf("missing hashed unknown algorithm ref in %v", byRef)
+	}
+	checkLevel(unknownRef, "unknown", false, 0)
 
 	// Verify zero dangling references in dependencies
 	deps := cbom["dependencies"].([]map[string]any)
@@ -112,12 +122,30 @@ func TestWriteArtifactsNoOverwriteAndFullRedaction(t *testing.T) {
 				Source:         "10.24.88.9:443",
 				Endpoint:       "https://10.24.88.9:443?sni=payments.corp.internal",
 				Summary:        "Connected to payments.corp.internal on 10.24.88.9",
-				EvidenceDetail: "cipher=TLS_AES_128_GCM_SHA256 subject=CN=payments.corp.internal",
+				EvidenceDetail: "cipher=TLS_AES_128_GCM_SHA256 subject=CN=prod edge,O=Payments Inc,C=US",
+			},
+			{
+				ID:             "live-tls-2-10_24_88_90-443",
+				Name:           "TLS 10.24.88.90:443",
+				Version:        "TLSv1.3",
+				EvidenceState:  "observed_live",
+				EvidenceKind:   "negotiated",
+				EvidenceLabel:  "Observed Live",
+				Method:         "Go 1.27 TLS",
+				Source:         "10.24.88.90:443",
+				Endpoint:       "https://10.24.88.90:443",
+				Summary:        "Second IP sharing prefix 10.24.88.9",
+				EvidenceDetail: "cipher=TLS_AES_128_GCM_SHA256 subject=CN=second.corp.internal",
 			},
 		},
 	}
 	rep.RecomputeCoverage()
 	ApplyRedaction(rep, "full", []string{"payments.corp.internal"})
+
+	// Verify prefix-collision ID redaction produced clean distinct IDs (Pi P1-3)
+	if rep.Findings[0].ID != "live-tls-1-redacted-ip-1-443" || rep.Findings[1].ID != "live-tls-2-redacted-ip-2-443" {
+		t.Fatalf("prefix IP redaction corrupted IDs: %q vs %q", rep.Findings[0].ID, rep.Findings[1].ID)
+	}
 
 	// First write succeeds
 	if err := WriteOfflineArtifacts(rep, WriteOptions{OutDir: outDir, Overwrite: false}); err != nil {
@@ -132,14 +160,14 @@ func TestWriteArtifactsNoOverwriteAndFullRedaction(t *testing.T) {
 		t.Fatalf("overwrite write failed: %v", err)
 	}
 
-	// Verify ZERO leaks of sensitive strings across ALL 4 artifacts
+	// Verify ZERO leaks of sensitive strings (including multi-word spaced cert subject!) across ALL 4 artifacts
 	for _, fn := range artifactFilenames {
 		b, err := os.ReadFile(filepath.Join(outDir, fn))
 		if err != nil {
 			t.Fatal(err)
 		}
 		txt := string(b)
-		for _, forbidden := range []string{"secret-prod-edge-07", "10.24.88.9", "10_24_88_9", "payments.corp.internal"} {
+		for _, forbidden := range []string{"secret-prod-edge-07", "10.24.88.9", "10_24_88_9", "10.24.88.90", "10_24_88_90", "payments.corp.internal", "Payments Inc", "prod edge"} {
 			if strings.Contains(txt, forbidden) {
 				t.Fatalf("redaction leaked %q in %s", forbidden, fn)
 			}
@@ -187,5 +215,26 @@ func TestDiffReportsExitCodesAndRegressions(t *testing.T) {
 	incomp := DiffReports(base, &afterNoRedact)
 	if incomp.ExitCode != DiffExitIncomparable || incomp.Comparable {
 		t.Fatalf("expected incomparable exit 3, got %+v", incomp)
+	}
+
+	// Pi P1-5 & P2-8: same-state algorithm change must be reported as ChangedOther (exit 1),
+	// and classical_only -> unknown MUST be Regressed (NEVER Improved)!
+	bAlg := &HostAuditReport{
+		Schema: AuditSchemaVersion, RedactionMode: "none", Hostname: "h1",
+		Findings: []AuditFinding{
+			{ID: "tls-1", Name: "TLS", EvidenceState: "observed_live", EvidenceKind: "negotiated", EvidenceLabel: "Observed Live (X25519MLKEM768)", AlgorithmsFound: []string{"X25519MLKEM768"}},
+			{ID: "tls-2", Name: "TLS2", EvidenceState: "classical_only", EvidenceKind: "negotiated", EvidenceLabel: "Classical", AlgorithmsFound: []string{"X25519"}},
+		},
+	}
+	aAlg := &HostAuditReport{
+		Schema: AuditSchemaVersion, RedactionMode: "none", Hostname: "h1",
+		Findings: []AuditFinding{
+			{ID: "tls-1", Name: "TLS", EvidenceState: "observed_live", EvidenceKind: "negotiated", EvidenceLabel: "Observed Live (SecP256r1MLKEM768)", AlgorithmsFound: []string{"SecP256r1MLKEM768"}},
+			{ID: "tls-2", Name: "TLS2", EvidenceState: "unknown", EvidenceKind: "unknown", EvidenceLabel: "Handshake Failed / Unknown"},
+		},
+	}
+	dAlg := DiffReports(bAlg, aAlg)
+	if dAlg.ExitCode != DiffExitChanged || len(dAlg.ChangedOther) != 1 || len(dAlg.Regressed) != 1 || len(dAlg.Improved) != 0 {
+		t.Fatalf("expected 1 ChangedOther + 1 Regressed (classical->unknown) + 0 Improved, got %+v", dAlg)
 	}
 }

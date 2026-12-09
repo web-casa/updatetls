@@ -2,7 +2,9 @@ package report
 
 import (
 	"fmt"
+	"net/netip"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -10,13 +12,53 @@ var (
 	ipv4Pattern            = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 	underscoredIPv4Pattern = regexp.MustCompile(`\b(?:\d{1,3}_){3}\d{1,3}\b`)
 	ipv6Pattern            = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b`)
+	// subject= is always the final field in EvidenceDetail; match to end-of-line so spaces inside CN/O/OU never leak (Pi P1-2).
+	certSubjectPattern = regexp.MustCompile(`subject=[^\r\n]*`)
 )
+
+func isBenignLoopbackOrAny(raw string) bool {
+	if addr, err := netip.ParseAddr(raw); err == nil {
+		u := addr.Unmap()
+		return u.IsLoopback() || u.IsUnspecified()
+	}
+	return false
+}
+
+// replaceIDToken replaces sanToken in an ID only on exact delimiter boundaries (^, $, -, _)
+// so shorter prefixes like 10_24_88_9 never corrupt 10_24_88_90 (Pi P1-3).
+func replaceIDToken(id, sanToken, replacement string) string {
+	if sanToken == "" || sanToken == replacement || !strings.Contains(id, sanToken) {
+		return id
+	}
+	var out strings.Builder
+	i := 0
+	for i < len(id) {
+		idx := strings.Index(id[i:], sanToken)
+		if idx < 0 {
+			out.WriteString(id[i:])
+			break
+		}
+		start := i + idx
+		end := start + len(sanToken)
+		leftOK := start == 0 || id[start-1] == '-' || id[start-1] == '_'
+		rightOK := end == len(id) || id[end] == '-' || id[end] == '_'
+		if leftOK && rightOK {
+			out.WriteString(id[i:start])
+			out.WriteString(replacement)
+			i = end
+		} else {
+			out.WriteString(id[i : start+1])
+			i = start + 1
+		}
+	}
+	return out.String()
+}
 
 // ApplyRedaction scrubs identifying fields BEFORE rendering JSON, CBOM, Markdown, HTML, or stdout.
 // mode="host" redacts only the OS hostname (backward compatible with --redact-host).
-// mode="full" deterministically replaces hostname, non-loopback IPs, explicit SNIs, and cert subjects
-// with stable pseudonyms so redacted before/after reports remain diffable.
-func ApplyRedaction(r *HostAuditReport, mode string, explicitSNIs []string) {
+// mode="full" deterministically replaces hostname, non-loopback IPs, explicit SNIs/target hostnames,
+// and certificate subjects with stable pseudonyms so redacted before/after reports remain diffable.
+func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []string) {
 	if r == nil {
 		return
 	}
@@ -53,17 +95,16 @@ func ApplyRedaction(r *HostAuditReport, mode string, explicitSNIs []string) {
 		}
 		replaceIP := func(s string) string {
 			s = ipv4Pattern.ReplaceAllStringFunc(s, func(m string) string {
-				if m == "127.0.0.1" || m == "0.0.0.0" {
+				if isBenignLoopbackOrAny(m) {
 					return m
 				}
 				tok, _ := registerIP(m)
 				return tok
 			})
 			s = ipv6Pattern.ReplaceAllStringFunc(s, func(m string) string {
-				if m == "::1" || m == "::" {
+				if isBenignLoopbackOrAny(m) {
 					return m
 				}
-				// Avoid mangling timestamps like 19:05:37 or MAC/version tokens without ::
 				if !strings.Contains(m, "::") && strings.Count(m, ":") < 3 {
 					return m
 				}
@@ -77,13 +118,28 @@ func ApplyRedaction(r *HostAuditReport, mode string, explicitSNIs []string) {
 			scrubLiteral(r, origHost, "[REDACTED-HOST]")
 			scrubIDLiteral(r, sanitizedHost, "redacted-host")
 		}
-		for idx, sni := range explicitSNIs {
-			sni = strings.TrimSpace(sni)
-			if sni != "" {
-				scrubLiteral(r, sni, fmt.Sprintf("[REDACTED-SNI-%d]", idx+1))
-				sanSNI := strings.NewReplacer(":", "-", "[", "", "]", "", "/", "-", " ", "-", ".", "_").Replace(strings.ToLower(sni))
-				scrubIDLiteral(r, sanSNI, fmt.Sprintf("redacted-sni-%d", idx+1))
+
+		// Sort sensitive identifiers (SNIs + target hostnames) by descending length to avoid prefix mangling
+		cleanIDs := make([]string, 0, len(sensitiveIdentifiers))
+		seenID := make(map[string]bool)
+		for _, raw := range sensitiveIdentifiers {
+			v := strings.TrimSpace(raw)
+			if v == "" || seenID[v] {
+				continue
 			}
+			seenID[v] = true
+			cleanIDs = append(cleanIDs, v)
+		}
+		sort.SliceStable(cleanIDs, func(i, j int) bool {
+			if len(cleanIDs[i]) != len(cleanIDs[j]) {
+				return len(cleanIDs[i]) > len(cleanIDs[j])
+			}
+			return cleanIDs[i] < cleanIDs[j]
+		})
+		for idx, ident := range cleanIDs {
+			scrubLiteral(r, ident, fmt.Sprintf("[REDACTED-SNI-%d]", idx+1))
+			sanIdent := strings.NewReplacer(":", "-", "[", "", "]", "", "/", "-", " ", "-", ".", "_").Replace(strings.ToLower(ident))
+			scrubIDLiteral(r, sanIdent, fmt.Sprintf("redacted-sni-%d", idx+1))
 		}
 
 		for i := range r.ListenersFound {
@@ -95,25 +151,34 @@ func ApplyRedaction(r *HostAuditReport, mode string, explicitSNIs []string) {
 		for i := range r.Findings {
 			f := &r.Findings[i]
 			f.Name = replaceIP(f.Name)
+			f.Version = replaceIP(f.Version)
 			f.Source = replaceIP(f.Source)
 			f.Endpoint = replaceIP(f.Endpoint)
 			f.Summary = replaceIP(f.Summary)
 			f.EvidenceDetail = redactCertSubjects(replaceIP(f.EvidenceDetail))
 			f.Limitations = replaceIP(f.Limitations)
 		}
-		// Scrub sanitized IP/host tokens inside Finding.ID deterministically (Codex P0-1)
+
+		// Deterministic descending-length, boundary-aware ID redaction (Pi P1-3)
+		rawIPs := make([]string, 0, len(ipIDMap))
+		for rawIP := range ipIDMap {
+			rawIPs = append(rawIPs, rawIP)
+		}
+		sort.Slice(rawIPs, func(i, j int) bool {
+			if len(rawIPs[i]) != len(rawIPs[j]) {
+				return len(rawIPs[i]) > len(rawIPs[j])
+			}
+			return rawIPs[i] < rawIPs[j]
+		})
 		for i := range r.Findings {
 			id := r.Findings[i].ID
-			for rawIP, idTok := range ipIDMap {
+			for _, rawIP := range rawIPs {
 				sanIP := strings.NewReplacer(":", "-", ".", "_").Replace(strings.ToLower(rawIP))
-				if sanIP != "" {
-					id = strings.ReplaceAll(id, sanIP, idTok)
-				}
+				id = replaceIDToken(id, sanIP, ipIDMap[rawIP])
 			}
-			// Also catch any underscore-encoded non-loopback IPv4 remaining in ID
 			id = underscoredIPv4Pattern.ReplaceAllStringFunc(id, func(m string) string {
 				dotIP := strings.ReplaceAll(m, "_", ".")
-				if dotIP == "127.0.0.1" || dotIP == "0.0.0.0" {
+				if isBenignLoopbackOrAny(dotIP) {
 					return m
 				}
 				_, idTok := registerIP(dotIP)
@@ -144,6 +209,7 @@ func scrubLiteral(r *HostAuditReport, needle, replacement string) {
 	for i := range r.Findings {
 		f := &r.Findings[i]
 		f.Name = rep(f.Name)
+		f.Version = rep(f.Version)
 		f.Source = rep(f.Source)
 		f.Endpoint = rep(f.Endpoint)
 		f.Summary = rep(f.Summary)
@@ -157,11 +223,9 @@ func scrubIDLiteral(r *HostAuditReport, needle, replacement string) {
 		return
 	}
 	for i := range r.Findings {
-		r.Findings[i].ID = strings.ReplaceAll(r.Findings[i].ID, needle, replacement)
+		r.Findings[i].ID = replaceIDToken(r.Findings[i].ID, needle, replacement)
 	}
 }
-
-var certSubjectPattern = regexp.MustCompile(`subject=[^\s;]+`)
 
 func redactCertSubjects(s string) string {
 	return certSubjectPattern.ReplaceAllString(s, "subject=[REDACTED-CERT]")

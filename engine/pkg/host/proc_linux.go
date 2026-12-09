@@ -19,6 +19,7 @@ const (
 	MaxProcScanFDs      = 65536
 	MaxProcScanDuration = 2 * time.Second
 	MaxMapsLines        = 16384
+	MaxNetLines         = 65536
 )
 
 // DiscoverListenersAndProcesses enumerates TCP/TCP6 LISTEN sockets in the current network namespace
@@ -108,6 +109,10 @@ func readProcNetListeners(procRoot string) ([]ListenerEntry, []string) {
 		lineNo := 0
 		for sc.Scan() {
 			lineNo++
+			if lineNo > MaxNetLines {
+				warnings = append(warnings, fmt.Sprintf("truncated %s at %d lines (safety cap)", full, MaxNetLines))
+				break
+			}
 			if lineNo == 1 {
 				continue // header
 			}
@@ -326,16 +331,17 @@ func inspectPID(procRoot string, pid int) ProcessOwner {
 		owner.GoVersion = elfRes.GoVersion
 		owner.DTNeeded = elfRes.DTNeeded
 		owner.CryptoHints = elfRes.CryptoHints
+	} else if err != nil && owner.InspectError == "" {
+		owner.InspectError = "executable inspection skipped: " + err.Error()
 	}
 
-	// Guard against PID reuse during inspection
+	// Guard against PID reuse during inspection: discard ALL attributed fields if start time changed (Pi P2-13)
 	startAfter := readPIDStartTime(procRoot, pid)
 	if startBefore != "" && startAfter != "" && startBefore != startAfter {
-		owner.InspectError = "PID changed start time during inspection (process exited or PID reused); discarding attribution"
-		owner.CryptoLibs = nil
-		owner.GoVersion = ""
-		owner.DTNeeded = nil
-		owner.CryptoHints = nil
+		owner = ProcessOwner{
+			PID:          pid,
+			InspectError: "PID changed start time during inspection (process exited or PID reused); discarding attribution",
+		}
 	}
 
 	return owner

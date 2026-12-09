@@ -384,6 +384,8 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
     let compareReport: ClientReport | null = null;
     let selectedFindingId: string = baselineReport?.findings?.[1]?.id || '';
     let isRealLocal = false;
+    let hasRealBaseline = false;
+    let hasRealCompare = false;
 
     function clampStr(v: unknown, max = 500): string {
       if (typeof v !== 'string') return '';
@@ -534,14 +536,29 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
             r.onsuccess = () => res((r.result?.report as ClientReport) || null);
             r.onerror = () => res(null);
           });
-        const b = await getSlot('before');
-        const a = await getSlot('after');
-        if (b) {
-          baselineReport = b;
-          isRealLocal = true;
-          selectedFindingId = b.findings[0]?.id || '';
+        const bRaw = await getSlot('before');
+        const aRaw = await getSlot('after');
+        // Re-validate stored IndexedDB snapshots to prevent corrupted/stale schemas crashing the viewer (Pi P2-10)
+        if (bRaw) {
+          try {
+            const validB = parseAndValidateReport(JSON.stringify(bRaw));
+            baselineReport = validB;
+            isRealLocal = true;
+            hasRealBaseline = true;
+            selectedFindingId = validB.findings[0]?.id || '';
+          } catch {
+            // Fall back cleanly to demo baseline if stored record is corrupt
+          }
         }
-        if (a) compareReport = a;
+        if (aRaw) {
+          try {
+            const validA = parseAndValidateReport(JSON.stringify(aRaw));
+            compareReport = validA;
+            hasRealCompare = true;
+          } catch {
+            compareReport = null;
+          }
+        }
         renderAll();
       } catch {
         renderAll();
@@ -573,13 +590,17 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       setText('det-rem', finding.remediation);
     }
 
-    function stateRank(state: string): number {
-      if (state === 'observed_live') return 4;
-      if (state === 'configured') return 3;
-      if (state === 'capable') return 2;
-      if (state === 'unknown') return 1;
-      if (state === 'classical_only') return 0;
-      return 1;
+    function effectiveRank(state: string, kind: string): { rank: number; known: boolean } {
+      if (state === 'unknown') return { rank: 0, known: false };
+      if (state === 'observed_live') return { rank: 5, known: true };
+      if (state === 'configured') return { rank: 4, known: true };
+      if (state === 'capable') return { rank: 3, known: true };
+      if (state === 'classical_only') return { rank: kind === 'refused_tls' ? 1 : 2, known: true };
+      return { rank: 0, known: false };
+    }
+
+    function sortedAlgsKey(algs: string[]): string {
+      return [...(algs || [])].sort().join(',');
     }
 
     function renderDiffPanel() {
@@ -591,6 +612,14 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         return;
       }
       panel.classList.remove('hidden');
+      rowsEl.textContent = '';
+
+      // Prevent comparing built-in Demo baseline against a real uploaded host report (Pi P2-9)
+      if (!hasRealBaseline && hasRealCompare) {
+        setText('diff-headline', '⚠ Baseline missing: load your real Before report.json in the left slot (Demo baseline cannot be diffed against a real host).');
+        return;
+      }
+
       const bRedact = baselineReport.redactionMode || 'none';
       const aRedact = compareReport.redactionMode || 'none';
       const incompNote = bRedact !== aRedact ? ` · ⚠ Redaction mismatch (${bRedact} vs ${aRedact})` : '';
@@ -601,7 +630,6 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         `${baselineReport.hostname} → ${compareReport.hostname} | Observed Live: ${dLive >= 0 ? '+' : ''}${dLive} · Classical: ${dCls >= 0 ? '+' : ''}${dCls}${incompNote}`
       );
 
-      rowsEl.textContent = '';
       const beforeMap = new Map<string, ClientFinding>(baselineReport.findings.map((f: ClientFinding) => [f.id, f]));
       const afterMap = new Map<string, ClientFinding>(compareReport.findings.map((f: ClientFinding) => [f.id, f]));
       const allIds = Array.from(new Set([...beforeMap.keys(), ...afterMap.keys()]));
@@ -626,19 +654,35 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           right.className = 'font-bold text-[#B45309]';
         } else if (beforeItem && afterItem) {
           left.textContent = afterItem.name;
-          const bRank = stateRank(beforeItem.evidenceState);
-          const aRank = stateRank(afterItem.evidenceState);
-          if (beforeItem.evidenceState === afterItem.evidenceState) {
+          const same =
+            beforeItem.evidenceState === afterItem.evidenceState &&
+            beforeItem.evidenceKind === afterItem.evidenceKind &&
+            beforeItem.evidenceLabel === afterItem.evidenceLabel &&
+            (beforeItem.certVerifyStatus || '') === (afterItem.certVerifyStatus || '') &&
+            sortedAlgsKey(beforeItem.algorithmsFound) === sortedAlgsKey(afterItem.algorithmsFound);
+          const bR = effectiveRank(beforeItem.evidenceState, beforeItem.evidenceKind);
+          const aR = effectiveRank(afterItem.evidenceState, afterItem.evidenceKind);
+
+          if (same) {
             row.className = 'p-3 rounded-xl bg-white/70 border border-black/6 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#5E5E5E]';
             right.textContent = `${beforeItem.evidenceLabel}  (unchanged)`;
-          } else if (aRank > bRank) {
+          } else if (bR.known && !aR.known) {
+            // Never paint classical_only -> unknown as IMPROVED! (Pi P2-8)
+            row.className = 'p-3.5 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED (UNKNOWN)`;
+            right.className = 'font-bold text-[#C81E1E]';
+          } else if ((!bR.known && aR.known && aR.rank >= 3) || (bR.known && aR.known && aR.rank > bR.rank)) {
             row.className = 'p-3.5 rounded-2xl bg-white border-2 border-[#3CD600] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
             right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ✓ IMPROVED`;
             right.className = 'font-bold text-[#1D8C00]';
-          } else {
+          } else if (bR.known && aR.known && aR.rank < bR.rank) {
             row.className = 'p-3.5 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
             right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED`;
             right.className = 'font-bold text-[#C81E1E]';
+          } else {
+            row.className = 'p-3.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#B45309]/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ~ CHANGED`;
+            right.className = 'font-bold text-[#B45309]';
           }
         }
 
@@ -725,12 +769,14 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           const valid = parseAndValidateReport(String(reader.result || ''));
           if (slot === 'before') {
             baselineReport = valid;
+            hasRealBaseline = true;
             setText('label-before', `✓ ${valid.hostname}`);
           } else {
             compareReport = valid;
+            hasRealCompare = true;
             setText('label-after', `✓ ${valid.hostname}`);
           }
-          isRealLocal = true;
+          isRealLocal = hasRealBaseline || hasRealCompare;
           selectedFindingId = valid.findings[0]?.id || '';
           const saved = await saveSlot(slot, valid);
           if (msg) {
@@ -763,12 +809,15 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       baselineReport = demoPayload.demoBefore;
       compareReport = demoPayload.demoAfter;
       isRealLocal = false;
+      hasRealBaseline = false;
+      hasRealCompare = false;
       selectedFindingId = 'live-local-tls';
       renderAll();
     });
 
     document.getElementById('btn-clear-diff')?.addEventListener('click', () => {
       compareReport = null;
+      hasRealCompare = false;
       renderAll();
     });
 
@@ -777,6 +826,8 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       baselineReport = demoPayload.demoBefore;
       compareReport = null;
       isRealLocal = false;
+      hasRealBaseline = false;
+      hasRealCompare = false;
       const msg = document.getElementById('import-msg');
       if (msg) {
         if (cleared) {
@@ -946,13 +997,17 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([ref, set]) => ({ ref, dependsOn: Array.from(set).sort() }));
 
+      // Validate ISO-8601 timestamp before embedding in CycloneDX 1.6 metadata.timestamp (Pi P2-11)
+      const parsedTs = Date.parse(rep.scannedAt);
+      const safeTimestamp = !Number.isNaN(parsedTs) ? new Date(parsedTs).toISOString() : new Date().toISOString();
+
       const cbom = {
         bomFormat: 'CycloneDX',
         specVersion: '1.6',
         serialNumber: `urn:uuid:${uuid}`,
         version: 1,
         metadata: {
-          timestamp: rep.scannedAt,
+          timestamp: safeTimestamp,
           tools: {
             components: [{ type: 'application', name: 'updatetls', version: rep.probeVersion }],
           },

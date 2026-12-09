@@ -77,7 +77,7 @@ python3 - <<PY
 import json
 d = json.load(open("/tmp/ut-deb12-ssloff/report.json"))
 pg_f = [f for f in d["findings"] if f["id"].startswith("live-pg-")][0]
-assert pg_f["evidenceLabel"] == "SSLRequest Declined (" + chr(39) + "N" + chr(39) + " on This Endpoint)", pg_f
+assert pg_f["evidenceKind"] == "refused_tls" and "Declined" in pg_f["evidenceLabel"], pg_f
 assert pg_f["certVerifyStatus"] == "not_attempted", pg_f
 cfg_pg = [f for f in d["findings"] if f["id"] == "config-postgres"][0]
 assert cfg_pg["evidenceState"] == "classical_only", cfg_pg

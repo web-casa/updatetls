@@ -396,10 +396,16 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 		return nil, err
 	}
 
+	offeredNames := make([]string, 0, len(pqcCurves))
+	for _, c := range pqcCurves {
+		name, _ := curveName(c)
+		offeredNames = append(offeredNames, name)
+	}
+
 	obs := &ScanObservation{
 		Schema:        ScanSchemaVersion,
 		ProbeEngine:   fmt.Sprintf("UpdateTLS Unified Engine (%s)", runtime.Version()),
-		ClientProfile: "TLS 1.3 Hybrid PQC (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, X25519, P-256)",
+		ClientProfile: fmt.Sprintf("TLS 1.3 Hybrid PQC (%s)", strings.Join(offeredNames, ", ")),
 		ScannedAt:     time.Now().UTC().Format(time.RFC3339),
 		Host:          host,
 		Port:          port,
@@ -417,9 +423,10 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 	obs.TLS.ChainVerifiedSystem = verified
 	obs.TLS.VerifyError = verifyErr
 	obs.TLS.HandshakeMs = pqcMs
-	obs.TLS.GroupsOffered = []string{"X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "X25519", "P-256"}
+	obs.TLS.GroupsOffered = offeredNames
 
-	// Optional classical comparison against the SAME pinned IP
+	// Optional classical comparison against the SAME pinned IP (never silently drop failure)
+	var classicalNote string
 	if _, clsWire, clsMs, _, _, clsErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, classicalCurves); clsErr == nil {
 		obs.TLS.ClassicalHandshakeMs = clsMs
 		obs.HandshakeWire.Classical = &clsWire
@@ -427,6 +434,8 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 			delta := pqcWire.ClientHelloRecordBytes - clsWire.ClientHelloRecordBytes
 			obs.HandshakeWire.ClientHelloDeltaBytes = &delta
 		}
+	} else {
+		classicalNote = fmt.Sprintf("Classical comparison handshake was not completed (%v); ClientHello delta bytes omitted.", clsErr)
 	}
 
 	obs.HandshakeWire.PQC = pqcWire
@@ -494,6 +503,9 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 		fmt.Sprintf("Observation reflects a single client profile connecting to pinned IP %s at %s.", pinnedIP.String(), obs.ScannedAt),
 		"Other DNS A/AAAA records, Geo-routed CDN PoPs, or different client cipher/group lists may negotiate differently.",
 		"Classical X.509 authentication does not make a site unsafe today; hybrid ML-KEM protects session confidentiality against Harvest-Now-Decrypt-Later.",
+	}
+	if classicalNote != "" {
+		obs.Limitations = append(obs.Limitations, classicalNote)
 	}
 
 	return obs, nil

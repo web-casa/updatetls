@@ -1,7 +1,6 @@
 package cfgparse
 
 import (
-	"path"
 	"path/filepath"
 	"strings"
 )
@@ -101,6 +100,17 @@ func parseNginxFile(reader *SafeRootReader, relPath string, depth int, scopeStac
 	}
 	reader.PushActive(relPath)
 	defer reader.PopActive(relPath)
+
+	// Guard against unbalanced braces in an included file corrupting caller scope (Pi P2-16)
+	savedDepth := len(*scopeStack)
+	defer func() {
+		if len(*scopeStack) != savedDepth {
+			reader.IncompleteIncludes = append(reader.IncompleteIncludes, "unbalanced braces detected in "+relPath)
+			if len(*scopeStack) > savedDepth {
+				*scopeStack = (*scopeStack)[:savedDepth]
+			}
+		}
+	}()
 
 	tokens := tokenizeNginx(string(data))
 	var stmt []ngxToken
@@ -240,6 +250,3 @@ func tokenizeNginx(src string) []ngxToken {
 	}
 	return out
 }
-
-// unused helper guard: ensure path package stays used cleanly
-var _ = path.Clean

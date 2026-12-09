@@ -17,13 +17,15 @@ export const onRequest = defineMiddleware(async ({ url }, next) => {
     "img-src 'self' data: https:",
     "connect-src 'self' https://challenges.cloudflare.com",
     "frame-src https://challenges.cloudflare.com",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
   ].join('; ');
   response.headers.set('Content-Security-Policy', csp);
 
   // Explicit CDN caching rules: never cache /api/scan or error pages; allow edge cache on public GET content pages
-  if (url.pathname.startsWith('/api/scan')) {
+  if (url.pathname === '/api/scan' || url.pathname.startsWith('/api/scan/')) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   } else if (response.status >= 400) {
     response.headers.set('Cache-Control', 'no-store');
