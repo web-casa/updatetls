@@ -156,11 +156,11 @@ export function buildConfigRecipe(osId: string, serviceId: string, topologyId: s
     return {
       verdict: 'safe-config-only',
       verdictTitle: `PostgreSQL 18+ & OpenSSL 3.5 Ready on ${osInfo.label}`,
-      verdictSummary: `${osInfo.label} provides OpenSSL 3.5 to both PostgreSQL server and libpq clients. Note: ssl_groups requires PostgreSQL 18+ (on PostgreSQL 17, leave OpenSSL 3.5 default groups active instead of setting ssl_groups, which is unrecognized in PG 17).`,
+      verdictSummary: `${osInfo.label} provides OpenSSL 3.5 to both PostgreSQL server and libpq clients. Important verified trap: PostgreSQL 17 hardcodes ssl_ecdh_curve = 'prime256v1' via OBJ_sn2nid() and rejects X25519MLKEM768 — PostgreSQL 18+ (ssl_groups) is required for native ML-KEM, or front PG 17 with a PQC TLS proxy.`,
       preflightCmd: `# 1. Back up postgresql.conf and confirm PostgreSQL >= 18 + OpenSSL 3.5\nsudo cp /etc/postgresql/18/main/postgresql.conf /etc/postgresql/18/main/postgresql.conf.bak\npsql --version\nopenssl version && openssl list -kem-algorithms | grep -i ML-KEM`,
       configPath: '/etc/postgresql/18/main/postgresql.conf',
       configDiff: [
-        { type: 'ctx', text: '# Requires PostgreSQL 18+ (PG 17 rejects ssl_groups; use OpenSSL 3.5 default groups on PG 17)' },
+        { type: 'ctx', text: '# Requires PostgreSQL 18+ (verified on Debian 13: PG 17 ssl_ecdh_curve rejects X25519MLKEM768 via OBJ_sn2nid)' },
         { type: 'ctx', text: 'ssl = on' },
         { type: 'del', text: "#ssl_ecdh_curve = 'prime256v1'" },
         { type: 'add', text: "ssl_min_protocol_version = 'TLSv1.3'" },

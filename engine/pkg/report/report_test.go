@@ -102,7 +102,7 @@ func TestWriteArtifactsNoOverwriteAndFullRedaction(t *testing.T) {
 		ListenersFound: []string{"10.24.88.9:443 (tcp)", "127.0.0.1:443 (tcp)"},
 		Findings: []AuditFinding{
 			{
-				ID:             "live-tls-1",
+				ID:             "live-tls-1-10_24_88_9-443",
 				Name:           "TLS 10.24.88.9:443 (secret-prod-edge-07.corp.internal)",
 				Version:        "TLSv1.3",
 				EvidenceState:  "observed_live",
@@ -139,7 +139,7 @@ func TestWriteArtifactsNoOverwriteAndFullRedaction(t *testing.T) {
 			t.Fatal(err)
 		}
 		txt := string(b)
-		for _, forbidden := range []string{"secret-prod-edge-07", "10.24.88.9", "payments.corp.internal"} {
+		for _, forbidden := range []string{"secret-prod-edge-07", "10.24.88.9", "10_24_88_9", "payments.corp.internal"} {
 			if strings.Contains(txt, forbidden) {
 				t.Fatalf("redaction leaked %q in %s", forbidden, fn)
 			}
