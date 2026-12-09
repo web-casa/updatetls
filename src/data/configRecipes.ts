@@ -325,12 +325,19 @@ export function buildConfigRecipe(
         crashWarning: `DO NOT set ssl_groups or X25519MLKEM768 until running PostgreSQL 18+ on OpenSSL 3.5+ (live-verified on Ubuntu 26.04 CT 257 & Arch CT 260).`,
         preflightCmd: `psql --version\nopenssl version\nldd "$(which postgres 2>/dev/null || find /usr/lib/postgresql -name postgres | head -n 1)" | grep -E "ssl|crypto"`,
         configPath: osInfo.pgConfigPath,
-        configDiff: [
-          { type: 'ctx', text: '# Safe preparation on OpenSSL 3.0 / PG < 18 (enforce TLS 1.3 first)' },
-          { type: 'del', text: "ssl_min_protocol_version = 'TLSv1.2'" },
-          { type: 'add', text: "ssl_min_protocol_version = 'TLSv1.3'" },
-          { type: 'add', text: "# Upgrade to PG 18+ & OpenSSL 3.5+ before adding: ssl_groups = 'X25519MLKEM768:X25519'" },
-        ],
+        configDiff:
+          policyId === 'pqc-required'
+            ? [
+                { type: 'ctx', text: '# BLOCKED: PQC Required policy cannot be satisfied on PostgreSQL < 18 or OpenSSL < 3.5.' },
+                { type: 'ctx', text: '# Refusing to emit a classical TLS 1.3 fallback configuration under strict PQC Required policy.' },
+                { type: 'ctx', text: '# Required prerequisite: Upgrade to PostgreSQL 18+ on OpenSSL 3.5+ (e.g. Ubuntu 26.04 / Debian 13 + PG 18) before applying ssl_groups.' },
+              ]
+            : [
+                { type: 'ctx', text: '# Safe preparation on OpenSSL 3.0 / PG < 18 (enforce TLS 1.3 first)' },
+                { type: 'del', text: "ssl_min_protocol_version = 'TLSv1.2'" },
+                { type: 'add', text: "ssl_min_protocol_version = 'TLSv1.3'" },
+                { type: 'add', text: "# Upgrade to PG 18+ & OpenSSL 3.5+ before adding: ssl_groups = 'X25519MLKEM768:X25519'" },
+              ],
         cdnNote: 'Database TLS is east-west traffic. Verify both server AND client driver (libpq / Go pgx) support ML-KEM, and test both sslrequest & direct ALPN modes.',
         verifyCmd: `updatetls probe --target "postgres://127.0.0.1:5432?mode=sslrequest" --out /tmp/ut-pg`,
         rollbackCmd: `sudo cp ${osInfo.pgConfigPath}.bak ${osInfo.pgConfigPath} && sudo systemctl reload postgresql`,

@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"errors"
+	"io"
 	"math/big"
 	"net/netip"
 	"os"
@@ -245,6 +246,12 @@ func TestParseProcHexIPv6(t *testing.T) {
 func TestIsTLSGroupRejectionError(t *testing.T) {
 	if isTLSGroupRejectionError(context.DeadlineExceeded) {
 		t.Fatal("timeout must NOT be classified as TLS group rejection")
+	}
+	if isTLSGroupRejectionError(io.EOF) || isTLSGroupRejectionError(io.ErrUnexpectedEOF) {
+		t.Fatal("bare TCP EOF must NOT be classified as TLS group rejection (Codex P2-3)")
+	}
+	if isTLSGroupRejectionError(tls.AlertError(80)) {
+		t.Fatal("unrelated TLS internal_error alert(80) must NOT be classified as group rejection")
 	}
 	if isTLSGroupRejectionError(errors.New("dial tcp: i/o timeout")) {
 		t.Fatal("network i/o timeout must NOT be classified as TLS group rejection")

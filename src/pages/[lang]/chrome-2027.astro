@@ -355,7 +355,10 @@ const jsonLd = {
         } else if (c.status === 'affected_partial_paths') {
           box.className = 'rounded-2xl p-5 border bg-[#FFFBEB] border-[#B45309]/30';
           pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#B45309] text-white';
-          pill.textContent = lang === 'zh' ? '部分路径受影响（有安全替代链）' : 'PARTIAL (SAFE ALT PATH EXISTS)';
+          const hasUnconstrainedSafe = (c.safePathCount || 0) > 0;
+          pill.textContent = hasUnconstrainedSafe
+            ? (lang === 'zh' ? '部分路径受影响（有无约束安全替代链）' : 'PARTIAL (SAFE ALT PATH EXISTS)')
+            : (lang === 'zh' ? '部分路径受影响（替代链带 Chrome 约束/未确认）' : 'PARTIAL (ALT PATHS CONSTRAINED / UNVERIFIED)');
         } else if (c.status === 'constrained_verified') {
           box.className = 'rounded-2xl p-5 border bg-[#FFFBEB] border-[#B45309]/30';
           pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#B45309] text-white';

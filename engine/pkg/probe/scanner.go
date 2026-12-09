@@ -417,13 +417,17 @@ func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, chromePo
 	return out
 }
 
-// isTLSGroupRejectionError returns true only when the server responded with a TLS handshake alert/rejection
-// rather than a timeout, context cancellation, or TCP connection failure (Codex P2-1).
+// isTLSGroupRejectionError returns true only when the server responded with an explicit TLS group/handshake
+// negotiation alert (handshake_failure 40, illegal_parameter 47, protocol_version 70, insufficient_security 71,
+// missing_extension 109) rather than a timeout, bare TCP EOF, or unrelated TLS alert (Codex P2-1 / P2-3).
 func isTLSGroupRejectionError(err error) bool {
 	if err == nil {
 		return false
 	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return false
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return false
 	}
 	var netErr net.Error
@@ -432,17 +436,18 @@ func isTLSGroupRejectionError(err error) bool {
 	}
 	var alertErr tls.AlertError
 	if errors.As(err, &alertErr) {
-		return true
-	}
-	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return true
+		switch uint8(alertErr) {
+		case 40, 47, 70, 71, 109: // handshake_failure, illegal_parameter, protocol_version, insufficient_security, missing_extension
+			return true
+		default:
+			return false
+		}
 	}
 	low := strings.ToLower(err.Error())
 	return strings.Contains(low, "handshake failure") ||
-		strings.Contains(low, "remote error: tls:") ||
-		strings.Contains(low, "unrecognized") ||
 		strings.Contains(low, "illegal parameter") ||
 		strings.Contains(low, "protocol version") ||
+		strings.Contains(low, "insufficient security") ||
 		strings.Contains(low, "no mutually supported")
 }
 

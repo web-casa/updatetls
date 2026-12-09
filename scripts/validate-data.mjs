@@ -45,6 +45,25 @@ if (!Array.isArray(policies.osProfiles) || policies.osProfiles.length < 10) {
   throw new Error(`Expected >= 10 OS profiles, got ${policies.osProfiles?.length}`);
 }
 
+const standards = JSON.parse(fs.readFileSync(path.join(root, 'data/standards.json'), 'utf8'));
+if (!Array.isArray(standards.standards) || standards.standards.length < 5) {
+  throw new Error(`Expected >= 5 tracked standards in data/standards.json, got ${standards.standards?.length}`);
+}
+for (const s of standards.standards) {
+  if (!s.id || !s.authority || !s.effectiveDate || !s.title?.en || !s.title?.zh || !s.officialUrl?.startsWith('https://')) {
+    throw new Error(`Invalid standard entry in data/standards.json: ${s.id}`);
+  }
+}
+
+// Enforce byte-identical parity between root data/*.json and Go MCP embedded copies
+for (const file of ['pqc-matrix.json', 'tls-policies.json', 'standards.json']) {
+  const srcBytes = fs.readFileSync(path.join(root, 'data', file));
+  const embBytes = fs.readFileSync(path.join(root, 'engine/pkg/mcp/data', file));
+  if (!srcBytes.equals(embBytes)) {
+    throw new Error(`Embedded Go MCP copy engine/pkg/mcp/data/${file} is out of sync with data/${file}!`);
+  }
+}
+
 console.log(
-  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles.`
+  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${standards.standards.length} standards (MCP embed parity verified).`
 );

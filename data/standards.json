@@ -1,0 +1,147 @@
+{
+  "schema": "updatetls.standards.v1",
+  "version": "2026.12.1",
+  "updatedAt": "2026-12-09T16:00:00Z",
+  "standards": [
+    {
+      "id": "nist-fips-203-204-205",
+      "authority": "NIST",
+      "region": "global",
+      "status": "published",
+      "publishedDate": "2024-08-13",
+      "effectiveDate": "2024-08-13",
+      "title": {
+        "en": "NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) & FIPS 205 (SLH-DSA)",
+        "zh": "NIST FIPS 203 (ML-KEM)、FIPS 204 (ML-DSA) 与 FIPS 205 (SLH-DSA) 正式标准"
+      },
+      "summary": {
+        "en": "Finalized primary post-quantum key encapsulation and digital signature standards replacing draft Kyber/Dilithium parameters.",
+        "zh": "正式确立 ML-KEM（密钥封装）与 ML-DSA / SLH-DSA（数字签名）后量子密码国家标准，取代草案 Kyber/Dilithium 参数。"
+      },
+      "scope": "Key Establishment & Digital Signatures",
+      "affectedSoftware": ["OpenSSL 3.5+", "Go 1.24+/1.27", "Rustls", "BoringSSL", "OpenSSH 9.9+/10.0"],
+      "officialUrl": "https://csrc.nist.gov/projects/post-quantum-cryptography",
+      "lastVerifiedAt": "2026-12-09"
+    },
+    {
+      "id": "nist-ir-8547",
+      "authority": "NIST",
+      "region": "global",
+      "status": "published",
+      "publishedDate": "2026-10-27",
+      "effectiveDate": "2030-01-01",
+      "title": {
+        "en": "NIST IR 8547: Transition to Post-Quantum Cryptography Standards",
+        "zh": "NIST IR 8547：后量子密码标准迁移指南（正式发布）"
+      },
+      "summary": {
+        "en": "Sets deprecation targets for 112-bit/classical public-key establishment (2030) and full disallowance target (2035) for quantum-vulnerable RSA/ECDH/ECDSA.",
+        "zh": "明确经典非对称密钥建立与签名算法于 2030 年弃用、2035 年全面禁用的长期迁移里程碑。"
+      },
+      "scope": "Federal & Enterprise PQC Migration Policy",
+      "affectedSoftware": ["All TLS/SSH/PKI Infrastructure", "Linux Distributions", "Cloud KMS"],
+      "officialUrl": "https://csrc.nist.gov/pubs/ir/8547/final",
+      "lastVerifiedAt": "2026-12-09"
+    },
+    {
+      "id": "chrome-2027-p256-ca",
+      "authority": "Google Chrome Root Program",
+      "region": "global",
+      "status": "scheduled",
+      "publishedDate": "2026-12-03",
+      "effectiveDate": "2027-03-15",
+      "title": {
+        "en": "Chrome 164+ Planned Distrust of ECDSA P-256 CA Keys",
+        "zh": "Chrome 164+ 计划停信 ECDSA P-256 CA 密钥（2027-03-15）"
+      },
+      "summary": {
+        "en": "Chrome plans to stop trusting certificate chains anchored to or signed by ECDSA P-256 Root/Intermediate CA keys starting March 15, 2027 (~25% of unexpired chains affected; leaf P-256 keys are separate).",
+        "zh": "Chrome 计划自 2027 年 3 月 15 日起停止信任由 ECDSA P-256 根/中间 CA 密钥签发的证书链（影响约 25% 未过期链；叶子证书 P-256 密钥属不同要求）。"
+      },
+      "scope": "WebPKI CA Hierarchy & Browser Trust",
+      "affectedSoftware": ["Public HTTPS Websites", "Managed CDNs", "ACME / Let's Encrypt", "Google Trust Services"],
+      "officialUrl": "https://blog.google/technology/safety-security/",
+      "lastVerifiedAt": "2026-12-09"
+    },
+    {
+      "id": "chrome-qr-root-program-1-0",
+      "authority": "Google Chrome Root Program",
+      "region": "global",
+      "status": "published",
+      "publishedDate": "2026-12-01",
+      "effectiveDate": "2027-01-01",
+      "title": {
+        "en": "Chrome Quantum-Resistant Root Program Policy v1.0.0",
+        "zh": "Chrome 抗量子根证书计划政策 v1.0.0"
+      },
+      "summary": {
+        "en": "Defines governance and technical onboarding rules for quantum-resistant WebPKI roots, including Merkle Tree Certificates (MTC) alongside ML-DSA.",
+        "zh": "确立抗量子 WebPKI 根证书准入规范，涵盖 Merkle Tree Certificates (MTC) 与 ML-DSA 认证体系。"
+      },
+      "scope": "Quantum-Resistant WebPKI & MTC",
+      "affectedSoftware": ["Chrome 164+", "Public CAs", "TLS Termination Proxies"],
+      "officialUrl": "https://googlechrome.github.io/chromerootprogram/",
+      "lastVerifiedAt": "2026-12-09"
+    },
+    {
+      "id": "letsencrypt-mtc-2027",
+      "authority": "Let's Encrypt / ISRG",
+      "region": "global",
+      "status": "planned",
+      "publishedDate": "2026-11-15",
+      "effectiveDate": "2027-06-01",
+      "title": {
+        "en": "Let's Encrypt Merkle Tree Certificates (MTC) Production Rollout",
+        "zh": "Let's Encrypt Merkle Tree 抗量子证书 (MTC) 生产落地目标"
+      },
+      "summary": {
+        "en": "Compact post-quantum authentication certificates designed to avoid multi-kilobyte ML-DSA X.509 certificate chains in TLS 1.3 handshakes.",
+        "zh": "通过 Merkle 树认证结构避免传统 ML-DSA 证书链引发的握手膨胀，计划于 2027 年面向生产环境推出。"
+      },
+      "scope": "Post-Quantum TLS Authentication",
+      "affectedSoftware": ["Certbot / ACME Clients", "Caddy", "Nginx", "CDN Edges"],
+      "officialUrl": "https://letsencrypt.org/",
+      "lastVerifiedAt": "2026-12-09"
+    },
+    {
+      "id": "uk-ncsc-pqc-2028-2035",
+      "authority": "UK NCSC",
+      "region": "uk-eu",
+      "status": "published",
+      "publishedDate": "2025-03-20",
+      "effectiveDate": "2028-01-01",
+      "title": {
+        "en": "UK NCSC Three-Phase PQC Migration Timelines (2028 / 2031 / 2035)",
+        "zh": "英国 NCSC 三阶段后量子迁移路线（2028 盘点 / 2031 核心 / 2035 全面）"
+      },
+      "summary": {
+        "en": "Recommends completing cryptographic asset discovery (CBOM) and migration planning by 2028, high-priority system migration by 2031, and full transition by 2035.",
+        "zh": "建议 2028 年完成密码资产发现（CBOM）与规划、2031 年完成高风险核心业务迁移、2035 年实现全面后量子化。"
+      },
+      "scope": "Cryptographic Discovery (CBOM) & Migration Governance",
+      "affectedSoftware": ["Enterprise Linux Fleets", "Databases", "VPN / SSH", "Container Images"],
+      "officialUrl": "https://www.ncsc.gov.uk/guidance/pqc-migration-timelines",
+      "lastVerifiedAt": "2026-12-09"
+    },
+    {
+      "id": "china-ngcc-gbt-38636",
+      "authority": "OSCCA / China NGCC",
+      "region": "cn",
+      "status": "evaluating",
+      "publishedDate": "2025-01-01",
+      "effectiveDate": "2028-01-01",
+      "title": {
+        "en": "China NGCC Post-Quantum Evaluation & GB/T 38636 (TLCP 1.1) / RFC 8998",
+        "zh": "中国下一代商用密码 (NGCC) 评估与 GB/T 38636 (TLCP 1.1) / RFC 8998"
+      },
+      "summary": {
+        "en": "Tracks China's Next-Generation Commercial Cryptography (NGCC) post-quantum algorithm standardization alongside existing GB/T 38636 TLCP dual-cert compliance and RFC 8998 TLS 1.3 ShangMi suites.",
+        "zh": "跟踪中国下一代商用密码（NGCC）抗量子算法标准化进程，并统筹现网 GB/T 38636 TLCP 双证书密评与 RFC 8998 TLS 1.3 商密套件演进。"
+      },
+      "scope": "Chinese Commercial Cryptography & Xinchuang Compliance",
+      "affectedSoftware": ["Tongsuo 8.4+", "GmSSL", "openHiTLS", "openEuler", "Kylin V10", "UOS"],
+      "officialUrl": "https://www.oscca.gov.cn/",
+      "lastVerifiedAt": "2026-12-09"
+    }
+  ]
+}

@@ -1,71 +1,38 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
-import { parseLang } from '../../i18n/config';
+import standardsData from '../../../data/standards.json';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
 
-const milestones = [
-  {
-    date: 'Aug 2024',
-    tag: 'COMPLETED',
-    urgent: false,
-    title: { en: 'NIST FIPS 203 / 204 / 205 Finalized', zh: 'NIST FIPS 203 / 204 / 205 正式定稿' },
-    desc: { en: 'ML-KEM, ML-DSA, and SLH-DSA become finalized U.S. post-quantum standards.', zh: 'ML-KEM、ML-DSA 与 SLH-DSA 成为正式后量子密码标准。' },
-  },
-  {
-    date: '2025 – 2026',
-    tag: 'DEPLOYED',
-    urgent: false,
-    title: { en: 'OpenSSL 3.5, OpenSSH 10, Go 1.24–1.27, Debian 13, Ubuntu 26.04', zh: 'OpenSSL 3.5 / OpenSSH 10 / Go 1.24–1.27 / Debian 13 / Ubuntu 26.04' },
-    desc: { en: 'Core Linux stacks adopt X25519MLKEM768 & mlkem768x25519-sha256; Go 1.27 adds pure-Go ML-DSA X.509 & TLS 1.3.', zh: '主流 Linux 栈普及混合 KEM；Go 1.27 进一步带来纯 Go ML-DSA 证书与签名支持。' },
-  },
-  {
-    date: 'Oct 27, 2026',
-    tag: 'PUBLISHED',
-    urgent: false,
-    title: { en: 'NIST IR 8547 Final Transition Blueprint', zh: 'NIST IR 8547 迁移指南正式发布' },
-    desc: { en: 'Formalizes post-2030 deprecation, post-2035 disallowance, and ongoing allowance of hybrid key establishment.', zh: '确立 2030 弃用、2035 禁用以及混合密钥交换长期允许原则。' },
-  },
-  {
-    date: 'Early Feb 2027 (Target)',
-    tag: 'TARGET WINDOW',
-    urgent: true,
-    title: { en: 'Let’s Encrypt Merkle Tree Certificates (MTC) Target', zh: 'Let’s Encrypt MTC（ML-DSA）目标上线窗口' },
-    desc: { en: 'Let’s Encrypt targets early Feb 2027 for MTC (no fixed calendar guarantee yet; requires ACME client profile support).', zh: 'Let’s Encrypt 以 2027 年 2 月初为目标（尚未公布确定日期，依赖 ACME 客户端与浏览器生态协同）。' },
-  },
-  {
-    date: 'Mar 15, 2027 (Planned)',
-    tag: 'CHROME POLICY',
-    urgent: true,
-    title: { en: 'Chrome Plans to Distrust ECDSA P-256 CA Keys', zh: 'Chrome 计划停止信任 ECDSA P-256 CA 密钥' },
-    desc: { en: 'Applies to CA keys (not the same rule as leaf P-256 keys). Verify CA rotation plans and re-test before deadline.', zh: '针对 CA 密钥（与网站叶子 P-256 并非同一规则），请核对 CA/CDN 轮换计划并在截止前复测。' },
-  },
-  {
-    date: '2028 – 2035',
-    tag: 'LONG-TERM',
-    urgent: false,
-    title: { en: 'NCSC Discovery (2028) → NIST Deprecation (2030/2031) → Disallowed (2035)', zh: 'NCSC 资产发现 (2028) → NIST 弃用 (2030/2031) → 禁用 (2035)' },
-    desc: { en: 'Phased global retirement of classical RSA/ECDH/ECDSA across regulated infrastructure.', zh: '受监管与关键基础设施分阶段淘汰古典公钥算法。' },
-  },
-];
+const standards = standardsData.standards;
 
 const copy =
   lang === 'zh'
     ? {
-        title: '2027–2035 后量子迁移时间轴与 MCP 威胁模型',
-        desc: '准确追踪 NIST IR 8547、Chrome 2027-03-15 ECDSA P-256 CA 计划政策、Let’s Encrypt MTC 目标窗口，以及 Phase 3 最小权限 MCP Server 安全设计。',
-        pill: '2024–2035 Standards & Policy Timeline',
-        h1: '后量子迁移时间轴与 AI MCP 边界',
-        sub: '严谨区分“已定稿标准”“厂商计划截止日”与“生态目标窗口”，同时提前公开 Phase 3 MCP 集成的最小权限威胁模型。',
+        title: '标准跟踪中心（2024–2035）与只读 MCP / Agent Skill',
+        desc: '结构化追踪 NIST FIPS 203/204/205、NIST IR 8547、Chrome 2027-03-15 P-256 CA 停信、Let’s Encrypt MTC、英国 NCSC 与中国 NGCC/TLCP，提供 Atom/RSS/JSON Feed 订阅与内置只读 MCP Server。',
+        pill: 'Standards Tracker · Atom / RSS / JSON Feed · Live MCP v2.4',
+        h1: '后量子标准跟踪中心与 AI MCP 接入',
+        sub: '所有标准节点均由 data/standards.json 驱动，记录发布机构、生效日期、影响范围与核验时间，支持订阅 Feed 与本地只读 `updatetls mcp` 工具调用。',
+        feedLabel: '订阅标准更新：',
       }
     : {
-        title: '2027–2035 Post-Quantum Roadmap & MCP Security Boundary',
-        desc: 'Track NIST IR 8547, Chrome’s planned March 15, 2027 ECDSA P-256 CA distrust rule, Let’s Encrypt MTC targets, and our least-privilege MCP Server design.',
-        pill: '2024–2035 Standards & Policy Timeline',
-        h1: '2027–2035 PQC Roadmap & MCP Boundary',
-        sub: 'Separating finalized standards, planned browser policies, and ecosystem target windows — alongside our least-privilege threat model for upcoming AI Ops MCP integration.',
+        title: 'Standards Tracking Center (2024–2035) & Read-Only MCP / Agent Skill',
+        desc: 'Structured tracking for NIST FIPS 203/204/205, NIST IR 8547, Chrome March 15 2027 P-256 CA distrust, Let’s Encrypt MTC, UK NCSC, and China NGCC/TLCP with Atom/RSS/JSON Feeds and built-in read-only MCP Server.',
+        pill: 'Standards Tracker · Atom / RSS / JSON Feed · Live MCP v2.4',
+        h1: 'PQC Standards Tracker & Read-Only MCP',
+        sub: 'Driven directly from data/standards.json with authority, effective date, affected software, and verification dates — subscribable via Atom/RSS/JSON Feed and queryable offline via `updatetls mcp`.',
+        feedLabel: 'Subscribe to updates:',
       };
+
+function statusBadge(st: string): string {
+  if (st === 'scheduled') return 'bg-[#C81E1E] text-white';
+  if (st === 'planned') return 'bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25';
+  if (st === 'evaluating') return 'bg-[#EEF2FF] text-[#3730A3] border border-[#3730A3]/20';
+  return 'bg-[#E8FDE0] text-[#1D8C00]';
+}
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="roadmap" activeNav="roadmap">
@@ -78,63 +45,145 @@ const copy =
         </div>
         <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
         <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+
+        <!-- Machine-Readable Feeds -->
+        <div class="mt-5 flex flex-wrap items-center gap-2 font-mono text-xs">
+          <span class="text-[#787878]">{copy.feedLabel}</span>
+          <a href="/feeds/standards.xml" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            Atom XML ↗
+          </a>
+          <a href="/feeds/standards.rss" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            RSS 2.0 ↗
+          </a>
+          <a href="/feeds/standards.json" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            JSON Feed 1.1 ↗
+          </a>
+          <a href={buildCanonicalPath(lang, 'gm')} class="px-3 py-1.5 rounded-full bg-[#111111] text-[#A5FD02] font-bold">
+            {lang === 'zh' ? '国密 TLCP / NGCC 专题 →' : 'GM/T & TLCP Hub →'}
+          </a>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="max-w-[1260px] mx-auto px-4 sm:px-8 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-    <!-- Timeline -->
-    <div class="lg:col-span-7 ax-card rounded-[24px] p-6 sm:p-8">
-      <h2 class="text-xl font-extrabold text-[#141414] mb-6">
-        {lang === 'zh' ? '2024 → 2035 关键节点' : '2024 → 2035 Key Milestones'}
-      </h2>
-      <div class="relative pl-6 border-l-2 border-black/10 space-y-5">
-        {milestones.map((m) => (
-          <div class="relative">
-            <span class:list={['absolute -left-[31px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white', m.urgent ? 'bg-[#C81E1E]' : 'bg-[#3CD600]']}></span>
-            <div class:list={['p-4 rounded-2xl border', m.urgent ? 'bg-[#FEF2F2]/60 border-[#C81E1E]/25' : 'bg-[#FAFAFA] border-black/8']}>
-              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
-                <span class="font-bold text-[#141414]">{m.date}</span>
-                <span class:list={['px-2.5 py-0.5 rounded-full text-[10px] font-bold', m.urgent ? 'bg-[#C81E1E] text-white' : 'bg-white border border-black/10 text-[#4A4A4A]']}>
-                  {m.tag}
-                </span>
-              </div>
-              <h3 class="font-bold text-sm text-[#141414] mt-1.5">{m.title[lang]}</h3>
-              <p class="text-xs text-[#5E5E5E] mt-1 leading-relaxed">{m.desc[lang]}</p>
-            </div>
+    <!-- Structured Standards Tracker -->
+    <div class="lg:col-span-7 space-y-4">
+      <div class="ax-card rounded-[24px] p-6 sm:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <h2 class="text-xl font-extrabold text-[#141414]">
+            {lang === 'zh' ? `已收录 ${standards.length} 项核心标准与政策` : `${standards.length} Tracked Standards & Policies`}
+          </h2>
+          <div class="flex flex-wrap gap-1.5 font-mono text-[11px]" id="std-filter-bar">
+            {['all', 'global', 'uk-eu', 'cn'].map((reg) => (
+              <button
+                type="button"
+                data-region={reg}
+                class:list={[
+                  'std-filter-btn px-2.5 py-1 rounded-full border cursor-pointer transition-colors',
+                  reg === 'all' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#4A4A4A] border-black/10 hover:bg-white',
+                ]}
+              >
+                {reg.toUpperCase()}
+              </button>
+            ))}
           </div>
-        ))}
+        </div>
+
+        <div class="space-y-4" id="std-list">
+          {standards.map((s) => (
+            <article
+              id={s.id}
+              data-region={s.region}
+              class:list={[
+                'std-card p-5 rounded-2xl border',
+                s.status === 'scheduled' ? 'bg-[#FEF2F2]/60 border-[#C81E1E]/25' : 'bg-[#FAFAFA] border-black/8',
+              ]}
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                <span class="font-bold text-[#141414]">{s.authority} · {s.region.toUpperCase()}</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[#787878]">Effective: {s.effectiveDate}</span>
+                  <span class:list={['px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase', statusBadge(s.status)]}>
+                    {s.status}
+                  </span>
+                </div>
+              </div>
+              <h3 class="mt-2 font-extrabold text-sm sm:text-base text-[#141414]">{s.title[lang]}</h3>
+              <p class="mt-1.5 text-xs sm:text-sm text-[#4A4A4A] leading-relaxed">{s.summary[lang]}</p>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                {s.affectedSoftware.map((sw) => (
+                  <span class="px-2 py-0.5 rounded-md bg-white border border-black/8 font-mono text-[10px] text-[#525252]">{sw}</span>
+                ))}
+              </div>
+              <div class="mt-3 pt-2.5 border-t border-black/6 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#787878]">
+                <span>Published {s.publishedDate} · Verified {s.lastVerifiedAt}</span>
+                <a href={s.officialUrl} target="_blank" rel="noopener noreferrer" class="font-bold text-[#141414] hover:text-[#1D8C00]">
+                  {lang === 'zh' ? '官方来源 ↗' : 'Official Source ↗'}
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
       </div>
     </div>
 
-    <!-- Phase 3 MCP Least-Privilege Threat Model -->
+    <!-- Shipped Read-Only MCP Server & Agent Skill -->
     <div class="lg:col-span-5 space-y-5">
       <div class="ax-terminal rounded-[24px] p-6">
-        <span class="font-mono text-xs font-bold text-[#A5FD02]">PHASE 3 // UPDATETLS MCP SERVER (PLANNED)</span>
+        <span class="font-mono text-xs font-bold text-[#A5FD02]">SHIPPED IN v2.4.0 // UPDATETLS MCP SERVER</span>
         <h2 class="text-xl font-extrabold text-white mt-2">
-          {lang === 'zh' ? '最小权限 AI Ops 接入边界' : 'Least-Privilege MCP Threat Model'}
+          {lang === 'zh' ? '内置只读 MCP Server 与 Agent Skill' : 'Built-In Read-Only MCP Server & Skill'}
         </h2>
-        <p class="mt-2 text-xs text-white/70 leading-relaxed">
+        <p class="mt-2 text-xs text-white/75 leading-relaxed">
           {lang === 'zh'
-            ? '我们不会把宿主机文件与无限制网络探测直接裸露给 LLM。Phase 3 的 `updatetls mcp` 子命令将强制遵循以下安全护栏：'
-            : 'We do not expose unrestricted filesystem or network access to AI agents. Our planned `updatetls mcp` subcommand enforces:'}
+            ? '统一静态 Go 二进制现已直接内置 `updatetls mcp`（stdio JSON-RPC 2.0，零外部依赖、零网络监听、零配置修改），并随仓提供 `skills/updatetls/SKILL.md` 供 Claude Code / Codex / Antigravity 直接加载。'
+            : 'The single static Go binary now ships `updatetls mcp` (stdio JSON-RPC 2.0, zero network bind, zero config mutation) alongside `skills/updatetls/SKILL.md` for Claude Code, Codex, and Antigravity.'}
         </p>
-        <ul class="mt-4 space-y-2 text-xs font-mono text-white/85 list-disc pl-4">
-          <li>Local stdio only by default (no network bind)</li>
-          <li>Explicit `--allow-dir` and `--allow-target` allowlists</li>
-          <li>Read-only observation only — zero automatic service reloads</li>
-          <li>Structured output redaction + tool-call audit log</li>
-        </ul>
+
+        <div class="mt-4 space-y-1.5 text-xs font-mono text-white/85">
+          <div class="text-[#A5FD02] font-bold">6 Read-Only Tools:</div>
+          <div>• <span class="text-white">get_pqc_matrix</span> — 52-entry PQC compatibility search</div>
+          <div>• <span class="text-white">check_component</span> — product / distro readiness lookup</div>
+          <div>• <span class="text-white">get_upgrade_recipe</span> — TLSRef policy &amp; OS profile rules</div>
+          <div>• <span class="text-white">audit_local_host</span> — in-memory read-only host audit</div>
+          <div>• <span class="text-white">compare_reports</span> — Before/After diff (non-symlink .json)</div>
+          <div>• <span class="text-white">get_migration_policy</span> — NIST / Chrome / NGCC milestones</div>
+        </div>
 
         <pre class="mt-5 p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-[11px] text-[#A5FD02] overflow-x-auto">{`{
   "mcpServers": {
     "updatetls": {
       "command": "updatetls",
-      "args": ["mcp", "--read-only", "--allow-target", "127.0.0.1:443"]
+      "args": ["mcp"]
     }
   }
 }`}</pre>
+
+        <div class="mt-4 p-3 rounded-xl bg-white/5 border border-white/10 font-mono text-[11px] text-white/75">
+          Security Guarantee: Zero RCE · Zero remote network scanning · Zero automatic service reloads · Symlink-safe report diffing.
+        </div>
       </div>
     </div>
   </section>
+
+  <script>
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.std-filter-btn'));
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.std-card'));
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const reg = btn.getAttribute('data-region') || 'all';
+        buttons.forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'std-filter-btn px-2.5 py-1 rounded-full border cursor-pointer transition-colors bg-[#111111] text-white border-[#111111]'
+            : 'std-filter-btn px-2.5 py-1 rounded-full border cursor-pointer transition-colors bg-[#F6F6F6] text-[#4A4A4A] border-black/10 hover:bg-white';
+        });
+        cards.forEach((c) => {
+          const match = reg === 'all' || c.getAttribute('data-region') === reg;
+          c.classList.toggle('hidden', !match);
+        });
+      });
+    });
+  </script>
 </AxnixLayout>

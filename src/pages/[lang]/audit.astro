@@ -434,18 +434,23 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         return id;
       };
 
-      // Case 1: UpdateTLS-authored CBOM (application components carrying updatetls:evidence_state)
+      // Enforce total component limit across ALL component types BEFORE branching so mixed CBOMs
+      // can never silently discard >500 cryptographic assets (Codex P2-6).
       const utApps = rawComps.filter(
         (c) =>
           c?.type === 'application' &&
           Array.isArray(c.properties) &&
           (c.properties as Array<Record<string, unknown>>).some((p) => clampStr(p?.name, 64) === 'updatetls:evidence_state')
       );
+      const cryptoAssets = rawComps.filter((c) => c?.type === 'cryptographic-asset');
+
+      if (utApps.length > 500 || cryptoAssets.length > 500 || rawComps.length > 1000) {
+        throw new Error(
+          `CycloneDX CBOM contains ${rawComps.length} total components (${utApps.length} app / ${cryptoAssets.length} crypto-asset), exceeding the browser workbench safety limit (500 per class / 1000 total; refusing silent truncation).`
+        );
+      }
 
       if (utApps.length > 0) {
-        if (utApps.length > 500) {
-          throw new Error(`CycloneDX CBOM contains ${utApps.length} application components, exceeding the 500-item browser workbench limit (no silent truncation).`);
-        }
         utApps.forEach((c, idx) => {
           const props = (c.properties as Array<Record<string, unknown>>) || [];
           const getP = (k: string) => clampStr(props.find((p) => clampStr(p?.name, 64) === k)?.value, 160);
@@ -476,12 +481,8 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         });
       } else {
         // Case 2: External CycloneDX CBOM (Trivy / CBOMkit / cdxgen cryptographic-asset components)
-        const cryptoAssets = rawComps.filter((c) => c?.type === 'cryptographic-asset');
         if (cryptoAssets.length === 0) {
           throw new Error(`CycloneDX ${specVer} file has no cryptographic-asset components (is it an SBOM without CBOM data?).`);
-        }
-        if (cryptoAssets.length > 500) {
-          throw new Error(`CycloneDX CBOM contains ${cryptoAssets.length} cryptographic assets, exceeding the 500-item browser workbench limit (refusing to silently drop assets).`);
         }
         cryptoAssets.forEach((c, idx) => {
           const cp = (c.cryptoProperties && typeof c.cryptoProperties === 'object' ? c.cryptoProperties : {}) as Record<string, unknown>;

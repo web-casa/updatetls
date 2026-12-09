@@ -214,26 +214,38 @@ function parseNodeJson(text: string, fileName: string): ProjectAuditResult {
   const findings: DepFinding[] = [];
   const deps = new Map<string, string>();
 
-  // package.json engines.node
+  // package.json engines.node — inspect ALL major version branches so "24 || 22" is never falsely marked 24-ready (Codex P1-3)
   const engines = (obj.engines && typeof obj.engines === 'object' ? obj.engines : null) as Record<string, unknown> | null;
   if (engines && typeof engines.node === 'string') {
-    const ok = semverGte(engines.node, 24, 0);
+    const rawNode = engines.node.trim();
+    const majorMatches = [...rawNode.matchAll(/(?:^|[^0-9.])(\d{1,2})(?:\.\d+|\.x|\b)/g)].map((m) => parseInt(m[1], 10));
+    const hasMixedOrLow = majorMatches.length > 0 && Math.min(...majorMatches) < 24;
+    const allAtLeast24 = majorMatches.length > 0 && Math.min(...majorMatches) >= 24 && !/<\s*24/.test(rawNode);
+    const status = allAtLeast24 ? 'pqc_ready' : hasMixedOrLow ? 'upgrade_needed' : 'runtime_dependent';
     findings.push({
       id: 'node-engine',
       ecosystem: 'Node.js',
       pkg: 'node (engines.node)',
-      version: engines.node,
-      status: ok ? 'pqc_ready' : 'upgrade_needed',
-      statusLabel: ok ? 'Node 24+ (OpenSSL 3.5)' : 'Node < 24 (OpenSSL 3.0)',
-      summary: ok
-        ? 'Node.js 24 LTS+ bundles OpenSSL 3.5 with native X25519MLKEM768.'
-        : 'Node.js 20/22 LTS bundle OpenSSL 3.0 (no native ML-KEM even on OpenSSL 3.5 hosts).',
-      remediation: ok ? 'Verify runtime via `node -p process.versions.openssl`.' : 'Plan runtime upgrade to Node.js 24 LTS+.',
-      algorithms: ok ? ['X25519MLKEM768'] : ['X25519'],
+      version: rawNode,
+      status,
+      statusLabel: allAtLeast24
+        ? 'Node 24+ (OpenSSL 3.5)'
+        : hasMixedOrLow
+          ? 'Allows Node < 24 (OpenSSL 3.0)'
+          : 'Unresolved Node Range',
+      summary: allAtLeast24
+        ? 'All allowed engines.node versions are Node.js 24 LTS+ (bundled OpenSSL 3.5 with native X25519MLKEM768).'
+        : hasMixedOrLow
+          ? `Range "${rawNode}" permits Node.js < 24, which bundles OpenSSL 3.0 (no native ML-KEM even on OpenSSL 3.5 hosts).`
+          : `Could not statically prove Node.js >= 24 from range "${rawNode}".`,
+      remediation: allAtLeast24
+        ? 'Verify runtime via `node -p process.versions.openssl`.'
+        : 'Tighten engines.node to >=24.0.0 and verify production runtime uses Node.js 24 LTS+.',
+      algorithms: allAtLeast24 ? ['X25519MLKEM768'] : hasMixedOrLow ? ['X25519'] : [],
     });
   }
 
-  // Collect package-lock v2/v3 packages or package.json dependencies
+  // Collect package-lock v2/v3 packages, package-lock v1 nested dependency objects (Codex P2-4), or package.json dependencies
   const packagesObj = (obj.packages && typeof obj.packages === 'object' ? obj.packages : null) as Record<string, Record<string, unknown>> | null;
   if (packagesObj) {
     for (const [k, v] of Object.entries(packagesObj)) {
@@ -242,14 +254,20 @@ function parseNodeJson(text: string, fileName: string): ProjectAuditResult {
       if (name && !deps.has(name)) deps.set(name, v.version);
     }
   }
-  for (const field of ['dependencies', 'devDependencies']) {
-    const map = obj[field] as Record<string, unknown> | undefined;
-    if (map && typeof map === 'object') {
-      for (const [k, v] of Object.entries(map)) {
-        if (typeof v === 'string' && !deps.has(k)) deps.set(k, v);
+  const collectDepMap = (map: unknown, depth = 0) => {
+    if (!map || typeof map !== 'object' || depth > 8) return;
+    for (const [k, v] of Object.entries(map as Record<string, unknown>)) {
+      if (typeof v === 'string') {
+        if (!deps.has(k)) deps.set(k, v);
+      } else if (v && typeof v === 'object') {
+        const vo = v as Record<string, unknown>;
+        if (typeof vo.version === 'string' && !deps.has(k)) deps.set(k, vo.version);
+        if (vo.dependencies) collectDepMap(vo.dependencies, depth + 1);
       }
     }
-  }
+  };
+  collectDepMap(obj.dependencies);
+  collectDepMap(obj.devDependencies);
 
   for (const [pkg, ver] of deps.entries()) {
     if (pkg === '@noble/post-quantum') {
@@ -403,17 +421,50 @@ function parseGenericManifest(text: string, fileName: string): ProjectAuditResul
         algorithms: ok ? ['X25519MLKEM768'] : ['X25519'],
       });
     }
-    if (low.includes('bcprov')) {
+    // Parse actual <dependency> blocks for bcprov version so old bcprov 1.60 is never marked PQC-ready (Codex P1-3)
+    const depBlocks = [...text.matchAll(/<dependency\b[^>]*>([\s\S]*?)<\/dependency>/gi)];
+    let foundBcBlock = false;
+    for (const dm of depBlocks) {
+      const blk = dm[1];
+      const art = blk.match(/<artifactId>([^<]+)<\/artifactId>/i)?.[1]?.trim() || '';
+      if (!art.toLowerCase().includes('bcprov')) continue;
+      foundBcBlock = true;
+      const ver = blk.match(/<version>([^<]+)<\/version>/i)?.[1]?.trim() || '';
+      const concrete = /^\d+\.\d+/.test(ver);
+      const ok = concrete && semverGte(ver, 1, 79);
+      findings.push({
+        id: `java-${art.toLowerCase()}`,
+        ecosystem: 'Java (Maven)',
+        pkg: `Bouncy Castle (${art})`,
+        version: ver || 'unresolved',
+        status: ok ? 'pqc_ready' : concrete ? 'upgrade_needed' : 'runtime_dependent',
+        statusLabel: ok
+          ? 'PQC Capable (BC >= 1.79)'
+          : concrete
+            ? `Upgrade Needed (BC ${ver} < 1.79)`
+            : 'Version Unresolved (Verify >= 1.79)',
+        summary: ok
+          ? `Bouncy Castle ${ver} (>= 1.79) implements FIPS 203 ML-KEM and FIPS 204 ML-DSA.`
+          : concrete
+            ? `Bouncy Castle ${ver} predates finalized FIPS 203/204 ML-KEM/ML-DSA support (requires >= 1.79).`
+            : `Detected ${art} with unresolved/inherited Maven version "${ver || 'managed'}"; cannot prove >= 1.79 statically.`,
+        remediation: ok
+          ? 'Verify JSSE provider ordering and test actual ML-KEM handshake.'
+          : 'Upgrade bcprov-jdk18on to >= 1.79 (or JDK 25+ SunJSSE) and re-run.',
+        algorithms: ok ? ['ML-KEM-768', 'ML-DSA-65'] : [],
+      });
+    }
+    if (!foundBcBlock && low.includes('bcprov')) {
       findings.push({
         id: 'java-bcprov',
         ecosystem: 'Java (Maven)',
         pkg: 'Bouncy Castle (bcprov)',
-        version: 'detected',
-        status: 'pqc_ready',
-        statusLabel: 'PQC Capable (BC >= 1.79)',
-        summary: 'Bouncy Castle 1.79+ implements FIPS 203 ML-KEM and FIPS 204 ML-DSA.',
-        remediation: 'Confirm bcprov version >= 1.79 and verify JSSE provider ordering.',
-        algorithms: ['ML-KEM-768', 'ML-DSA-65'],
+        version: 'unresolved',
+        status: 'runtime_dependent',
+        statusLabel: 'Version Unresolved (Verify >= 1.79)',
+        summary: 'Detected bcprov reference without a concrete <dependency><version> block; cannot confirm >= 1.79 statically.',
+        remediation: 'Confirm resolved bcprov version >= 1.79 via `mvn dependency:tree`.',
+        algorithms: [],
       });
     }
     return buildResult(fileName, 'Java (pom.xml)', findings.length, findings);
@@ -491,6 +542,10 @@ export function analyzeProjectManifest(fileName: string, rawText: string): Proje
   }
   if (cleanName.endsWith('requirements.txt') || cleanName.endsWith('.txt')) {
     return parsePythonReqs(trimmed, fileName || 'requirements.txt');
+  }
+  // Auto-detect pasted Python requirements even when filename is default "manifest" (Codex P2-4)
+  if (!cleanName.endsWith('.xml') && !trimmed.startsWith('<') && /^\s*[a-zA-Z0-9_.-]+(?:\[[^\]]+\])?\s*(?:==|>=|<=|~=|!=)\s*[0-9]/m.test(trimmed)) {
+    return parsePythonReqs(trimmed, fileName === 'manifest' ? 'requirements.txt' : fileName);
   }
   return parseGenericManifest(trimmed, fileName || 'manifest');
 }

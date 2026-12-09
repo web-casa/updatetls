@@ -13,8 +13,8 @@ interface Props {
   lang: Lang;
   title: string;
   description: string;
-  subPath: string; // e.g. "" | "chrome-2027" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "project" | "browser" | "roadmap"
-  activeNav: 'diagnostics' | 'chrome2027' | 'matrix' | 'generator' | 'audit' | 'project' | 'browser' | 'roadmap';
+  subPath: string; // e.g. "" | "chrome-2027" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "project" | "browser" | "gm" | "roadmap"
+  activeNav: 'diagnostics' | 'chrome2027' | 'matrix' | 'generator' | 'audit' | 'project' | 'browser' | 'gm' | 'roadmap';
   jsonLd?: Record<string, unknown>;
   includeTurnstileScript?: boolean;
 }
@@ -44,6 +44,7 @@ const navItems = [
   { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },
   { id: 'project', href: buildCanonicalPath(lang, 'project'), label: t.nav.project },
   { id: 'browser', href: buildCanonicalPath(lang, 'browser'), label: t.nav.browser },
+  { id: 'gm', href: buildCanonicalPath(lang, 'gm'), label: t.nav.gm },
   { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
 ] as const;
 ---
@@ -185,6 +186,7 @@ const navItems = [
           <div class="space-y-1.5 font-mono text-[11px] text-[#525252]">
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6">POST /api/scan (Go 1.27 TCP + UDP QUIC)</div>
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/api/v1/matrix" class="hover:underline">GET /api/v1/matrix</a> · <a href="/api/v1/policies" class="hover:underline">/policies</a> · <a href="/api/v1/browser-tls" class="hover:underline">/browser-tls</a></div>
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/feeds/standards.xml" class="hover:underline">Atom</a> · <a href="/feeds/standards.rss" class="hover:underline">RSS</a> · <a href="/feeds/standards.json" class="hover:underline">JSON Feed</a></div>
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/llms.txt" class="hover:underline">GET /llms.txt</a> · <a href="/sitemap-index.xml" class="hover:underline">sitemap-index.xml</a></div>
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener" class="hover:underline">GitHub: web-casa/updatetls ↗</a></div>
           </div>

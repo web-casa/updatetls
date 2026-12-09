@@ -561,8 +561,11 @@ const jsonLd = {
           quicEl.className = 'font-bold text-[#787878]';
         } else if (q.status === 'negotiated') {
           const pqBadge = q.isHybridMlKem || q.isPureMlKem ? 'PQC' : 'Classical';
-          quicEl.textContent = `QUIC ${q.quicVersion || 'v1'} (${q.alpn || 'h3'}) · ${q.negotiatedGroup} [${pqBadge}] · ${q.handshakeMs} ms`;
-          quicEl.className = q.isHybridMlKem || q.isPureMlKem ? 'font-bold text-[#1D8C00]' : 'font-bold text-[#B45309]';
+          const certBadge = q.certVerified === false ? ' · CERT UNVERIFIED' : '';
+          quicEl.textContent = `QUIC ${q.quicVersion || 'v1'} (${q.alpn || 'h3'}) · ${q.negotiatedGroup} [${pqBadge}${certBadge}] · ${q.handshakeMs} ms`;
+          quicEl.className = q.certVerified === false
+            ? 'font-bold text-[#C81E1E]'
+            : q.isHybridMlKem || q.isPureMlKem ? 'font-bold text-[#1D8C00]' : 'font-bold text-[#B45309]';
         } else if (q.status === 'timeout') {
           quicEl.textContent = 'UDP/443 Timeout (Disabled or Blocked)';
           quicEl.className = 'font-bold text-[#5E5E5E]';

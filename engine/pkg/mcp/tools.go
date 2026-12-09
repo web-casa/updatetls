@@ -1,0 +1,398 @@
+package mcp
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/updatetls/updatetls/engine/pkg/probe"
+	"github.com/updatetls/updatetls/engine/pkg/report"
+)
+
+//go:embed data/pqc-matrix.json
+var matrixJSON []byte
+
+//go:embed data/tls-policies.json
+var policiesJSON []byte
+
+//go:embed data/standards.json
+var standardsJSON []byte
+
+type kbMatrixEntry struct {
+	Slug                  string            `json:"slug"`
+	Name                  string            `json:"name"`
+	Category              string            `json:"category"`
+	Status                string            `json:"status"`
+	MinPqcVersion         string            `json:"minPqcVersion"`
+	DefaultEnabledVersion string            `json:"defaultEnabledVersion"`
+	VerificationTier      string            `json:"verificationTier"`
+	Summary               map[string]string `json:"summary"`
+	Gotcha                map[string]string `json:"gotcha"`
+	UpgradePath           map[string]string `json:"upgradePath"`
+	VerifyCommand         string            `json:"verifyCommand"`
+}
+
+type kbMatrixDoc struct {
+	Schema      string          `json:"schema"`
+	DataVersion string          `json:"dataVersion"`
+	UpdatedAt   string          `json:"updatedAt"`
+	Items       []kbMatrixEntry `json:"items"`
+}
+
+type kbPolicyItem struct {
+	ID              string            `json:"id"`
+	Label           map[string]string `json:"label"`
+	Badge           string            `json:"badge"`
+	TLSVersions     []string          `json:"tlsVersions"`
+	NginxProtocols  string            `json:"nginxProtocols"`
+	ApacheProtocols string            `json:"apacheProtocols"`
+	HAProxyMinVer   string            `json:"haproxyMinVer"`
+	OpenSSL35Groups string            `json:"openssl35Groups"`
+	OpenSSL30Groups string            `json:"openssl30Groups"`
+	SSHKexModern    string            `json:"sshKexModern"`
+	SSHKexInterim   string            `json:"sshKexInterim"`
+	PG18Groups      string            `json:"pg18Groups"`
+	Summary         map[string]string `json:"summary"`
+}
+
+type kbOSProfileItem struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	OpenSSL  string `json:"openssl"`
+	IsNative bool   `json:"isNative"`
+}
+
+type kbPoliciesDoc struct {
+	Schema       string            `json:"schema"`
+	RulesVersion string            `json:"rulesVersion"`
+	Policies     []kbPolicyItem    `json:"policies"`
+	OSProfiles   []json.RawMessage `json:"osProfiles"`
+}
+
+type kbStandardEntry struct {
+	ID               string            `json:"id"`
+	Authority        string            `json:"authority"`
+	Region           string            `json:"region"`
+	Status           string            `json:"status"`
+	PublishedDate    string            `json:"publishedDate"`
+	EffectiveDate    string            `json:"effectiveDate"`
+	Title            map[string]string `json:"title"`
+	Summary          map[string]string `json:"summary"`
+	Scope            string            `json:"scope"`
+	AffectedSoftware []string          `json:"affectedSoftware"`
+	OfficialURL      string            `json:"officialUrl"`
+	LastVerifiedAt   string            `json:"lastVerifiedAt"`
+}
+
+type kbStandardsDoc struct {
+	Schema    string            `json:"schema"`
+	Version   string            `json:"version"`
+	UpdatedAt string            `json:"updatedAt"`
+	Standards []kbStandardEntry `json:"standards"`
+}
+
+var (
+	kbOnce      sync.Once
+	kbMatrix    kbMatrixDoc
+	kbPolicies  kbPoliciesDoc
+	kbStandards kbStandardsDoc
+)
+
+func loadKB() {
+	kbOnce.Do(func() {
+		_ = json.Unmarshal(matrixJSON, &kbMatrix)
+		_ = json.Unmarshal(policiesJSON, &kbPolicies)
+		_ = json.Unmarshal(standardsJSON, &kbStandards)
+	})
+}
+
+func toolDefinitions() []map[string]any {
+	return []map[string]any{
+		{
+			"name":        "get_pqc_matrix",
+			"description": "Search UpdateTLS embedded PQC compatibility knowledge base (52 OS distros, crypto libraries, servers, browsers, and GM/T stacks). Read-only.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"category":     map[string]any{"type": "string", "description": "Optional category filter: distro, library, webserver, ssh-proxy, runtime-db, edge-client"},
+					"status":       map[string]any{"type": "string", "description": "Optional PQC status filter: default, capable, partial, unsupported"},
+					"query":        map[string]any{"type": "string", "description": "Optional substring query matching slug, name, or summary"},
+					"verifiedOnly": map[string]any{"type": "boolean", "description": "When true, return only empirically live-tested entries"},
+				},
+			},
+		},
+		{
+			"name":        "check_component",
+			"description": "Look up PQC readiness, minimum version, and upgrade guidance for a specific product or Linux distro slug/name. Read-only.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"product"},
+				"properties": map[string]any{
+					"product": map[string]any{"type": "string", "description": "Product or distro identifier (e.g. debian-13, openssl-35, postgresql, nginx, tongsuo)"},
+				},
+			},
+		},
+		{
+			"name":        "get_upgrade_recipe",
+			"description": "Retrieve declarative TLSRef-style policy settings (compatible, modern, pqc-preferred, pqc-required) and OS profile constraints. Read-only.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"policy": map[string]any{"type": "string", "description": "Policy ID: compatible, modern, pqc-preferred (default), or pqc-required"},
+					"os":     map[string]any{"type": "string", "description": "Optional OS profile ID (e.g. debian-13, ubuntu-26-04, rocky-10, debian-12)"},
+				},
+			},
+		},
+		{
+			"name":        "audit_local_host",
+			"description": "Run the local read-only UpdateTLS host PQC discovery engine on THIS machine (zero disk writes, zero network uploads, zero config mutation).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"redact": map[string]any{"type": "boolean", "description": "Redact hostname/IPs (default: true)"},
+					"noExec": map[string]any{"type": "boolean", "description": "Skip external read-only helper commands like openssl/ssh (default: false)"},
+				},
+			},
+		},
+		{
+			"name":        "compare_reports",
+			"description": "Compute a deterministic Before/After cryptographic upgrade diff between two local UpdateTLS report.json files (regular non-symlink .json files <= 5MB only).",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"beforePath", "afterPath"},
+				"properties": map[string]any{
+					"beforePath": map[string]any{"type": "string", "description": "Path to baseline report.json"},
+					"afterPath":  map[string]any{"type": "string", "description": "Path to post-upgrade report.json"},
+				},
+			},
+		},
+		{
+			"name":        "get_migration_policy",
+			"description": "Query tracked global & Chinese PQC standardization milestones (NIST FIPS 203/204/205, NIST IR 8547, Chrome March 15 2027 P-256 CA, Let's Encrypt MTC, UK NCSC, China NGCC). Read-only.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"region": map[string]any{"type": "string", "description": "Optional region filter: global, uk-eu, cn"},
+					"status": map[string]any{"type": "string", "description": "Optional status filter: published, scheduled, planned, evaluating"},
+				},
+			},
+		},
+	}
+}
+
+func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
+	loadKB()
+	switch name {
+	case "get_pqc_matrix":
+		var args struct {
+			Category     string `json:"category"`
+			Status       string `json:"status"`
+			Query        string `json:"query"`
+			VerifiedOnly bool   `json:"verifiedOnly"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		cat := strings.ToLower(strings.TrimSpace(args.Category))
+		st := strings.ToLower(strings.TrimSpace(args.Status))
+		q := strings.ToLower(strings.TrimSpace(args.Query))
+		var out []kbMatrixEntry
+		for _, item := range kbMatrix.Items {
+			if cat != "" && strings.ToLower(item.Category) != cat {
+				continue
+			}
+			if st != "" && strings.ToLower(item.Status) != st {
+				continue
+			}
+			if args.VerifiedOnly && item.VerificationTier != "live_tested_ovh_pve" {
+				continue
+			}
+			if q != "" {
+				hay := strings.ToLower(item.Slug + " " + item.Name + " " + item.DefaultEnabledVersion + " " + item.Summary["en"])
+				if !strings.Contains(hay, q) {
+					continue
+				}
+			}
+			out = append(out, item)
+		}
+		return map[string]any{
+			"datasetVersion": kbMatrix.DataVersion,
+			"count":          len(out),
+			"items":          out,
+		}, false
+
+	case "check_component":
+		var args struct {
+			Product string `json:"product"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil || strings.TrimSpace(args.Product) == "" {
+			return map[string]string{"error": "missing required argument: product"}, true
+		}
+		q := strings.ToLower(strings.TrimSpace(args.Product))
+		var matches []kbMatrixEntry
+		for _, item := range kbMatrix.Items {
+			if strings.ToLower(item.Slug) == q {
+				return map[string]any{"exactMatch": true, "item": item}, false
+			}
+			if strings.Contains(strings.ToLower(item.Slug), q) || strings.Contains(strings.ToLower(item.Name), q) {
+				matches = append(matches, item)
+			}
+		}
+		if len(matches) == 0 {
+			return map[string]any{
+				"exactMatch": false,
+				"matches":    []any{},
+				"note":       fmt.Sprintf("No tracked entry matched %q in UpdateTLS dataset %s.", args.Product, kbMatrix.DataVersion),
+			}, false
+		}
+		return map[string]any{"exactMatch": false, "count": len(matches), "matches": matches}, false
+
+	case "get_upgrade_recipe":
+		var args struct {
+			Policy string `json:"policy"`
+			OS     string `json:"os"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		polID := strings.ToLower(strings.TrimSpace(args.Policy))
+		if polID == "" {
+			polID = "pqc-preferred"
+		}
+		var matchedPolicy *kbPolicyItem
+		for i := range kbPolicies.Policies {
+			if strings.ToLower(kbPolicies.Policies[i].ID) == polID {
+				matchedPolicy = &kbPolicies.Policies[i]
+				break
+			}
+		}
+		if matchedPolicy == nil {
+			return map[string]string{"error": fmt.Sprintf("unknown policy %q (valid: compatible, modern, pqc-preferred, pqc-required)", polID)}, true
+		}
+		resp := map[string]any{
+			"rulesVersion": kbPolicies.RulesVersion,
+			"policyId":     matchedPolicy.ID,
+			"policy":       matchedPolicy,
+		}
+		var availableOS []string
+		osID := strings.ToLower(strings.TrimSpace(args.OS))
+		var matchedOS json.RawMessage
+		for _, raw := range kbPolicies.OSProfiles {
+			var meta kbOSProfileItem
+			if json.Unmarshal(raw, &meta) == nil && meta.ID != "" {
+				availableOS = append(availableOS, meta.ID)
+				if osID != "" && strings.ToLower(meta.ID) == osID {
+					matchedOS = raw
+				}
+			}
+		}
+		if osID != "" {
+			if len(matchedOS) > 0 {
+				resp["osProfileId"] = osID
+				resp["osProfile"] = matchedOS
+			} else {
+				resp["osProfileNote"] = fmt.Sprintf("OS profile %q not in 10-distro live-tested set.", osID)
+				resp["availableOsProfiles"] = availableOS
+			}
+		} else {
+			resp["availableOsProfiles"] = availableOS
+		}
+		return resp, false
+
+	case "audit_local_host":
+		var args struct {
+			Redact *bool `json:"redact"`
+			NoExec bool  `json:"noExec"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		doRedact := true
+		if args.Redact != nil {
+			doRedact = *args.Redact
+		}
+		rep, err := probe.RunHostAudit(probe.ProbeOptions{
+			OutDir:           "", // Zero disk writes in MCP read-only mode
+			AllowNonLoopback: false,
+			NoExec:           args.NoExec,
+			RedactHost:       doRedact,
+			RedactFull:       doRedact,
+			CBOMSpec:         "1.7",
+		})
+		if err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		return rep, false
+
+	case "compare_reports":
+		var args struct {
+			BeforePath string `json:"beforePath"`
+			AfterPath  string `json:"afterPath"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil || args.BeforePath == "" || args.AfterPath == "" {
+			return map[string]string{"error": "beforePath and afterPath are required"}, true
+		}
+		if err := validateSafeLocalJSONPath(args.BeforePath); err != nil {
+			return map[string]string{"error": "beforePath rejected: " + err.Error()}, true
+		}
+		if err := validateSafeLocalJSONPath(args.AfterPath); err != nil {
+			return map[string]string{"error": "afterPath rejected: " + err.Error()}, true
+		}
+		before, err := report.LoadReportFile(args.BeforePath)
+		if err != nil {
+			return map[string]string{"error": "load beforePath: " + err.Error()}, true
+		}
+		after, err := report.LoadReportFile(args.AfterPath)
+		if err != nil {
+			return map[string]string{"error": "load afterPath: " + err.Error()}, true
+		}
+		return report.DiffReports(before, after), false
+
+	case "get_migration_policy":
+		var args struct {
+			Region string `json:"region"`
+			Status string `json:"status"`
+		}
+		_ = json.Unmarshal(rawArgs, &args)
+		reg := strings.ToLower(strings.TrimSpace(args.Region))
+		st := strings.ToLower(strings.TrimSpace(args.Status))
+		var out []kbStandardEntry
+		for _, s := range kbStandards.Standards {
+			if reg != "" && strings.ToLower(s.Region) != reg {
+				continue
+			}
+			if st != "" && strings.ToLower(s.Status) != st {
+				continue
+			}
+			out = append(out, s)
+		}
+		return map[string]any{
+			"version":   kbStandards.Version,
+			"updatedAt": kbStandards.UpdatedAt,
+			"count":     len(out),
+			"standards": out,
+		}, false
+
+	default:
+		return map[string]string{"error": "unknown tool: " + name}, true
+	}
+}
+
+func validateSafeLocalJSONPath(p string) error {
+	clean := filepath.Clean(strings.TrimSpace(p))
+	if !strings.HasSuffix(strings.ToLower(clean), ".json") {
+		return fmt.Errorf("only .json report files are permitted")
+	}
+	info, err := os.Lstat(clean)
+	if err != nil {
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("symlinks are rejected for safety")
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("must be a regular file")
+	}
+	if info.Size() > 5*1024*1024 {
+		return fmt.Errorf("file exceeds 5 MB safety limit")
+	}
+	return nil
+}

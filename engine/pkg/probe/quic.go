@@ -3,6 +3,7 @@ package probe
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"net"
 	"net/netip"
@@ -21,6 +22,8 @@ type HTTP3QuicObservation struct {
 	IsHybridMLKEM   bool   `json:"isHybridMlKem"`
 	IsPureMLKEM     bool   `json:"isPureMlKem"`
 	CipherSuite     string `json:"cipherSuite,omitempty"`
+	CertVerified    bool   `json:"certVerified"`
+	CertVerifyError string `json:"certVerifyError,omitempty"`
 	HandshakeMs     int64  `json:"handshakeMs,omitempty"`
 	Error           string `json:"error,omitempty"`
 	Summary         string `json:"summary"`
@@ -64,11 +67,35 @@ func ProbePinnedHTTP3Quic(ctx context.Context, pinnedIP netip.Addr, host string,
 	cipher := tls.CipherSuiteName(st.TLS.CipherSuite)
 	alpn := st.TLS.NegotiatedProtocol
 
-	var summary string
-	if isHybrid || isPure {
-		summary = fmt.Sprintf("Confirmed live UDP HTTP/3 (%s, ALPN=%s) negotiating post-quantum %s in %dms on %s.", qVer, alpn, grpName, elapsedMs, pinnedIP.String())
+	// Independently verify the UDP QUIC peer certificate against the system root store (Codex P2-2:
+	// UDP/443 can terminate at a different service/certificate than TCP/443).
+	certVerified := false
+	certVerifyErr := ""
+	if len(st.TLS.PeerCertificates) > 0 {
+		inters := x509.NewCertPool()
+		for _, ic := range st.TLS.PeerCertificates[1:] {
+			inters.AddCert(ic)
+		}
+		if _, vErr := st.TLS.PeerCertificates[0].Verify(x509.VerifyOptions{
+			DNSName:       host,
+			Intermediates: inters,
+			CurrentTime:   time.Now(),
+		}); vErr == nil {
+			certVerified = true
+		} else {
+			certVerifyErr = vErr.Error()
+		}
 	} else {
-		summary = fmt.Sprintf("Confirmed live UDP HTTP/3 (%s, ALPN=%s), but QUIC handshake negotiated classical %s in %dms on %s.", qVer, alpn, grpName, elapsedMs, pinnedIP.String())
+		certVerifyErr = "no peer certificate presented over QUIC"
+	}
+
+	var summary string
+	if !certVerified {
+		summary = fmt.Sprintf("UDP HTTP/3 (%s, ALPN=%s) negotiated %s in %dms on %s, but QUIC peer certificate FAILED verification (%s).", qVer, alpn, grpName, elapsedMs, pinnedIP.String(), certVerifyErr)
+	} else if isHybrid || isPure {
+		summary = fmt.Sprintf("Confirmed live UDP HTTP/3 (%s, ALPN=%s, cert verified) negotiating post-quantum %s in %dms on %s.", qVer, alpn, grpName, elapsedMs, pinnedIP.String())
+	} else {
+		summary = fmt.Sprintf("Confirmed live UDP HTTP/3 (%s, ALPN=%s, cert verified), but QUIC handshake negotiated classical %s in %dms on %s.", qVer, alpn, grpName, elapsedMs, pinnedIP.String())
 	}
 
 	return HTTP3QuicObservation{
@@ -79,6 +106,8 @@ func ProbePinnedHTTP3Quic(ctx context.Context, pinnedIP netip.Addr, host string,
 		IsHybridMLKEM:   isHybrid,
 		IsPureMLKEM:     isPure,
 		CipherSuite:     cipher,
+		CertVerified:    certVerified,
+		CertVerifyError: certVerifyErr,
 		HandshakeMs:     elapsedMs,
 		Summary:         summary,
 	}

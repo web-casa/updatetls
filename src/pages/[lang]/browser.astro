@@ -120,11 +120,13 @@ const copy =
     <div class="ax-terminal rounded-[24px] p-6">
       <div class="font-mono text-xs font-bold text-[#A5FD02] mb-3">{copy.proxyTitle}</div>
       <pre class="p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# Nginx (OpenSSL 3.5+) — forward REAL negotiated TLS group to UpdateTLS container
-# Set TRUST_TLS_EDGE_HEADERS=true ONLY when direct public access to port 4321 is blocked!
+# Set TRUST_TLS_EDGE_HEADERS=true (default TRUST_TLS_EDGE_SOURCE=updatetls) ONLY when direct public access to port 4321 is blocked!
 proxy_set_header X-UpdateTLS-TLS-Version   $ssl_protocol;
 proxy_set_header X-UpdateTLS-TLS-Curve     $ssl_curve;
 proxy_set_header X-UpdateTLS-TLS-Cipher    $ssl_cipher;
-proxy_set_header X-UpdateTLS-HTTP-Protocol $server_protocol;`}</pre>
+proxy_set_header X-UpdateTLS-HTTP-Protocol $server_protocol;
+# Defense-in-depth: strip alternate header namespace
+proxy_set_header X-CF-TLS-Curve            "";`}</pre>
     </div>
   </section>
 
@@ -151,6 +153,17 @@ proxy_set_header X-UpdateTLS-HTTP-Protocol $server_protocol;`}</pre>
             d.pqcNegotiated
               ? (lang === 'zh' ? `你的浏览器已真实协商 ${d.negotiated.keyExchangeGroup}` : `Your browser negotiated ${d.negotiated.keyExchangeGroup}`)
               : (lang === 'zh' ? `当前连接协商经典组 ${d.negotiated.keyExchangeGroup}` : `Current connection negotiated classical ${d.negotiated.keyExchangeGroup}`)
+          );
+        } else if (d.evidenceState === 'verified_tls_curve_missing') {
+          if (pill) {
+            pill.textContent = lang === 'zh' ? '曲线未知（代理未透传 $ssl_curve）' : 'CURVE UNKNOWN (MISSING $ssl_curve)';
+            pill.className = 'px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25';
+          }
+          setText(
+            'br-headline',
+            lang === 'zh'
+              ? `代理仅透传 ${d.negotiated.tlsVersion}，未透传密钥交换曲线（不推断为经典）`
+              : `Proxy forwarded ${d.negotiated.tlsVersion} without key-exchange curve (refusing to label classical)`
           );
         } else {
           if (pill) {

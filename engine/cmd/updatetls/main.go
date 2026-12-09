@@ -6,13 +6,17 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/updatetls/updatetls/engine/pkg/mcp"
 	"github.com/updatetls/updatetls/engine/pkg/probe"
 	"github.com/updatetls/updatetls/engine/pkg/report"
+	"github.com/updatetls/updatetls/engine/pkg/tlcp"
 	"github.com/updatetls/updatetls/engine/pkg/wire"
 )
 
@@ -54,7 +58,7 @@ func main() {
 				}
 			}
 		}
-		fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=%s unified PQC engine)\n", version, commit, buildDate, cgoState)
+		fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=%s, tongsuo=%v unified PQC engine)\n", version, commit, buildDate, cgoState, tlcp.TongsuoCGOEnabled())
 
 	case "scan":
 		fs := flag.NewFlagSet("scan", flag.ContinueOnError)
@@ -181,6 +185,50 @@ func main() {
 		}
 		os.Exit(diffRes.ExitCode)
 
+	case "tlcp-probe":
+		fs := flag.NewFlagSet("tlcp-probe", flag.ContinueOnError)
+		target := fs.String("target", "", "Target host:port for GB/T 38636 TLCP 1.1 probe (e.g. 127.0.0.1:443)")
+		sni := fs.String("sni", "", "Optional SNI hostname")
+		timeoutSec := fs.Int("timeout", 8, "Probe timeout in seconds (1-60)")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		if strings.TrimSpace(*target) == "" {
+			fmt.Fprintln(os.Stderr, `{"error":"missing --target host:port"}`)
+			os.Exit(2)
+		}
+		if *timeoutSec < 1 || *timeoutSec > 60 {
+			fmt.Fprintln(os.Stderr, `{"error":"--timeout must be between 1 and 60 seconds"}`)
+			os.Exit(2)
+		}
+		h, portStr, err := net.SplitHostPort(strings.TrimSpace(*target))
+		if err != nil {
+			h = strings.TrimSpace(*target)
+			portStr = "443"
+		}
+		portNum, err := strconv.Atoi(portStr)
+		if err != nil || portNum < 1 || portNum > 65535 {
+			fmt.Fprintln(os.Stderr, `{"error":"invalid port in --target"}`)
+			os.Exit(2)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(*timeoutSec)*time.Second)
+		defer cancel()
+		obs := tlcp.ProbeTLCP(ctx, h, strings.TrimSpace(*sni), portNum)
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(obs)
+
+	case "mcp":
+		srv := mcp.NewServer(version)
+		if err := srv.ServeStdio(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintf(os.Stderr, "mcp server error: %v\n", err)
+			os.Exit(1)
+		}
+
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown subcommand: %s\n", os.Args[1])
 		printUsage()
@@ -189,9 +237,11 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|version> [flags]")
-	fmt.Fprintln(os.Stderr, "  probe    Offline host-local PQC discovery & bounded loopback protocol observation")
-	fmt.Fprintln(os.Stderr, "  diff     Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
-	fmt.Fprintln(os.Stderr, "  scan     Online public domain PQC TLS observation (DNS + pinned-IP TLS + HTTP)")
-	fmt.Fprintln(os.Stderr, "  version  Print engine version and build mode")
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|tlcp-probe|mcp|version> [flags]")
+	fmt.Fprintln(os.Stderr, "  probe       Offline host-local PQC discovery & bounded loopback protocol observation")
+	fmt.Fprintln(os.Stderr, "  diff        Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
+	fmt.Fprintln(os.Stderr, "  scan        Online public domain PQC TLS + UDP HTTP/3 QUIC observation")
+	fmt.Fprintln(os.Stderr, "  tlcp-probe  GB/T 38636 TLCP 1.1 wire probe (or full CGO/Tongsuo NTLS when built with -tags tongsuo)")
+	fmt.Fprintln(os.Stderr, "  mcp         Run strictly read-only MCP JSON-RPC 2.0 server over stdio")
+	fmt.Fprintln(os.Stderr, "  version     Print engine version and build mode")
 }

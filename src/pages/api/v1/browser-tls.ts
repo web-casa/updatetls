@@ -14,9 +14,12 @@ function isHybridGroup(group: string): boolean {
 
 export const GET: APIRoute = async ({ request }) => {
   const trustEdge = process.env.TRUST_TLS_EDGE_HEADERS === 'true';
+  // Lock to a single trusted header source (default: "updatetls" for Nginx/Caddy; set TRUST_TLS_EDGE_SOURCE=cloudflare for CF Worker/Edge)
+  // so an un-overwritten fallback header from another namespace can never be spoofed (Codex P1-1).
+  const trustSource = (process.env.TRUST_TLS_EDGE_SOURCE || 'updatetls').toLowerCase();
   const ua = cleanHeader(request.headers.get('user-agent'), 240);
 
-  let evidenceState: 'verified_edge_header' | 'unverified_proxy_missing' = 'unverified_proxy_missing';
+  let evidenceState: 'verified_edge_header' | 'verified_tls_curve_missing' | 'unverified_proxy_missing' = 'unverified_proxy_missing';
   let tlsVersion = '';
   let negotiatedGroup = '';
   let cipherSuite = '';
@@ -24,27 +27,37 @@ export const GET: APIRoute = async ({ request }) => {
   let proxySource = '';
 
   if (trustEdge) {
-    tlsVersion = cleanHeader(
-      request.headers.get('x-updatetls-tls-version') || request.headers.get('x-cf-tls-version')
-    );
-    negotiatedGroup = cleanHeader(
-      request.headers.get('x-updatetls-tls-curve') || request.headers.get('x-cf-tls-curve')
-    );
-    cipherSuite = cleanHeader(
-      request.headers.get('x-updatetls-tls-cipher') || request.headers.get('x-cf-tls-cipher')
-    );
-    httpProtocol = cleanHeader(
-      request.headers.get('x-updatetls-http-protocol') || request.headers.get('x-cf-http-protocol')
-    );
-    if (negotiatedGroup || tlsVersion) {
+    if (trustSource === 'cloudflare') {
+      tlsVersion = cleanHeader(request.headers.get('x-cf-tls-version'));
+      negotiatedGroup = cleanHeader(request.headers.get('x-cf-tls-curve'));
+      cipherSuite = cleanHeader(request.headers.get('x-cf-tls-cipher'));
+      httpProtocol = cleanHeader(request.headers.get('x-cf-http-protocol'));
+      proxySource = 'Cloudflare Edge Trusted Header';
+    } else {
+      tlsVersion = cleanHeader(request.headers.get('x-updatetls-tls-version'));
+      negotiatedGroup = cleanHeader(request.headers.get('x-updatetls-tls-curve'));
+      cipherSuite = cleanHeader(request.headers.get('x-updatetls-tls-cipher'));
+      httpProtocol = cleanHeader(request.headers.get('x-updatetls-http-protocol'));
+      proxySource = 'Nginx/Caddy Trusted Proxy Header';
+    }
+    if (negotiatedGroup) {
       evidenceState = 'verified_edge_header';
-      proxySource = request.headers.get('x-updatetls-tls-curve')
-        ? 'Nginx/Caddy Trusted Proxy Header'
-        : 'Cloudflare Edge Trusted Header';
+    } else if (tlsVersion) {
+      // Never classify missing curve as classical TLS (Codex P2-1)
+      evidenceState = 'verified_tls_curve_missing';
+    } else {
+      proxySource = '';
     }
   }
 
   const pqcNegotiated = evidenceState === 'verified_edge_header' && isHybridGroup(negotiatedGroup);
+
+  const honestNote =
+    evidenceState === 'verified_edge_header'
+      ? 'Observed from the configured single trusted TLS-terminating reverse proxy header set for this exact HTTP request.'
+      : evidenceState === 'verified_tls_curve_missing'
+        ? 'Trusted proxy forwarded TLS protocol version, but did NOT forward a negotiated key-exchange curve ($ssl_curve empty). Key exchange status is UNKNOWN (never assumed classical).'
+        : 'This Node/Astro server did not receive trusted TLS termination metadata (TRUST_TLS_EDGE_HEADERS!=true or plain HTTP dev). User-Agent alone CANNOT prove live PQC negotiation.';
 
   return new Response(
     JSON.stringify(
@@ -61,10 +74,7 @@ export const GET: APIRoute = async ({ request }) => {
           httpProtocol: httpProtocol || 'unknown',
         },
         userAgentObserved: ua,
-        honestNote:
-          evidenceState === 'verified_edge_header'
-            ? 'Observed from trusted TLS-terminating reverse proxy metadata for this exact HTTP request.'
-            : 'This Node/Astro server did not receive trusted TLS termination metadata (TRUST_TLS_EDGE_HEADERS!=true or plain HTTP dev). User-Agent alone CANNOT prove live PQC negotiation.',
+        honestNote,
       },
       null,
       2

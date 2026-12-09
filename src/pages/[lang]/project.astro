@@ -197,7 +197,16 @@ const copy =
         return;
       }
 
-      res.findings.forEach((f) => {
+      const MAX_RENDER_FINDINGS = 250;
+      const toRender = res.findings.slice(0, MAX_RENDER_FINDINGS);
+      if (res.findings.length > MAX_RENDER_FINDINGS) {
+        const warn = document.createElement('div');
+        warn.className = 'p-3.5 rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-xs text-[#B45309]';
+        warn.textContent = `Showing first ${MAX_RENDER_FINDINGS} of ${res.findings.length} matched dependencies to keep browser rendering responsive.`;
+        listEl.appendChild(warn);
+      }
+
+      toRender.forEach((f) => {
         const card = document.createElement('div');
         card.className = 'ax-card rounded-2xl p-5';
 
@@ -233,6 +242,11 @@ const copy =
     function runAudit() {
       if (!textEl || !errEl) return;
       errEl.classList.add('hidden');
+      if (textEl.value.length > 5 * 1024 * 1024) {
+        errEl.textContent = 'Pasted manifest exceeds 5 MB browser safety limit.';
+        errEl.classList.remove('hidden');
+        return;
+      }
       try {
         const res = analyzeProjectManifest(curFileName, textEl.value);
         renderResult(res);
@@ -276,24 +290,73 @@ const copy =
 
     document.getElementById('prj-run')?.addEventListener('click', runAudit);
 
+    function classifyAlgorithmMeta(algName: string): { primitive: string; nistLevel?: number } {
+      const u = algName.toUpperCase();
+      if (u.includes('ML-KEM-1024') || u.includes('MLKEM1024')) return { primitive: 'kem', nistLevel: 5 };
+      if (u.includes('ML-KEM-768') || u.includes('MLKEM768')) return { primitive: 'kem', nistLevel: 3 };
+      if (u.includes('ML-KEM')) return { primitive: 'kem' };
+      if (u.includes('ML-DSA-87')) return { primitive: 'signature', nistLevel: 5 };
+      if (u.includes('ML-DSA-65')) return { primitive: 'signature', nistLevel: 3 };
+      if (u.includes('ML-DSA')) return { primitive: 'signature' };
+      if (u.includes('SLH-DSA')) return { primitive: 'signature' };
+      if (u.includes('X25519') || u.includes('SECP') || u.includes('CURVE25519')) return { primitive: 'key-agree', nistLevel: 0 };
+      if (u.includes('RSA')) return { primitive: 'pke', nistLevel: 0 };
+      if (u.includes('SM2')) return { primitive: 'pke', nistLevel: 0 };
+      return { primitive: 'unknown' };
+    }
+
     exportBtn?.addEventListener('click', () => {
       if (!lastResult || typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') return;
+      // Export packages as CycloneDX "library" components and create "cryptographic-asset" components ONLY for
+      // concrete identified algorithms with supported primitives/levels (Codex P2-5).
       const components: Array<Record<string, unknown>> = [];
-      lastResult.findings.forEach((f, idx) => {
+      const dependencies: Array<{ ref: string; dependsOn: string[] }> = [];
+      const algRefs = new Map<string, string>();
+
+      lastResult.findings.slice(0, 250).forEach((f, idx) => {
+        const libRef = `pkg-${idx}-${f.id.replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
         components.push({
-          type: 'cryptographic-asset',
-          'bom-ref': `dep-${idx}-${f.id.replace(/[^a-zA-Z0-9._-]+/g, '-')}`,
-          name: `${f.pkg} (${f.version})`,
+          type: 'library',
+          'bom-ref': libRef,
+          name: f.pkg,
+          version: f.version,
           description: f.summary,
-          cryptoProperties: {
-            assetType: 'algorithm',
-            algorithmProperties: {
-              primitive: f.status === 'pqc_ready' ? 'kem' : 'unknown',
-              nistQuantumSecurityLevel: f.status === 'pqc_ready' ? 3 : f.status === 'classical_only' ? 0 : undefined,
-            },
-          },
+          properties: [
+            { name: 'updatetls:ecosystem', value: f.ecosystem },
+            { name: 'updatetls:pqc_status', value: f.status },
+          ],
         });
+
+        const linkedAlgs: string[] = [];
+        for (const alg of f.algorithms || []) {
+          const cleanAlg = alg.trim();
+          if (!cleanAlg) continue;
+          let aRef = algRefs.get(cleanAlg);
+          if (!aRef) {
+            aRef = `alg-${cleanAlg.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')}`;
+            algRefs.set(cleanAlg, aRef);
+            const meta = classifyAlgorithmMeta(cleanAlg);
+            const algProps: Record<string, unknown> = { primitive: meta.primitive };
+            if (typeof meta.nistLevel === 'number') {
+              algProps.nistQuantumSecurityLevel = meta.nistLevel;
+            }
+            components.push({
+              type: 'cryptographic-asset',
+              'bom-ref': aRef,
+              name: cleanAlg,
+              cryptoProperties: {
+                assetType: 'algorithm',
+                algorithmProperties: algProps,
+              },
+            });
+          }
+          linkedAlgs.push(aRef);
+        }
+        if (linkedAlgs.length > 0) {
+          dependencies.push({ ref: libRef, dependsOn: linkedAlgs });
+        }
       });
+
       const cbom = {
         $schema: 'http://cyclonedx.org/schema/bom-1.7.schema.json',
         bomFormat: 'CycloneDX',
@@ -302,10 +365,11 @@ const copy =
         version: 1,
         metadata: {
           timestamp: lastResult.scannedAt,
-          tools: { components: [{ type: 'application', name: 'updatetls-project-audit', version: '2.3.0' }] },
+          tools: { components: [{ type: 'application', name: 'updatetls-project-audit', version: '2.4.0' }] },
           component: { type: 'application', name: lastResult.fileName, version: lastResult.ecosystem },
         },
         components,
+        ...(dependencies.length > 0 ? { dependencies } : {}),
       };
       const blob = new Blob([JSON.stringify(cbom, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);

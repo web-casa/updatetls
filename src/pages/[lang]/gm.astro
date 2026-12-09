@@ -1,0 +1,192 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { MATRIX_ITEMS, categoryLabel, statusLabel } from '../../data/pqcMatrixBilingual';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return Astro.redirect('/en/gm/', 301);
+
+const gmItems = MATRIX_ITEMS.filter((item) =>
+  ['openeuler-25-03', 'tongsuo', 'openhitls', 'gmssl'].includes(item.slug)
+);
+
+const copy = lang === 'zh'
+  ? {
+      title: '国密算法、TLCP 1.1 与信创密码学专题',
+      desc: '全面梳理 GB/T 38636 (TLCP 1.1 双证书)、RFC 8998 (TLS 1.3 商密套件)、中国 NGCC 后量子算法进展，以及 Tongsuo、GmSSL、openHiTLS、openEuler、银河麒麟与统信 UOS 适配。',
+      pill: 'GM/T · TLCP 1.1 · RFC 8998 · NGCC · 信创生态',
+      h1: '国密 TLCP 与信创密码学专题',
+      sub: '区别于国际纯 TLS 1.3 + ML-KEM 路线，政企与金融信创基础设施需要同时应对 GB/T 38636 (TLCP 1.1 双证书)、RFC 8998 (TLS 1.3 商密套件) 与中国下一代商用密码 (NGCC) 后量子演进。',
+      protoTitle: '三大核心协议与标准路线对比',
+      ecoTitle: '信创操作系统与国产密码库知识库（实时同步 data/pqc-matrix.json）',
+      cliTitle: 'UpdateTLS TLCP 1.1 双模式实测（纯 Go 零依赖线缆探测 + 可选 CGO/Tongsuo 完整握手）',
+      cliSub: '默认官方发行版保持 100% CGO_ENABLED=0 静态单二进制，内置 GB/T 38636 TLCP 1.1 (0x0101) ClientHello 线缆探测与双证书计数；如需完整 SM2 双证书密码学握手验证，可使用内置 scripts/build-tongsuo.sh 启用 -tags tongsuo 编译。',
+    }
+  : {
+      title: 'Chinese Commercial Crypto (GM/T), TLCP 1.1 & Xinchuang Hub',
+      desc: 'Technical tracking for GB/T 38636 (TLCP 1.1 dual-cert), RFC 8998 (TLS 1.3 ShangMi Suites), China NGCC post-quantum standardization, Tongsuo, GmSSL, openHiTLS, openEuler, Kylin, and UOS.',
+      pill: 'GM/T · TLCP 1.1 · RFC 8998 · NGCC · XINCHUANG',
+      h1: 'GM/T Commercial Crypto & TLCP Hub',
+      sub: 'Beyond international TLS 1.3 + NIST ML-KEM, Chinese enterprise and financial stacks navigate GB/T 38636 (TLCP 1.1 dual-cert SM2/SM4/SM3), RFC 8998 (TLS 1.3 ShangMi suites), and China NGCC post-quantum standardization.',
+      protoTitle: 'Three Parallel Protocol & Standardization Tracks',
+      ecoTitle: 'Tracked Chinese OS & Crypto Libraries (Synced from data/pqc-matrix.json)',
+      cliTitle: 'Dual-Mode TLCP 1.1 Probing (Pure-Go Wire Probe + Optional CGO/Tongsuo NTLS)',
+      cliSub: 'Default release binaries stay 100% static CGO_ENABLED=0 with a built-in GB/T 38636 TLCP 1.1 (0x0101) ClientHello wire detector and dual-cert counter. For full SM2 dual-certificate cryptographic handshake verification, compile opt-in CGO/Tongsuo via scripts/build-tongsuo.sh.',
+    };
+
+const tracks = [
+  {
+    code: 'GB/T 38636 / GM/T 0024',
+    name: lang === 'zh' ? 'TLCP 1.1（国密双证书传输协议）' : 'TLCP 1.1 (Dual-Cert Transport Protocol)',
+    wire: 'Version 0x0101 · ECC_SM4_GCM_SM3 (0xe051) · ECC_SM4_CBC_SM3 (0xe013)',
+    summary: lang === 'zh'
+      ? '国内政企与金融密评（商用密码应用安全性评估）当前主力协议，要求服务端同时部署 SM2 签名证书与 SM2 加密证书（双证书架构），与国际 TLS 1.2/1.3 线缆格式不互通。'
+      : 'Mandated across Chinese regulated finance/government assessments. Requires separate SM2 signing and SM2 encryption certificates over wire version 0x0101; incompatible with standard TLS 1.2/1.3 clients.',
+    status: lang === 'zh' ? '现网密评主力（不支持后量子）' : 'Production Mandate (Classical SM2)',
+  },
+  {
+    code: 'IETF RFC 8998',
+    name: lang === 'zh' ? 'TLS 1.3 商密密码套件（ShangMi Suites）' : 'TLS 1.3 ShangMi Cipher Suites',
+    wire: 'TLSv1.3 · TLS_SM4_GCM_SM3 (0x00c6) · TLS_SM4_CCM_SM3 (0x00c7) · curveSM2',
+    summary: lang === 'zh'
+      ? '在标准 TLS 1.3 框架内引入 SM2/SM3/SM4（单证书，无需双证书），由 Tongsuo 8.4+ 与 openHiTLS 原生支持，更利于与现代混合后量子 KEM 扩展（如 SM2 + ML-KEM）自然演进。'
+      : 'Integrates SM2/SM3/SM4 into standard TLS 1.3 (single cert, modern handshake). Supported by Tongsuo 8.4+ and openHiTLS, providing a cleaner bridge toward hybrid PQC key exchange.',
+    status: lang === 'zh' ? '渐进采纳（Tongsuo / openHiTLS）' : 'Emerging (Tongsuo / openHiTLS)',
+  },
+  {
+    code: 'China NGCC (2025–2026+)',
+    name: lang === 'zh' ? '中国下一代商用密码（后量子算法征集与评估）' : 'China NGCC Post-Quantum Standardization',
+    wire: 'PQC KEM & Signature Candidates · Hybrid SM2 + PQC',
+    summary: lang === 'zh'
+      ? '国家商用密码标准体系正在推进新一代抗量子密码算法公开征集、多轮评估与行业试点；在 NGCC 最终标准定型前，推荐对外国际流量采用 FIPS 203 ML-KEM 混合握手，对内密评链路关注 Tongsuo / openHiTLS 的混合演进。'
+      : 'China’s Next-Generation Commercial Cryptography (NGCC) process is actively evaluating domestic PQC KEM and signature candidates. Until final publication, run FIPS 203 hybrid ML-KEM on international edges while tracking Tongsuo & openHiTLS.',
+    status: lang === 'zh' ? '算法评估与标准推进中' : 'Evaluation & Standardization',
+  },
+];
+---
+
+<AxnixLayout
+  lang={lang}
+  title={copy.title}
+  description={copy.desc}
+  subPath="gm"
+  activeNav="gm"
+>
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-12 space-y-8">
+    <!-- Hero -->
+    <div>
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-black/8 font-mono text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+        <span>{copy.pill}</span>
+      </div>
+      <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold tracking-[-0.03em] text-[#141414]">
+        {copy.h1}
+      </h1>
+      <p class="mt-3 text-[#5E5E5E] max-w-3xl text-sm sm:text-base leading-relaxed">
+        {copy.sub}
+      </p>
+    </div>
+
+    <!-- Three Tracks -->
+    <div class="space-y-4">
+      <h2 class="text-lg sm:text-xl font-extrabold text-[#141414]">{copy.protoTitle}</h2>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {tracks.map((tr) => (
+          <div class="ax-card rounded-[24px] p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-bold text-[#1D8C00]">{tr.code}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#F6F6F6] border border-black/8 font-mono text-[10px] font-semibold text-[#4A4A4A]">
+                  {tr.status}
+                </span>
+              </div>
+              <h3 class="mt-3 text-lg font-extrabold text-[#141414]">{tr.name}</h3>
+              <div class="mt-2 p-2.5 rounded-xl bg-[#FAFAFA] border border-black/6 font-mono text-[11px] text-[#333] break-words">
+                {tr.wire}
+              </div>
+              <p class="mt-3 text-xs sm:text-sm text-[#5E5E5E] leading-relaxed">{tr.summary}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- Dual-Mode TLCP CLI & CGO/Tongsuo Build -->
+    <div class="ax-terminal rounded-[28px] p-6 sm:p-8 space-y-5">
+      <div>
+        <div class="font-mono text-xs font-bold text-[#A5FD02]">UPDATETLS TLCP-PROBE · GB/T 38636</div>
+        <h2 class="mt-1 text-xl sm:text-2xl font-extrabold text-white">{copy.cliTitle}</h2>
+        <p class="mt-2 text-xs sm:text-sm text-white/75 leading-relaxed max-w-3xl">{copy.cliSub}</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="p-4 rounded-2xl bg-black/45 border border-white/10">
+          <div class="font-mono text-[11px] text-[#A5FD02] font-bold mb-2">
+            {lang === 'zh' ? '模式 A：默认零依赖静态版（纯 Go 线缆探测 TLCP 0x0101）' : 'Mode A: Default Static Binary (Pure-Go TLCP 0x0101 Wire Probe)'}
+          </div>
+          <pre class="font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# Zero CGO, works on openEuler / Kylin / Debian / Rocky Linux 8+
+updatetls tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn
+
+# JSON output fields:
+# adapterMode: "wire-probe-pure-go"
+# status:      "tlcp_server_hello_observed" | "not_tlcp"
+# cipherSuite: "ECC_SM4_GCM_SM3" (0xe051)
+# dualCertCount: 2`}</pre>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-black/45 border border-white/10">
+          <div class="font-mono text-[11px] text-[#A5FD02] font-bold mb-2">
+            {lang === 'zh' ? '模式 B：可选 CGO/Tongsuo NTLS 完整 SM2 双证书握手验证' : 'Mode B: Opt-in CGO/Tongsuo NTLS Full Dual-Cert Handshake'}
+          </div>
+          <pre class="font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Install Tongsuo 8.4+ with enable-ntls to /opt/tongsuo
+./scripts/build-tongsuo.sh
+
+# 2. Run full NTLS_client_method() cryptographic handshake
+./bin/updatetls-tongsuo tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn
+# adapterMode: "cgo-tongsuo-ntls"
+# status:      "tlcp_full_handshake_verified"`}</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tracked GM Crypto & Xinchuang OS Matrix Cards -->
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg sm:text-xl font-extrabold text-[#141414]">{copy.ecoTitle}</h2>
+        <a href={buildCanonicalPath(lang, 'matrix')} class="font-mono text-xs font-bold text-[#141414] hover:text-[#1D8C00]">
+          {lang === 'zh' ? '查看全部 52 项兼容知识库 →' : 'View Full 52-Entry Matrix →'}
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {gmItems.map((item) => {
+          const badgeCls =
+            item.status === 'default'
+              ? 'bg-[#E8FDE0] text-[#1D8C00]'
+              : item.status === 'capable'
+                ? 'bg-[#EEF2FF] text-[#3730A3]'
+                : 'bg-[#FFFBEB] text-[#B45309]';
+          return (
+            <a
+              href={buildCanonicalPath(lang, `matrix/${item.slug}`)}
+              class="ax-card rounded-[22px] p-5 hover:border-[#141414] transition-all flex flex-col justify-between"
+            >
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-[11px] text-[#787878]">{categoryLabel(item.category, lang)}</span>
+                  <span class={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold ${badgeCls}`}>{statusLabel(item.status, lang)}</span>
+                </div>
+                <h3 class="mt-2.5 text-base font-extrabold text-[#141414]">{item.name}</h3>
+                <p class="mt-2 text-xs text-[#5E5E5E] leading-relaxed">{item.summary[lang]}</p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-black/6 flex items-center justify-between font-mono text-[11px] text-[#5E5E5E]">
+                <span class="truncate">{item.defaultEnabledVersion || item.minPqcVersion}</span>
+                <span class="text-[#141414] font-bold shrink-0 ml-2">→</span>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+</AxnixLayout>
