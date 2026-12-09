@@ -33,6 +33,7 @@ export const UI_COPY = {
     brandTag: 'Free · Open-Source · No Login',
     nav: {
       diagnostics: 'Live Probe',
+      chrome2027: 'Chrome 2027',
       matrix: 'PQC Matrix',
       generator: 'Config Diff',
       audit: 'Offline CLI',
@@ -42,11 +43,11 @@ export const UI_COPY = {
     },
     alert: {
       prefix: 'CHROME POLICY (MAR 15, 2027):',
-      body: 'Planned distrust of ECDSA P-256 CA keys · Let’s Encrypt targets early Feb 2027 for MTC',
-      link: 'Timeline →',
+      body: 'Chrome 164+ plans to distrust ECDSA P-256 CA keys (~25% of unexpired chains) · Verify against Chrome Root Store v45',
+      link: 'Check Your Chain →',
     },
     footer: {
-      desc: '100% free, open-source Post-Quantum TLS observation workbench powered by a unified Go 1.27 engine.',
+      desc: 'UpdateTLS — The Open-Source Cryptographic Readiness Platform. Detect, assess, upgrade, and verify your infrastructure for the post-quantum era with a unified Go 1.27 engine.',
       privacy:
         'Privacy boundary: The offline Go CLI writes 0600 files locally and sends zero telemetry. Public web scans transmit the target hostname to our server and Cloudflare Turnstile/WAF for abuse prevention.',
       endpoints: 'Public Endpoints',
@@ -58,6 +59,7 @@ export const UI_COPY = {
     brandTag: '免费开源 · 免登录',
     nav: {
       diagnostics: '在线观测',
+      chrome2027: 'Chrome 2027',
       matrix: '兼容矩阵',
       generator: '配置参考',
       audit: '离线探针',
@@ -67,11 +69,11 @@ export const UI_COPY = {
     },
     alert: {
       prefix: 'CHROME 计划政策（2027-03-15）：',
-      body: '计划停信 ECDSA P-256 CA 密钥 · Let’s Encrypt 以 2027 年 2 月初为 MTC 目标（尚未公布确定日期）',
-      link: '查看时间轴 →',
+      body: 'Chrome 164+ 计划停信 ECDSA P-256 CA 密钥（影响约 25% 未过期链）· 基于内置 Chrome Root Store v45 实测信任路径',
+      link: '立即检测证书链 →',
     },
     footer: {
-      desc: '100% 免费开源的后量子 TLS 观测与升级辅助工作台，由统一 Go 1.27 探测引擎驱动。',
+      desc: 'UpdateTLS — 开源密码学安全检测与后量子迁移平台。基于统一 Go 1.27 静态引擎，覆盖在线检测、Chrome 2027 信任路径、兼容知识库、配置生成与离线主机审计。',
       privacy:
         '隐私边界：离线 Go 探针仅在本地写入 0600 报告文件，零遥测零上传；公网在线扫描会将你输入的域名发往本服务端与 Cloudflare Turnstile/WAF 用于防刷校验。',
       endpoints: '公开接口',

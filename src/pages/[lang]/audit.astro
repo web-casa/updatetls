@@ -153,7 +153,7 @@ const copy =
               <span class="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-white/10 text-white/80">linux/amd64 · linux/arm64</span>
             </div>
             <pre id="cli-go-cmd" class="mt-4 p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-[#A5FD02] overflow-x-auto leading-relaxed">{`# 1. Download & verify static Go 1.27 binary (Rocky 8 / Ubuntu 20.04 / Debian 11–13 / Alpine)
-VER="v2.0.0" # check latest tag at https://github.com/web-casa/updatetls/releases
+VER="v2.0.3" # check latest tag at https://github.com/web-casa/updatetls/releases
 ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
 curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/updatetls_\${VER}_linux_\${ARCH}.tar.gz"
 curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/SHA256SUMS"
@@ -172,8 +172,8 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 ./updatetls diff ./before-fix/report.json ./after-fix/report.json`}</pre>
             <div class="mt-3 text-[11px] font-mono text-white/65 leading-relaxed">
               {lang === 'zh'
-                ? '只读边界：不改配置、不自动重启、默认不碰 Docker socket；本地写入 0700 目录与 0600 权限报告（JSON / MD / HTML / CycloneDX 1.6 CBOM）。'
-                : 'Read-only boundary: Never edits configs, never restarts daemons, Docker checks disabled by default; writes 0700 dir / 0600 artifacts locally.'}
+                ? '只读边界：不改配置、不自动重启、默认不碰 Docker socket；本地写入 0700 目录与 0600 权限报告（JSON / MD / HTML / CycloneDX 1.7 CBOM，可选 --cbom-spec 1.6）。'
+                : 'Read-only boundary: Never edits configs, never restarts daemons, Docker checks disabled by default; writes 0700 dir / 0600 artifacts locally (CycloneDX 1.7 CBOM default, or --cbom-spec 1.6).'}
             </div>
           </div>
           <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
@@ -198,13 +198,13 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
               <label class="block rounded-2xl border-2 border-dashed border-black/15 hover:border-[#3CD600] bg-[#F6F6F6] p-4 text-center cursor-pointer transition-colors">
                 <input id="file-before" type="file" accept=".json,application/json" class="hidden" />
                 <div class="font-mono text-xs font-bold text-[#141414]">{copy.dropA}</div>
-                <div id="label-before" class="font-mono text-[10px] text-[#787878] mt-1">Schema validated · ≤ 5MB</div>
+                <div id="label-before" class="font-mono text-[10px] text-[#787878] mt-1">report.json or CBOM 1.6/1.7 (Trivy/CBOMkit) · ≤ 5MB</div>
               </label>
 
               <label class="block rounded-2xl border-2 border-dashed border-black/15 hover:border-[#3CD600] bg-[#F6F6F6] p-4 text-center cursor-pointer transition-colors">
                 <input id="file-after" type="file" accept=".json,application/json" class="hidden" />
                 <div class="font-mono text-xs font-bold text-[#141414]">{copy.dropB}</div>
-                <div id="label-after" class="font-mono text-[10px] text-[#787878] mt-1">Optional compare target</div>
+                <div id="label-after" class="font-mono text-[10px] text-[#787878] mt-1">Optional report.json / CBOM compare target</div>
               </label>
             </div>
 
@@ -244,12 +244,15 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="btn-print-pdf" class="px-4 py-2 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white font-mono text-xs font-bold cursor-pointer transition-colors">
             ⎙ Print / Save PDF
           </button>
+          <button type="button" id="btn-export-cbom-16" class="px-3.5 py-2 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white font-mono text-xs font-bold cursor-pointer transition-colors">
+            ↓ CDX 1.6
+          </button>
           <button type="button" id="btn-export-cbom" class="px-4 py-2 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
-            ↓ CycloneDX 1.6 CBOM
+            ↓ CycloneDX 1.7 CBOM
           </button>
         </div>
       </div>
@@ -353,6 +356,7 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
     }
     interface ClientReport {
       schema: string;
+      rulesVersion?: string;
       redactionMode: string;
       clientProfile?: string;
       hostname: string;
@@ -392,15 +396,182 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       return v.slice(0, max);
     }
 
-    // Strict client-side schema validation & normalization (Codex P0-4 & P1-13)
+    // Convert external CycloneDX 1.6/1.7 CBOM (Trivy, CBOMkit, cdxgen, or UpdateTLS CBOM) into normalized ClientReport
+    function parseExternalCycloneDXCBOM(obj: Record<string, unknown>): ClientReport {
+      const specVer = clampStr(obj.specVersion, 16) || '1.6';
+      const meta = (obj.metadata && typeof obj.metadata === 'object' ? obj.metadata : {}) as Record<string, unknown>;
+      const metaComp = (meta.component && typeof meta.component === 'object' ? meta.component : {}) as Record<string, unknown>;
+      const metaProps = Array.isArray(meta.properties) ? (meta.properties as Array<Record<string, unknown>>) : [];
+      const rulesProp = metaProps.find((p) => clampStr(p?.name, 64) === 'updatetls:rules_version');
+      const toolsObj = (meta.tools && typeof meta.tools === 'object' ? meta.tools : {}) as Record<string, unknown>;
+      const toolComps = Array.isArray(toolsObj.components) ? (toolsObj.components as Array<Record<string, unknown>>) : [];
+      const sourceTool = clampStr(toolComps[0]?.name, 64) || 'External CycloneDX CBOM';
+
+      const rawComps = Array.isArray(obj.components) ? (obj.components as Array<Record<string, unknown>>) : [];
+      if (rawComps.length === 0) {
+        throw new Error('CycloneDX CBOM contains zero components.');
+      }
+
+      const byRef = new Map<string, Record<string, unknown>>();
+      rawComps.forEach((c) => {
+        const ref = clampStr(c?.['bom-ref'], 128);
+        if (ref) byRef.set(ref, c);
+      });
+      const depTargets = new Map<string, string[]>();
+      const rawDeps = Array.isArray(obj.dependencies) ? (obj.dependencies as Array<Record<string, unknown>>) : [];
+      rawDeps.forEach((d) => {
+        const ref = clampStr(d?.ref, 128);
+        const list = Array.isArray(d?.dependsOn) ? (d.dependsOn as unknown[]).map((x) => clampStr(x, 128)).filter(Boolean) : [];
+        if (ref) depTargets.set(ref, list);
+      });
+
+      const findings: ClientFinding[] = [];
+      const seenIds = new Set<string>();
+      const pushUniqueId = (base: string, idx: number) => {
+        let id = base.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 80) || `cbom-${idx}`;
+        if (seenIds.has(id)) id = `${id}-${idx}`;
+        seenIds.add(id);
+        return id;
+      };
+
+      // Case 1: UpdateTLS-authored CBOM (application components carrying updatetls:evidence_state)
+      const utApps = rawComps.filter(
+        (c) =>
+          c?.type === 'application' &&
+          Array.isArray(c.properties) &&
+          (c.properties as Array<Record<string, unknown>>).some((p) => clampStr(p?.name, 64) === 'updatetls:evidence_state')
+      );
+
+      if (utApps.length > 0) {
+        utApps.slice(0, 500).forEach((c, idx) => {
+          const props = (c.properties as Array<Record<string, unknown>>) || [];
+          const getP = (k: string) => clampStr(props.find((p) => clampStr(p?.name, 64) === k)?.value, 160);
+          const ref = clampStr(c['bom-ref'], 128);
+          const linkedAlgs = (depTargets.get(ref) || [])
+            .map((tRef) => clampStr(byRef.get(tRef)?.name, 64))
+            .filter(Boolean);
+          const state = VALID_STATES.has(getP('updatetls:evidence_state')) ? getP('updatetls:evidence_state') : 'unknown';
+          const kind = VALID_KINDS.has(getP('updatetls:evidence_kind')) ? getP('updatetls:evidence_kind') : 'unknown';
+          findings.push({
+            id: pushUniqueId(ref.replace(/^svc-/, ''), idx),
+            category: `CBOM ${specVer} (${sourceTool})`,
+            name: clampStr(c.name, 140) || `Component #${idx + 1}`,
+            version: clampStr(c.version, 140) || 'unknown',
+            evidenceState: state,
+            evidenceKind: kind,
+            evidenceLabel: linkedAlgs.length > 0 ? `${state} (${linkedAlgs.join(', ')})` : state,
+            method: getP('updatetls:method') || `Imported CycloneDX ${specVer} CBOM`,
+            source: ref || `cbom-${specVer}`,
+            certVerifyStatus: getP('updatetls:cert_verify_status') || undefined,
+            confidence: getP('updatetls:confidence') || 'medium',
+            summary: `Imported from CycloneDX ${specVer} CBOM (${sourceTool}).`,
+            evidenceDetail: linkedAlgs.length > 0 ? `algorithms=${linkedAlgs.join(', ')}` : 'Imported component metadata',
+            limitations: 'Imported from CBOM; re-run updatetls probe locally for live wire verification.',
+            algorithmsFound: linkedAlgs,
+            remediation: 'Verify live runtime negotiation with updatetls probe --target.',
+          });
+        });
+      } else {
+        // Case 2: External CycloneDX CBOM (Trivy / CBOMkit / cdxgen cryptographic-asset components)
+        const cryptoAssets = rawComps.filter((c) => c?.type === 'cryptographic-asset').slice(0, 500);
+        if (cryptoAssets.length === 0) {
+          throw new Error(`CycloneDX ${specVer} file has no cryptographic-asset components (is it an SBOM without CBOM data?).`);
+        }
+        cryptoAssets.forEach((c, idx) => {
+          const cp = (c.cryptoProperties && typeof c.cryptoProperties === 'object' ? c.cryptoProperties : {}) as Record<string, unknown>;
+          const assetType = clampStr(cp.assetType, 48) || 'cryptographic-asset';
+          const ap = (cp.algorithmProperties && typeof cp.algorithmProperties === 'object' ? cp.algorithmProperties : {}) as Record<string, unknown>;
+          const name = clampStr(c.name, 140) || `Crypto Asset #${idx + 1}`;
+          const family = clampStr(ap.algorithmFamily, 64);
+          const curve = clampStr(ap.ellipticCurve || ap.curve, 64);
+          const primitive = clampStr(ap.primitive, 48);
+          const nistLvl = typeof ap.nistQuantumSecurityLevel === 'number' ? ap.nistQuantumSecurityLevel : null;
+          const clsBits = typeof ap.classicalSecurityLevel === 'number' ? ap.classicalSecurityLevel : null;
+          const upName = `${name} ${family}`.toUpperCase();
+          const isPQ =
+            (nistLvl !== null && nistLvl >= 1) ||
+            upName.includes('ML-KEM') ||
+            upName.includes('MLKEM') ||
+            upName.includes('ML-DSA') ||
+            upName.includes('SLH-DSA') ||
+            upName.includes('KYBER') ||
+            upName.includes('DILITHIUM');
+          const isClassical = nistLvl === 0 || upName.includes('RSA') || upName.includes('ECDSA') || upName.includes('P-256') || upName.includes('X25519') || upName.includes('SHA-1');
+
+          const state = isPQ ? 'capable' : isClassical ? 'classical_only' : 'unknown';
+          const label = isPQ
+            ? `CBOM Imported PQ (${family || name})`
+            : isClassical
+              ? `CBOM Imported Classical (${family || name})`
+              : `CBOM Imported (${assetType} · Unverified)`;
+
+          const details = [
+            assetType ? `assetType=${assetType}` : '',
+            primitive ? `primitive=${primitive}` : '',
+            family ? `family=${family}` : '',
+            curve ? `curve=${curve}` : '',
+            clsBits !== null ? `classicalBits=${clsBits}` : '',
+            nistLvl !== null ? `nistPQLevel=${nistLvl}` : '',
+          ].filter(Boolean);
+
+          findings.push({
+            id: pushUniqueId(clampStr(c['bom-ref'], 80) || name, idx),
+            category: `External CBOM (${sourceTool})`,
+            name,
+            version: clampStr(c.version, 100) || `CDX ${specVer}`,
+            evidenceState: state,
+            evidenceKind: 'unknown',
+            evidenceLabel: label,
+            method: `Imported CycloneDX ${specVer} CBOM (${sourceTool})`,
+            source: clampStr(c['bom-ref'], 160) || 'cbom',
+            confidence: 'low',
+            summary: clampStr(c.description, 320) || `Cryptographic ${assetType} imported from external CycloneDX ${specVer} CBOM.`,
+            evidenceDetail: details.join(' · ') || name,
+            limitations: 'Imported from external CycloneDX CBOM (static/image discovery). Live TLS/SSH wire negotiation was NOT verified by UpdateTLS.',
+            algorithmsFound: assetType === 'algorithm' ? [name] : [],
+            remediation: isPQ
+              ? 'Confirm this post-quantum algorithm is actively negotiated on the wire with `updatetls probe --target`.'
+              : 'Review whether this classical asset protects long-lived confidentiality or CA trust chains; plan PQC migration.',
+          });
+        });
+      }
+
+      const cov = { totalItems: findings.length, observedLive: 0, configured: 0, capable: 0, classicalOnly: 0, unknown: 0 };
+      findings.forEach((f) => {
+        if (f.evidenceState === 'observed_live') cov.observedLive++;
+        else if (f.evidenceState === 'configured') cov.configured++;
+        else if (f.evidenceState === 'capable') cov.capable++;
+        else if (f.evidenceState === 'classical_only') cov.classicalOnly++;
+        else cov.unknown++;
+      });
+
+      return {
+        schema: `cyclonedx.${specVer}.imported`,
+        rulesVersion: clampStr(rulesProp?.value, 64) || undefined,
+        redactionMode: 'none',
+        hostname: clampStr(metaComp.name, 160) || `cbom-${sourceTool}`,
+        os: clampStr(metaComp.version, 140) || `CycloneDX ${specVer} CBOM (${sourceTool})`,
+        kernel: 'N/A (CBOM import)',
+        arch: 'portable',
+        scannedAt: clampStr(meta.timestamp, 64) || new Date().toISOString(),
+        probeVersion: `${sourceTool} (CDX ${specVer})`,
+        coverage: cov,
+        findings,
+      };
+    }
+
+    // Strict client-side schema validation & normalization (UpdateTLS report.json OR CycloneDX 1.6/1.7 CBOM)
     function parseAndValidateReport(rawText: string): ClientReport {
       const obj = JSON.parse(rawText) as Record<string, unknown>;
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
         throw new Error('Root JSON must be an object.');
       }
+      if (obj.bomFormat === 'CycloneDX') {
+        return parseExternalCycloneDXCBOM(obj);
+      }
       const schemaVer = clampStr(obj.schema, 64);
-      if (schemaVer !== 'updatetls.audit.v1') {
-        throw new Error(`Unsupported report schema "${schemaVer || 'missing'}" (expected "updatetls.audit.v1").`);
+      if (schemaVer !== 'updatetls.audit.v1' && !schemaVer.startsWith('cyclonedx.')) {
+        throw new Error(`Unsupported file schema "${schemaVer || 'missing'}" (expected "updatetls.audit.v1" or CycloneDX 1.6/1.7 CBOM).`);
       }
       const hostname = clampStr(obj.hostname, 180);
       if (!hostname) throw new Error('Missing valid string field: hostname.');
@@ -460,6 +631,7 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 
       return {
         schema: schemaVer,
+        rulesVersion: clampStr(obj.rulesVersion, 64) || undefined,
         redactionMode: clampStr(obj.redactionMode, 24) || 'none',
         clientProfile: clampStr(obj.clientProfile, 120) || undefined,
         hostname,
@@ -623,11 +795,14 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       const bRedact = baselineReport.redactionMode || 'none';
       const aRedact = compareReport.redactionMode || 'none';
       const incompNote = bRedact !== aRedact ? ` · ⚠ Redaction mismatch (${bRedact} vs ${aRedact})` : '';
+      const bRules = baselineReport.rulesVersion || '';
+      const aRules = compareReport.rulesVersion || '';
+      const rulesNote = bRules && aRules && bRules !== aRules ? ` · ⚠ Rules changed (${bRules} → ${aRules})` : '';
       const dLive = compareReport.coverage.observedLive - baselineReport.coverage.observedLive;
       const dCls = compareReport.coverage.classicalOnly - baselineReport.coverage.classicalOnly;
       setText(
         'diff-headline',
-        `${baselineReport.hostname} → ${compareReport.hostname} | Observed Live: ${dLive >= 0 ? '+' : ''}${dLive} · Classical: ${dCls >= 0 ? '+' : ''}${dCls}${incompNote}`
+        `${baselineReport.hostname} → ${compareReport.hostname} | Observed Live: ${dLive >= 0 ? '+' : ''}${dLive} · Classical: ${dCls >= 0 ? '+' : ''}${dCls}${incompNote}${rulesNote}`
       );
 
       const beforeMap = new Map<string, ClientFinding>(baselineReport.findings.map((f: ClientFinding) => [f.id, f]));
@@ -845,20 +1020,24 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       canonicalName: string;
       bomRef: string;
       primitive: 'kem' | 'key-agree' | 'signature' | 'combiner' | 'unknown';
+      algorithmFamily?: string;
+      ellipticCurve?: string;
+      parameterSetId?: string;
+      classicalSecBits?: number;
       nistLevel?: number;
       constituents?: string[];
       note?: string;
     }
 
-    // Reviewed CycloneDX 1.6 algorithm registry synced verbatim with Go report/cbom.go (Codex P0-5)
+    // Reviewed CycloneDX 1.7 / 1.6 algorithm registry synced verbatim with Go report/cbom.go
     const REVIEWED_CBOM_REGISTRY: Record<string, ReviewedAlgMeta> = {
-      'ML-KEM-512': { canonicalName: 'ML-KEM-512', bomRef: 'crypto-ml-kem-512', primitive: 'kem', nistLevel: 1 },
-      'ML-KEM-768': { canonicalName: 'ML-KEM-768', bomRef: 'crypto-ml-kem-768', primitive: 'kem', nistLevel: 3 },
-      'ML-KEM-1024': { canonicalName: 'ML-KEM-1024', bomRef: 'crypto-ml-kem-1024', primitive: 'kem', nistLevel: 5 },
-      X25519: { canonicalName: 'X25519', bomRef: 'crypto-x25519', primitive: 'key-agree', nistLevel: 0 },
-      SECP256R1: { canonicalName: 'secp256r1', bomRef: 'crypto-secp256r1', primitive: 'key-agree', nistLevel: 0 },
-      SECP384R1: { canonicalName: 'secp384r1', bomRef: 'crypto-secp384r1', primitive: 'key-agree', nistLevel: 0 },
-      SECP521R1: { canonicalName: 'secp521r1', bomRef: 'crypto-secp521r1', primitive: 'key-agree', nistLevel: 0 },
+      'ML-KEM-512': { canonicalName: 'ML-KEM-512', bomRef: 'crypto-ml-kem-512', primitive: 'kem', algorithmFamily: 'ML-KEM', parameterSetId: '512', classicalSecBits: 128, nistLevel: 1 },
+      'ML-KEM-768': { canonicalName: 'ML-KEM-768', bomRef: 'crypto-ml-kem-768', primitive: 'kem', algorithmFamily: 'ML-KEM', parameterSetId: '768', classicalSecBits: 192, nistLevel: 3 },
+      'ML-KEM-1024': { canonicalName: 'ML-KEM-1024', bomRef: 'crypto-ml-kem-1024', primitive: 'kem', algorithmFamily: 'ML-KEM', parameterSetId: '1024', classicalSecBits: 256, nistLevel: 5 },
+      X25519: { canonicalName: 'X25519', bomRef: 'crypto-x25519', primitive: 'key-agree', algorithmFamily: 'ECDH', ellipticCurve: 'other/Curve25519', classicalSecBits: 128, nistLevel: 0 },
+      SECP256R1: { canonicalName: 'secp256r1', bomRef: 'crypto-secp256r1', primitive: 'key-agree', algorithmFamily: 'ECDH', ellipticCurve: 'nist/P-256', classicalSecBits: 128, nistLevel: 0 },
+      SECP384R1: { canonicalName: 'secp384r1', bomRef: 'crypto-secp384r1', primitive: 'key-agree', algorithmFamily: 'ECDH', ellipticCurve: 'nist/P-384', classicalSecBits: 192, nistLevel: 0 },
+      SECP521R1: { canonicalName: 'secp521r1', bomRef: 'crypto-secp521r1', primitive: 'key-agree', algorithmFamily: 'ECDH', ellipticCurve: 'secg/secp521r1', classicalSecBits: 256, nistLevel: 0 },
       X25519MLKEM768: {
         canonicalName: 'X25519MLKEM768',
         bomRef: 'crypto-x25519mlkem768',
@@ -894,10 +1073,10 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         constituents: ['X25519'],
         note: 'OpenSSH interim hybrid key exchange combining X25519 and Streamlined NTRU Prime 761 (non-NIST)',
       },
-      'ML-DSA-44': { canonicalName: 'ML-DSA-44', bomRef: 'crypto-ml-dsa-44', primitive: 'signature', nistLevel: 2 },
-      'ML-DSA-65': { canonicalName: 'ML-DSA-65', bomRef: 'crypto-ml-dsa-65', primitive: 'signature', nistLevel: 3 },
-      'ML-DSA-87': { canonicalName: 'ML-DSA-87', bomRef: 'crypto-ml-dsa-87', primitive: 'signature', nistLevel: 5 },
-      'CURVE25519-SHA256': { canonicalName: 'curve25519-sha256', bomRef: 'crypto-curve25519-sha256', primitive: 'key-agree', nistLevel: 0 },
+      'ML-DSA-44': { canonicalName: 'ML-DSA-44', bomRef: 'crypto-ml-dsa-44', primitive: 'signature', algorithmFamily: 'ML-DSA', parameterSetId: '44', classicalSecBits: 128, nistLevel: 2 },
+      'ML-DSA-65': { canonicalName: 'ML-DSA-65', bomRef: 'crypto-ml-dsa-65', primitive: 'signature', algorithmFamily: 'ML-DSA', parameterSetId: '65', classicalSecBits: 192, nistLevel: 3 },
+      'ML-DSA-87': { canonicalName: 'ML-DSA-87', bomRef: 'crypto-ml-dsa-87', primitive: 'signature', algorithmFamily: 'ML-DSA', parameterSetId: '87', classicalSecBits: 256, nistLevel: 5 },
+      'CURVE25519-SHA256': { canonicalName: 'curve25519-sha256', bomRef: 'crypto-curve25519-sha256', primitive: 'key-agree', algorithmFamily: 'ECDH', ellipticCurve: 'other/Curve25519', classicalSecBits: 128, nistLevel: 0 },
     };
 
     function lookupCbomAlgorithm(raw: string): ReviewedAlgMeta {
@@ -906,18 +1085,20 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       if (up === 'P-256' || up === 'PRIME256V1' || up === 'SECP256R1 (P-256)') up = 'SECP256R1';
       else if (up === 'P-384' || up === 'SECP384R1 (P-384)') up = 'SECP384R1';
       else if (up === 'P-521' || up === 'SECP521R1 (P-521)') up = 'SECP521R1';
+      else if (up === 'MLKEM1024') up = 'ML-KEM-1024';
+      else if (up === 'MLKEM768') up = 'ML-KEM-768';
+      else if (up === 'MLKEM512') up = 'ML-KEM-512';
       else if (up === 'SNTRUP761X25519-SHA512@OPENSSH.COM') up = 'SNTRUP761X25519-SHA512';
       else if (up === 'CURVE25519-SHA256@LIBSSH.ORG') up = 'CURVE25519-SHA256';
       else if (up === 'ML-KEM') {
-        return { canonicalName: 'ML-KEM (parameter set unspecified)', bomRef: 'crypto-ml-kem-unspecified', primitive: 'kem' };
+        return { canonicalName: 'ML-KEM (parameter set unspecified)', bomRef: 'crypto-ml-kem-unspecified', primitive: 'kem', algorithmFamily: 'ML-KEM' };
       }
       if (REVIEWED_CBOM_REGISTRY[up]) return REVIEWED_CBOM_REGISTRY[up];
       const slug = clean.toLowerCase().replace(/[ /()@:]+/g, '-').replace(/-+$/g, '');
       return { canonicalName: clean, bomRef: `crypto-unknown-${slug}`, primitive: 'unknown' };
     }
 
-    document.getElementById('btn-print-pdf')?.addEventListener('click', () => window.print());
-    document.getElementById('btn-export-cbom')?.addEventListener('click', () => {
+    function exportCbom(specVersion: '1.7' | '1.6') {
       if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') {
         const msg = document.getElementById('import-msg');
         if (msg) {
@@ -926,6 +1107,7 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         }
         return;
       }
+      const is17 = specVersion === '1.7';
       const rep: ClientReport = compareReport || baselineReport;
       const uuid = crypto.randomUUID();
       const components: Array<Record<string, unknown>> = [];
@@ -944,8 +1126,12 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
             primitive: meta.primitive,
             executionEnvironment: 'software-plain-ram',
           };
-          if (typeof meta.nistLevel === 'number') {
-            algProps.nistQuantumSecurityLevel = meta.nistLevel;
+          if (meta.parameterSetId) algProps.parameterSetIdentifier = meta.parameterSetId;
+          if (typeof meta.classicalSecBits === 'number') algProps.classicalSecurityLevel = meta.classicalSecBits;
+          if (typeof meta.nistLevel === 'number') algProps.nistQuantumSecurityLevel = meta.nistLevel;
+          if (is17) {
+            if (meta.algorithmFamily) algProps.algorithmFamily = meta.algorithmFamily;
+            if (meta.ellipticCurve) algProps.ellipticCurve = meta.ellipticCurve;
           }
           const comp: Record<string, unknown> = {
             type: 'cryptographic-asset',
@@ -997,22 +1183,27 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([ref, set]) => ({ ref, dependsOn: Array.from(set).sort() }));
 
-      // Validate ISO-8601 timestamp before embedding in CycloneDX 1.6 metadata.timestamp (Pi P2-11)
       const parsedTs = Date.parse(rep.scannedAt);
       const safeTimestamp = !Number.isNaN(parsedTs) ? new Date(parsedTs).toISOString() : new Date().toISOString();
 
+      const metadata: Record<string, unknown> = {
+        timestamp: safeTimestamp,
+        tools: {
+          components: [{ type: 'application', name: 'updatetls', version: rep.probeVersion }],
+        },
+        component: { type: 'operating-system', name: rep.hostname, version: rep.os },
+      };
+      if (rep.rulesVersion) {
+        metadata.properties = [{ name: 'updatetls:rules_version', value: rep.rulesVersion }];
+      }
+
       const cbom = {
+        $schema: is17 ? 'http://cyclonedx.org/schema/bom-1.7.schema.json' : 'http://cyclonedx.org/schema/bom-1.6.schema.json',
         bomFormat: 'CycloneDX',
-        specVersion: '1.6',
+        specVersion,
         serialNumber: `urn:uuid:${uuid}`,
         version: 1,
-        metadata: {
-          timestamp: safeTimestamp,
-          tools: {
-            components: [{ type: 'application', name: 'updatetls', version: rep.probeVersion }],
-          },
-          component: { type: 'operating-system', name: rep.hostname, version: rep.os },
-        },
+        metadata,
         components,
         dependencies,
       };
@@ -1020,10 +1211,14 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `cbom-${rep.hostname.replace(/[^a-z0-9.-]/gi, '_')}.cyclonedx.json`;
+      a.download = `cbom-${specVersion}-${rep.hostname.replace(/[^a-z0-9.-]/gi, '_')}.cyclonedx.json`;
       a.click();
       URL.revokeObjectURL(url);
-    });
+    }
+
+    document.getElementById('btn-print-pdf')?.addEventListener('click', () => window.print());
+    document.getElementById('btn-export-cbom')?.addEventListener('click', () => exportCbom('1.7'));
+    document.getElementById('btn-export-cbom-16')?.addEventListener('click', () => exportCbom('1.6'));
 
     document.getElementById('copy-go-cli')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget as HTMLButtonElement | null;

@@ -35,10 +35,13 @@ type DiffEntry struct {
 type DiffResult struct {
 	Comparable            bool        `json:"comparable"`
 	IncomparabilityReason []string    `json:"incomparabilityReasons,omitempty"`
+	Warnings              []string    `json:"warnings,omitempty"`
 	BeforeHostname        string      `json:"beforeHostname"`
 	AfterHostname         string      `json:"afterHostname"`
 	BeforeScannedAt       string      `json:"beforeScannedAt"`
 	AfterScannedAt        string      `json:"afterScannedAt"`
+	BeforeRulesVersion    string      `json:"beforeRulesVersion,omitempty"`
+	AfterRulesVersion     string      `json:"afterRulesVersion,omitempty"`
 	Improved              []DiffEntry `json:"improved"`
 	Regressed             []DiffEntry `json:"regressed"`
 	ChangedOther          []DiffEntry `json:"changedOther"`
@@ -130,6 +133,11 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 	res.AfterHostname = after.Hostname
 	res.BeforeScannedAt = before.ScannedAt
 	res.AfterScannedAt = after.ScannedAt
+	res.BeforeRulesVersion = before.RulesVersion
+	res.AfterRulesVersion = after.RulesVersion
+	if before.RulesVersion != after.RulesVersion && (before.RulesVersion != "" || after.RulesVersion != "") {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("rulesVersion changed between snapshots (before=%q vs after=%q); some label or classification changes may reflect updated detection rules rather than host changes.", before.RulesVersion, after.RulesVersion))
+	}
 
 	if before.Schema != after.Schema || (before.Schema != "" && before.Schema != AuditSchemaVersion) {
 		res.Comparable = false

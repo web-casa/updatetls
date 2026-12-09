@@ -98,6 +98,7 @@ func main() {
 		redactHost := fs.Bool("redact-host", false, "Redact OS hostname only")
 		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects)")
 		pgDir := fs.String("postgres-dir", "", "Optional explicit PostgreSQL config directory containing postgresql.conf")
+		cbomSpec := fs.String("cbom-spec", "1.7", "CycloneDX CBOM spec version (1.7 default, or 1.6 for legacy compatibility)")
 		timeoutSec := fs.Int("timeout", 0, "Optional global timeout in seconds for active --target probes (0 = auto-scaled)")
 		jsonOut := fs.Bool("json", false, "Print report JSON to stdout")
 		if err := fs.Parse(os.Args[2:]); err != nil {
@@ -108,6 +109,10 @@ func main() {
 		}
 		if *timeoutSec < 0 || *timeoutSec > 600 {
 			fmt.Fprintln(os.Stderr, "probe failed: --timeout must be between 0 and 600 seconds")
+			os.Exit(2)
+		}
+		if *cbomSpec != "1.7" && *cbomSpec != "1.6" {
+			fmt.Fprintln(os.Stderr, "probe failed: --cbom-spec must be 1.7 or 1.6")
 			os.Exit(2)
 		}
 
@@ -121,6 +126,7 @@ func main() {
 			RedactHost:       *redactHost,
 			RedactFull:       *redactFull,
 			GlobalTimeout:    time.Duration(*timeoutSec) * time.Second,
+			CBOMSpec:         *cbomSpec,
 			PostgresDir:      *pgDir,
 		})
 		if err != nil {

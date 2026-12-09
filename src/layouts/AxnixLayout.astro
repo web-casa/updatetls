@@ -13,8 +13,8 @@ interface Props {
   lang: Lang;
   title: string;
   description: string;
-  subPath: string; // e.g. "" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "roadmap"
-  activeNav: 'diagnostics' | 'matrix' | 'generator' | 'audit' | 'roadmap';
+  subPath: string; // e.g. "" | "chrome-2027" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "roadmap"
+  activeNav: 'diagnostics' | 'chrome2027' | 'matrix' | 'generator' | 'audit' | 'roadmap';
   jsonLd?: Record<string, unknown>;
   includeTurnstileScript?: boolean;
 }
@@ -38,6 +38,7 @@ const switchPath = buildCanonicalPath(otherLang, subPath);
 
 const navItems = [
   { id: 'diagnostics', href: buildCanonicalPath(lang, ''), label: t.nav.diagnostics },
+  { id: 'chrome2027', href: buildCanonicalPath(lang, 'chrome-2027'), label: t.nav.chrome2027 },
   { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
   { id: 'generator', href: buildCanonicalPath(lang, 'generator'), label: t.nav.generator },
   { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },
@@ -79,7 +80,7 @@ const navItems = [
             <strong class="text-[#A5FD02]">{t.alert.prefix}</strong> {t.alert.body}
           </span>
         </div>
-        <a href={buildCanonicalPath(lang, 'roadmap')} class="text-[#A5FD02] hover:text-white underline underline-offset-4 shrink-0">
+        <a href={buildCanonicalPath(lang, 'chrome-2027')} class="text-[#A5FD02] hover:text-white underline underline-offset-4 shrink-0">
           {t.alert.link}
         </a>
       </div>

@@ -13,10 +13,11 @@ import (
 	"syscall"
 )
 
-// WriteOptions controls local artifact output security and overwrite behavior.
+// WriteOptions controls local artifact output security, CBOM spec version, and overwrite behavior.
 type WriteOptions struct {
 	OutDir    string
 	Overwrite bool
+	CBOMSpec  string // "1.7" (default) | "1.6"
 }
 
 var artifactFilenames = []string{
@@ -83,7 +84,11 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 	if err != nil {
 		return err
 	}
-	cbomObj, err := BuildCycloneDX16CBOM(r)
+	cbomSpec := opts.CBOMSpec
+	if cbomSpec == "" {
+		cbomSpec = "1.7"
+	}
+	cbomObj, err := BuildCycloneDXCBOM(r, cbomSpec)
 	if err != nil {
 		return err
 	}

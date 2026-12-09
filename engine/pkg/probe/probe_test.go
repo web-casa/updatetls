@@ -76,18 +76,88 @@ func makeTestCert(t *testing.T, cn string, curve elliptic.Curve, isCA bool) *x50
 	return parsed
 }
 
+func makeSignedCert(t *testing.T, cn string, dnsNames []string, curve elliptic.Curve, isCA bool, parent *x509.Certificate, parentKey *ecdsa.PrivateKey) (*x509.Certificate, *ecdsa.PrivateKey) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(curve, rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(time.Now().UnixNano()),
+		Subject:               pkix.Name{CommonName: cn},
+		DNSNames:              dnsNames,
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		BasicConstraintsValid: true,
+		IsCA:                  isCA,
+		KeyUsage:              x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	if isCA {
+		tmpl.KeyUsage |= x509.KeyUsageCertSign
+	}
+	signerCert := tmpl
+	signerKey := key
+	if parent != nil {
+		signerCert = parent
+		signerKey = parentKey
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, signerCert, &key.PublicKey, signerKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parsed, key
+}
+
 func TestAnalyzeDERChainChrome2027Fixtures(t *testing.T) {
+	now := time.Now()
+	// 1. Untrusted private P-256 leaf + P-384 CA against real Chrome Root Store -> MUST be unknown (never falsely safe!)
 	leafP256 := makeTestCert(t, "example.com", elliptic.P256(), false)
 	caP384 := makeTestCert(t, "Test Intermediate P384", elliptic.P384(), true)
-	res1 := AnalyzeDERChain([]*x509.Certificate{leafP256, caP384})
-	if res1.Status != "not_observed_in_served_chain" || !res1.LeafIsP256 || len(res1.AffectedCAs) != 0 {
-		t.Fatalf("P-256 leaf must not trigger P-256 CA alert: %+v", res1)
+	resUntrusted := AnalyzeDERChain([]*x509.Certificate{leafP256, caP384})
+	if resUntrusted.Status != "unknown" || !resUntrusted.LeafIsP256 || len(resUntrusted.AffectedCAs) != 0 {
+		t.Fatalf("untrusted chain with P-256 leaf must be unknown (never safe), got: %+v", resUntrusted)
 	}
 
+	// 2. Untrusted chain with P-256 CA -> observed_p256_ca
 	caP256 := makeTestCert(t, "Test Intermediate P256", elliptic.P256(), true)
-	res2 := AnalyzeDERChain([]*x509.Certificate{leafP256, caP256})
-	if res2.Status != "observed_p256_ca" || len(res2.AffectedCAs) != 1 {
-		t.Fatalf("P-256 intermediate CA must trigger observed_p256_ca: %+v", res2)
+	resObserved := AnalyzeDERChain([]*x509.Certificate{leafP256, caP256})
+	if resObserved.Status != "observed_p256_ca" || len(resObserved.AffectedCAs) != 1 {
+		t.Fatalf("P-256 intermediate CA must trigger observed_p256_ca: %+v", resObserved)
+	}
+
+	// 3. Verified safe chain: P-384 Root -> P-384 Intermediate -> P-256 Leaf -> not_affected_verified!
+	rootP384, rootP384Key := makeSignedCert(t, "Mock Chrome Root P384", nil, elliptic.P384(), true, nil, nil)
+	intP384, intP384Key := makeSignedCert(t, "Mock Intermediate P384", nil, elliptic.P384(), true, rootP384, rootP384Key)
+	safeLeaf, _ := makeSignedCert(t, "safe.example.com", []string{"safe.example.com"}, elliptic.P256(), false, intP384, intP384Key)
+	pool := x509.NewCertPool()
+	pool.AddCert(rootP384)
+	resSafe := analyzeChrome2027WithRoots("safe.example.com", []*x509.Certificate{safeLeaf, intP384}, pool, 1, "mock-v1", "2026-12-09", now)
+	if resSafe.Status != "not_affected_verified" || resSafe.VerifiedPathCount != 1 || resSafe.SafePathCount != 1 || !resSafe.LeafIsP256 {
+		t.Fatalf("verified P-384 chain with P-256 leaf must be not_affected_verified: %+v", resSafe)
+	}
+
+	// 4. Verified affected chain: P-384 Root -> P-256 Intermediate -> P-256 Leaf -> affected_all_paths!
+	intP256, intP256Key := makeSignedCert(t, "Mock Intermediate P256", nil, elliptic.P256(), true, rootP384, rootP384Key)
+	affLeaf, _ := makeSignedCert(t, "aff.example.com", []string{"aff.example.com"}, elliptic.P256(), false, intP256, intP256Key)
+	resAff := analyzeChrome2027WithRoots("aff.example.com", []*x509.Certificate{affLeaf, intP256}, pool, 1, "mock-v1", "2026-12-09", now)
+	if resAff.Status != "affected_all_paths" || resAff.AffectedPathCount != 1 || len(resAff.AffectedCAs) != 1 {
+		t.Fatalf("verified chain with P-256 intermediate must be affected_all_paths: %+v", resAff)
+	}
+
+	// 5. Verified chain where ONLY the root anchor (omitted by server!) is P-256 -> caught as affected_all_paths!
+	rootP256, rootP256Key := makeSignedCert(t, "Mock Chrome Root P256", nil, elliptic.P256(), true, nil, nil)
+	intUnderP256Root, intUnderP256Key := makeSignedCert(t, "Mock Intermediate P384 Under P256 Root", nil, elliptic.P384(), true, rootP256, rootP256Key)
+	rootAffLeaf, _ := makeSignedCert(t, "rootaff.example.com", []string{"rootaff.example.com"}, elliptic.P384(), false, intUnderP256Root, intUnderP256Key)
+	poolP256 := x509.NewCertPool()
+	poolP256.AddCert(rootP256)
+	resRootAff := analyzeChrome2027WithRoots("rootaff.example.com", []*x509.Certificate{rootAffLeaf, intUnderP256Root}, poolP256, 1, "mock-v1", "2026-12-09", now)
+	if resRootAff.Status != "affected_all_paths" || resRootAff.AffectedPathCount != 1 || len(resRootAff.AffectedCAs) != 1 {
+		t.Fatalf("omitted P-256 root anchor MUST be caught via VerifiedChains: %+v", resRootAff)
 	}
 }
 

@@ -36,6 +36,7 @@ type AuditFinding struct {
 // HostAuditReport is the canonical offline audit payload (updatetls.audit.v1).
 type HostAuditReport struct {
 	Schema          string         `json:"schema"`
+	RulesVersion    string         `json:"rulesVersion,omitempty"`
 	ProbeVersion    string         `json:"probeVersion"`
 	ClientProfile   string         `json:"clientProfile"`
 	GoRuntime       string         `json:"goRuntime"`

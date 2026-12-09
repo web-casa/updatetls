@@ -9,67 +9,93 @@ import (
 	"strings"
 )
 
-// AlgMeta describes a reviewed cryptographic algorithm entry aligned with CycloneDX 1.6 cryptoProperties.
+// AlgMeta describes a reviewed cryptographic algorithm entry aligned with CycloneDX 1.6 & 1.7 cryptoProperties.
 // HasNISTLevel distinguishes "level 0 (no NIST PQ category met)" from "omitted/unknown" (e.g. hybrids or sntrup761).
+// AlgorithmFamily & EllipticCurve strictly match OWASP CycloneDX 1.7 cryptography-defs.schema.json enums.
 type AlgMeta struct {
-	CanonicalName string
-	BomRef        string
-	Primitive     string   // CycloneDX 1.6 enum: "kem" | "key-agree" | "signature" | "combiner" | "unknown"
-	HasNISTLevel  bool
-	NISTLevel     int
-	Constituents  []string // canonical keys of constituent algorithms for hybrid combiners
-	Note          string
+	CanonicalName    string
+	BomRef           string
+	Primitive        string // CycloneDX enum: "kem" | "key-agree" | "signature" | "combiner" | "unknown"
+	AlgorithmFamily  string // CycloneDX 1.7 algorithmFamiliesEnum (e.g. "ML-KEM", "ML-DSA", "ECDH")
+	EllipticCurve    string // CycloneDX 1.7 ellipticCurvesEnum (e.g. "other/Curve25519", "nist/P-256")
+	ParameterSetID   string // CycloneDX 1.7 parameterSetIdentifier (e.g. "768", "1024", "65")
+	ClassicalSecBits int    // CycloneDX 1.7 classicalSecurityLevel in bits (0 = omit)
+	HasNISTLevel     bool
+	NISTLevel        int
+	Constituents     []string // canonical keys of constituent algorithms for hybrid combiners
+	Note             string
 }
 
 var reviewedRegistry = map[string]AlgMeta{
 	"ML-KEM-512": {
-		CanonicalName: "ML-KEM-512",
-		BomRef:        "crypto-ml-kem-512",
-		Primitive:     "kem",
-		HasNISTLevel:  true,
-		NISTLevel:     1,
+		CanonicalName:    "ML-KEM-512",
+		BomRef:           "crypto-ml-kem-512",
+		Primitive:        "kem",
+		AlgorithmFamily:  "ML-KEM",
+		ParameterSetID:   "512",
+		ClassicalSecBits: 128,
+		HasNISTLevel:     true,
+		NISTLevel:        1,
 	},
 	"ML-KEM-768": {
-		CanonicalName: "ML-KEM-768",
-		BomRef:        "crypto-ml-kem-768",
-		Primitive:     "kem",
-		HasNISTLevel:  true,
-		NISTLevel:     3,
+		CanonicalName:    "ML-KEM-768",
+		BomRef:           "crypto-ml-kem-768",
+		Primitive:        "kem",
+		AlgorithmFamily:  "ML-KEM",
+		ParameterSetID:   "768",
+		ClassicalSecBits: 192,
+		HasNISTLevel:     true,
+		NISTLevel:        3,
 	},
 	"ML-KEM-1024": {
-		CanonicalName: "ML-KEM-1024",
-		BomRef:        "crypto-ml-kem-1024",
-		Primitive:     "kem",
-		HasNISTLevel:  true,
-		NISTLevel:     5,
+		CanonicalName:    "ML-KEM-1024",
+		BomRef:           "crypto-ml-kem-1024",
+		Primitive:        "kem",
+		AlgorithmFamily:  "ML-KEM",
+		ParameterSetID:   "1024",
+		ClassicalSecBits: 256,
+		HasNISTLevel:     true,
+		NISTLevel:        5,
 	},
 	"X25519": {
-		CanonicalName: "X25519",
-		BomRef:        "crypto-x25519",
-		Primitive:     "key-agree",
-		HasNISTLevel:  true,
-		NISTLevel:     0,
+		CanonicalName:    "X25519",
+		BomRef:           "crypto-x25519",
+		Primitive:        "key-agree",
+		AlgorithmFamily:  "ECDH",
+		EllipticCurve:    "other/Curve25519",
+		ClassicalSecBits: 128,
+		HasNISTLevel:     true,
+		NISTLevel:        0,
 	},
 	"SECP256R1": {
-		CanonicalName: "secp256r1",
-		BomRef:        "crypto-secp256r1",
-		Primitive:     "key-agree",
-		HasNISTLevel:  true,
-		NISTLevel:     0,
+		CanonicalName:    "secp256r1",
+		BomRef:           "crypto-secp256r1",
+		Primitive:        "key-agree",
+		AlgorithmFamily:  "ECDH",
+		EllipticCurve:    "nist/P-256",
+		ClassicalSecBits: 128,
+		HasNISTLevel:     true,
+		NISTLevel:        0,
 	},
 	"SECP384R1": {
-		CanonicalName: "secp384r1",
-		BomRef:        "crypto-secp384r1",
-		Primitive:     "key-agree",
-		HasNISTLevel:  true,
-		NISTLevel:     0,
+		CanonicalName:    "secp384r1",
+		BomRef:           "crypto-secp384r1",
+		Primitive:        "key-agree",
+		AlgorithmFamily:  "ECDH",
+		EllipticCurve:    "nist/P-384",
+		ClassicalSecBits: 192,
+		HasNISTLevel:     true,
+		NISTLevel:        0,
 	},
 	"SECP521R1": {
-		CanonicalName: "secp521r1",
-		BomRef:        "crypto-secp521r1",
-		Primitive:     "key-agree",
-		HasNISTLevel:  true,
-		NISTLevel:     0,
+		CanonicalName:    "secp521r1",
+		BomRef:           "crypto-secp521r1",
+		Primitive:        "key-agree",
+		AlgorithmFamily:  "ECDH",
+		EllipticCurve:    "secg/secp521r1",
+		ClassicalSecBits: 256,
+		HasNISTLevel:     true,
+		NISTLevel:        0,
 	},
 	"X25519MLKEM768": {
 		CanonicalName: "X25519MLKEM768",
@@ -112,32 +138,44 @@ var reviewedRegistry = map[string]AlgMeta{
 		Note:          "OpenSSH interim hybrid key exchange combining X25519 and Streamlined NTRU Prime 761 (non-NIST)",
 	},
 	"ML-DSA-44": {
-		CanonicalName: "ML-DSA-44",
-		BomRef:        "crypto-ml-dsa-44",
-		Primitive:     "signature",
-		HasNISTLevel:  true,
-		NISTLevel:     2,
+		CanonicalName:    "ML-DSA-44",
+		BomRef:           "crypto-ml-dsa-44",
+		Primitive:        "signature",
+		AlgorithmFamily:  "ML-DSA",
+		ParameterSetID:   "44",
+		ClassicalSecBits: 128,
+		HasNISTLevel:     true,
+		NISTLevel:        2,
 	},
 	"ML-DSA-65": {
-		CanonicalName: "ML-DSA-65",
-		BomRef:        "crypto-ml-dsa-65",
-		Primitive:     "signature",
-		HasNISTLevel:  true,
-		NISTLevel:     3,
+		CanonicalName:    "ML-DSA-65",
+		BomRef:           "crypto-ml-dsa-65",
+		Primitive:        "signature",
+		AlgorithmFamily:  "ML-DSA",
+		ParameterSetID:   "65",
+		ClassicalSecBits: 192,
+		HasNISTLevel:     true,
+		NISTLevel:        3,
 	},
 	"ML-DSA-87": {
-		CanonicalName: "ML-DSA-87",
-		BomRef:        "crypto-ml-dsa-87",
-		Primitive:     "signature",
-		HasNISTLevel:  true,
-		NISTLevel:     5,
+		CanonicalName:    "ML-DSA-87",
+		BomRef:           "crypto-ml-dsa-87",
+		Primitive:        "signature",
+		AlgorithmFamily:  "ML-DSA",
+		ParameterSetID:   "87",
+		ClassicalSecBits: 256,
+		HasNISTLevel:     true,
+		NISTLevel:        5,
 	},
 	"CURVE25519-SHA256": {
-		CanonicalName: "curve25519-sha256",
-		BomRef:        "crypto-curve25519-sha256",
-		Primitive:     "key-agree",
-		HasNISTLevel:  true,
-		NISTLevel:     0,
+		CanonicalName:    "curve25519-sha256",
+		BomRef:           "crypto-curve25519-sha256",
+		Primitive:        "key-agree",
+		AlgorithmFamily:  "ECDH",
+		EllipticCurve:    "other/Curve25519",
+		ClassicalSecBits: 128,
+		HasNISTLevel:     true,
+		NISTLevel:        0,
 	},
 }
 
@@ -157,13 +195,20 @@ func lookupAlgorithm(raw string) AlgMeta {
 		up = "SNTRUP761X25519-SHA512"
 	case "CURVE25519-SHA256@LIBSSH.ORG":
 		up = "CURVE25519-SHA256"
+	case "MLKEM1024":
+		up = "ML-KEM-1024"
+	case "MLKEM768":
+		up = "ML-KEM-768"
+	case "MLKEM512":
+		up = "ML-KEM-512"
 	case "ML-KEM":
 		// Generic family mention without parameter set: do NOT guess level 3!
 		return AlgMeta{
-			CanonicalName: "ML-KEM (parameter set unspecified)",
-			BomRef:        "crypto-ml-kem-unspecified",
-			Primitive:     "kem",
-			HasNISTLevel:  false,
+			CanonicalName:   "ML-KEM (parameter set unspecified)",
+			BomRef:          "crypto-ml-kem-unspecified",
+			Primitive:       "kem",
+			AlgorithmFamily: "ML-KEM",
+			HasNISTLevel:    false,
 		}
 	}
 
@@ -193,9 +238,28 @@ func NewUUIDv4() (string, error) {
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
 }
 
+// BuildCycloneDX17CBOM builds a schema-compliant CycloneDX 1.7 CBOM (default) with
+// standardized algorithmFamily, ellipticCurve, parameterSetIdentifier, and classicalSecurityLevel fields.
+func BuildCycloneDX17CBOM(r *HostAuditReport) (map[string]any, error) {
+	return BuildCycloneDXCBOM(r, "1.7")
+}
+
 // BuildCycloneDX16CBOM builds a schema-compliant, semantically honest CycloneDX 1.6 CBOM
-// using the reviewed algorithm registry and deduplicated component/dependency graphs.
+// for backward compatibility with 1.6-only consumers.
 func BuildCycloneDX16CBOM(r *HostAuditReport) (map[string]any, error) {
+	return BuildCycloneDXCBOM(r, "1.6")
+}
+
+// BuildCycloneDXCBOM builds a CycloneDX CBOM conforming to specVersion ("1.7" default or "1.6").
+func BuildCycloneDXCBOM(r *HostAuditReport, specVersion string) (map[string]any, error) {
+	if specVersion == "" {
+		specVersion = "1.7"
+	}
+	if specVersion != "1.6" && specVersion != "1.7" {
+		return nil, fmt.Errorf("unsupported CycloneDX specVersion %q (expected 1.6 or 1.7)", specVersion)
+	}
+	is17 := specVersion == "1.7"
+
 	uuid, err := NewUUIDv4()
 	if err != nil {
 		return nil, err
@@ -223,8 +287,23 @@ func BuildCycloneDX16CBOM(r *HostAuditReport) (map[string]any, error) {
 				"primitive":            meta.Primitive,
 				"executionEnvironment": "software-plain-ram",
 			}
+			if meta.ParameterSetID != "" {
+				algProps["parameterSetIdentifier"] = meta.ParameterSetID
+			}
+			if meta.ClassicalSecBits > 0 {
+				algProps["classicalSecurityLevel"] = meta.ClassicalSecBits
+			}
 			if meta.HasNISTLevel {
 				algProps["nistQuantumSecurityLevel"] = meta.NISTLevel
+			}
+			// CycloneDX 1.7 cryptography-defs standardized algorithmFamily & ellipticCurve
+			if is17 {
+				if meta.AlgorithmFamily != "" {
+					algProps["algorithmFamily"] = meta.AlgorithmFamily
+				}
+				if meta.EllipticCurve != "" {
+					algProps["ellipticCurve"] = meta.EllipticCurve
+				}
 			}
 			comp := map[string]any{
 				"type":    "cryptographic-asset",
@@ -314,24 +393,38 @@ func BuildCycloneDX16CBOM(r *HostAuditReport) (map[string]any, error) {
 		})
 	}
 
-	return map[string]any{
-		"bomFormat":    "CycloneDX",
-		"specVersion":  "1.6",
-		"serialNumber": "urn:uuid:" + uuid,
-		"version":      1,
-		"metadata": map[string]any{
-			"timestamp": r.ScannedAt,
-			"tools": map[string]any{
-				"components": []map[string]any{
-					{"type": "application", "name": "updatetls", "version": r.ProbeVersion},
-				},
-			},
-			"component": map[string]any{
-				"type":    "operating-system",
-				"name":    r.Hostname,
-				"version": r.OS,
+	schemaURL := "http://cyclonedx.org/schema/bom-1.7.schema.json"
+	if !is17 {
+		schemaURL = "http://cyclonedx.org/schema/bom-1.6.schema.json"
+	}
+	metaProps := []map[string]string{}
+	if r.RulesVersion != "" {
+		metaProps = append(metaProps, map[string]string{"name": "updatetls:rules_version", "value": r.RulesVersion})
+	}
+	metadata := map[string]any{
+		"timestamp": r.ScannedAt,
+		"tools": map[string]any{
+			"components": []map[string]any{
+				{"type": "application", "name": "updatetls", "version": r.ProbeVersion},
 			},
 		},
+		"component": map[string]any{
+			"type":    "operating-system",
+			"name":    r.Hostname,
+			"version": r.OS,
+		},
+	}
+	if len(metaProps) > 0 {
+		metadata["properties"] = metaProps
+	}
+
+	return map[string]any{
+		"$schema":      schemaURL,
+		"bomFormat":    "CycloneDX",
+		"specVersion":  specVersion,
+		"serialNumber": "urn:uuid:" + uuid,
+		"version":      1,
+		"metadata":     metadata,
 		"components":   components,
 		"dependencies": dependencies,
 	}, nil

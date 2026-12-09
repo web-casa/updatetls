@@ -1,6 +1,7 @@
 package report
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -236,5 +237,48 @@ func TestDiffReportsExitCodesAndRegressions(t *testing.T) {
 	dAlg := DiffReports(bAlg, aAlg)
 	if dAlg.ExitCode != DiffExitChanged || len(dAlg.ChangedOther) != 1 || len(dAlg.Regressed) != 1 || len(dAlg.Improved) != 0 {
 		t.Fatalf("expected 1 ChangedOther + 1 Regressed (classical->unknown) + 0 Improved, got %+v", dAlg)
+	}
+
+	// RulesVersion mismatch must emit explicit diff warning
+	bRule := *base
+	aRule := *base
+	bRule.RulesVersion = "updatetls.rules.2026-12-01.1"
+	aRule.RulesVersion = "updatetls.rules.2026-12-09.1"
+	dRule := DiffReports(&bRule, &aRule)
+	if len(dRule.Warnings) == 0 || !strings.Contains(dRule.Warnings[0], "rulesVersion") {
+		t.Fatalf("expected rulesVersion mismatch warning, got %+v", dRule.Warnings)
+	}
+}
+
+func TestCycloneDX17Fields(t *testing.T) {
+	rep := &HostAuditReport{
+		Schema:       AuditSchemaVersion,
+		RulesVersion: "updatetls.rules.2026-12-09.1",
+		ProbeVersion: "2.1.0",
+		Hostname:     "srv-1",
+		OS:           "Ubuntu 26.04 LTS",
+		ScannedAt:    "2026-12-09T15:00:00Z",
+		Findings: []AuditFinding{
+			{
+				ID: "live-tls-1", Name: "HTTPS", Version: "TLSv1.3",
+				EvidenceState: "observed_live", EvidenceKind: "negotiated",
+				Method: "Go 1.27", Confidence: "high",
+				AlgorithmsFound: []string{"X25519MLKEM768", "MLKEM1024"},
+			},
+		},
+	}
+	cbom17, err := BuildCycloneDX17CBOM(rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cbom17["specVersion"] != "1.7" {
+		t.Fatalf("expected specVersion 1.7, got %v", cbom17["specVersion"])
+	}
+	b, _ := json.Marshal(cbom17)
+	s := string(b)
+	for _, needle := range []string{`"algorithmFamily":"ML-KEM"`, `"ellipticCurve":"other/Curve25519"`, `"parameterSetIdentifier":"1024"`, `"classicalSecurityLevel":256`, `"updatetls:rules_version"`} {
+		if !strings.Contains(s, needle) {
+			t.Fatalf("CycloneDX 1.7 missing expected field %s in: %s", needle, s)
+		}
 	}
 }

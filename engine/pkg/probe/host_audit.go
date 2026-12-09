@@ -53,6 +53,7 @@ type ProbeOptions struct {
 	RedactHost       bool          // Redact OS hostname only
 	RedactFull       bool          // Redact hostname, IPs, SNIs, cert subjects across all artifacts
 	GlobalTimeout    time.Duration // Optional overall active-probe timeout override
+	CBOMSpec         string        // CycloneDX specVersion: "1.7" (default) | "1.6"
 	ProcRoot         string        // Injectable /proc path for testing (defaults to /proc)
 	NginxRoot        string        // Injectable nginx config root (defaults to /etc/nginx)
 	SSHRoot          string        // Injectable ssh config root (defaults to /etc/ssh)
@@ -174,6 +175,7 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 
 	rep := &HostAuditReport{
 		Schema:          AuditSchemaVersion,
+		RulesVersion:    RulesVersion,
 		ProbeVersion:    EngineVersion,
 		ClientProfile:   "go-tls-1.27-hybrid-mlkem+ssh-kexinit+pg-starttls",
 		GoRuntime:       runtime.Version(),
@@ -339,6 +341,7 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		if err := report.WriteOfflineArtifacts(rep, report.WriteOptions{
 			OutDir:    opts.OutDir,
 			Overwrite: opts.Overwrite,
+			CBOMSpec:  opts.CBOMSpec,
 		}); err != nil {
 			return rep, err
 		}

@@ -14,37 +14,98 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/updatetls/updatetls/engine/pkg/probe/chromeroots"
 )
 
-const ScanSchemaVersion = "updatetls.scan.v1"
+const (
+	ScanSchemaVersion = "updatetls.scan.v1"
+	RulesVersion      = "updatetls.rules.2026-12-09.1"
+)
 
 type CertAnalysis struct {
-	Depth                 int    `json:"depth"`
-	Role                  string `json:"role"` // "leaf" | "intermediate_ca" | "root_ca" | "non_ca_extra"
-	Subject               string `json:"subject"`
-	Issuer                string `json:"issuer"`
-	IsCA                  bool   `json:"isCA"`
-	PublicKeyAlgorithm    string `json:"publicKeyAlgorithm"`
-	KeyDetail             string `json:"keyDetail"`
-	SignatureAlgorithm    string `json:"signatureAlgorithm"`
-	NotBefore             string `json:"notBefore"`
-	NotAfter              string `json:"notAfter"`
-	IsLeafP256            bool   `json:"isLeafP256"`
-	IsAffectedP256CAKey   bool   `json:"isAffectedP256CAKey"`
+	Depth               int    `json:"depth"`
+	Role                string `json:"role"` // "leaf" | "intermediate_ca" | "root_ca" | "non_ca_extra"
+	Subject             string `json:"subject"`
+	Issuer              string `json:"issuer"`
+	IsCA                bool   `json:"isCA"`
+	PublicKeyAlgorithm  string `json:"publicKeyAlgorithm"`
+	KeyDetail           string `json:"keyDetail"`
+	SignatureAlgorithm  string `json:"signatureAlgorithm"`
+	NotBefore           string `json:"notBefore"`
+	NotAfter            string `json:"notAfter"`
+	IsLeafP256          bool   `json:"isLeafP256"`
+	IsAffectedP256CAKey bool   `json:"isAffectedP256CAKey"`
+}
+
+// VerifiedPathAnalysis captures one complete certificate chain verified against the embedded Chrome Root Store.
+type VerifiedPathAnalysis struct {
+	ChainIndex        int            `json:"chainIndex"`
+	RootSubject       string         `json:"rootSubject"`
+	RootKeyDetail     string         `json:"rootKeyDetail"`
+	HasAffectedP256CA bool           `json:"hasAffectedP256CA"`
+	AffectedCAs       []string       `json:"affectedCAs"`
+	Certs             []CertAnalysis `json:"certs"`
 }
 
 type Chrome2027Assessment struct {
-	Status       string         `json:"status"` // "observed_p256_ca" | "not_observed_in_served_chain" | "unknown"
-	StatusLabel  string         `json:"statusLabel"`
-	Summary      string         `json:"summary"`
-	Caveat       string         `json:"caveat"`
-	AffectedCAs  []string       `json:"affectedCAs"`
-	LeafIsP256   bool           `json:"leafIsP256"`
-	ServedChain  []CertAnalysis `json:"servedChain"`
+	// Status values:
+	//   "affected_all_paths"      - all Chrome Root Store verified paths include an ECDSA P-256 CA
+	//   "affected_partial_paths"  - some verified paths include a P-256 CA, while at least one safe alternate path exists
+	//   "not_affected_verified"   - verified against Chrome Root Store and zero verified paths include a P-256 CA
+	//   "observed_p256_ca"        - Chrome trust path could not be built, but a P-256 CA was directly observed in served chain
+	//   "unknown"                 - Chrome trust path could not be built (incomplete chain, untrusted root, or error)
+	Status                 string                 `json:"status"`
+	StatusLabel            string                 `json:"statusLabel"`
+	Summary                string                 `json:"summary"`
+	Caveat                 string                 `json:"caveat"`
+	ChromeRootStoreVersion string                 `json:"chromeRootStoreVersion"`
+	ChromeRootStoreDate    string                 `json:"chromeRootStoreDate"`
+	ChromeRootCount        int                    `json:"chromeRootCount"`
+	ChromeVerifyError      string                 `json:"chromeVerifyError,omitempty"`
+	VerifiedPathCount      int                    `json:"verifiedPathCount"`
+	SafePathCount          int                    `json:"safePathCount"`
+	AffectedPathCount      int                    `json:"affectedPathCount"`
+	AffectedCAs            []string               `json:"affectedCAs"`
+	LeafIsP256             bool                   `json:"leafIsP256"`
+	LeafKeyDetail          string                 `json:"leafKeyDetail,omitempty"`
+	LeafSignatureAlgorithm string                 `json:"leafSignatureAlgorithm,omitempty"`
+	VerifiedPaths          []VerifiedPathAnalysis `json:"verifiedPaths"`
+	ServedChain            []CertAnalysis         `json:"servedChain"`
+}
+
+// ScanDimensions separates default negotiation, hybrid PQC, pure PQC (MLKEM1024),
+// classical client fallback, and authentication/trust chain into 5 independent axes.
+type ScanDimensions struct {
+	DefaultKex struct {
+		Group string `json:"group"`
+		Tier  string `json:"tier"` // "hybrid_pqc" | "pure_pqc" | "classical"
+	} `json:"defaultKex"`
+	HybridPQC struct {
+		Supported bool   `json:"supported"`
+		Group     string `json:"group,omitempty"`
+	} `json:"hybridPqc"`
+	PurePQC struct {
+		Status string `json:"status"` // "supported" | "not_supported" | "probe_failed"
+		Group  string `json:"group,omitempty"`
+		Detail string `json:"detail,omitempty"`
+	} `json:"purePqc"`
+	ClassicalFallback struct {
+		Supported bool   `json:"supported"`
+		Group     string `json:"group,omitempty"`
+		Detail    string `json:"detail,omitempty"`
+	} `json:"classicalFallback"`
+	Authentication struct {
+		Type             string `json:"type"` // "classical_x509" | "mldsa_x509" | "unknown"
+		LeafKeyDetail    string `json:"leafKeyDetail,omitempty"`
+		LeafSigAlg       string `json:"leafSigAlg,omitempty"`
+		Chrome2027Status string `json:"chrome2027Status"`
+	} `json:"authentication"`
 }
 
 type ScanObservation struct {
 	Schema        string `json:"schema"`
+	RulesVersion  string `json:"rulesVersion"`
 	ProbeEngine   string `json:"probeEngine"`
 	ClientProfile string `json:"clientProfile"`
 	ScannedAt     string `json:"scannedAt"`
@@ -55,24 +116,29 @@ type ScanObservation struct {
 	AllResolvedIP []string `json:"allResolvedIps"`
 
 	TLS struct {
-		Version             string `json:"version"`
-		CipherSuite         string `json:"cipherSuite"`
-		NegotiatedGroup     string `json:"negotiatedGroup"`
-		IsHybridMLKEM       bool   `json:"isHybridMlKem"`
-		ALPN                string `json:"alpn"`
-		ChainVerifiedSystem bool   `json:"chainVerifiedSystem"`
-		VerifyError         string `json:"verifyError,omitempty"`
-		HandshakeMs         int64  `json:"handshakeMs"`
-		ClassicalHandshakeMs int64 `json:"classicalHandshakeMs,omitempty"`
-		GroupsOffered       []string `json:"groupsOffered"`
+		Version              string   `json:"version"`
+		CipherSuite          string   `json:"cipherSuite"`
+		NegotiatedGroup      string   `json:"negotiatedGroup"`
+		IsHybridMLKEM        bool     `json:"isHybridMlKem"`
+		IsPureMLKEM          bool     `json:"isPureMlKem"`
+		PureMLKEMSupported   bool     `json:"pureMlKemSupported"`
+		PureMLKEMGroup       string   `json:"pureMlKemGroup,omitempty"`
+		ALPN                 string   `json:"alpn"`
+		ChainVerifiedSystem  bool     `json:"chainVerifiedSystem"`
+		VerifyError          string   `json:"verifyError,omitempty"`
+		HandshakeMs          int64    `json:"handshakeMs"`
+		ClassicalHandshakeMs int64    `json:"classicalHandshakeMs,omitempty"`
+		GroupsOffered        []string `json:"groupsOffered"`
 	} `json:"tls"`
 
+	Dimensions ScanDimensions `json:"dimensions"`
+
 	HandshakeWire struct {
-		PQC       HandshakeTapMetrics  `json:"pqc"`
-		Classical *HandshakeTapMetrics `json:"classical,omitempty"`
-		ClientHelloDeltaBytes *int     `json:"clientHelloDeltaBytes,omitempty"`
-		MTURiskLevel string            `json:"mtuRiskLevel"` // "low" | "watch" | "elevated" | "unknown"
-		Observation  string            `json:"observation"`
+		PQC                   HandshakeTapMetrics  `json:"pqc"`
+		Classical             *HandshakeTapMetrics `json:"classical,omitempty"`
+		ClientHelloDeltaBytes *int                 `json:"clientHelloDeltaBytes,omitempty"`
+		MTURiskLevel          string               `json:"mtuRiskLevel"` // "low" | "watch" | "elevated" | "unknown"
+		Observation           string               `json:"observation"`
 	} `json:"handshakeWire"`
 
 	EdgeVsOrigin struct {
@@ -107,37 +173,111 @@ func tlsVersionName(v uint16) string {
 	}
 }
 
-func curveName(c tls.CurveID) (name string, isHybridPQC bool) {
+func curveInfo(c tls.CurveID) (name string, isHybridPQC bool, isPurePQC bool) {
 	switch c {
 	case tls.X25519MLKEM768:
-		return "X25519MLKEM768", true
+		return "X25519MLKEM768", true, false
 	case tls.SecP256r1MLKEM768:
-		return "SecP256r1MLKEM768", true
+		return "SecP256r1MLKEM768", true, false
 	case tls.SecP384r1MLKEM1024:
-		return "SecP384r1MLKEM1024", true
+		return "SecP384r1MLKEM1024", true, false
+	case tls.MLKEM1024:
+		return "MLKEM1024", false, true
 	case tls.X25519:
-		return "X25519", false
+		return "X25519", false, false
 	case tls.CurveP256:
-		return "secp256r1 (P-256)", false
+		return "secp256r1 (P-256)", false, false
 	case tls.CurveP384:
-		return "secp384r1 (P-384)", false
+		return "secp384r1 (P-384)", false, false
 	case tls.CurveP521:
-		return "secp521r1 (P-521)", false
+		return "secp521r1 (P-521)", false, false
 	case 0:
-		return "None / RSA Key Exchange", false
+		return "None / RSA Key Exchange", false, false
 	default:
-		return fmt.Sprintf("CurveID(0x%04x)", uint16(c)), false
+		return fmt.Sprintf("CurveID(0x%04x)", uint16(c)), false, false
 	}
 }
 
-// AnalyzeDERChain inspects actual X.509 DER certificates for Chrome's planned March 15, 2027 P-256 CA distrust rule.
+func curveName(c tls.CurveID) (name string, isHybridPQC bool) {
+	n, hyb, _ := curveInfo(c)
+	return n, hyb
+}
+
+func inspectCertNode(cert *x509.Certificate, depth int) (CertAnalysis, bool) {
+	pkAlg := cert.PublicKeyAlgorithm.String()
+	keyDetail := pkAlg
+	isP256Key := false
+
+	switch pk := cert.PublicKey.(type) {
+	case *ecdsa.PublicKey:
+		curveStr := pk.Curve.Params().Name
+		keyDetail = fmt.Sprintf("ECDSA %s", curveStr)
+		if strings.EqualFold(curveStr, "P-256") || strings.EqualFold(curveStr, "prime256v1") || strings.EqualFold(curveStr, "secp256r1") {
+			isP256Key = true
+		}
+	case *rsa.PublicKey:
+		keyDetail = fmt.Sprintf("RSA %d-bit", pk.N.BitLen())
+	case ed25519.PublicKey:
+		keyDetail = "Ed25519"
+	default:
+		keyDetail = pkAlg
+	}
+
+	role := "non_ca_extra"
+	if depth == 0 {
+		role = "leaf"
+	} else if cert.IsCA {
+		if cert.Subject.String() == cert.Issuer.String() {
+			role = "root_ca"
+		} else {
+			role = "intermediate_ca"
+		}
+	}
+
+	isLeafP256 := depth == 0 && isP256Key
+	// Chrome's March 15, 2027 distrust specifically targets CA keys (IsCA == true), not leaf keys.
+	isAffectedCA := depth >= 1 && cert.IsCA && isP256Key
+
+	return CertAnalysis{
+		Depth:               depth,
+		Role:                role,
+		Subject:             cert.Subject.String(),
+		Issuer:              cert.Issuer.String(),
+		IsCA:                cert.IsCA,
+		PublicKeyAlgorithm:  pkAlg,
+		KeyDetail:           keyDetail,
+		SignatureAlgorithm:  cert.SignatureAlgorithm.String(),
+		NotBefore:           cert.NotBefore.UTC().Format(time.RFC3339),
+		NotAfter:            cert.NotAfter.UTC().Format(time.RFC3339),
+		IsLeafP256:          isLeafP256,
+		IsAffectedP256CAKey: isAffectedCA,
+	}, isAffectedCA
+}
+
+// AnalyzeDERChain inspects raw served peer certificates (legacy helper kept for unit tests).
 func AnalyzeDERChain(certs []*x509.Certificate) Chrome2027Assessment {
+	return AnalyzeChrome2027("", certs, time.Now())
+}
+
+// AnalyzeChrome2027 builds real VerifiedChains against the embedded Chrome Root Store snapshot
+// (handling root anchors and cross-signed alternative paths) and evaluates Chrome's planned
+// March 15, 2027 ECDSA P-256 CA distrust policy.
+func AnalyzeChrome2027(host string, certs []*x509.Certificate, now time.Time) Chrome2027Assessment {
+	chromePool, rootCount := chromeroots.Pool()
+	return analyzeChrome2027WithRoots(host, certs, chromePool, rootCount, chromeroots.StoreVersion, chromeroots.StoreSnapshotDate, now)
+}
+
+func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, chromePool *x509.CertPool, rootCount int, storeVersion, storeDate string, now time.Time) Chrome2027Assessment {
 	out := Chrome2027Assessment{
-		Status:      "unknown",
-		StatusLabel: "Unable to Determine",
-		AffectedCAs: []string{},
-		ServedChain: make([]CertAnalysis, 0, len(certs)),
-		Caveat:      "This check inspects only the certificates sent by the server during this single handshake. Servers normally omit root anchors, and Chrome may construct an alternate trust path via cross-signatures or Chrome Root Store.",
+		Status:                 "unknown",
+		StatusLabel:            "Unable to Determine",
+		ChromeRootStoreVersion: storeVersion,
+		ChromeRootStoreDate:    storeDate,
+		ChromeRootCount:        rootCount,
+		AffectedCAs:            []string{},
+		VerifiedPaths:          []VerifiedPathAnalysis{},
+		ServedChain:            make([]CertAnalysis, 0, len(certs)),
+		Caveat:                 fmt.Sprintf("Evaluated against embedded %s (%d roots, snapshot %s). Chrome may also apply platform/enterprise overrides or AIA intermediate fetching not performed during passive inspection.", storeVersion, rootCount, storeDate),
 	}
 
 	if len(certs) == 0 {
@@ -145,72 +285,101 @@ func AnalyzeDERChain(certs []*x509.Certificate) Chrome2027Assessment {
 		return out
 	}
 
-	for i, cert := range certs {
-		pkAlg := cert.PublicKeyAlgorithm.String()
-		keyDetail := pkAlg
-		isP256Key := false
-
-		switch pk := cert.PublicKey.(type) {
-		case *ecdsa.PublicKey:
-			curveStr := pk.Curve.Params().Name
-			keyDetail = fmt.Sprintf("ECDSA %s", curveStr)
-			if strings.EqualFold(curveStr, "P-256") || strings.EqualFold(curveStr, "prime256v1") || strings.EqualFold(curveStr, "secp256r1") {
-				isP256Key = true
-			}
-		case *rsa.PublicKey:
-			keyDetail = fmt.Sprintf("RSA %d-bit", pk.N.BitLen())
-		case ed25519.PublicKey:
-			keyDetail = "Ed25519"
-		default:
-			keyDetail = pkAlg
+	seenAffected := make(map[string]bool)
+	addAffected := func(subj string) {
+		if subj != "" && !seenAffected[subj] {
+			seenAffected[subj] = true
+			out.AffectedCAs = append(out.AffectedCAs, subj)
 		}
-
-		role := "non_ca_extra"
-		if i == 0 {
-			role = "leaf"
-		} else if cert.IsCA {
-			if cert.Subject.String() == cert.Issuer.String() {
-				role = "root_ca"
-			} else {
-				role = "intermediate_ca"
-			}
-		}
-
-		isLeafP256 := i == 0 && isP256Key
-		// Chrome's March 15, 2027 distrust specifically targets CA keys (IsCA == true), not leaf keys.
-		isAffectedCA := i >= 1 && cert.IsCA && isP256Key
-
-		if isLeafP256 {
-			out.LeafIsP256 = true
-		}
-		if isAffectedCA {
-			out.AffectedCAs = append(out.AffectedCAs, cert.Subject.String())
-		}
-
-		out.ServedChain = append(out.ServedChain, CertAnalysis{
-			Depth:               i,
-			Role:                role,
-			Subject:             cert.Subject.String(),
-			Issuer:              cert.Issuer.String(),
-			IsCA:                cert.IsCA,
-			PublicKeyAlgorithm:  pkAlg,
-			KeyDetail:           keyDetail,
-			SignatureAlgorithm:  cert.SignatureAlgorithm.String(),
-			NotBefore:           cert.NotBefore.UTC().Format(time.RFC3339),
-			NotAfter:            cert.NotAfter.UTC().Format(time.RFC3339),
-			IsLeafP256:          isLeafP256,
-			IsAffectedP256CAKey: isAffectedCA,
-		})
 	}
 
-	if len(out.AffectedCAs) > 0 {
-		out.Status = "observed_p256_ca"
-		out.StatusLabel = "P-256 CA Key Observed in Served Chain"
-		out.Summary = fmt.Sprintf("Observed %d CA certificate(s) using ECDSA P-256 (%s). Chrome plans to stop trusting ECDSA P-256 CA keys starting March 15, 2027. If you use managed CDN certificates (e.g. Cloudflare Universal SSL), verify your provider’s automated chain rotation plan and re-test before the deadline.", len(out.AffectedCAs), strings.Join(out.AffectedCAs, "; "))
-	} else {
-		out.Status = "not_observed_in_served_chain"
-		out.StatusLabel = "Not Observed in Served Chain (Verify Trust Anchor)"
-		out.Summary = "No ECDSA P-256 CA key was observed among the certificates sent in this handshake. Because servers omit root CAs and browsers may follow alternate cross-signed paths, confirm your full Chrome trust path directly."
+	servedHasP256CA := false
+	for i, cert := range certs {
+		node, isAff := inspectCertNode(cert, i)
+		if i == 0 {
+			out.LeafIsP256 = node.IsLeafP256
+			out.LeafKeyDetail = node.KeyDetail
+			out.LeafSignatureAlgorithm = node.SignatureAlgorithm
+		}
+		if isAff {
+			servedHasP256CA = true
+			addAffected(node.Subject)
+		}
+		out.ServedChain = append(out.ServedChain, node)
+	}
+
+	// Build real VerifiedChains against the embedded Chrome Root Store (including alternate cross-signed paths)
+	intermediates := x509.NewCertPool()
+	for _, ic := range certs[1:] {
+		intermediates.AddCert(ic)
+	}
+	verifyOpts := x509.VerifyOptions{
+		DNSName:       host,
+		Roots:         chromePool,
+		Intermediates: intermediates,
+		CurrentTime:   now,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	verifiedChains, vErr := certs[0].Verify(verifyOpts)
+	if vErr != nil || len(verifiedChains) == 0 {
+		if vErr != nil {
+			out.ChromeVerifyError = vErr.Error()
+		}
+		if servedHasP256CA {
+			out.Status = "observed_p256_ca"
+			out.StatusLabel = "P-256 CA Observed (Unverified in Chrome Root Store)"
+			out.Summary = fmt.Sprintf("Observed %d ECDSA P-256 CA certificate(s) in the served chain (%s), though a complete Chrome Root Store trust path could not be verified (%s).", len(out.AffectedCAs), strings.Join(out.AffectedCAs, "; "), out.ChromeVerifyError)
+		} else {
+			out.Status = "unknown"
+			out.StatusLabel = "Unknown — Chrome Trust Path Not Verified"
+			out.Summary = fmt.Sprintf("Could not construct a verified trust path against %s (%s). Incomplete intermediate chains or private/untrusted roots cannot be marked safe for Chrome 2027.", chromeroots.StoreVersion, out.ChromeVerifyError)
+		}
+		return out
+	}
+
+	// Inspect every Chrome-verified trust path (leaf -> intermediates -> matched Chrome root anchor)
+	out.VerifiedPathCount = len(verifiedChains)
+	for idx, chain := range verifiedChains {
+		path := VerifiedPathAnalysis{
+			ChainIndex:  idx + 1,
+			AffectedCAs: []string{},
+			Certs:       make([]CertAnalysis, 0, len(chain)),
+		}
+		for depth, cert := range chain {
+			node, isAff := inspectCertNode(cert, depth)
+			if depth == len(chain)-1 && cert.IsCA {
+				node.Role = "root_ca"
+				path.RootSubject = node.Subject
+				path.RootKeyDetail = node.KeyDetail
+			}
+			if isAff {
+				path.HasAffectedP256CA = true
+				path.AffectedCAs = append(path.AffectedCAs, node.Subject)
+				addAffected(node.Subject)
+			}
+			path.Certs = append(path.Certs, node)
+		}
+		if path.HasAffectedP256CA {
+			out.AffectedPathCount++
+		} else {
+			out.SafePathCount++
+		}
+		out.VerifiedPaths = append(out.VerifiedPaths, path)
+	}
+
+	switch {
+	case out.AffectedPathCount == out.VerifiedPathCount:
+		out.Status = "affected_all_paths"
+		out.StatusLabel = "Affected — All Chrome Trust Paths Use ECDSA P-256 CA"
+		out.Summary = fmt.Sprintf("Verified %d trust path(s) against %s and ALL %d rely on an ECDSA P-256 CA (%s). Chrome 164+ plans to distrust ECDSA P-256 CA keys starting March 15, 2027 (hard-blocking HSTS sites). Rotate to a P-384 or RSA 3072+ CA chain before the deadline.", out.VerifiedPathCount, chromeroots.StoreVersion, out.AffectedPathCount, strings.Join(out.AffectedCAs, "; "))
+	case out.AffectedPathCount > 0:
+		out.Status = "affected_partial_paths"
+		out.StatusLabel = "Partially Affected — Alternate Safe Chrome Path Exists"
+		out.Summary = fmt.Sprintf("Verified %d Chrome trust path(s): %d path(s) contain an ECDSA P-256 CA (%s), while %d alternate cross-signed path(s) avoid P-256 CAs. Update your served intermediate chain so Chrome never depends on the P-256 CA path.", out.VerifiedPathCount, out.AffectedPathCount, strings.Join(out.AffectedCAs, "; "), out.SafePathCount)
+	default:
+		out.Status = "not_affected_verified"
+		out.StatusLabel = "Not Affected — Verified Against Chrome Root Store"
+		out.Summary = fmt.Sprintf("Verified %d complete trust path(s) against %s (%d roots); zero intermediate or root CA certificates in any verified Chrome path use ECDSA P-256.", out.VerifiedPathCount, chromeroots.StoreVersion, rootCount)
 	}
 
 	return out
@@ -404,6 +573,7 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 
 	obs := &ScanObservation{
 		Schema:        ScanSchemaVersion,
+		RulesVersion:  RulesVersion,
 		ProbeEngine:   fmt.Sprintf("UpdateTLS Unified Engine (%s)", runtime.Version()),
 		ClientProfile: fmt.Sprintf("TLS 1.3 Hybrid PQC (%s)", strings.Join(offeredNames, ", ")),
 		ScannedAt:     time.Now().UTC().Format(time.RFC3339),
@@ -414,28 +584,69 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 		AllResolvedIP: allResolved,
 	}
 
-	grpName, isHybrid := curveName(pqcState.CurveID)
+	grpName, isHybrid, isPure := curveInfo(pqcState.CurveID)
 	obs.TLS.Version = tlsVersionName(pqcState.Version)
 	obs.TLS.CipherSuite = tls.CipherSuiteName(pqcState.CipherSuite)
 	obs.TLS.NegotiatedGroup = grpName
 	obs.TLS.IsHybridMLKEM = isHybrid
+	obs.TLS.IsPureMLKEM = isPure
 	obs.TLS.ALPN = pqcState.NegotiatedProtocol
 	obs.TLS.ChainVerifiedSystem = verified
 	obs.TLS.VerifyError = verifyErr
 	obs.TLS.HandshakeMs = pqcMs
 	obs.TLS.GroupsOffered = offeredNames
 
-	// Optional classical comparison against the SAME pinned IP (never silently drop failure)
+	// Dimension 1 & 2: Default KEX + Hybrid PQC
+	obs.Dimensions.DefaultKex.Group = grpName
+	switch {
+	case isHybrid:
+		obs.Dimensions.DefaultKex.Tier = "hybrid_pqc"
+		obs.Dimensions.HybridPQC.Supported = true
+		obs.Dimensions.HybridPQC.Group = grpName
+	case isPure:
+		obs.Dimensions.DefaultKex.Tier = "pure_pqc"
+	default:
+		obs.Dimensions.DefaultKex.Tier = "classical"
+	}
+
+	// Probe 2: Classical comparison against the SAME pinned IP (never silently drop failure)
 	var classicalNote string
-	if _, clsWire, clsMs, _, _, clsErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, classicalCurves); clsErr == nil {
+	if clsState, clsWire, clsMs, _, _, clsErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, classicalCurves); clsErr == nil {
+		clsGrp, _, _ := curveInfo(clsState.CurveID)
 		obs.TLS.ClassicalHandshakeMs = clsMs
 		obs.HandshakeWire.Classical = &clsWire
+		obs.Dimensions.ClassicalFallback.Supported = true
+		obs.Dimensions.ClassicalFallback.Group = clsGrp
+		obs.Dimensions.ClassicalFallback.Detail = fmt.Sprintf("Classical client negotiated %s (%s) in %dms", clsGrp, tlsVersionName(clsState.Version), clsMs)
 		if pqcWire.ClientHelloRecordBytes > 0 && clsWire.ClientHelloRecordBytes > 0 {
 			delta := pqcWire.ClientHelloRecordBytes - clsWire.ClientHelloRecordBytes
 			obs.HandshakeWire.ClientHelloDeltaBytes = &delta
 		}
 	} else {
+		obs.Dimensions.ClassicalFallback.Supported = false
+		obs.Dimensions.ClassicalFallback.Detail = fmt.Sprintf("Classical baseline handshake did not complete (%v)", clsErr)
 		classicalNote = fmt.Sprintf("Classical comparison handshake was not completed (%v); ClientHello delta bytes omitted.", clsErr)
+	}
+
+	// Probe 3: Pure-PQ MLKEM1024 (Go 1.27 CurveID=514) bounded check against the SAME pinned IP
+	pureCtx, pureCancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+	pureState, _, pureMs, _, _, pureErr := dialPinnedTLS(pureCtx, pinnedIP, host, port, protoKind, []tls.CurveID{tls.MLKEM1024})
+	pureCancel()
+	if pureErr == nil {
+		pureGrp, _, negotiatedPure := curveInfo(pureState.CurveID)
+		if negotiatedPure {
+			obs.TLS.PureMLKEMSupported = true
+			obs.TLS.PureMLKEMGroup = pureGrp
+			obs.Dimensions.PurePQC.Status = "supported"
+			obs.Dimensions.PurePQC.Group = pureGrp
+			obs.Dimensions.PurePQC.Detail = fmt.Sprintf("Negotiated pure post-quantum %s (%s) in %dms", pureGrp, tlsVersionName(pureState.Version), pureMs)
+		} else {
+			obs.Dimensions.PurePQC.Status = "not_supported"
+			obs.Dimensions.PurePQC.Detail = fmt.Sprintf("Server declined MLKEM1024 and negotiated %s instead", pureGrp)
+		}
+	} else {
+		obs.Dimensions.PurePQC.Status = "not_supported"
+		obs.Dimensions.PurePQC.Detail = "Server did not accept pure-PQ MLKEM1024-only ClientHello (normal on public internet today; hybrid X25519MLKEM768 is the deployed standard)"
 	}
 
 	obs.HandshakeWire.PQC = pqcWire
@@ -496,8 +707,22 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 		obs.EdgeVsOrigin.Summary = fmt.Sprintf("Non-HTTPS TLS port (%d / %s): HTTP/HSTS/CDN edge checks are skipped.", port, protoKind)
 	}
 
-	// DER X.509 Chrome 2027 Analysis
-	obs.Chrome2027 = AnalyzeDERChain(pqcState.PeerCertificates)
+	// Chrome 2027 VerifiedChains Analysis against embedded Chrome Root Store snapshot
+	obs.Chrome2027 = AnalyzeChrome2027(host, pqcState.PeerCertificates, time.Now())
+
+	// Dimension 5: Certificate authentication & Chrome 2027 trust path status
+	obs.Dimensions.Authentication.LeafKeyDetail = obs.Chrome2027.LeafKeyDetail
+	obs.Dimensions.Authentication.LeafSigAlg = obs.Chrome2027.LeafSignatureAlgorithm
+	obs.Dimensions.Authentication.Chrome2027Status = obs.Chrome2027.Status
+	upperKey := strings.ToUpper(obs.Chrome2027.LeafKeyDetail + " " + obs.Chrome2027.LeafSignatureAlgorithm)
+	switch {
+	case strings.Contains(upperKey, "ML-DSA") || strings.Contains(upperKey, "MLDSA"):
+		obs.Dimensions.Authentication.Type = "mldsa_x509"
+	case obs.Chrome2027.LeafKeyDetail != "":
+		obs.Dimensions.Authentication.Type = "classical_x509"
+	default:
+		obs.Dimensions.Authentication.Type = "unknown"
+	}
 
 	obs.Limitations = []string{
 		fmt.Sprintf("Observation reflects a single client profile connecting to pinned IP %s at %s.", pinnedIP.String(), obs.ScannedAt),

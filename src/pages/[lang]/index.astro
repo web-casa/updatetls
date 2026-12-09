@@ -15,12 +15,12 @@ const featured = MATRIX_ITEMS.slice(0, 6);
 const copy =
   lang === 'zh'
     ? {
-        title: '后量子 TLS 实时观测与升级工作台',
-        desc: '由统一 Go 1.27 引擎驱动的免费开源后量子 TLS 观测工具：钉死解析 IP 防 DNS Rebinding，实测 X25519MLKEM768、ClientHello/HRR 帧、DER X.509 Chrome 2027 CA 路径，并提供老系统离线单二进制探针。',
-        pill: 'Post-Quantum TLS Observatory · Go 1.27 统一引擎',
-        h1Line1: '实测后量子 TLS 握手',
-        h1Line2: '加速老旧 Linux 安全迁移',
-        sub: '不输出拍脑袋综合分，不收集服务器隐私。用同一套 Go 1.27 核心完成公网单次观测与 Rocky 8 / Ubuntu 20.04 / Debian 11–13 离线审计。',
+        title: '开源密码学安全检测与后量子迁移平台',
+        desc: 'UpdateTLS 是开源密码学安全检测与后量子迁移平台：由统一 Go 1.27 静态引擎驱动，支持混合 ML-KEM + 纯 MLKEM1024 实时握手、Chrome Root Store v45 信任路径核验、12 发行版实测离线探针与 CycloneDX 1.7 CBOM。',
+        pill: 'Open-Source Cryptographic Readiness Platform · Go 1.27 统一引擎',
+        h1Line1: '开源密码学安全检测',
+        h1Line2: '与后量子平滑迁移平台',
+        sub: '检测、评估、升级、验证一站闭环。用同一套 Go 1.27 核心完成公网五维观测、Chrome 2027 信任链核验，以及 12+ Linux 发行版零上传离线审计。',
         ctaPrimary: '免费在线观测',
         ctaSecondary: '获取 Go 1.27 离线探针',
         browserTitle: 'updatetls.dev · Go 1.27 Unified Probe',
@@ -39,18 +39,18 @@ const copy =
         featH2: '运维真正需要的，\n一点不多余。',
         featSub: '公网单次握手观测、发行版打包兼容库、版本校验配置 Diff、老系统 Go 1.27 离线单二进制与本地 Before/After 对比。',
         cliTitle: 'Rocky 8 / Ubuntu 20.04 静态离线体检',
-        cliDesc: '不依赖宿主机 OpenSSL 3.5，自带 Go 1.27 ML-KEM / ML-DSA 协议栈，本地直出 0600 权限 JSON / MD / HTML / CycloneDX 1.6 CBOM。',
+        cliDesc: '不依赖宿主机 OpenSSL 3.5，自带 Go 1.27 ML-KEM / ML-DSA 协议栈，本地直出 0600 权限 JSON / MD / HTML / CycloneDX 1.7 & 1.6 CBOM。',
         cliCta: '打开离线工作台 →',
         matrixTitle: '精选发行版与组件兼容索引',
         matrixAll: '查看全部 18 条与 API →',
       }
     : {
-        title: 'Post-Quantum TLS Observation & Linux Upgrade Workbench',
-        desc: 'Free, open-source Post-Quantum TLS workbench powered by a unified Go 1.27 engine: pinned-IP SSRF-safe handshakes, raw ClientHello/HRR tap, DER X.509 Chrome 2027 CA path checks, and offline Linux CLI.',
-        pill: 'Post-Quantum TLS Observatory · Unified Go 1.27 Engine',
-        h1Line1: 'Verify post-quantum TLS',
-        h1Line2: 'upgrade Linux safely',
-        sub: 'No hype compliance scores, no login, zero host telemetry. One Go 1.27 core powers both public single-handshake observations and offline audits on Rocky 8, Ubuntu 20.04, and Debian 11–13.',
+        title: 'The Open-Source Cryptographic Readiness Platform',
+        desc: 'Detect, assess, upgrade, and verify your infrastructure for the post-quantum era: unified Go 1.27 engine with hybrid ML-KEM & pure MLKEM1024 probing, Chrome Root Store v45 trust-path verification, and zero-telemetry CycloneDX 1.7 CBOM audits.',
+        pill: 'The Open-Source Cryptographic Readiness Platform · Go 1.27',
+        h1Line1: 'Detect, upgrade & verify',
+        h1Line2: 'post-quantum readiness',
+        sub: 'No hype compliance grades, no login, zero host telemetry. One Go 1.27 engine powers 5-axis public TLS observation, Chrome 2027 Root Store path checks, and offline audits across 12+ Linux distros.',
         ctaPrimary: 'Run Live Observation',
         ctaSecondary: 'Get Go 1.27 Offline CLI',
         browserTitle: 'updatetls.dev · Go 1.27 Unified Probe',
@@ -69,7 +69,7 @@ const copy =
         featH2: 'Everything ops needs,\nnothing extra.',
         featSub: 'Pinned-IP public TLS observation, real Linux distro packaging facts, tested config diffs with rollback, and a static Go 1.27 offline CLI with browser-local Before/After Diff.',
         cliTitle: 'Static Offline Audits for Rocky 8 & Ubuntu 20.04',
-        cliDesc: 'Zero glibc dependencies and independent of host OpenSSL 1.1.1/3.0. Emits 0600 JSON, Markdown, print-ready HTML, and CycloneDX 1.6 CBOM locally.',
+        cliDesc: 'Zero glibc dependencies and independent of host OpenSSL 1.1.1/3.0. Emits 0600 JSON, Markdown, print-ready HTML, and CycloneDX 1.7 / 1.6 CBOM locally.',
         cliCta: 'Open Offline CLI Workbench →',
         matrixTitle: 'Featured Linux Distro & Stack Entries',
         matrixAll: 'Browse all 18 entries & API →',
@@ -199,6 +199,30 @@ const jsonLd = {
             </span>
           </div>
 
+          <!-- 5-Axis Cryptographic Dimension Strip -->
+          <div class="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono text-xs">
+            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8">
+              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '默认密钥交换' : 'DEFAULT KEX'}</div>
+              <div id="dim-default-kex" class="font-bold text-[#1D8C00] mt-1 truncate">X25519MLKEM768</div>
+            </div>
+            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8">
+              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '混合 PQC' : 'HYBRID PQC'}</div>
+              <div id="dim-hybrid-pqc" class="font-bold text-[#1D8C00] mt-1">Supported</div>
+            </div>
+            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8">
+              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '纯 PQ (MLKEM1024)' : 'PURE PQ (MLKEM1024)'}</div>
+              <div id="dim-pure-pqc" class="font-bold text-[#5E5E5E] mt-1">Not Supported</div>
+            </div>
+            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8">
+              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '经典回退' : 'CLASSICAL FALLBACK'}</div>
+              <div id="dim-classical" class="font-bold text-[#141414] mt-1">X25519 (OK)</div>
+            </div>
+            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8 col-span-2 sm:col-span-1">
+              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '身份认证 / CA' : 'AUTH &amp; CA 2027'}</div>
+              <div id="dim-auth" class="font-bold text-[#B45309] mt-1 truncate">ECDSA · P-256 CA</div>
+            </div>
+          </div>
+
           <!-- 4 Structured Observation Panels (No Misleading A+ Grade!) -->
           <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
             <!-- Panel 1: Negotiated TLS & Key Exchange -->
@@ -280,6 +304,12 @@ const jsonLd = {
               <div id="obs-chain-list" class="mt-3 space-y-1 font-mono text-[11px] text-[#5E5E5E]">
                 <div>#0 [leaf] CN=cloudflare.com · ECDSA P-256</div>
                 <div>#1 [intermediate_ca] CN=WE1 · ECDSA P-256 (CA Rule Match)</div>
+              </div>
+              <div class="mt-3 pt-2 border-t border-black/6 flex items-center justify-between gap-2 font-mono text-[11px]">
+                <span id="obs-chrome-store" class="text-[#787878]">Chrome Root Store v45 (95 roots)</span>
+                <a id="obs-c27-link" href={buildCanonicalPath(lang, 'chrome-2027')} class="font-bold text-[#141414] hover:text-[#1D8C00]">
+                  {lang === 'zh' ? '查看完整 Chrome 2027 信任路径 →' : 'Full Chrome 2027 Path Report →'}
+                </a>
               </div>
             </div>
           </div>
@@ -518,21 +548,68 @@ const jsonLd = {
       const probeStatusText = httpStatus === 'ok' ? 'HTTP OK' : httpStatus === 'failed' ? 'HTTP Failed' : 'HTTP Skipped';
       setText('obs-edge-flags', `${probeStatusText} · HSTS: ${hstsText} · HTTP/3: ${h3Text}`);
 
-      // Chrome 2027 DER X.509
+      // 5-Axis Dimension Strip
+      const dims = d.dimensions || {};
+      const dimDef = document.getElementById('dim-default-kex');
+      if (dimDef) {
+        dimDef.textContent = dims.defaultKex?.group || d.tls.negotiatedGroup;
+        dimDef.className = d.tls.isHybridMlKem || d.tls.isPureMlKem ? 'font-bold text-[#1D8C00] mt-1 truncate' : 'font-bold text-[#B45309] mt-1 truncate';
+      }
+      const dimHyb = document.getElementById('dim-hybrid-pqc');
+      if (dimHyb) {
+        dimHyb.textContent = dims.hybridPqc?.supported ? (dims.hybridPqc.group || 'Supported') : 'Not Negotiated';
+        dimHyb.className = dims.hybridPqc?.supported ? 'font-bold text-[#1D8C00] mt-1 truncate' : 'font-bold text-[#5E5E5E] mt-1 truncate';
+      }
+      const dimPure = document.getElementById('dim-pure-pqc');
+      if (dimPure) {
+        const isPureOk = dims.purePqc?.status === 'supported';
+        dimPure.textContent = isPureOk ? (dims.purePqc.group || 'MLKEM1024') : 'Not Supported';
+        dimPure.className = isPureOk ? 'font-bold text-[#1D8C00] mt-1 truncate' : 'font-bold text-[#5E5E5E] mt-1 truncate';
+      }
+      const dimCls = document.getElementById('dim-classical');
+      if (dimCls) {
+        dimCls.textContent = dims.classicalFallback?.supported ? `${dims.classicalFallback.group || 'OK'} (OK)` : 'Failed';
+        dimCls.className = dims.classicalFallback?.supported ? 'font-bold text-[#141414] mt-1 truncate' : 'font-bold text-[#C81E1E] mt-1 truncate';
+      }
+      const dimAuth = document.getElementById('dim-auth');
+      if (dimAuth) {
+        const st = d.chrome2027?.status || 'unknown';
+        const leaf = dims.authentication?.leafKeyDetail || 'X.509';
+        const tag = st === 'not_affected_verified' ? 'CA OK' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'P-256 CA' : st === 'affected_partial_paths' ? 'Partial CA' : 'Unverified';
+        dimAuth.textContent = `${leaf} · ${tag}`;
+        dimAuth.className = st === 'not_affected_verified' ? 'font-bold text-[#1D8C00] mt-1 truncate' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'font-bold text-[#C81E1E] mt-1 truncate' : 'font-bold text-[#B45309] mt-1 truncate';
+      }
+
+      // Chrome 2027 VerifiedChains against Chrome Root Store
       const caPill = document.getElementById('obs-ca-pill');
       if (caPill) {
+        const st = d.chrome2027.status;
         caPill.textContent = d.chrome2027.statusLabel;
-        caPill.className = d.chrome2027.status === 'observed_p256_ca'
-          ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold'
-          : 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+        if (st === 'affected_all_paths' || st === 'observed_p256_ca') {
+          caPill.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold';
+        } else if (st === 'not_affected_verified') {
+          caPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+        } else {
+          caPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+        }
       }
       setText('obs-ca-summary', d.chrome2027.summary);
+      setText(
+        'obs-chrome-store',
+        `${d.chrome2027.chromeRootStoreVersion || 'chrome-root-store-v45'} (${d.chrome2027.verifiedPathCount || 0} verified path(s))`
+      );
+      const c27Link = document.getElementById('obs-c27-link');
+      if (c27Link && d.host) {
+        const baseHref = c27Link.getAttribute('href').split('?')[0];
+        c27Link.setAttribute('href', `${baseHref}?host=${encodeURIComponent(d.host)}`);
+      }
 
-      // Safe DOM rendering for served chain (Zero innerHTML!)
+      // Safe DOM rendering for VerifiedPath #1 (or servedChain fallback) — zero innerHTML!
       const chainList = document.getElementById('obs-chain-list');
       if (chainList) {
         chainList.textContent = '';
-        (d.chrome2027.servedChain || []).forEach((c) => {
+        const nodes = (d.chrome2027.verifiedPaths && d.chrome2027.verifiedPaths[0]?.certs) || d.chrome2027.servedChain || [];
+        nodes.forEach((c) => {
           const row = document.createElement('div');
           row.textContent = `#${c.depth} [${c.role}] ${c.subject} · ${c.keyDetail}${c.isAffectedP256CAKey ? ' ⚠ P-256 CA' : ''}`;
           if (c.isAffectedP256CAKey) row.className = 'text-[#C81E1E] font-semibold';
