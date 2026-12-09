@@ -616,7 +616,12 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions) {
 		label := "Static Config Parsed"
 		summary := fmt.Sprintf("Parsed %d TLS-relevant Nginx directives under %s.", len(ngxRes.Directives), ngxRes.RootDir)
 		algs := []string{}
-		if ngxRes.HasExplicitMLKEM {
+		if ngxRes.HasExplicitMLKEM && ngxRes.HasLegacyCurveLock {
+			state = "configured"
+			label = "Mixed Config — ML-KEM & Legacy Curve Pinning Coexist"
+			summary = "Nginx config enables ML-KEM in at least one block, but another block pins a classical-only ssl_ecdh_curve/Groups directive (note: default_server SSL_CTX groups can also affect sibling vhosts on the same listener)."
+			algs = append(algs, "X25519MLKEM768")
+		} else if ngxRes.HasExplicitMLKEM {
 			label = "Explicit ML-KEM Configured"
 			summary = "Nginx static config explicitly includes an ML-KEM group."
 			algs = append(algs, "X25519MLKEM768")
@@ -658,12 +663,22 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions) {
 		})
 	}
 
-	// 2. OpenSSH sshd_config via os.OpenRoot (first-match-wins + +/-/^ preservation)
+	// 2. OpenSSH sshd_config via os.OpenRoot (first-match-wins + +/-/^ preservation + /usr/etc/ssh usr-merge fallback)
 	sshRoot := opts.SSHRoot
+	sshAdminDropIn := ""
 	if sshRoot == "" {
-		sshRoot = "/etc/ssh"
+		if _, err := os.Stat("/etc/ssh/sshd_config"); err == nil {
+			sshRoot = "/etc/ssh"
+		} else if _, err := os.Stat("/usr/etc/ssh/sshd_config"); err == nil {
+			sshRoot = "/usr/etc/ssh"
+			if st, dErr := os.Stat("/etc/ssh/sshd_config.d"); dErr == nil && st.IsDir() {
+				sshAdminDropIn = "/etc/ssh/sshd_config.d"
+			}
+		} else {
+			sshRoot = "/etc/ssh"
+		}
 	}
-	if sshRes, err := cfgparse.ParseSSHDConfig(sshRoot, "sshd_config"); err == nil && (sshRes.EffectiveKex != nil || len(sshRes.IncompleteIncludes) > 0) {
+	if sshRes, err := cfgparse.ParseSSHDConfigWithDropIns(sshRoot, "sshd_config", sshAdminDropIn); err == nil && (sshRes.EffectiveKex != nil || len(sshRes.IncompleteIncludes) > 0) {
 		for _, inc := range sshRes.IncompleteIncludes {
 			rep.Warnings = append(rep.Warnings, "sshd_config: "+inc)
 		}
@@ -707,13 +722,10 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions) {
 		}
 	}
 
-	// 3. PostgreSQL static config (explicit dir or standard Debian/Ubuntu layout)
+	// 3. PostgreSQL static config (explicit dir or multi-distro auto-discovery: Debian/Ubuntu, PGDG, RHEL/Fedora/SUSE, Arch)
 	pgDir := opts.PostgresDir
 	if pgDir == "" {
-		if matches, err := filepath.Glob("/etc/postgresql/*/main/postgresql.conf"); err == nil && len(matches) > 0 {
-			sort.Strings(matches)
-			pgDir = filepath.Dir(matches[len(matches)-1])
-		}
+		pgDir = discoverPostgresDir()
 	}
 	if pgDir != "" {
 		if pgRes, err := cfgparse.ParsePostgresConfig(pgDir, "postgresql.conf"); err == nil && len(pgRes.Effective) > 0 {
@@ -751,10 +763,27 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions) {
 				EvidenceDetail:  strings.Join(parts, " ; "),
 				Limitations:     "Command-line flags or pending reloads may differ from on-disk config. Verify live via `--target postgres://127.0.0.1:5432?mode=auto`.",
 				AlgorithmsFound: algs,
-				Remediation:     "On PostgreSQL 18+ with OpenSSL 3.5+, configure ssl_groups; on PG 17, leave OpenSSL 3.5 defaults active and verify live.",
+				Remediation:     "On PostgreSQL 18+ with OpenSSL 3.5+, set ssl_groups = 'X25519MLKEM768:X25519'; PostgreSQL 17 and earlier pin ssl_ecdh_curve via OBJ_sn2nid (classical P-256) and require upgrading to PG 18+ or terminating TLS in front of PG.",
 			})
 		}
 	}
+}
+
+func discoverPostgresDir() string {
+	globs := []string{
+		"/etc/postgresql/*/main/postgresql.conf",
+		"/etc/postgresql/*/*/postgresql.conf",
+		"/var/lib/pgsql/*/data/postgresql.conf",
+		"/var/lib/pgsql/data/postgresql.conf",
+		"/var/lib/postgres/data/postgresql.conf",
+	}
+	for _, pattern := range globs {
+		if matches, err := filepath.Glob(pattern); err == nil && len(matches) > 0 {
+			sort.Strings(matches)
+			return filepath.Dir(matches[len(matches)-1])
+		}
+	}
+	return ""
 }
 
 func runBoundedTargetProbes(ctx context.Context, specs []wire.TargetSpec) []AuditFinding {

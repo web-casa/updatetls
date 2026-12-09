@@ -112,3 +112,39 @@ func TestPostgresParserLastWinsAndAutoConf(t *testing.T) {
 		t.Fatalf("unexpected effective PG directives: %+v", res.Effective)
 	}
 }
+
+func TestPostgresParserSplitDataDirectoryAutoConf(t *testing.T) {
+	etcDir := t.TempDir()
+	dataDir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(etcDir, "postgresql.conf"), []byte("data_directory = '"+dataDir+"'\nssl = on\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(dataDir, "postgresql.auto.conf"), []byte("ssl_groups = 'X25519MLKEM768:X25519'\n"), 0o600)
+
+	res, err := ParsePostgresConfig(etcDir, "postgresql.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.AutoConfLoaded || res.DataDirectory != dataDir {
+		t.Fatalf("expected split data_directory auto.conf to load, got %+v", res)
+	}
+	if res.Effective["ssl_groups"].Value != "X25519MLKEM768:X25519" {
+		t.Fatalf("expected ssl_groups from data_directory/postgresql.auto.conf, got %+v", res.Effective)
+	}
+}
+
+func TestSSHDParserUsrMergeDropIns(t *testing.T) {
+	vendorRoot := t.TempDir()
+	adminDropIn := t.TempDir()
+	_ = os.WriteFile(filepath.Join(adminDropIn, "00-admin.conf"), []byte("KexAlgorithms mlkem768x25519-sha256,curve25519-sha256\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(vendorRoot, "sshd_config"), []byte("Include "+adminDropIn+"/*.conf\nKexAlgorithms curve25519-sha256\n"), 0o600)
+
+	res, err := ParseSSHDConfigWithDropIns(vendorRoot, "sshd_config", adminDropIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.EffectiveKex == nil || res.EffectiveKex.RawValue != "mlkem768x25519-sha256,curve25519-sha256" {
+		t.Fatalf("expected admin drop-in first-match-wins over vendor sshd_config, got %+v", res.EffectiveKex)
+	}
+	if len(res.IncompleteIncludes) != 0 {
+		t.Fatalf("expected zero incomplete include warnings for handled admin drop-in, got %+v", res.IncompleteIncludes)
+	}
+}

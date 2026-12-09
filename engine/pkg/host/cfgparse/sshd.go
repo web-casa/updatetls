@@ -2,7 +2,9 @@ package cfgparse
 
 import (
 	"bufio"
+	"io/fs"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -31,6 +33,13 @@ type SSHDConfigResult struct {
 
 // ParseSSHDConfig inspects sshd_config and in-place Include directives strictly inside rootDir (default /etc/ssh).
 func ParseSSHDConfig(rootDir, entryRel string) (*SSHDConfigResult, error) {
+	return ParseSSHDConfigWithDropIns(rootDir, entryRel, "")
+}
+
+// ParseSSHDConfigWithDropIns supports usr-merge distributions (e.g. openSUSE Leap 16 / MicroOS)
+// where vendor config lives in /usr/etc/ssh/sshd_config while admin overrides live in /etc/ssh/sshd_config.d.
+// Both directories remain strictly confined by separate os.OpenRoot instances.
+func ParseSSHDConfigWithDropIns(rootDir, entryRel, adminDropInDir string) (*SSHDConfigResult, error) {
 	if rootDir == "" {
 		rootDir = "/etc/ssh"
 	}
@@ -49,8 +58,36 @@ func ParseSSHDConfig(rootDir, entryRel string) (*SSHDConfigResult, error) {
 		AllKexDirectives: []SSHDDirective{},
 	}
 
+	// Parse admin drop-in directory first (first-match-wins) when vendor config is in /usr/etc/ssh.
+	adminPrefix := ""
+	if adminDropInDir != "" && filepath.Clean(adminDropInDir) != filepath.Clean(rootDir) {
+		if dropReader, dErr := OpenSafeRoot(adminDropInDir); dErr == nil {
+			defer dropReader.Close()
+			adminPrefix = filepath.Clean(adminDropInDir)
+			if entries, rErr := fs.ReadDir(dropReader.root.FS(), "."); rErr == nil {
+				var confs []string
+				for _, e := range entries {
+					name := e.Name()
+					if !e.IsDir() && strings.HasSuffix(name, ".conf") && !strings.HasPrefix(name, ".") {
+						confs = append(confs, name)
+					}
+				}
+				sort.Strings(confs)
+				for _, cf := range confs {
+					parseSSHDFile(dropReader, cf, 1, false, "", res)
+				}
+			}
+			res.IncompleteIncludes = append(res.IncompleteIncludes, dropReader.IncompleteIncludes...)
+		}
+	}
+
 	parseSSHDFile(reader, entryRel, 0, false, "", res)
-	res.IncompleteIncludes = reader.IncompleteIncludes
+	for _, inc := range reader.IncompleteIncludes {
+		if adminPrefix != "" && strings.Contains(inc, adminPrefix) {
+			continue // Already parsed safely via dedicated os.OpenRoot(adminDropInDir)
+		}
+		res.IncompleteIncludes = append(res.IncompleteIncludes, inc)
+	}
 	return res, nil
 }
 

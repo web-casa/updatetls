@@ -23,13 +23,15 @@ type PGDirective struct {
 type PGConfigResult struct {
 	RootDir            string                 `json:"rootDir"`
 	EntryFile          string                 `json:"entryFile"`
+	DataDirectory      string                 `json:"dataDirectory,omitempty"`
 	Effective          map[string]PGDirective `json:"effective"`
 	AllSettings        []PGDirective          `json:"allSettings"`
 	AutoConfLoaded     bool                   `json:"autoConfLoaded"`
 	IncompleteIncludes []string               `json:"incompleteIncludes,omitempty"`
 }
 
-// ParsePostgresConfig inspects postgresql.conf and its includes inside rootDir (plus postgresql.auto.conf if present).
+// ParsePostgresConfig inspects postgresql.conf and its includes inside rootDir (plus postgresql.auto.conf
+// in rootDir or in the configured data_directory for split-layout Debian/Ubuntu clusters).
 func ParsePostgresConfig(rootDir, entryRel string) (*PGConfigResult, error) {
 	if strings.TrimSpace(rootDir) == "" {
 		return nil, errors.New("postgres config rootDir is required")
@@ -52,13 +54,23 @@ func ParsePostgresConfig(rootDir, entryRel string) (*PGConfigResult, error) {
 
 	parsePGFile(reader, entryRel, 0, res)
 
-	// PostgreSQL reads postgresql.auto.conf last (ALTER SYSTEM overrides postgresql.conf)
+	// PostgreSQL reads postgresql.auto.conf last (ALTER SYSTEM overrides postgresql.conf).
+	// On RHEL/Arch it lives alongside postgresql.conf; on Debian/Ubuntu it lives inside data_directory.
 	if _, err := reader.root.Stat("postgresql.auto.conf"); err == nil {
 		res.AutoConfLoaded = true
 		parsePGFile(reader, "postgresql.auto.conf", 0, res)
+	} else if res.DataDirectory != "" && filepath.IsAbs(res.DataDirectory) && filepath.Clean(res.DataDirectory) != filepath.Clean(reader.RootDir) {
+		if dataReader, dErr := OpenSafeRoot(res.DataDirectory); dErr == nil {
+			defer dataReader.Close()
+			if _, aErr := dataReader.root.Stat("postgresql.auto.conf"); aErr == nil {
+				res.AutoConfLoaded = true
+				parsePGFile(dataReader, "postgresql.auto.conf", 0, res)
+				res.IncompleteIncludes = append(res.IncompleteIncludes, dataReader.IncompleteIncludes...)
+			}
+		}
 	}
 
-	res.IncompleteIncludes = reader.IncompleteIncludes
+	res.IncompleteIncludes = append(res.IncompleteIncludes, reader.IncompleteIncludes...)
 	return res, nil
 }
 
@@ -124,6 +136,10 @@ func parsePGFile(reader *SafeRootReader, relPath string, depth int, res *PGConfi
 			sort.Strings(confFiles)
 			for _, cf := range confFiles {
 				parsePGFile(reader, cf, depth+1, res)
+			}
+		case "data_directory":
+			if val != "" {
+				res.DataDirectory = val
 			}
 		case "ssl", "ssl_min_protocol_version", "ssl_ecdh_curve", "ssl_groups", "ssl_ciphers":
 			d := PGDirective{
