@@ -1,0 +1,18 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-release/
+.astro/
+bin/updatetls
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local audit reports & temporary artifacts
+updatetls-report/
+before-fix/
+after-fix/
+*.log
+.DS_Store

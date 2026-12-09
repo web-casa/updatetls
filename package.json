@@ -1,0 +1,25 @@
+{
+  "name": "updatetls",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "UpdateTLS — Post-Quantum TLS Diagnostics, Compatibility Matrix, Safe Upgrade Generator, Host Audit & MCP Hub",
+  "scripts": {
+    "dev": "astro dev --host 0.0.0.0 --port 4321",
+    "build": "astro build",
+    "preview": "node ./dist/server/entry.mjs",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.15",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.14",
+    "lucide-static": "^1.89.0",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "pnpm@10.34.9"
+}

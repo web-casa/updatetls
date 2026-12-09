@@ -1,0 +1,135 @@
+package cfgparse
+
+import (
+	"bufio"
+	"path/filepath"
+	"strings"
+)
+
+// SSHDDirective records a parsed sshd_config directive with exact file, line, and Match context.
+type SSHDDirective struct {
+	Key          string `json:"key"`
+	RawValue     string `json:"rawValue"`
+	Modifier     string `json:"modifier,omitempty"` // "", "+", "-", "^"
+	InMatchBlock bool   `json:"inMatchBlock"`
+	MatchCond    string `json:"matchCond,omitempty"`
+	Effective    bool   `json:"effective"` // true only for first-obtained global value (OpenSSH semantics)
+	File         string `json:"file"`
+	Line         int    `json:"line"`
+}
+
+// SSHDConfigResult captures OpenSSH sshd_config parsing with first-match-wins semantics,
+// in-place Include resolution relative to /etc/ssh, and verbatim +/-/^ modifier preservation.
+type SSHDConfigResult struct {
+	RootDir            string          `json:"rootDir"`
+	EntryFile          string          `json:"entryFile"`
+	EffectiveKex       *SSHDDirective  `json:"effectiveKex,omitempty"`
+	AllKexDirectives   []SSHDDirective `json:"allKexDirectives"`
+	HasMatchBlocks     bool            `json:"hasMatchBlocks"`
+	IncompleteIncludes []string        `json:"incompleteIncludes,omitempty"`
+}
+
+// ParseSSHDConfig inspects sshd_config and in-place Include directives strictly inside rootDir (default /etc/ssh).
+func ParseSSHDConfig(rootDir, entryRel string) (*SSHDConfigResult, error) {
+	if rootDir == "" {
+		rootDir = "/etc/ssh"
+	}
+	if entryRel == "" {
+		entryRel = "sshd_config"
+	}
+	reader, err := OpenSafeRoot(rootDir)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+
+	res := &SSHDConfigResult{
+		RootDir:          reader.RootDir,
+		EntryFile:        entryRel,
+		AllKexDirectives: []SSHDDirective{},
+	}
+
+	inMatch := false
+	matchCond := ""
+	parseSSHDFile(reader, entryRel, 0, &inMatch, &matchCond, res)
+	res.IncompleteIncludes = reader.IncompleteIncludes
+	return res, nil
+}
+
+func parseSSHDFile(reader *SafeRootReader, relPath string, depth int, inMatch *bool, matchCond *string, res *SSHDConfigResult) {
+	data, err := reader.ReadFileBounded(relPath, depth)
+	if err != nil {
+		return
+	}
+	reader.PushActive(relPath)
+	defer reader.PopActive(relPath)
+
+	displayFile := filepath.Join(reader.RootDir, filepath.FromSlash(relPath))
+	sc := bufio.NewScanner(strings.NewReader(string(data)))
+	lineNo := 0
+	for sc.Scan() {
+		lineNo++
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, val := splitSSHDDirective(line)
+		if key == "" {
+			continue
+		}
+		lowKey := strings.ToLower(key)
+		switch lowKey {
+		case "match":
+			*inMatch = true
+			*matchCond = val
+			res.HasMatchBlocks = true
+		case "include":
+			// OpenSSH Include takes one or more whitespace-separated glob patterns resolved relative to /etc/ssh
+			for _, pat := range strings.Fields(val) {
+				pat = strings.Trim(pat, "\"'")
+				matches, _ := reader.GlobInsideRoot(pat, "")
+				for _, m := range matches {
+					// OpenSSH resets Match context inside top-level includes unless the include itself is inside Match;
+					// we preserve the caller's Match context conservatively.
+					parseSSHDFile(reader, m, depth+1, inMatch, matchCond, res)
+				}
+			}
+		case "kexalgorithms":
+			cleanVal := strings.Trim(val, "\"'")
+			mod := ""
+			if strings.HasPrefix(cleanVal, "+") || strings.HasPrefix(cleanVal, "-") || strings.HasPrefix(cleanVal, "^") {
+				mod = cleanVal[:1]
+			}
+			d := SSHDDirective{
+				Key:          "KexAlgorithms",
+				RawValue:     cleanVal,
+				Modifier:     mod,
+				InMatchBlock: *inMatch,
+				MatchCond:    *matchCond,
+				File:         displayFile,
+				Line:         lineNo,
+			}
+			// OpenSSH global semantics: first obtained value wins!
+			if !*inMatch && res.EffectiveKex == nil {
+				d.Effective = true
+				cp := d
+				res.EffectiveKex = &cp
+			}
+			res.AllKexDirectives = append(res.AllKexDirectives, d)
+		}
+	}
+}
+
+func splitSSHDDirective(line string) (string, string) {
+	// OpenSSH allows whitespace or '=' between keyword and arguments
+	idx := strings.IndexAny(line, " \t=")
+	if idx < 0 {
+		return line, ""
+	}
+	key := strings.TrimSpace(line[:idx])
+	rest := strings.TrimSpace(line[idx:])
+	if strings.HasPrefix(rest, "=") {
+		rest = strings.TrimSpace(rest[1:])
+	}
+	return key, rest
+}

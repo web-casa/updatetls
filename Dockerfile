@@ -1,0 +1,40 @@
+# Stage 1: Build Go 1.27 static single binary (CGO_ENABLED=0)
+FROM golang:1.27-bookworm AS go-builder
+WORKDIR /src/engine
+COPY engine/go.mod ./
+COPY engine/ ./
+RUN CGO_ENABLED=0 go test ./... && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/updatetls ./cmd/updatetls
+
+# Stage 2: Build Astro SSR bundle
+FROM node:24-bookworm-slim AS web-builder
+WORKDIR /src
+RUN corepack enable
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY astro.config.mjs tsconfig.json ./
+COPY src ./src
+RUN pnpm check && pnpm build
+
+# Stage 3: Minimal Node 24 runtime (non-root user, CA roots, zero build tools)
+FROM node:24-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd --system --uid 10001 --create-home --shell /usr/sbin/nologin updatetls
+
+WORKDIR /app
+COPY --from=go-builder /out/updatetls /app/bin/updatetls
+COPY --from=web-builder /src/dist /app/dist
+COPY --from=web-builder /src/node_modules /app/node_modules
+COPY --from=web-builder /src/package.json /app/package.json
+
+RUN chown -R updatetls:updatetls /app
+USER updatetls
+
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=4321
+ENV UPDATETLS_BIN=/app/bin/updatetls
+
+EXPOSE 4321
+CMD ["node", "/app/dist/server/entry.mjs"]

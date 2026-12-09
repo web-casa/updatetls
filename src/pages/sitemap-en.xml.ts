@@ -1,0 +1,28 @@
+import type { APIRoute } from 'astro';
+import { MATRIX_ITEMS } from '../data/pqcMatrixBilingual';
+import { normalizeSiteBase } from '../i18n/config';
+
+export const GET: APIRoute = async ({ site, url }) => {
+  const base = normalizeSiteBase(site, url.origin);
+  const staticPaths = ['', 'matrix', 'generator', 'audit', 'roadmap'];
+  const entries = [
+    ...staticPaths.map((p) => ({
+      loc: p ? `${base}/en/${p}/` : `${base}/en/`,
+      lastmod: '2026-12-09',
+    })),
+    ...MATRIX_ITEMS.map((item) => ({
+      loc: `${base}/en/matrix/${item.slug}/`,
+      lastmod: item.evidence.verifiedAt,
+    })),
+  ];
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries.map((e) => `  <url><loc>${e.loc}</loc><lastmod>${e.lastmod}</lastmod></url>`).join('\n')}
+</urlset>`;
+
+  return new Response(xml, {
+    status: 200,
+    headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+  });
+};

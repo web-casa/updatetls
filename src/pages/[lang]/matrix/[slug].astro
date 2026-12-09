@@ -1,0 +1,183 @@
+---
+import AxnixLayout from '../../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../../i18n/config';
+import { MATRIX_ITEMS, categoryLabel, getMatrixItem, statusLabel } from '../../../data/pqcMatrixBilingual';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+
+const item = getMatrixItem(Astro.params.slug ?? '');
+if (!item) {
+  return new Response('Matrix entry not found', { status: 404 });
+}
+
+const related = MATRIX_ITEMS.filter((x) => x.slug !== item.slug && x.category === item.category).slice(0, 3);
+
+const title =
+  lang === 'zh'
+    ? `${item.name} 后量子密码（PQC / ML-KEM）支持状态与升级指南`
+    : `${item.name} Post-Quantum Cryptography (PQC / ML-KEM) Support & Upgrade Guide`;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: title,
+  description: item.summary[lang],
+  dateModified: item.evidence.verifiedAt,
+  inLanguage: lang === 'zh' ? 'zh-Hans' : 'en',
+  author: { '@type': 'Organization', name: 'UpdateTLS' },
+};
+---
+
+<AxnixLayout
+  lang={lang}
+  title={title}
+  description={item.summary[lang]}
+  subPath={`matrix/${item.slug}`}
+  activeNav="matrix"
+  jsonLd={jsonLd}
+>
+  <section class="ax-sub-bloom border-b border-black/6 py-12">
+    <div class="max-w-[1100px] mx-auto px-4 sm:px-8">
+      <div class="flex items-center gap-2 font-mono text-xs text-[#5E5E5E] mb-4">
+        <a href={buildCanonicalPath(lang, 'matrix')} class="hover:text-[#111111] underline">
+          {lang === 'zh' ? '← 返回 PQC 兼容矩阵' : '← Back to PQC Matrix'}
+        </a>
+        <span>/</span>
+        <span>{categoryLabel(item.category, lang)}</span>
+      </div>
+
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 class="text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{item.name}</h1>
+          <p class="mt-3 text-base sm:text-lg text-[#4A4A4A] max-w-3xl leading-relaxed">{item.summary[lang]}</p>
+        </div>
+        <span class:list={[
+          'px-4 py-1.5 rounded-full font-mono text-xs font-bold shrink-0',
+          item.status === 'default'
+            ? 'bg-[#E8FDE0] text-[#1D8C00]'
+            : item.status === 'unsupported'
+              ? 'bg-[#FEF2F2] text-[#C81E1E]'
+              : 'bg-[#FFFBEB] text-[#B45309]',
+        ]}>
+          {statusLabel(item.status, lang)}
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-[1100px] mx-auto px-4 sm:px-8 py-10 space-y-6">
+    <!-- 4-Dimension Capability Breakdown (Explicitly separating ML-KEM, ML-DSA, X.509 & MTC) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {[
+        ['ML-KEM Key Exchange', item.capabilities.mlKemTls],
+        ['ML-DSA Signatures', item.capabilities.mlDsaSig],
+        ['X.509 ML-DSA Certs', item.capabilities.x509MlDsa],
+        ['Merkle Tree Certs (MTC)', item.capabilities.mtcSupport],
+      ].map(([label, val]) => (
+        <div class="ax-card rounded-2xl p-5">
+          <div class="font-mono text-[10px] uppercase text-[#787878]">{label}</div>
+          <div class="font-mono text-xs font-bold text-[#141414] mt-2 leading-relaxed">{val}</div>
+        </div>
+      ))}
+    </div>
+
+    <!-- Real Distro Packaging Table -->
+    <div class="ax-card rounded-[24px] p-6">
+      <h2 class="text-xl font-extrabold text-[#141414]">
+        {lang === 'zh' ? '发行版与构建状态对照' : 'Distribution & Build Breakdown'}
+      </h2>
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs font-mono">
+          <thead>
+            <tr class="border-b border-black/10 text-[#787878]">
+              <th class="py-2.5 pr-4">{lang === 'zh' ? '目标环境' : 'Target'}</th>
+              <th class="py-2.5 pr-4">{lang === 'zh' ? '打包版本' : 'Package Version'}</th>
+              <th class="py-2.5 pr-4">{lang === 'zh' ? '状态' : 'Status'}</th>
+              <th class="py-2.5">{lang === 'zh' ? '核验说明' : 'Notes'}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-black/6">
+            {item.distroRows.map((row) => (
+              <tr>
+                <td class="py-3 pr-4 font-bold text-[#141414] whitespace-nowrap">{row.target}</td>
+                <td class="py-3 pr-4 text-[#4A4A4A] whitespace-nowrap">{row.version}</td>
+                <td class="py-3 pr-4 whitespace-nowrap">
+                  <span class="px-2 py-0.5 rounded-full bg-[#F4F5F6] text-[10px] font-bold">{statusLabel(row.status, lang)}</span>
+                </td>
+                <td class="py-3 font-sans text-xs text-[#4A4A4A]">{row.note[lang]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Trap + Upgrade Path + Verification Command -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 rounded-[24px] bg-[#FFFBEB] border border-[#B45309]/25 p-6">
+        <div class="font-mono text-xs font-bold text-[#B45309] uppercase">
+          {lang === 'zh' ? '⚠ 已知生产配置陷阱' : '⚠ Known Production Trap'}
+        </div>
+        <p class="mt-3 text-sm text-[#141414] leading-relaxed">{item.gotcha[lang]}</p>
+        <div class="mt-4 pt-4 border-t border-[#B45309]/20">
+          <div class="font-mono text-xs font-bold text-[#141414] uppercase">
+            {lang === 'zh' ? '推荐升级路径' : 'Recommended Upgrade Path'}
+          </div>
+          <p class="mt-2 text-sm text-[#4A4A4A] leading-relaxed">{item.upgradePath[lang]}</p>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 ax-terminal rounded-[24px] p-6 flex flex-col justify-between">
+        <div>
+          <div class="font-mono text-xs text-[#A5FD02] uppercase">
+            {lang === 'zh' ? '本地只读验证命令' : 'Local Read-Only Verification Command'}
+          </div>
+          <pre class="mt-3 p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-[#A5FD02] overflow-x-auto whitespace-pre-wrap">{item.verifyCommand}</pre>
+          <div class="mt-4 font-mono text-[11px] text-white/65">
+            {lang === 'zh' ? '官方参考来源：' : 'Evidence Source: '}
+            <a href={item.evidence.url} target="_blank" rel="noopener" class="text-white underline hover:text-[#A5FD02]">
+              {item.evidence.source} ↗
+            </a>
+            <span> ({item.evidence.verifiedAt})</span>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap gap-2.5">
+          {item.generatorPreset && (
+            <a
+              href={`${buildCanonicalPath(lang, 'generator')}?os=${encodeURIComponent(item.generatorPreset.os)}&service=${encodeURIComponent(item.generatorPreset.service)}`}
+              class="px-4 py-2.5 rounded-full bg-[#A5FD02] hover:bg-[#40E910] text-[#111111] font-mono text-xs font-bold transition-colors"
+            >
+              {lang === 'zh' ? '打开对应配置 Diff →' : 'Open Config Diff →'}
+            </a>
+          )}
+          <a
+            href={`/api/v1/matrix?product=${encodeURIComponent(item.slug)}`}
+            target="_blank"
+            rel="noopener"
+            class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-mono text-xs transition-colors"
+          >
+            JSON API ↗
+          </a>
+        </div>
+      </div>
+    </div>
+
+    {related.length > 0 && (
+      <div class="pt-4">
+        <h3 class="text-lg font-extrabold text-[#141414] mb-4">
+          {lang === 'zh' ? '同类相关条目' : 'Related Entries'}
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {related.map((r) => (
+            <a href={buildCanonicalPath(lang, `matrix/${r.slug}`)} class="ax-card rounded-2xl p-5 hover:border-[#141414] transition-colors">
+              <div class="font-bold text-sm text-[#141414]">{r.name}</div>
+              <p class="mt-1.5 text-xs text-[#5E5E5E] line-clamp-2">{r.summary[lang]}</p>
+            </a>
+          ))}
+        </div>
+      </div>
+    )}
+  </section>
+</AxnixLayout>

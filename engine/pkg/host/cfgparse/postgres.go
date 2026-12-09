@@ -1,0 +1,170 @@
+package cfgparse
+
+import (
+	"bufio"
+	"io/fs"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// PGDirective records a parsed PostgreSQL TLS configuration entry with file and line.
+type PGDirective struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+	File  string `json:"file"`
+	Line  int    `json:"line"`
+}
+
+// PGConfigResult captures PostgreSQL TLS settings honoring last-setting-wins precedence,
+// include / include_if_exists / include_dir (sorted .conf), and postgresql.auto.conf overrides.
+type PGConfigResult struct {
+	RootDir            string                 `json:"rootDir"`
+	EntryFile          string                 `json:"entryFile"`
+	Effective          map[string]PGDirective `json:"effective"`
+	AllSettings        []PGDirective          `json:"allSettings"`
+	AutoConfLoaded     bool                   `json:"autoConfLoaded"`
+	IncompleteIncludes []string               `json:"incompleteIncludes,omitempty"`
+}
+
+// ParsePostgresConfig inspects postgresql.conf and its includes inside rootDir (plus postgresql.auto.conf if present).
+func ParsePostgresConfig(rootDir, entryRel string) (*PGConfigResult, error) {
+	if entryRel == "" {
+		entryRel = "postgresql.conf"
+	}
+	reader, err := OpenSafeRoot(rootDir)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+
+	res := &PGConfigResult{
+		RootDir:     reader.RootDir,
+		EntryFile:   entryRel,
+		Effective:   make(map[string]PGDirective),
+		AllSettings: []PGDirective{},
+	}
+
+	parsePGFile(reader, entryRel, 0, res)
+
+	// PostgreSQL reads postgresql.auto.conf last (ALTER SYSTEM overrides postgresql.conf)
+	if _, err := reader.root.Stat("postgresql.auto.conf"); err == nil {
+		res.AutoConfLoaded = true
+		parsePGFile(reader, "postgresql.auto.conf", 0, res)
+	}
+
+	res.IncompleteIncludes = reader.IncompleteIncludes
+	return res, nil
+}
+
+func parsePGFile(reader *SafeRootReader, relPath string, depth int, res *PGConfigResult) {
+	data, err := reader.ReadFileBounded(relPath, depth)
+	if err != nil {
+		return
+	}
+	reader.PushActive(relPath)
+	defer reader.PopActive(relPath)
+
+	displayFile := filepath.Join(reader.RootDir, filepath.FromSlash(relPath))
+	baseDir := path.Dir(relPath)
+	if baseDir == "." {
+		baseDir = ""
+	}
+
+	sc := bufio.NewScanner(strings.NewReader(string(data)))
+	lineNo := 0
+	for sc.Scan() {
+		lineNo++
+		line := stripPGComment(sc.Text())
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		key, val := splitPGDirective(line)
+		if key == "" {
+			continue
+		}
+		lowKey := strings.ToLower(key)
+		switch lowKey {
+		case "include", "include_if_exists":
+			relTarget, relErr := reader.RelFromRoot(val, baseDir)
+			if relErr != nil {
+				reader.IncompleteIncludes = append(reader.IncompleteIncludes, relErr.Error())
+				continue
+			}
+			if lowKey == "include_if_exists" {
+				if _, statErr := reader.root.Stat(relTarget); statErr != nil {
+					continue
+				}
+			}
+			parsePGFile(reader, relTarget, depth+1, res)
+		case "include_dir":
+			relDir, relErr := reader.RelFromRoot(val, baseDir)
+			if relErr != nil {
+				reader.IncompleteIncludes = append(reader.IncompleteIncludes, relErr.Error())
+				continue
+			}
+			entries, readErr := fs.ReadDir(reader.root.FS(), relDir)
+			if readErr != nil {
+				reader.IncompleteIncludes = append(reader.IncompleteIncludes, "could not read include_dir "+relDir+": "+readErr.Error())
+				continue
+			}
+			var confFiles []string
+			for _, e := range entries {
+				name := e.Name()
+				if !e.IsDir() && strings.HasSuffix(name, ".conf") && !strings.HasPrefix(name, ".") {
+					confFiles = append(confFiles, path.Join(relDir, name))
+				}
+			}
+			sort.Strings(confFiles)
+			for _, cf := range confFiles {
+				parsePGFile(reader, cf, depth+1, res)
+			}
+		case "ssl", "ssl_min_protocol_version", "ssl_ecdh_curve", "ssl_groups", "ssl_ciphers":
+			d := PGDirective{
+				Key:   lowKey,
+				Value: val,
+				File:  displayFile,
+				Line:  lineNo,
+			}
+			res.AllSettings = append(res.AllSettings, d)
+			// PostgreSQL semantics: last setting wins!
+			res.Effective[lowKey] = d
+		}
+	}
+}
+
+func stripPGComment(line string) string {
+	inSingle := false
+	for i := 0; i < len(line); i++ {
+		if line[i] == '\'' {
+			if inSingle && i+1 < len(line) && line[i+1] == '\'' {
+				i++ // escaped ''
+				continue
+			}
+			inSingle = !inSingle
+		} else if line[i] == '#' && !inSingle {
+			return line[:i]
+		}
+	}
+	return line
+}
+
+func splitPGDirective(line string) (string, string) {
+	idx := strings.IndexAny(line, " \t=")
+	if idx < 0 {
+		return "", ""
+	}
+	key := strings.TrimSpace(line[:idx])
+	rest := strings.TrimSpace(line[idx:])
+	if strings.HasPrefix(rest, "=") {
+		rest = strings.TrimSpace(rest[1:])
+	}
+	if len(rest) >= 2 && rest[0] == '\'' && rest[len(rest)-1] == '\'' {
+		rest = strings.ReplaceAll(rest[1:len(rest)-1], "''", "'")
+	} else if len(rest) >= 2 && rest[0] == '"' && rest[len(rest)-1] == '"' {
+		rest = rest[1 : len(rest)-1]
+	}
+	return key, strings.TrimSpace(rest)
+}

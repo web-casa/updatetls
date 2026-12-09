@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Manrope", "PingFang SC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", "PingFang SC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #F6F6F6;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #EFEFEF;
+  --color-ink: #141414;
+  --color-ink-muted: #5E5E5E;
+  --color-ink-subtle: #787878;
+  --color-border: #E5E5E5;
+  --color-border-strong: #CCCCCC;
+
+  --color-lime: #40E910;
+  --color-lime-bright: #A5FD02;
+  --color-lime-deep: #248F00;
+  --color-verified: #1D8C00;
+  --color-verified-bg: #E8FDE0;
+  --color-amber: #B45309;
+  --color-amber-bg: #FFFBEB;
+  --color-danger: #C81E1E;
+  --color-danger-bg: #FEF2F2;
+}
+
+@layer base {
+  html {
+    background-color: #F6F6F6;
+    color: #141414;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+  }
+
+  code, pre, kbd, samp {
+    font-family: var(--font-mono);
+  }
+}
+
+.ax-hero-bloom {
+  background:
+    radial-gradient(62% 110% at 96% 42%, #3CD600 0%, #86F716 32%, rgba(165, 253, 2, 0.24) 56%, rgba(246, 246, 246, 0) 76%),
+    #F6F6F6;
+}
+
+.ax-sub-bloom {
+  background:
+    radial-gradient(48% 120% at 95% 30%, rgba(134, 247, 22, 0.45) 0%, rgba(165, 253, 2, 0.12) 48%, rgba(246, 246, 246, 0) 76%),
+    #F6F6F6;
+}
+
+.ax-card-green {
+  background: radial-gradient(85% 95% at 72% 35%, #A5FD02 0%, #4CD900 62%, #29A300 100%);
+}
+
+.ax-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(20, 20, 20, 0.08);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.03);
+}
+
+.ax-terminal {
+  background: #141414;
+  color: #EAEAEA;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}

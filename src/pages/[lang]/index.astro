@@ -1,0 +1,610 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { getTurnstileSiteKey, isTurnstileEnforced } from '../../lib/scanGate';
+import { MATRIX_ITEMS, categoryLabel, statusLabel } from '../../data/pqcMatrixBilingual';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+
+const turnstileSiteKey = getTurnstileSiteKey();
+const turnstileEnforced = isTurnstileEnforced();
+
+const featured = MATRIX_ITEMS.slice(0, 6);
+
+const copy =
+  lang === 'zh'
+    ? {
+        title: '后量子 TLS 实时观测与升级工作台',
+        desc: '由统一 Go 1.27 引擎驱动的免费开源后量子 TLS 观测工具：钉死解析 IP 防 DNS Rebinding，实测 X25519MLKEM768、ClientHello/HRR 帧、DER X.509 Chrome 2027 CA 路径，并提供老系统离线单二进制探针。',
+        pill: 'Post-Quantum TLS Observatory · Go 1.27 统一引擎',
+        h1Line1: '实测后量子 TLS 握手',
+        h1Line2: '加速老旧 Linux 安全迁移',
+        sub: '不输出拍脑袋综合分，不收集服务器隐私。用同一套 Go 1.27 核心完成公网单次观测与 Rocky 8 / Ubuntu 20.04 / Debian 11–13 离线审计。',
+        ctaPrimary: '免费在线观测',
+        ctaSecondary: '获取 Go 1.27 离线探针',
+        browserTitle: 'updatetls.dev · Go 1.27 Unified Probe',
+        runBtn: '+ 运行观测',
+        probingBtn: '观测中...',
+        inputPlaceholder: '输入公开域名（如 cloudflare.com）',
+        demoBadge: 'DEMO 基线样例（点击上方运行观测即可实测任意公网域名）',
+        liveBadge: 'LIVE GO 1.27 实测观测结果',
+        whyPill: '只承诺四件可验证的事',
+        whyH2: '用实测证据驱动\n后量子平滑升级',
+        whySub: '把“算法库具备能力”“单次握手观测到的事实”“Chrome 实际验证路径”严格区分，每一项结论都标明观测方法、时间与局限。',
+        m1: '离线探针数据上传',
+        m2: '发行版与组件追踪',
+        m3: '免费开源免登录',
+        featPill: '核心工具模块',
+        featH2: '运维真正需要的，\n一点不多余。',
+        featSub: '公网单次握手观测、发行版打包兼容库、版本校验配置 Diff、老系统 Go 1.27 离线单二进制与本地 Before/After 对比。',
+        cliTitle: 'Rocky 8 / Ubuntu 20.04 静态离线体检',
+        cliDesc: '不依赖宿主机 OpenSSL 3.5，自带 Go 1.27 ML-KEM / ML-DSA 协议栈，本地直出 0600 权限 JSON / MD / HTML / CycloneDX 1.6 CBOM。',
+        cliCta: '打开离线工作台 →',
+        matrixTitle: '精选发行版与组件兼容索引',
+        matrixAll: '查看全部 18 条与 API →',
+      }
+    : {
+        title: 'Post-Quantum TLS Observation & Linux Upgrade Workbench',
+        desc: 'Free, open-source Post-Quantum TLS workbench powered by a unified Go 1.27 engine: pinned-IP SSRF-safe handshakes, raw ClientHello/HRR tap, DER X.509 Chrome 2027 CA path checks, and offline Linux CLI.',
+        pill: 'Post-Quantum TLS Observatory · Unified Go 1.27 Engine',
+        h1Line1: 'Verify post-quantum TLS',
+        h1Line2: 'upgrade Linux safely',
+        sub: 'No hype compliance scores, no login, zero host telemetry. One Go 1.27 core powers both public single-handshake observations and offline audits on Rocky 8, Ubuntu 20.04, and Debian 11–13.',
+        ctaPrimary: 'Run Live Observation',
+        ctaSecondary: 'Get Go 1.27 Offline CLI',
+        browserTitle: 'updatetls.dev · Go 1.27 Unified Probe',
+        runBtn: '+ Run Probe',
+        probingBtn: 'Probing...',
+        inputPlaceholder: 'Enter public domain (e.g. cloudflare.com)',
+        demoBadge: 'DEMO BASELINE SNAPSHOT (Click "+ Run Probe" to inspect any public domain live)',
+        liveBadge: 'LIVE GO 1.27 OBSERVATION RESULT',
+        whyPill: 'Four Verifiable Guarantees',
+        whyH2: 'Evidence-driven\npost-quantum migration',
+        whySub: 'We strictly separate library capability, single-handshake observations, and Chrome trust-path rules — stating method, timestamp, and limitations on every result.',
+        m1: 'Offline host telemetry',
+        m2: 'Distros & stacks tracked',
+        m3: 'Free & open-source',
+        featPill: 'Core Workbench',
+        featH2: 'Everything ops needs,\nnothing extra.',
+        featSub: 'Pinned-IP public TLS observation, real Linux distro packaging facts, tested config diffs with rollback, and a static Go 1.27 offline CLI with browser-local Before/After Diff.',
+        cliTitle: 'Static Offline Audits for Rocky 8 & Ubuntu 20.04',
+        cliDesc: 'Zero glibc dependencies and independent of host OpenSSL 1.1.1/3.0. Emits 0600 JSON, Markdown, print-ready HTML, and CycloneDX 1.6 CBOM locally.',
+        cliCta: 'Open Offline CLI Workbench →',
+        matrixTitle: 'Featured Linux Distro & Stack Entries',
+        matrixAll: 'Browse all 18 entries & API →',
+      };
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'UpdateTLS',
+  url: `https://updatetls.dev/${lang}/`,
+  description: copy.desc,
+  inLanguage: lang === 'zh' ? 'zh-Hans' : 'en',
+};
+---
+
+<AxnixLayout
+  lang={lang}
+  title={copy.title}
+  description={copy.desc}
+  subPath=""
+  activeNav="diagnostics"
+  jsonLd={jsonLd}
+  includeTurnstileScript={Boolean(turnstileSiteKey)}
+>
+  <!-- Axnix Signature Hero with Vivid Lime-Green Right Bloom + Floating macOS Browser Workbench -->
+  <section class="ax-hero-bloom pt-12 pb-20 border-b border-black/6">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-black/8 text-xs font-semibold text-[#141414] shadow-2xs">
+        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+        <span>{copy.pill}</span>
+      </div>
+
+      <h1 class="mt-6 text-[42px] sm:text-[60px] lg:text-[68px] font-extrabold tracking-[-0.038em] leading-[1.05] text-[#141414]">
+        {copy.h1Line1}<br />{copy.h1Line2}
+      </h1>
+
+      <p class="mt-5 text-[15px] sm:text-[17px] text-[#3E3E3E] max-w-2xl mx-auto leading-relaxed">
+        {copy.sub}
+      </p>
+
+      <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <a href="#probe-workbench" class="px-6 py-3 rounded-full bg-[#111111] hover:bg-[#2A2A2A] text-white text-sm font-bold transition-colors">
+          {copy.ctaPrimary}
+        </a>
+        <a href={buildCanonicalPath(lang, 'audit')} class="px-6 py-3 rounded-full bg-white hover:bg-[#FAFAFA] text-[#141414] text-sm font-bold border border-black/10 shadow-xs transition-colors">
+          {copy.ctaSecondary}
+        </a>
+      </div>
+    </div>
+
+    <!-- Real Interactive macOS Browser Console Floating Over Lime Bloom -->
+    <div id="probe-workbench" class="max-w-[1060px] mx-auto px-4 sm:px-6 mt-12">
+      <div class="rounded-[26px] bg-white/95 backdrop-blur-xl border border-black/10 shadow-[0_30px_80px_rgba(0,0,0,0.12)] overflow-hidden">
+        <!-- macOS Window Chrome -->
+        <div class="px-5 py-3 bg-[#F4F5F6] border-b border-black/8 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#141414]/25"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[#141414]/25"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[#141414]/25"></span>
+          </div>
+          <div class="px-5 py-1 rounded-full bg-white border border-black/8 font-mono text-[11px] text-[#5E5E5E]">
+            {copy.browserTitle}
+          </div>
+          <div class="font-mono text-[11px] font-semibold text-[#1D8C00]">
+            POST /api/scan · Pinned IP
+          </div>
+        </div>
+
+        <!-- Inside Browser App: Form + Turnstile + Structured Evidence Cards -->
+        <div class="p-5 sm:p-8">
+          <form id="live-scan-form" class="flex flex-col md:flex-row items-stretch md:items-center gap-3 pb-5 border-b border-black/8">
+            <div class="flex-1 relative">
+              <span class="absolute left-4 top-1/2 -translate-y-1/2 font-mono text-xs text-[#787878] select-none">https://</span>
+              <input
+                id="scan-host-input"
+                type="text"
+                value="cloudflare.com"
+                placeholder={copy.inputPlaceholder}
+                autocomplete="off"
+                class="w-full pl-[4.7rem] pr-4 py-3 rounded-full bg-[#F4F5F6] border border-black/10 font-mono text-sm text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#3CD600] focus:border-[#3CD600]"
+              />
+            </div>
+            <button
+              id="scan-submit-btn"
+              type="submit"
+              class="px-7 py-3 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white text-sm font-extrabold transition-colors cursor-pointer shrink-0"
+            >
+              {copy.runBtn}
+            </button>
+          </form>
+
+          <!-- Quick Presets + Turnstile Widget Slot -->
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
+              <span class="text-[#787878] mr-1">{lang === 'zh' ? '快捷实测：' : 'Quick probes:'}</span>
+              {['cloudflare.com', 'github.com', 'google.com', 'nginx.org', 'letsencrypt.org'].map((h) => (
+                <button
+                  type="button"
+                  data-quick-domain={h}
+                  class="quick-domain-btn px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white text-[#4A4A4A] transition-colors cursor-pointer"
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+
+            {turnstileSiteKey ? (
+              <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
+            ) : (
+              <span class="font-mono text-[11px] text-[#787878]">
+                {turnstileEnforced ? 'Turnstile Active' : lang === 'zh' ? '防刷网关已启用 · 5m 缓存' : 'Abuse Gate Active · 5m Cache'}
+              </span>
+            )}
+          </div>
+
+          <div id="scan-error" class="hidden mt-4 p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 font-mono text-xs text-[#C81E1E]"></div>
+
+          <!-- Honest Mode Banner (Demo vs Live) -->
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <span id="scan-mode-pill" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-semibold">
+              {copy.demoBadge}
+            </span>
+            <span id="scan-meta-line" class="text-[#787878]">
+              cloudflare.com:443 · Pinned IP 104.16.132.229 · go1.27.0
+            </span>
+          </div>
+
+          <!-- 4 Structured Observation Panels (No Misleading A+ Grade!) -->
+          <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Panel 1: Negotiated TLS & Key Exchange -->
+            <div class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-[#787878]">01 // TLS HANDSHAKE &amp; HYBRID KEM</span>
+                <span id="obs-kem-pill" class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold">
+                  X25519MLKEM768
+                </span>
+              </div>
+              <div class="mt-4 grid grid-cols-2 gap-3 font-mono text-xs">
+                <div class="p-3 rounded-xl bg-white border border-black/6">
+                  <div class="text-[10px] text-[#787878]">PROTOCOL / ALPN</div>
+                  <div id="obs-proto" class="font-bold text-[#141414] mt-1">TLSv1.3 · h2</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white border border-black/6">
+                  <div class="text-[10px] text-[#787878]">SYSTEM CHAIN VERIFY</div>
+                  <div id="obs-verify" class="font-bold text-[#1D8C00] mt-1">Verified OK</div>
+                </div>
+              </div>
+              <div id="obs-cipher" class="mt-3 font-mono text-[11px] text-[#5E5E5E] truncate">
+                Cipher: TLS_AES_128_GCM_SHA256 · Latency: 268 ms
+              </div>
+            </div>
+
+            <!-- Panel 2: Raw Wire ClientHello & HRR Tap -->
+            <div class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-[#787878]">02 // RAW WIRE CLIENTHELLO &amp; HRR</span>
+                <span id="obs-hrr-pill" class="px-3 py-1 rounded-full bg-white border border-black/10 font-mono text-xs font-bold text-[#141414]">
+                  HRR: Not Observed
+                </span>
+              </div>
+              <div class="mt-4 grid grid-cols-2 gap-3 font-mono text-xs">
+                <div class="p-3 rounded-xl bg-white border border-black/6">
+                  <div class="text-[10px] text-[#787878]">PQC CLIENTHELLO RECORD</div>
+                  <div id="obs-pqc-ch" class="font-bold text-[#141414] mt-1">1,532 B</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white border border-black/6">
+                  <div class="text-[10px] text-[#787878]">CLASSICAL CLIENTHELLO</div>
+                  <div id="obs-cls-ch" class="font-bold text-[#141414] mt-1">302 B (+1,230 B)</div>
+                </div>
+              </div>
+              <p id="obs-wire-note" class="mt-3 text-xs text-[#5E5E5E] leading-relaxed">
+                Initial ClientHello TLS record measured 1,532 bytes (above typical 1,460B TCP MSS). Actual fragmentation depends on path MTU.
+              </p>
+            </div>
+
+            <!-- Panel 3: Edge vs Origin Visibility -->
+            <div class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-[#787878]">03 // EDGE VS ORIGIN VISIBILITY</span>
+                <span id="obs-cdn-pill" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold">
+                  Cloudflare Edge
+                </span>
+              </div>
+              <p id="obs-edge-summary" class="mt-3 text-xs text-[#4A4A4A] leading-relaxed">
+                Detected Cloudflare Edge terminating the public TLS connection. External probes cannot verify whether the CDN → Origin leg negotiates ML-KEM; run the offline Go 1.27 probe directly on your origin server.
+              </p>
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div id="obs-edge-flags" class="font-mono text-[11px] text-[#787878]">HSTS: Yes · HTTP/3: Advertised</div>
+                <a id="obs-origin-link" href={buildCanonicalPath(lang, 'audit')} class="font-mono text-xs font-bold text-[#1D8C00] hover:underline">
+                  {lang === 'zh' ? '用离线探针核验源站 →' : 'Verify Origin Offline →'}
+                </a>
+              </div>
+            </div>
+
+            <!-- Panel 4: DER X.509 Chrome 2027 P-256 CA Check -->
+            <div class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-[#787878]">04 // DER X.509 · CHROME MAR 2027 CA</span>
+                <span id="obs-ca-pill" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold">
+                  P-256 CA Observed
+                </span>
+              </div>
+              <p id="obs-ca-summary" class="mt-3 text-xs text-[#4A4A4A] leading-relaxed">
+                Observed ECDSA P-256 intermediate CA in served chain. Chrome plans to stop trusting P-256 CA keys starting March 15, 2027 (leaf P-256 keys are separate). For managed CDNs, verify automated rotation before the deadline.
+              </p>
+              <div id="obs-chain-list" class="mt-3 space-y-1 font-mono text-[11px] text-[#5E5E5E]">
+                <div>#0 [leaf] CN=cloudflare.com · ECDSA P-256</div>
+                <div>#1 [intermediate_ca] CN=WE1 · ECDSA P-256 (CA Rule Match)</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="obs-limitations" class="mt-4 pt-3 border-t border-black/6 font-mono text-[11px] text-[#787878]">
+            {lang === 'zh'
+              ? '局限说明：结果仅反映本次单客户端画像对单一钉死 IP 的观测；其他 DNS 节点、CDN 边缘或 Chrome 交叉签名信任路径可能不同。'
+              : 'Limitations: Reflects this single client profile against one pinned IP at scan time; other DNS records, CDN PoPs, or Chrome cross-signed paths may differ.'}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Axnix Section 2: Four Verifiable Guarantees + Green Area Wave Chart -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 py-20">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      <div class="lg:col-span-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.whyPill}</span>
+        </div>
+        <h2 class="mt-4 text-[34px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.08] text-[#141414] whitespace-pre-line">
+          {copy.whyH2}
+        </h2>
+        <p class="mt-4 text-[15px] text-[#5E5E5E] leading-relaxed">
+          {copy.whySub}
+        </p>
+
+        <div class="mt-10 grid grid-cols-3 gap-6">
+          <div>
+            <div class="text-[34px] sm:text-[42px] font-extrabold tracking-tight text-[#141414]">0 B</div>
+            <div class="text-xs text-[#5E5E5E] mt-1">{copy.m1}</div>
+          </div>
+          <div>
+            <div class="text-[34px] sm:text-[42px] font-extrabold tracking-tight text-[#141414]">{MATRIX_ITEMS.length}</div>
+            <div class="text-xs text-[#5E5E5E] mt-1">{copy.m2}</div>
+          </div>
+          <div>
+            <div class="text-[34px] sm:text-[42px] font-extrabold tracking-tight text-[#141414]">100%</div>
+            <div class="text-xs text-[#5E5E5E] mt-1">{copy.m3}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6">
+        <div class="rounded-[28px] bg-white p-7 sm:p-8 shadow-[0_12px_40px_rgba(0,0,0,0.04)] border border-black/6">
+          <div class="rounded-2xl bg-[#FAFAFA] p-6">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-mono text-[11px] text-[#787878]">PQC TRANSITION HORIZON</span>
+              <span class="px-3 py-1 rounded-full bg-[#40E910] text-[#111111] font-mono text-xs font-bold">Go 1.27 · ML-KEM &amp; ML-DSA</span>
+            </div>
+            <svg viewBox="0 0 360 130" class="w-full h-36" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="axHomeWave" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#40E910" stop-opacity="0.42"/>
+                  <stop offset="100%" stop-color="#40E910" stop-opacity="0.02"/>
+                </linearGradient>
+              </defs>
+              <line x1="140" y1="10" x2="140" y2="115" stroke="#40E910" stroke-width="1.5"/>
+              <path d="M0 90 Q45 78 85 74 T140 50 T225 56 T295 36 T360 22 L360 120 L0 120 Z" fill="url(#axHomeWave)"/>
+              <path d="M0 90 Q45 78 85 74 T140 50 T225 56 T295 36 T360 22" stroke="#3CD600" stroke-width="2.5"/>
+              <circle cx="140" cy="50" r="5" fill="#fff" stroke="#3CD600" stroke-width="2.5"/>
+            </svg>
+            <div class="flex justify-between font-mono text-[11px] text-[#777] mt-2">
+              <span>2024 FIPS</span><span>2026 8547</span><span class="text-[#141414] font-bold">2027.03 CA</span><span>2030</span><span>2035</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Axnix Section 3: Core Features Split with Vivid Lime Tilted Card -->
+    <div class="mt-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.featPill}</span>
+        </div>
+        <h2 class="mt-4 text-[34px] sm:text-[42px] font-extrabold tracking-[-0.03em] leading-[1.08] whitespace-pre-line">
+          {copy.featH2}
+        </h2>
+        <p class="mt-4 text-[15px] text-[#5E5E5E] leading-relaxed">
+          {copy.featSub}
+        </p>
+      </div>
+
+      <div class="lg:col-span-7">
+        <div class="rounded-[28px] bg-white border border-black/8 overflow-hidden grid grid-cols-1 sm:grid-cols-12 shadow-[0_14px_40px_rgba(0,0,0,0.04)]">
+          <div class="sm:col-span-6 p-7 flex flex-col justify-between">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F6F6F6] text-[11px] font-semibold">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#3CD600]"></span>
+                CGO_ENABLED=0 · amd64 &amp; arm64
+              </span>
+              <h3 class="mt-4 text-[22px] font-bold leading-snug text-[#141414]">{copy.cliTitle}</h3>
+              <p class="mt-2.5 text-[13px] text-[#5E5E5E] leading-relaxed">{copy.cliDesc}</p>
+            </div>
+            <a href={buildCanonicalPath(lang, 'audit')} class="mt-6 inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#141414] hover:text-[#1D8C00]">
+              {copy.cliCta}
+            </a>
+          </div>
+          <div class="sm:col-span-6 ax-card-green p-6 flex items-center justify-center overflow-hidden min-h-[240px]">
+            <div class="bg-white rounded-2xl p-4 shadow-[0_18px_40px_rgba(0,0,0,0.18)] w-full rotate-[4deg] translate-y-2">
+              <div class="text-[11px] font-bold text-[#141414]">Host Evidence Coverage</div>
+              <div class="mt-3 flex items-end gap-2 h-24 px-2">
+                <div class="flex-1 bg-[#E5E7EB] rounded-t-md h-[38%]"></div>
+                <div class="flex-1 bg-[#E5E7EB] rounded-t-md h-[60%]"></div>
+                <div class="flex-1 bg-[#3CD600] rounded-t-md h-[92%]"></div>
+                <div class="flex-1 bg-[#E5E7EB] rounded-t-md h-[48%]"></div>
+              </div>
+              <div class="mt-2 flex justify-between font-mono text-[9px] text-[#777]">
+                <span>Class.</span><span>Cap.</span><span class="font-bold text-black">Live</span><span>Unk.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 4: Featured Matrix Entries (Direct SEO Internal Linking to Bilingual Detail Pages) -->
+    <div class="mt-20">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-[#141414]">{copy.matrixTitle}</h2>
+        <a href={buildCanonicalPath(lang, 'matrix')} class="font-mono text-xs font-bold text-[#141414] hover:text-[#1D8C00]">
+          {copy.matrixAll}
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {featured.map((item) => (
+          <a
+            href={buildCanonicalPath(lang, `matrix/${item.slug}`)}
+            class="ax-card rounded-[22px] p-6 hover:border-[#141414] transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] text-[#787878]">{categoryLabel(item.category, lang)}</span>
+                <span class:list={[
+                  'px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold',
+                  item.status === 'default'
+                    ? 'bg-[#E8FDE0] text-[#1D8C00]'
+                    : item.status === 'unsupported'
+                      ? 'bg-[#FEF2F2] text-[#C81E1E]'
+                      : 'bg-[#FFFBEB] text-[#B45309]',
+                ]}>
+                  {statusLabel(item.status, lang)}
+                </span>
+              </div>
+              <h3 class="mt-3 text-lg font-extrabold text-[#141414]">{item.name}</h3>
+              <p class="mt-2 text-xs text-[#5E5E5E] leading-relaxed">{item.summary[lang]}</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-black/6 font-mono text-[11px] text-[#141414] flex justify-between">
+              <span>{item.minPqcVersion}</span>
+              <span>→</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <script define:vars={{ lang, runBtnText: copy.runBtn, probingBtnText: copy.probingBtn, liveBadgeText: copy.liveBadge }}>
+    const form = document.getElementById('live-scan-form');
+    const hostInput = document.getElementById('scan-host-input');
+    const submitBtn = document.getElementById('scan-submit-btn');
+    const errorBox = document.getElementById('scan-error');
+
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val ?? '');
+    }
+
+    function renderObservation(d) {
+      const modePill = document.getElementById('scan-mode-pill');
+      if (modePill) {
+        modePill.textContent = d.cached ? `${liveBadgeText} (CACHED ${d.cacheTtlRemainingSec}s)` : liveBadgeText;
+        modePill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] border border-[#1D8C00]/25 font-semibold';
+      }
+      setText('scan-meta-line', `${d.host}:${d.port} · Pinned IP ${d.pinnedIp} · ${d.probeEngine}`);
+
+      const kemPill = document.getElementById('obs-kem-pill');
+      if (kemPill) {
+        kemPill.textContent = d.tls.negotiatedGroup;
+        kemPill.className = d.tls.isHybridMlKem
+          ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold'
+          : 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-mono text-xs font-bold';
+      }
+
+      setText('obs-proto', `${d.tls.version}${d.tls.alpn ? ' · ' + d.tls.alpn : ''}`);
+      const verEl = document.getElementById('obs-verify');
+      if (verEl) {
+        verEl.textContent = d.tls.chainVerifiedSystem ? 'Verified OK' : 'Verify Warning';
+        verEl.className = d.tls.chainVerifiedSystem ? 'font-bold text-[#1D8C00] mt-1' : 'font-bold text-[#C81E1E] mt-1';
+      }
+      setText('obs-cipher', `Cipher: ${d.tls.cipherSuite} · Latency: ${d.tls.handshakeMs} ms`);
+
+      // Wire ClientHello & HRR
+      const hrrEl = document.getElementById('obs-hrr-pill');
+      if (hrrEl) {
+        hrrEl.textContent = d.handshakeWire.pqc.helloRetryObserved ? 'HRR: Observed on Wire' : 'HRR: Not Observed';
+        hrrEl.className = d.handshakeWire.pqc.helloRetryObserved
+          ? 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold'
+          : 'px-3 py-1 rounded-full bg-white border border-black/10 font-mono text-xs font-bold text-[#141414]';
+      }
+      const pqcCH = d.handshakeWire.pqc.clientHelloRecordBytes;
+      const clsCH = d.handshakeWire.classical?.clientHelloRecordBytes;
+      const delta = d.handshakeWire.clientHelloDeltaBytes;
+      setText('obs-pqc-ch', pqcCH ? `${pqcCH.toLocaleString()} B` : 'Unknown');
+      setText('obs-cls-ch', clsCH ? `${clsCH.toLocaleString()} B${delta != null ? ` (${delta >= 0 ? '+' : ''}${delta} B)` : ''}` : 'N/A');
+      setText('obs-wire-note', d.handshakeWire.observation);
+
+      // Edge vs Origin (tri-state HTTP probe status, HSTS, HTTP/3 — never assume Direct Origin!)
+      const cdnPill = document.getElementById('obs-cdn-pill');
+      const httpStatus = d.edgeVsOrigin?.httpProbeStatus || 'unknown';
+      if (cdnPill) {
+        if (httpStatus === 'failed') {
+          cdnPill.textContent = 'HTTP Probe Failed';
+          cdnPill.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold';
+        } else if (httpStatus === 'skipped') {
+          cdnPill.textContent = 'HTTP Skipped (Non-HTTPS)';
+          cdnPill.className = 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] border border-black/10 font-mono text-xs font-bold';
+        } else if (d.edgeVsOrigin.cdnDetected) {
+          cdnPill.textContent = d.edgeVsOrigin.cdnDetected;
+          cdnPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+        } else {
+          cdnPill.textContent = 'No CDN Header (Unconfirmed)';
+          cdnPill.className = 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#4A4A4A] border border-black/10 font-mono text-xs font-bold';
+        }
+      }
+      setText('obs-edge-summary', d.edgeVsOrigin.summary);
+      const hstsMap = { enabled: 'Enabled', not_set: 'Not Set', unknown: 'Unknown' };
+      const h3Map = { advertised: 'Advertised', not_detected: 'Not Detected', unknown: 'Unknown' };
+      const hstsText = hstsMap[d.edgeVsOrigin?.hsts] || 'Unknown';
+      const h3Text = h3Map[d.edgeVsOrigin?.http3Advertised] || 'Unknown';
+      const probeStatusText = httpStatus === 'ok' ? 'HTTP OK' : httpStatus === 'failed' ? 'HTTP Failed' : 'HTTP Skipped';
+      setText('obs-edge-flags', `${probeStatusText} · HSTS: ${hstsText} · HTTP/3: ${h3Text}`);
+
+      // Chrome 2027 DER X.509
+      const caPill = document.getElementById('obs-ca-pill');
+      if (caPill) {
+        caPill.textContent = d.chrome2027.statusLabel;
+        caPill.className = d.chrome2027.status === 'observed_p256_ca'
+          ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold'
+          : 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+      }
+      setText('obs-ca-summary', d.chrome2027.summary);
+
+      // Safe DOM rendering for served chain (Zero innerHTML!)
+      const chainList = document.getElementById('obs-chain-list');
+      if (chainList) {
+        chainList.textContent = '';
+        (d.chrome2027.servedChain || []).forEach((c) => {
+          const row = document.createElement('div');
+          row.textContent = `#${c.depth} [${c.role}] ${c.subject} · ${c.keyDetail}${c.isAffectedP256CAKey ? ' ⚠ P-256 CA' : ''}`;
+          if (c.isAffectedP256CAKey) row.className = 'text-[#C81E1E] font-semibold';
+          chainList.appendChild(row);
+        });
+      }
+    }
+
+    const quickButtons = Array.from(document.querySelectorAll('.quick-domain-btn'));
+    let isScanning = false;
+    let requestSeq = 0;
+
+    function setControlsBusy(busy) {
+      isScanning = busy;
+      if (submitBtn) {
+        submitBtn.disabled = busy;
+        submitBtn.textContent = busy ? probingBtnText : runBtnText;
+      }
+      quickButtons.forEach((btn) => {
+        btn.disabled = busy;
+        btn.classList.toggle('opacity-50', busy);
+        btn.classList.toggle('pointer-events-none', busy);
+      });
+    }
+
+    async function executeScan(host) {
+      if (!submitBtn || !errorBox || isScanning) return;
+      const mySeq = ++requestSeq;
+      errorBox.classList.add('hidden');
+      setControlsBusy(true);
+
+      const tsField = document.querySelector('input[name="cf-turnstile-response"]');
+      const turnstileToken = tsField ? tsField.value : undefined;
+
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ host, turnstileToken }),
+        });
+        const data = await res.json();
+        if (mySeq !== requestSeq) return;
+        if (!res.ok) throw new Error(data.error || 'Observation failed.');
+        renderObservation(data);
+      } catch (err) {
+        if (mySeq !== requestSeq) return;
+        errorBox.textContent = err instanceof Error ? err.message : 'Network error.';
+        errorBox.classList.remove('hidden');
+      } finally {
+        if (mySeq === requestSeq) {
+          setControlsBusy(false);
+          if (window.turnstile && typeof window.turnstile.reset === 'function') {
+            window.turnstile.reset();
+          }
+        }
+      }
+    }
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (isScanning) return;
+      const val = hostInput?.value?.trim();
+      if (val) executeScan(val);
+    });
+
+    quickButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (isScanning) return;
+        const domain = btn.getAttribute('data-quick-domain');
+        if (domain && hostInput) {
+          hostInput.value = domain;
+          executeScan(domain);
+        }
+      });
+    });
+  </script>
+</AxnixLayout>

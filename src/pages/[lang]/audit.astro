@@ -1,0 +1,983 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { parseLang } from '../../i18n/config';
+import { safeJsonForScript, type NormalizedHostReport } from '../../lib/safeJson';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+
+// Explicitly labeled Demo Baseline + Demo After Upgrade samples (Codex P1-21)
+const demoBefore: NormalizedHostReport = {
+  schema: 'updatetls.audit.v1',
+  hostname: 'demo-web-eu-01 (DEMO SAMPLE)',
+  os: 'Debian GNU/Linux 13 (trixie)',
+  kernel: '6.12.22-amd64',
+  arch: 'amd64',
+  scannedAt: '2026-12-09T08:00:00Z',
+  probeVersion: '1.0.0-go1.27',
+  privacyBoundary: 'Demo sample dataset — load your own local report.json below (0 bytes uploaded).',
+  coverage: { totalItems: 4, observedLive: 0, configured: 0, capable: 2, classicalOnly: 1, unknown: 1 },
+  listenersFound: ['0.0.0.0:22', '0.0.0.0:443', '127.0.0.1:5432'],
+  findings: [
+    {
+      id: 'openssl-cli',
+      category: 'System Crypto',
+      name: 'System OpenSSL',
+      version: 'OpenSSL 3.5.5',
+      evidenceState: 'capable',
+      evidenceLabel: 'Library Capable',
+      method: 'openssl list -kem-algorithms',
+      source: '/usr/bin/openssl',
+      confidence: 'high',
+      summary: 'System OpenSSL registers FIPS 203 ML-KEM algorithms in its default provider.',
+      evidenceDetail: 'OpenSSL 3.5.5 (default provider)',
+      limitations: 'Library capability does not prove daemons negotiate ML-KEM.',
+      algorithmsFound: ['ML-KEM', 'X25519MLKEM768'],
+      remediation: 'Verify live listeners via --target.',
+    },
+    {
+      id: 'live-local-tls',
+      category: 'Live Endpoint',
+      name: 'Origin Listener 127.0.0.1:443',
+      version: 'TLSv1.3',
+      evidenceState: 'classical_only',
+      evidenceLabel: 'Observed Classical Only',
+      method: 'Go 1.27 Built-in ML-KEM TLS Handshake',
+      source: '127.0.0.1:443',
+      confidence: 'high',
+      summary: 'Negotiated X25519 despite Go 1.27 client offering X25519MLKEM768 (legacy ssl_ecdh_curve lock).',
+      evidenceDetail: 'cipher=TLS_AES_256_GCM_SHA384 group=X25519',
+      limitations: 'Observed on 127.0.0.1:443 with Go 1.27 client profile.',
+      algorithmsFound: ['TLSv1.3', 'X25519'],
+      remediation: 'Update Nginx ssl_ecdh_curve to X25519MLKEM768:X25519:secp384r1; and verify via nginx -t.',
+    },
+    {
+      id: 'openssh-client',
+      category: 'SSH',
+      name: 'OpenSSH Suite',
+      version: 'OpenSSH_10.0p2',
+      evidenceState: 'capable',
+      evidenceLabel: 'Suite Capable (Verify sshd)',
+      method: 'ssh -Q kex',
+      source: '/usr/bin/ssh',
+      confidence: 'medium',
+      summary: 'Installed OpenSSH client lists mlkem768x25519-sha256.',
+      evidenceDetail: 'OpenSSH_10.0p2 Debian-7',
+      limitations: 'ssh -Q reflects client suite, not sshd runtime config.',
+      algorithmsFound: ['mlkem768x25519-sha256'],
+      remediation: 'Check `sudo sshd -T | grep -i kexalgorithms`.',
+    },
+    {
+      id: 'docker-opt',
+      category: 'Container',
+      name: 'Docker Containers',
+      version: 'Skipped by default',
+      evidenceState: 'unknown',
+      evidenceLabel: 'Not Inspected (Default Safe Mode)',
+      method: 'Skipped unless explicitly authorized',
+      source: 'N/A',
+      confidence: 'low',
+      summary: 'Docker socket access is disabled by default to preserve strict least-privilege read-only execution.',
+      evidenceDetail: 'Not inspected',
+      limitations: 'Run container image checks explicitly in CI or authorized environments.',
+      algorithmsFound: [],
+      remediation: 'Audit container base images in CI (migrate bookworm -> trixie).',
+    },
+  ],
+};
+
+const demoAfter: NormalizedHostReport = {
+  ...demoBefore,
+  hostname: 'demo-web-eu-01 (DEMO AFTER FIX)',
+  scannedAt: '2026-12-09T09:15:00Z',
+  coverage: { totalItems: 4, observedLive: 1, configured: 0, capable: 2, classicalOnly: 0, unknown: 1 },
+  findings: demoBefore.findings.map((f) =>
+    f.id === 'live-local-tls'
+      ? {
+          ...f,
+          evidenceState: 'observed_live',
+          evidenceLabel: 'Observed Live (Hybrid ML-KEM)',
+          summary: 'Negotiated TLSv1.3 with X25519MLKEM768 after updating Nginx curve list.',
+          evidenceDetail: 'cipher=TLS_AES_256_GCM_SHA384 group=X25519MLKEM768',
+          algorithmsFound: ['TLSv1.3', 'X25519MLKEM768'],
+          remediation: 'Verified for this listener and client profile.',
+        }
+      : f
+  ),
+};
+
+const copy =
+  lang === 'zh'
+    ? {
+        title: 'Go 1.27 离线单二进制探针与浏览器本地 Diff 查看器',
+        desc: '面向 Rocky Linux 8、Ubuntu 20.04、Debian 11–13 的 CGO_ENABLED=0 静态单二进制离线探针：本地写入 0600 权限 JSON/MD/HTML/CycloneDX 1.6 CBOM，支持浏览器纯本地 Before/After 升级前后对比，零数据上传。',
+        pill: 'Go 1.27 Static Binary · Zero Telemetry · Local Before/After Diff',
+        h1: '老系统零依赖离线探针 & 本地对比',
+        sub: '无需宿主机新版 OpenSSL，不上传任何服务器数据。本机产出 0600 权限 JSON / MD / HTML（打印 PDF）与合法 CycloneDX 1.6 CBOM；可把升级前后的两份 report.json 拖进下方纯浏览器本地做 Diff。',
+        dropA: '导入 Baseline（升级前 report.json）',
+        dropB: '导入 After（升级后 report.json 触发 Diff）',
+        clearDb: '清除本地 IndexedDB 历史',
+        loadDemoDiff: '加载升级前后 Demo 对比示例',
+      }
+    : {
+        title: 'Go 1.27 Static Offline Probe & Browser-Local Diff Viewer',
+        desc: 'CGO_ENABLED=0 static Go 1.27 offline host probe for Rocky 8, Ubuntu 20.04 & Debian 11–13. Writes 0600 JSON/MD/HTML/CycloneDX 1.6 CBOM locally with zero telemetry and browser-local Before/After Diff.',
+        pill: 'Go 1.27 Static Binary · Zero Telemetry · Local Before/After Diff',
+        h1: 'Go 1.27 Offline Probe & Local Diff Viewer',
+        sub: 'Runs natively on Rocky 8 (glibc 2.28), Ubuntu 20.04, and Debian 11–13 without needing host OpenSSL 3.5. Emits 0600 JSON, Markdown, print-ready HTML & CycloneDX 1.6 CBOM locally — drag two reports below for 100% browser-local Before/After Diff.',
+        dropA: 'Load Baseline (Before report.json)',
+        dropB: 'Load Target (After report.json for Diff)',
+        clearDb: 'Clear Local IndexedDB History',
+        loadDemoDiff: 'Preview Demo Before/After Diff',
+      };
+---
+
+<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="audit" activeNav="audit">
+  <section class="ax-sub-bloom border-b border-black/6 py-12">
+    <div class="max-w-[1260px] mx-auto px-4 sm:px-8">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.pill}</span>
+        </div>
+        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
+        <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+      </div>
+
+      <!-- Go 1.27 Single Binary Commands + Local FileReader Import -->
+      <div class="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 ax-terminal rounded-[24px] p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <span class="font-mono text-xs text-[#A5FD02] font-bold">GO 1.27 STATIC BINARY · CGO_ENABLED=0</span>
+              <span class="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-white/10 text-white/80">linux/amd64 · linux/arm64</span>
+            </div>
+            <pre id="cli-go-cmd" class="mt-4 p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-[#A5FD02] overflow-x-auto leading-relaxed">{`# 1. Download & verify static Go 1.27 binary (Rocky 8 / Ubuntu 20.04 / Debian 11–13 / Alpine)
+VER="v2.0.0" # check latest tag at https://github.com/web-casa/updatetls/releases
+ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/updatetls_\${VER}_linux_\${ARCH}.tar.gz"
+curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/SHA256SUMS"
+grep "updatetls_\${VER}_linux_\${ARCH}.tar.gz" SHA256SUMS | sha256sum -c -
+tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
+
+# 2. Run offline discovery + loopback TLS / SSH KEXINIT / PostgreSQL probe (0B uploaded)
+./updatetls probe \\
+  --target 'https://127.0.0.1:443?sni=api.example.com' \\
+  --target 'ssh://127.0.0.1:22' \\
+  --target 'postgres://127.0.0.1:5432?mode=auto' \\
+  --out ./before-fix --redact
+
+# 3. After upgrading, re-probe & diff offline (exit 0=same, 1=changed, 3=incomparable):
+./updatetls probe --target 'https://127.0.0.1:443?sni=api.example.com' --out ./after-fix --redact
+./updatetls diff ./before-fix/report.json ./after-fix/report.json`}</pre>
+            <div class="mt-3 text-[11px] font-mono text-white/65 leading-relaxed">
+              {lang === 'zh'
+                ? '只读边界：不改配置、不自动重启、默认不碰 Docker socket；本地写入 0700 目录与 0600 权限报告（JSON / MD / HTML / CycloneDX 1.6 CBOM）。'
+                : 'Read-only boundary: Never edits configs, never restarts daemons, Docker checks disabled by default; writes 0700 dir / 0600 artifacts locally.'}
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <a href="https://github.com/web-casa/updatetls/releases" target="_blank" rel="noopener" class="text-white/80 hover:text-[#A5FD02] underline">
+              {lang === 'zh' ? 'GitHub Releases（linux/darwin · SHA256SUMS）↗' : 'GitHub Releases (linux/darwin · SHA256SUMS) ↗'}
+            </a>
+            <button type="button" id="copy-go-cli" class="px-3 py-1 rounded-full bg-[#A5FD02] text-[#111111] font-bold cursor-pointer">
+              Copy Commands
+            </button>
+          </div>
+        </div>
+
+        <!-- 100% Browser-Local FileReader + IndexedDB Import Box (Zero Network Upload!) -->
+        <div class="lg:col-span-5 ax-card rounded-[24px] p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[11px] uppercase text-[#1D8C00] font-bold">BROWSER-LOCAL VIEWER &amp; DIFF</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[10px] font-bold">0B UPLOADED</span>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block rounded-2xl border-2 border-dashed border-black/15 hover:border-[#3CD600] bg-[#F6F6F6] p-4 text-center cursor-pointer transition-colors">
+                <input id="file-before" type="file" accept=".json,application/json" class="hidden" />
+                <div class="font-mono text-xs font-bold text-[#141414]">{copy.dropA}</div>
+                <div id="label-before" class="font-mono text-[10px] text-[#787878] mt-1">Schema validated · ≤ 5MB</div>
+              </label>
+
+              <label class="block rounded-2xl border-2 border-dashed border-black/15 hover:border-[#3CD600] bg-[#F6F6F6] p-4 text-center cursor-pointer transition-colors">
+                <input id="file-after" type="file" accept=".json,application/json" class="hidden" />
+                <div class="font-mono text-xs font-bold text-[#141414]">{copy.dropB}</div>
+                <div id="label-after" class="font-mono text-[10px] text-[#787878] mt-1">Optional compare target</div>
+              </label>
+            </div>
+
+            <div id="import-msg" class="hidden mt-3 font-mono text-xs p-2.5 rounded-xl"></div>
+            <p class="mt-3 text-[11px] text-[#787878] leading-relaxed">
+              {lang === 'zh'
+                ? '安全提醒：本地历史仅存于本机浏览器 IndexedDB（0 上传），在公共或共享电脑上使用后请点击下方清除。'
+                : 'Local storage notice: Imported snapshots stay in your browser IndexedDB (0 bytes uploaded). Clear below when using shared machines.'}
+            </p>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-black/8 flex flex-wrap gap-2">
+            <button type="button" id="btn-demo-diff" class="flex-1 py-2 px-3 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold transition-colors cursor-pointer">
+              {copy.loadDemoDiff}
+            </button>
+            <button type="button" id="btn-clear-idb" class="py-2 px-3 rounded-full bg-[#F4F5F6] hover:bg-[#FEF2F2] hover:text-[#C81E1E] font-mono text-xs text-[#5E5E5E] transition-colors cursor-pointer">
+              {copy.clearDb}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Evidence Coverage + Before/After Diff + Detail Inspector -->
+  <section class="max-w-[1260px] mx-auto px-4 sm:px-8 py-10 space-y-6">
+    <!-- Coverage Summary Bar (Replaces Misleading Average Score!) -->
+    <div class="ax-card rounded-[24px] p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/6">
+        <div>
+          <span id="audit-source-tag" class="px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[10px] font-bold">
+            DEMO SAMPLE (NOT YOUR HOST)
+          </span>
+          <h2 id="audit-hostname" class="text-xl font-extrabold text-[#141414] mt-1.5">{demoBefore.hostname}</h2>
+          <div id="audit-meta" class="font-mono text-xs text-[#787878] mt-0.5">
+            {demoBefore.os} · kernel {demoBefore.kernel} ({demoBefore.arch}) · {demoBefore.scannedAt}
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-print-pdf" class="px-4 py-2 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white font-mono text-xs font-bold cursor-pointer transition-colors">
+            ⎙ Print / Save PDF
+          </button>
+          <button type="button" id="btn-export-cbom" class="px-4 py-2 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
+            ↓ CycloneDX 1.6 CBOM
+          </button>
+        </div>
+      </div>
+
+      <!-- Honest Evidence Coverage Counters -->
+      <div class="mt-5 grid grid-cols-2 sm:grid-cols-5 gap-3 font-mono text-center">
+        <div class="p-3.5 rounded-2xl bg-[#E8FDE0]">
+          <div class="text-[10px] text-[#1D8C00] uppercase font-bold">Observed Live</div>
+          <div id="cov-live" class="text-2xl font-extrabold text-[#1D8C00] mt-1">0</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#EEF4FF]">
+          <div class="text-[10px] text-[#1D4ED8] uppercase font-bold">Capable / Config</div>
+          <div id="cov-cap" class="text-2xl font-extrabold text-[#1D4ED8] mt-1">2</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#FEF2F2]">
+          <div class="text-[10px] text-[#C81E1E] uppercase font-bold">Classical Only</div>
+          <div id="cov-cls" class="text-2xl font-extrabold text-[#C81E1E] mt-1">1</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#F4F5F6]">
+          <div class="text-[10px] text-[#5E5E5E] uppercase font-bold">Unknown / Skipped</div>
+          <div id="cov-unk" class="text-2xl font-extrabold text-[#5E5E5E] mt-1">1</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#111111] text-white">
+          <div class="text-[10px] text-[#A5FD02] uppercase font-bold">Total Audited</div>
+          <div id="cov-tot" class="text-2xl font-extrabold mt-1">4</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Before vs After Diff Panel (Shown automatically when both Before and After reports are loaded) -->
+    <div id="diff-panel" class="hidden rounded-[24px] bg-[#E8FDE0]/70 border-2 border-[#3CD600] p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#1D8C00]/20">
+        <div>
+          <span class="font-mono text-xs font-bold text-[#1D8C00] uppercase">LOCAL BEFORE / AFTER UPGRADE DIFF (0B UPLOADED)</span>
+          <h3 id="diff-headline" class="text-lg font-extrabold text-[#141414] mt-0.5"></h3>
+        </div>
+        <button type="button" id="btn-clear-diff" class="px-3 py-1 rounded-full bg-white border border-black/10 font-mono text-xs cursor-pointer">
+          Close Diff
+        </button>
+      </div>
+      <div id="diff-rows" class="mt-4 space-y-2.5"></div>
+    </div>
+
+    <!-- Findings List + Evidence Detail Inspector (100% DOM textContent, Zero XSS) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-7 ax-card rounded-[24px] overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#FAFAFA] border-b border-black/6 font-mono text-[11px] uppercase text-[#787878]">
+          {lang === 'zh' ? '观测证据清单（点击任意行查看方法与局限）' : 'Evidence Matrix (Click any row to inspect method & limitations)'}
+        </div>
+        <div id="audit-rows" class="divide-y divide-black/6"></div>
+      </div>
+
+      <div class="lg:col-span-5 ax-card rounded-[24px] p-6 lg:sticky lg:top-24 space-y-4">
+        <div class="pb-3 border-b border-black/6">
+          <span id="det-cat" class="font-mono text-[11px] uppercase text-[#1D8C00] font-bold"></span>
+          <h3 id="det-name" class="text-xl font-extrabold text-[#141414] mt-1"></h3>
+          <div id="det-ver" class="font-mono text-xs text-[#787878] mt-0.5"></div>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <div class="font-mono text-[10px] uppercase text-[#787878] mb-1">OBSERVATION METHOD &amp; SOURCE</div>
+            <div id="det-method" class="p-3 rounded-xl bg-[#F6F6F6] font-mono text-[#141414] break-all"></div>
+          </div>
+          <div>
+            <div class="font-mono text-[10px] uppercase text-[#787878] mb-1">RAW EVIDENCE DETAIL</div>
+            <div id="det-evidence" class="p-3 rounded-xl bg-[#141414] text-[#A5FD02] font-mono break-all"></div>
+          </div>
+          <div>
+            <div class="font-mono text-[10px] uppercase text-[#787878] mb-1">LIMITATIONS</div>
+            <div id="det-limits" class="p-3 rounded-xl bg-[#F6F6F6] text-[#4A4A4A] leading-relaxed"></div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#B45309]/25">
+            <div class="font-mono text-[10px] uppercase text-[#B45309] font-bold mb-1">NEXT STEP</div>
+            <div id="det-rem" class="text-[#141414] leading-relaxed"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script id="audit-demo-data" type="application/json" set:html={safeJsonForScript({ demoBefore, demoAfter })} />
+
+  <script>
+    interface ClientFinding {
+      id: string;
+      category: string;
+      name: string;
+      version: string;
+      evidenceState: string;
+      evidenceKind: string;
+      evidenceLabel: string;
+      method: string;
+      source: string;
+      certVerifyStatus?: string;
+      confidence: string;
+      summary: string;
+      evidenceDetail: string;
+      limitations: string;
+      algorithmsFound: string[];
+      remediation: string;
+    }
+    interface ClientReport {
+      schema: string;
+      redactionMode: string;
+      clientProfile?: string;
+      hostname: string;
+      os: string;
+      kernel: string;
+      arch: string;
+      scannedAt: string;
+      probeVersion: string;
+      coverage: {
+        totalItems: number;
+        observedLive: number;
+        configured: number;
+        capable: number;
+        classicalOnly: number;
+        unknown: number;
+      };
+      findings: ClientFinding[];
+    }
+
+    const MAX_FILE_BYTES = 5 * 1024 * 1024;
+    const VALID_STATES = new Set(['observed_live', 'configured', 'capable', 'classical_only', 'unknown']);
+    const VALID_KINDS = new Set(['negotiated', 'advertised', 'configured', 'binary_capability', 'unknown']);
+    const demoPayload = JSON.parse(document.getElementById('audit-demo-data')?.textContent || '{}') as {
+      demoBefore: ClientReport;
+      demoAfter: ClientReport;
+    };
+
+    let baselineReport: ClientReport = demoPayload.demoBefore;
+    let compareReport: ClientReport | null = null;
+    let selectedFindingId: string = baselineReport?.findings?.[1]?.id || '';
+    let isRealLocal = false;
+
+    function clampStr(v: unknown, max = 500): string {
+      if (typeof v !== 'string') return '';
+      return v.slice(0, max);
+    }
+
+    // Strict client-side schema validation & normalization (Codex P0-4 & P1-13)
+    function parseAndValidateReport(rawText: string): ClientReport {
+      const obj = JSON.parse(rawText) as Record<string, unknown>;
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+        throw new Error('Root JSON must be an object.');
+      }
+      const schemaVer = clampStr(obj.schema, 64);
+      if (schemaVer !== 'updatetls.audit.v1') {
+        throw new Error(`Unsupported report schema "${schemaVer || 'missing'}" (expected "updatetls.audit.v1").`);
+      }
+      const hostname = clampStr(obj.hostname, 180);
+      if (!hostname) throw new Error('Missing valid string field: hostname.');
+
+      const rawList = Array.isArray(obj.findings)
+        ? obj.findings
+        : Array.isArray(obj.components)
+          ? obj.components
+          : null;
+      if (!rawList || rawList.length === 0 || rawList.length > 500) {
+        throw new Error('Report must contain 1–500 findings.');
+      }
+
+      const seenIds = new Set<string>();
+      const findings: ClientFinding[] = rawList.map((rawItem: unknown, idx: number) => {
+        const item = (rawItem && typeof rawItem === 'object' ? rawItem : {}) as Record<string, unknown>;
+        let state = clampStr(item.evidenceState, 32);
+        if (!VALID_STATES.has(state)) {
+          const lvl = clampStr(item.level, 8);
+          state = lvl === 'L4' || lvl === 'L5' ? 'observed_live' : lvl === 'L3' ? 'configured' : lvl === 'L2' ? 'capable' : lvl === 'L1' ? 'classical_only' : 'unknown';
+        }
+        let kind = clampStr(item.evidenceKind, 32);
+        if (!VALID_KINDS.has(kind)) kind = 'unknown';
+
+        let id = clampStr(item.id, 80) || `item-${idx}`;
+        if (seenIds.has(id)) id = `${id}-${idx}`;
+        seenIds.add(id);
+
+        return {
+          id,
+          category: clampStr(item.category, 60) || 'Component',
+          name: clampStr(item.name, 140) || `Asset #${idx + 1}`,
+          version: clampStr(item.version, 140) || 'unknown',
+          evidenceState: state,
+          evidenceKind: kind,
+          evidenceLabel: clampStr(item.evidenceLabel || item.levelLabel, 100) || state,
+          method: clampStr(item.method, 140) || 'Offline Probe',
+          source: clampStr(item.source || item.configLocation, 200) || 'local',
+          certVerifyStatus: clampStr(item.certVerifyStatus, 32) || undefined,
+          confidence: clampStr(item.confidence, 32) || 'medium',
+          summary: clampStr(item.summary, 400),
+          evidenceDetail: clampStr(item.evidenceDetail || item.liveNegotiation, 400),
+          limitations: clampStr(item.limitations, 400) || 'Local offline observation only.',
+          algorithmsFound: Array.isArray(item.algorithmsFound) ? item.algorithmsFound.slice(0, 32).map((a: unknown) => clampStr(a, 64)) : [],
+          remediation: clampStr(item.remediation, 400),
+        };
+      });
+
+      const cov = { totalItems: findings.length, observedLive: 0, configured: 0, capable: 0, classicalOnly: 0, unknown: 0 };
+      findings.forEach((f: ClientFinding) => {
+        if (f.evidenceState === 'observed_live') cov.observedLive++;
+        else if (f.evidenceState === 'configured') cov.configured++;
+        else if (f.evidenceState === 'capable') cov.capable++;
+        else if (f.evidenceState === 'classical_only') cov.classicalOnly++;
+        else cov.unknown++;
+      });
+
+      return {
+        schema: schemaVer,
+        redactionMode: clampStr(obj.redactionMode, 24) || 'none',
+        clientProfile: clampStr(obj.clientProfile, 120) || undefined,
+        hostname,
+        os: clampStr(obj.os, 140) || 'Linux',
+        kernel: clampStr(obj.kernel, 100) || 'unknown',
+        arch: clampStr(obj.arch, 40) || 'unknown',
+        scannedAt: clampStr(obj.scannedAt, 64) || new Date().toISOString(),
+        probeVersion: clampStr(obj.probeVersion, 64) || 'local',
+        coverage: cov,
+        findings,
+      };
+    }
+
+    function openLocalDB(): Promise<IDBDatabase> {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('updatetls_local_reports_v1', 1);
+        req.onupgradeneeded = () => {
+          req.result.createObjectStore('snapshots', { keyPath: 'slot' });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveSlot(slot: 'before' | 'after', rep: ClientReport): Promise<boolean> {
+      let db: IDBDatabase | null = null;
+      try {
+        db = await openLocalDB();
+        const activeDb = db;
+        await new Promise<void>((resolve, reject) => {
+          const tx = activeDb.transaction('snapshots', 'readwrite');
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted.'));
+          tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed.'));
+          tx.objectStore('snapshots').put({ slot, report: rep, savedAt: Date.now() });
+        });
+        return true;
+      } catch {
+        return false;
+      } finally {
+        db?.close();
+      }
+    }
+
+    async function clearLocalSlots(): Promise<boolean> {
+      let db: IDBDatabase | null = null;
+      try {
+        db = await openLocalDB();
+        const activeDb = db;
+        await new Promise<void>((resolve, reject) => {
+          const tx = activeDb.transaction('snapshots', 'readwrite');
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error || new Error('IndexedDB clear aborted.'));
+          tx.onerror = () => reject(tx.error || new Error('IndexedDB clear failed.'));
+          tx.objectStore('snapshots').clear();
+        });
+        return true;
+      } catch {
+        return false;
+      } finally {
+        db?.close();
+      }
+    }
+
+    async function loadSlots() {
+      let db: IDBDatabase | null = null;
+      try {
+        db = await openLocalDB();
+        const tx = db.transaction('snapshots', 'readonly');
+        const store = tx.objectStore('snapshots');
+        const getSlot = (k: string): Promise<ClientReport | null> =>
+          new Promise((res) => {
+            const r = store.get(k);
+            r.onsuccess = () => res((r.result?.report as ClientReport) || null);
+            r.onerror = () => res(null);
+          });
+        const b = await getSlot('before');
+        const a = await getSlot('after');
+        if (b) {
+          baselineReport = b;
+          isRealLocal = true;
+          selectedFindingId = b.findings[0]?.id || '';
+        }
+        if (a) compareReport = a;
+        renderAll();
+      } catch {
+        renderAll();
+      } finally {
+        db?.close();
+      }
+    }
+
+    function pillStyle(state: string): string {
+      if (state === 'observed_live') return 'bg-[#E8FDE0] text-[#1D8C00]';
+      if (state === 'configured' || state === 'capable') return 'bg-[#EEF4FF] text-[#1D4ED8]';
+      if (state === 'classical_only') return 'bg-[#FEF2F2] text-[#C81E1E]';
+      return 'bg-[#F4F5F6] text-[#5E5E5E]';
+    }
+
+    function setText(id: string, val: unknown) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val ?? '');
+    }
+
+    function renderDetail(finding: ClientFinding | undefined) {
+      if (!finding) return;
+      setText('det-cat', `${finding.category} · ${finding.evidenceLabel}`);
+      setText('det-name', finding.name);
+      setText('det-ver', finding.version);
+      setText('det-method', `${finding.method} (${finding.source})`);
+      setText('det-evidence', finding.evidenceDetail || 'N/A');
+      setText('det-limits', finding.limitations);
+      setText('det-rem', finding.remediation);
+    }
+
+    function stateRank(state: string): number {
+      if (state === 'observed_live') return 4;
+      if (state === 'configured') return 3;
+      if (state === 'capable') return 2;
+      if (state === 'unknown') return 1;
+      if (state === 'classical_only') return 0;
+      return 1;
+    }
+
+    function renderDiffPanel() {
+      const panel = document.getElementById('diff-panel');
+      const rowsEl = document.getElementById('diff-rows');
+      if (!panel || !rowsEl) return;
+      if (!compareReport) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+      const bRedact = baselineReport.redactionMode || 'none';
+      const aRedact = compareReport.redactionMode || 'none';
+      const incompNote = bRedact !== aRedact ? ` · ⚠ Redaction mismatch (${bRedact} vs ${aRedact})` : '';
+      const dLive = compareReport.coverage.observedLive - baselineReport.coverage.observedLive;
+      const dCls = compareReport.coverage.classicalOnly - baselineReport.coverage.classicalOnly;
+      setText(
+        'diff-headline',
+        `${baselineReport.hostname} → ${compareReport.hostname} | Observed Live: ${dLive >= 0 ? '+' : ''}${dLive} · Classical: ${dCls >= 0 ? '+' : ''}${dCls}${incompNote}`
+      );
+
+      rowsEl.textContent = '';
+      const beforeMap = new Map<string, ClientFinding>(baselineReport.findings.map((f: ClientFinding) => [f.id, f]));
+      const afterMap = new Map<string, ClientFinding>(compareReport.findings.map((f: ClientFinding) => [f.id, f]));
+      const allIds = Array.from(new Set([...beforeMap.keys(), ...afterMap.keys()]));
+
+      allIds.forEach((id) => {
+        const beforeItem = beforeMap.get(id);
+        const afterItem = afterMap.get(id);
+        const row = document.createElement('div');
+        const left = document.createElement('div');
+        left.className = 'font-bold text-[#141414]';
+        const right = document.createElement('div');
+
+        if (!beforeItem && afterItem) {
+          row.className = 'p-3.5 rounded-2xl bg-white border-2 border-[#1D4ED8]/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+          left.textContent = afterItem.name;
+          right.textContent = `ADDED  →  ${afterItem.evidenceLabel}`;
+          right.className = 'font-bold text-[#1D4ED8]';
+        } else if (beforeItem && !afterItem) {
+          row.className = 'p-3.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#B45309]/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+          left.textContent = beforeItem.name;
+          right.textContent = `REMOVED  (${beforeItem.evidenceLabel})`;
+          right.className = 'font-bold text-[#B45309]';
+        } else if (beforeItem && afterItem) {
+          left.textContent = afterItem.name;
+          const bRank = stateRank(beforeItem.evidenceState);
+          const aRank = stateRank(afterItem.evidenceState);
+          if (beforeItem.evidenceState === afterItem.evidenceState) {
+            row.className = 'p-3 rounded-xl bg-white/70 border border-black/6 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#5E5E5E]';
+            right.textContent = `${beforeItem.evidenceLabel}  (unchanged)`;
+          } else if (aRank > bRank) {
+            row.className = 'p-3.5 rounded-2xl bg-white border-2 border-[#3CD600] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ✓ IMPROVED`;
+            right.className = 'font-bold text-[#1D8C00]';
+          } else {
+            row.className = 'p-3.5 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED`;
+            right.className = 'font-bold text-[#C81E1E]';
+          }
+        }
+
+        row.append(left, right);
+        rowsEl.appendChild(row);
+      });
+    }
+
+    function renderAll() {
+      const rep: ClientReport = compareReport || baselineReport;
+      if (!rep) return;
+
+      const tag = document.getElementById('audit-source-tag');
+      if (tag) {
+        tag.textContent = isRealLocal ? 'LOADED LOCALLY FROM YOUR DISK (0B UPLOADED)' : 'DEMO SAMPLE (NOT YOUR HOST)';
+        tag.className = isRealLocal
+          ? 'px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[10px] font-bold'
+          : 'px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[10px] font-bold';
+      }
+
+      setText('audit-hostname', rep.hostname);
+      setText('audit-meta', `${rep.os} · kernel ${rep.kernel} (${rep.arch}) · ${rep.scannedAt}`);
+      setText('cov-live', rep.coverage.observedLive);
+      setText('cov-cap', rep.coverage.capable + rep.coverage.configured);
+      setText('cov-cls', rep.coverage.classicalOnly);
+      setText('cov-unk', rep.coverage.unknown);
+      setText('cov-tot', rep.coverage.totalItems);
+
+      const listEl = document.getElementById('audit-rows');
+      if (listEl) {
+        listEl.textContent = '';
+        rep.findings.forEach((f: ClientFinding) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSel = f.id === selectedFindingId;
+          btn.className = `w-full text-left px-5 py-4 transition-colors cursor-pointer flex items-start justify-between gap-4 ${
+            isSel ? 'bg-[#E8FDE0]/45 border-l-4 border-l-[#3CD600]' : 'hover:bg-[#FAFAFA] border-l-4 border-l-transparent'
+          }`;
+
+          const left = document.createElement('div');
+          left.className = 'min-w-0';
+          const cat = document.createElement('div');
+          cat.className = 'font-mono text-[10px] uppercase text-[#787878]';
+          cat.textContent = `${f.category} · ${f.version}`;
+          const name = document.createElement('div');
+          name.className = 'font-bold text-sm text-[#141414] mt-0.5';
+          name.textContent = f.name;
+          const sum = document.createElement('div');
+          sum.className = 'text-xs text-[#5E5E5E] mt-1 leading-relaxed';
+          sum.textContent = f.summary;
+          left.append(cat, name, sum);
+
+          const badge = document.createElement('span');
+          badge.className = `shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] font-bold ${pillStyle(f.evidenceState)}`;
+          badge.textContent = f.evidenceLabel;
+
+          btn.append(left, badge);
+          btn.addEventListener('click', () => {
+            selectedFindingId = f.id;
+            renderAll();
+          });
+          listEl.appendChild(btn);
+        });
+      }
+
+      const active = rep.findings.find((f: ClientFinding) => f.id === selectedFindingId) || rep.findings[0];
+      renderDetail(active);
+      renderDiffPanel();
+    }
+
+    function handleUpload(slot: 'before' | 'after', file: File | undefined) {
+      const msg = document.getElementById('import-msg');
+      if (!file) return;
+      if (file.size > MAX_FILE_BYTES) {
+        if (msg) {
+          msg.textContent = 'File exceeds 5MB limit.';
+          msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-xl bg-[#FEF2F2] text-[#C81E1E]';
+        }
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const valid = parseAndValidateReport(String(reader.result || ''));
+          if (slot === 'before') {
+            baselineReport = valid;
+            setText('label-before', `✓ ${valid.hostname}`);
+          } else {
+            compareReport = valid;
+            setText('label-after', `✓ ${valid.hostname}`);
+          }
+          isRealLocal = true;
+          selectedFindingId = valid.findings[0]?.id || '';
+          const saved = await saveSlot(slot, valid);
+          if (msg) {
+            msg.textContent = saved
+              ? `✓ Validated & loaded "${valid.hostname}" locally (0 bytes uploaded; saved to browser IndexedDB).`
+              : `✓ Validated & loaded "${valid.hostname}" in memory (0 bytes uploaded; browser IndexedDB storage unavailable).`;
+            msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-xl bg-[#E8FDE0] text-[#1D8C00]';
+          }
+          renderAll();
+        } catch (err) {
+          if (msg) {
+            msg.textContent = err instanceof Error ? err.message : 'Invalid report JSON.';
+            msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-xl bg-[#FEF2F2] text-[#C81E1E]';
+          }
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById('file-before')?.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement | null;
+      handleUpload('before', input?.files?.[0]);
+    });
+    document.getElementById('file-after')?.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement | null;
+      handleUpload('after', input?.files?.[0]);
+    });
+
+    document.getElementById('btn-demo-diff')?.addEventListener('click', () => {
+      baselineReport = demoPayload.demoBefore;
+      compareReport = demoPayload.demoAfter;
+      isRealLocal = false;
+      selectedFindingId = 'live-local-tls';
+      renderAll();
+    });
+
+    document.getElementById('btn-clear-diff')?.addEventListener('click', () => {
+      compareReport = null;
+      renderAll();
+    });
+
+    document.getElementById('btn-clear-idb')?.addEventListener('click', async () => {
+      const cleared = await clearLocalSlots();
+      baselineReport = demoPayload.demoBefore;
+      compareReport = null;
+      isRealLocal = false;
+      const msg = document.getElementById('import-msg');
+      if (msg) {
+        if (cleared) {
+          msg.textContent = '✓ Cleared browser IndexedDB snapshots.';
+          msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-xl bg-[#F4F5F6] text-[#141414]';
+        } else {
+          msg.textContent = '⚠ Could not clear IndexedDB (browser storage blocked or locked); cleared in-memory view only.';
+          msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-xl bg-[#FFFBEB] text-[#B45309]';
+        }
+      }
+      renderAll();
+    });
+
+    interface ReviewedAlgMeta {
+      canonicalName: string;
+      bomRef: string;
+      primitive: 'kem' | 'key-agree' | 'signature' | 'combiner' | 'unknown';
+      nistLevel?: number;
+      constituents?: string[];
+      note?: string;
+    }
+
+    // Reviewed CycloneDX 1.6 algorithm registry synced verbatim with Go report/cbom.go (Codex P0-5)
+    const REVIEWED_CBOM_REGISTRY: Record<string, ReviewedAlgMeta> = {
+      'ML-KEM-512': { canonicalName: 'ML-KEM-512', bomRef: 'crypto-ml-kem-512', primitive: 'kem', nistLevel: 1 },
+      'ML-KEM-768': { canonicalName: 'ML-KEM-768', bomRef: 'crypto-ml-kem-768', primitive: 'kem', nistLevel: 3 },
+      'ML-KEM-1024': { canonicalName: 'ML-KEM-1024', bomRef: 'crypto-ml-kem-1024', primitive: 'kem', nistLevel: 5 },
+      X25519: { canonicalName: 'X25519', bomRef: 'crypto-x25519', primitive: 'key-agree', nistLevel: 0 },
+      SECP256R1: { canonicalName: 'secp256r1', bomRef: 'crypto-secp256r1', primitive: 'key-agree', nistLevel: 0 },
+      SECP384R1: { canonicalName: 'secp384r1', bomRef: 'crypto-secp384r1', primitive: 'key-agree', nistLevel: 0 },
+      SECP521R1: { canonicalName: 'secp521r1', bomRef: 'crypto-secp521r1', primitive: 'key-agree', nistLevel: 0 },
+      X25519MLKEM768: {
+        canonicalName: 'X25519MLKEM768',
+        bomRef: 'crypto-x25519mlkem768',
+        primitive: 'combiner',
+        constituents: ['X25519', 'ML-KEM-768'],
+        note: 'Hybrid TLS 1.3 key exchange combining X25519 and FIPS 203 ML-KEM-768',
+      },
+      SECP256R1MLKEM768: {
+        canonicalName: 'SecP256r1MLKEM768',
+        bomRef: 'crypto-secp256r1mlkem768',
+        primitive: 'combiner',
+        constituents: ['SECP256R1', 'ML-KEM-768'],
+        note: 'Hybrid TLS 1.3 key exchange combining secp256r1 and FIPS 203 ML-KEM-768',
+      },
+      SECP384R1MLKEM1024: {
+        canonicalName: 'SecP384r1MLKEM1024',
+        bomRef: 'crypto-secp384r1mlkem1024',
+        primitive: 'combiner',
+        constituents: ['SECP384R1', 'ML-KEM-1024'],
+        note: 'Hybrid TLS 1.3 key exchange combining secp384r1 and FIPS 203 ML-KEM-1024',
+      },
+      'MLKEM768X25519-SHA256': {
+        canonicalName: 'mlkem768x25519-sha256',
+        bomRef: 'crypto-mlkem768x25519-sha256',
+        primitive: 'combiner',
+        constituents: ['X25519', 'ML-KEM-768'],
+        note: 'OpenSSH hybrid key exchange combining X25519 and FIPS 203 ML-KEM-768 with SHA-256',
+      },
+      'SNTRUP761X25519-SHA512': {
+        canonicalName: 'sntrup761x25519-sha512',
+        bomRef: 'crypto-sntrup761x25519-sha512',
+        primitive: 'combiner',
+        constituents: ['X25519'],
+        note: 'OpenSSH interim hybrid key exchange combining X25519 and Streamlined NTRU Prime 761 (non-NIST)',
+      },
+      'ML-DSA-44': { canonicalName: 'ML-DSA-44', bomRef: 'crypto-ml-dsa-44', primitive: 'signature', nistLevel: 2 },
+      'ML-DSA-65': { canonicalName: 'ML-DSA-65', bomRef: 'crypto-ml-dsa-65', primitive: 'signature', nistLevel: 3 },
+      'ML-DSA-87': { canonicalName: 'ML-DSA-87', bomRef: 'crypto-ml-dsa-87', primitive: 'signature', nistLevel: 5 },
+      'CURVE25519-SHA256': { canonicalName: 'curve25519-sha256', bomRef: 'crypto-curve25519-sha256', primitive: 'key-agree', nistLevel: 0 },
+    };
+
+    function lookupCbomAlgorithm(raw: string): ReviewedAlgMeta {
+      const clean = raw.trim();
+      let up = clean.toUpperCase();
+      if (up === 'P-256' || up === 'PRIME256V1' || up === 'SECP256R1 (P-256)') up = 'SECP256R1';
+      else if (up === 'P-384' || up === 'SECP384R1 (P-384)') up = 'SECP384R1';
+      else if (up === 'P-521' || up === 'SECP521R1 (P-521)') up = 'SECP521R1';
+      else if (up === 'SNTRUP761X25519-SHA512@OPENSSH.COM') up = 'SNTRUP761X25519-SHA512';
+      else if (up === 'CURVE25519-SHA256@LIBSSH.ORG') up = 'CURVE25519-SHA256';
+      else if (up === 'ML-KEM') {
+        return { canonicalName: 'ML-KEM (parameter set unspecified)', bomRef: 'crypto-ml-kem-unspecified', primitive: 'kem' };
+      }
+      if (REVIEWED_CBOM_REGISTRY[up]) return REVIEWED_CBOM_REGISTRY[up];
+      const slug = clean.toLowerCase().replace(/[ /()@:]+/g, '-').replace(/-+$/g, '');
+      return { canonicalName: clean, bomRef: `crypto-unknown-${slug}`, primitive: 'unknown' };
+    }
+
+    document.getElementById('btn-print-pdf')?.addEventListener('click', () => window.print());
+    document.getElementById('btn-export-cbom')?.addEventListener('click', () => {
+      if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') {
+        const msg = document.getElementById('import-msg');
+        if (msg) {
+          msg.textContent = 'Browser Web Crypto randomUUID() is required to generate a valid CycloneDX serialNumber.';
+          msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-xl bg-[#FEF2F2] text-[#C81E1E]';
+        }
+        return;
+      }
+      const rep: ClientReport = compareReport || baselineReport;
+      const uuid = crypto.randomUUID();
+      const components: Array<Record<string, unknown>> = [];
+      const depMap = new Map<string, Set<string>>();
+      const addedCrypto = new Set<string>();
+
+      const addDep = (fromRef: string, toRef: string) => {
+        if (!depMap.has(fromRef)) depMap.set(fromRef, new Set<string>());
+        if (toRef && toRef !== fromRef) depMap.get(fromRef)!.add(toRef);
+      };
+
+      const ensureCrypto = (meta: ReviewedAlgMeta): string => {
+        if (!addedCrypto.has(meta.bomRef)) {
+          addedCrypto.add(meta.bomRef);
+          const algProps: Record<string, unknown> = {
+            primitive: meta.primitive,
+            executionEnvironment: 'software-plain-ram',
+          };
+          if (typeof meta.nistLevel === 'number') {
+            algProps.nistQuantumSecurityLevel = meta.nistLevel;
+          }
+          const comp: Record<string, unknown> = {
+            type: 'cryptographic-asset',
+            'bom-ref': meta.bomRef,
+            name: meta.canonicalName,
+            cryptoProperties: {
+              assetType: 'algorithm',
+              algorithmProperties: algProps,
+            },
+          };
+          if (meta.note) comp.description = meta.note;
+          components.push(comp);
+          (meta.constituents || []).forEach((cKey) => {
+            const cMeta = REVIEWED_CBOM_REGISTRY[cKey];
+            if (cMeta) {
+              const cRef = ensureCrypto(cMeta);
+              addDep(meta.bomRef, cRef);
+            }
+          });
+        }
+        return meta.bomRef;
+      };
+
+      rep.findings.forEach((f: ClientFinding) => {
+        const svcRef = `svc-${f.id}`;
+        if (!depMap.has(svcRef)) depMap.set(svcRef, new Set<string>());
+        components.push({
+          type: 'application',
+          'bom-ref': svcRef,
+          name: f.name,
+          version: f.version,
+          properties: [
+            { name: 'updatetls:evidence_state', value: f.evidenceState },
+            { name: 'updatetls:evidence_kind', value: f.evidenceKind || 'unknown' },
+            { name: 'updatetls:method', value: f.method },
+            { name: 'updatetls:confidence', value: f.confidence },
+          ],
+        });
+
+        (f.algorithmsFound || []).forEach((alg: string) => {
+          const cleanAlg = alg.trim();
+          if (!cleanAlg || cleanAlg.startsWith('TLSv')) return;
+          const algRef = ensureCrypto(lookupCbomAlgorithm(cleanAlg));
+          addDep(svcRef, algRef);
+        });
+      });
+
+      const dependencies = Array.from(depMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([ref, set]) => ({ ref, dependsOn: Array.from(set).sort() }));
+
+      const cbom = {
+        bomFormat: 'CycloneDX',
+        specVersion: '1.6',
+        serialNumber: `urn:uuid:${uuid}`,
+        version: 1,
+        metadata: {
+          timestamp: rep.scannedAt,
+          tools: {
+            components: [{ type: 'application', name: 'updatetls', version: rep.probeVersion }],
+          },
+          component: { type: 'operating-system', name: rep.hostname, version: rep.os },
+        },
+        components,
+        dependencies,
+      };
+      const blob = new Blob([JSON.stringify(cbom, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cbom-${rep.hostname.replace(/[^a-z0-9.-]/gi, '_')}.cyclonedx.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('copy-go-cli')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement | null;
+      if (!btn) return;
+      await navigator.clipboard.writeText(document.getElementById('cli-go-cmd')?.textContent || '');
+      btn.textContent = 'Copied!';
+      setTimeout(() => (btn.textContent = 'Copy Commands'), 1300);
+    });
+
+    loadSlots();
+  </script>
+</AxnixLayout>

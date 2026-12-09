@@ -1,0 +1,106 @@
+package cfgparse
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestNginxParserIncludesCyclesAndSymlinkEscape(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "nginx")
+	outside := filepath.Join(base, "secret.conf")
+	_ = os.WriteFile(outside, []byte("ssl_ecdh_curve P-256;\n"), 0o600)
+
+	_ = os.MkdirAll(filepath.Join(root, "conf.d"), 0o700)
+	// Valid repeated include snippet (must NOT be rejected by active-stack cycle detector)
+	_ = os.WriteFile(filepath.Join(root, "tls_common.inc"), []byte("ssl_protocols TLSv1.2 TLSv1.3;\n"), 0o600)
+	// Symlink attempting to escape os.Root
+	_ = os.Symlink(outside, filepath.Join(root, "conf.d", "escape.conf"))
+	// Legitimate server block with legacy curve lock + repeated include
+	_ = os.WriteFile(filepath.Join(root, "conf.d", "site.conf"), []byte(`
+server {
+    listen 443 ssl;
+    include tls_common.inc;
+    ssl_ecdh_curve X25519:prime256v1;
+}
+`), 0o600)
+	// Cyclic include
+	_ = os.WriteFile(filepath.Join(root, "conf.d", "cycle.conf"), []byte("include conf.d/cycle.conf;\n"), 0o600)
+
+	mainConf := `
+http {
+    include tls_common.inc;
+    include conf.d/*.conf;
+    include /etc/shadow;
+}
+`
+	_ = os.WriteFile(filepath.Join(root, "nginx.conf"), []byte(mainConf), 0o600)
+
+	res, err := ParseNginxConfig(root, "nginx.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.HasTLS13 || !res.HasLegacyCurveLock || res.HasExplicitMLKEM {
+		t.Fatalf("unexpected nginx flags: %+v", res)
+	}
+	// Verify symlink escape, cycle, and out-of-root include were surfaced in IncompleteIncludes
+	if len(res.IncompleteIncludes) < 3 {
+		t.Fatalf("expected >= 3 incomplete include warnings (escape, cycle, out-of-root), got %v", res.IncompleteIncludes)
+	}
+	// Verify repeated include of tls_common.inc was processed twice (http & http > server)
+	protoCount := 0
+	for _, d := range res.Directives {
+		if d.Name == "ssl_protocols" {
+			protoCount++
+		}
+	}
+	if protoCount != 2 {
+		t.Fatalf("expected repeated legitimate include to emit 2 ssl_protocols directives, got %d", protoCount)
+	}
+}
+
+func TestSSHDParserFirstMatchAndModifiers(t *testing.T) {
+	root := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(root, "sshd_config.d"), 0o700)
+	_ = os.WriteFile(filepath.Join(root, "sshd_config.d", "10-pqc.conf"), []byte("KexAlgorithms +mlkem768x25519-sha256\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(root, "sshd_config.d", "20-legacy.conf"), []byte("KexAlgorithms curve25519-sha256\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(root, "sshd_config"), []byte(`
+Include sshd_config.d/*.conf
+KexAlgorithms diffie-hellman-group14-sha256
+Match User ops
+  KexAlgorithms mlkem768x25519-sha256
+`), 0o600)
+
+	res, err := ParseSSHDConfig(root, "sshd_config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.EffectiveKex == nil || res.EffectiveKex.RawValue != "+mlkem768x25519-sha256" || res.EffectiveKex.Modifier != "+" {
+		t.Fatalf("expected first-match-wins +mlkem768x25519-sha256, got %+v", res.EffectiveKex)
+	}
+	if !res.HasMatchBlocks || len(res.AllKexDirectives) != 4 {
+		t.Fatalf("expected Match block + 4 total KexAlgorithms entries, got %+v", res)
+	}
+}
+
+func TestPostgresParserLastWinsAndAutoConf(t *testing.T) {
+	root := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(root, "conf.d"), 0o700)
+	_ = os.WriteFile(filepath.Join(root, "conf.d", "01-tls.conf"), []byte("ssl = on\nssl_min_protocol_version = 'TLSv1.2'\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(root, "conf.d", "02-pqc.conf"), []byte("ssl_min_protocol_version = 'TLSv1.3'\nssl_groups = 'X25519:prime256v1'\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(root, "postgresql.conf"), []byte("ssl = off\ninclude_dir = 'conf.d'\n"), 0o600)
+	// ALTER SYSTEM writes postgresql.auto.conf which overrides postgresql.conf
+	_ = os.WriteFile(filepath.Join(root, "postgresql.auto.conf"), []byte("ssl_groups = 'X25519MLKEM768:X25519'\n"), 0o600)
+
+	res, err := ParsePostgresConfig(root, "postgresql.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.AutoConfLoaded {
+		t.Fatal("expected postgresql.auto.conf to be loaded")
+	}
+	if res.Effective["ssl"].Value != "on" || res.Effective["ssl_min_protocol_version"].Value != "TLSv1.3" || res.Effective["ssl_groups"].Value != "X25519MLKEM768:X25519" {
+		t.Fatalf("unexpected effective PG directives: %+v", res.Effective)
+	}
+}

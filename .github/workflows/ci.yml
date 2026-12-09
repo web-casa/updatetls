@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-engine:
+    name: Go 1.27 Engine & 4-Platform Static Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: engine/go.mod
+
+      - name: Go vet & unit tests (race detector)
+        working-directory: engine
+        run: |
+          go vet ./...
+          go test -race -v ./...
+
+      - name: Cross-compile all 4 targets & verify static Linux ELFs
+        run: |
+          chmod +x scripts/build-release.sh
+          VERSION="ci-${GITHUB_SHA::7}" ./scripts/build-release.sh
+
+      - name: Validate CycloneDX 1.6 CBOM output against official schema
+        run: |
+          tar -xzf dist-release/updatetls_ci-${GITHUB_SHA::7}_linux_amd64.tar.gz -C /tmp updatetls
+          /tmp/updatetls probe --out /tmp/ci-probe --redact
+          python3 -m pip install --quiet jsonschema
+          curl -fsSL https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.6.schema.json -o /tmp/bom-1.6.schema.json
+          curl -fsSL https://raw.githubusercontent.com/CycloneDX/specification/master/schema/spdx.schema.json -o /tmp/spdx.schema.json
+          curl -fsSL https://raw.githubusercontent.com/CycloneDX/specification/master/schema/jsf-0.82.schema.json -o /tmp/jsf-0.82.schema.json
+          python3 - <<'PY'
+          import json
+          from jsonschema import Draft7Validator, RefResolver
+          with open("/tmp/bom-1.6.schema.json") as f:
+              bom_schema = json.load(f)
+          with open("/tmp/spdx.schema.json") as f:
+              spdx_schema = json.load(f)
+          with open("/tmp/jsf-0.82.schema.json") as f:
+              jsf_schema = json.load(f)
+          with open("/tmp/ci-probe/cbom.cyclonedx.json") as f:
+              cbom = json.load(f)
+          store = {
+              "spdx.schema.json": spdx_schema,
+              "jsf-0.82.schema.json": jsf_schema,
+          }
+          resolver = RefResolver.from_schema(bom_schema, store=store)
+          validator = Draft7Validator(bom_schema, resolver=resolver)
+          errors = sorted(validator.iter_errors(cbom), key=lambda e: list(e.path))
+          if errors:
+              for e in errors[:10]:
+                  print("CBOM SCHEMA ERROR:", list(e.path), e.message)
+              raise SystemExit(1)
+          print(f"PASS: CycloneDX 1.6 official schema validated ({len(cbom['components'])} components)")
+          PY
+
+  legacy-linux-offline-smoke:
+    name: Air-Gapped Legacy Linux Smoke (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - rockylinux:8
+          - ubuntu:20.04
+          - debian:11
+          - debian:13
+          - alpine:3.21
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: engine/go.mod
+
+      - name: Build static linux/amd64 (GOAMD64=v1)
+        working-directory: engine
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 \
+            go build -trimpath -ldflags="-s -w" -o /tmp/updatetls ./cmd/updatetls
+          chmod +x /tmp/updatetls
+
+      - name: Run air-gapped (--network=none) probe & diff inside ${{ matrix.image }}
+        run: |
+          docker run --rm --network=none \
+            -v /tmp/updatetls:/usr/local/bin/updatetls:ro \
+            "${{ matrix.image }}" sh -eu -c '
+              updatetls version
+              updatetls probe --out /tmp/r1 --redact
+              test -f /tmp/r1/report.json
+              test -f /tmp/r1/cbom.cyclonedx.json
+              test -f /tmp/r1/report.md
+              test -f /tmp/r1/report.html
+              # Must refuse overwrite by default
+              if updatetls probe --out /tmp/r1 --redact >/dev/null 2>&1; then
+                echo "FAIL: overwrote existing report without --overwrite" >&2
+                exit 1
+              fi
+              updatetls probe --out /tmp/r2 --redact --no-exec
+              updatetls diff /tmp/r1/report.json /tmp/r1/report.json
+              echo "PASS: ${{ matrix.image }} air-gapped probe & diff verified"
+            '
+
+  web-astro:
+    name: Astro 7 Typecheck & SSR Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check && pnpm build

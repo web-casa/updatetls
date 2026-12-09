@@ -1,0 +1,192 @@
+---
+import '../styles/global.css';
+import {
+  UI_COPY,
+  buildCanonicalPath,
+  buildHreflangLinks,
+  normalizeSiteBase,
+  type Lang,
+} from '../i18n/config';
+import { safeJsonForScript } from '../lib/safeJson';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  subPath: string; // e.g. "" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "roadmap"
+  activeNav: 'diagnostics' | 'matrix' | 'generator' | 'audit' | 'roadmap';
+  jsonLd?: Record<string, unknown>;
+  includeTurnstileScript?: boolean;
+}
+
+const {
+  lang,
+  title,
+  description,
+  subPath,
+  activeNav,
+  jsonLd,
+  includeTurnstileScript = false,
+} = Astro.props;
+
+const t = UI_COPY[lang];
+const otherLang: Lang = lang === 'en' ? 'zh' : 'en';
+const siteBase = normalizeSiteBase(Astro.site, Astro.url.origin);
+const canonicalUrl = `${siteBase}${buildCanonicalPath(lang, subPath)}`;
+const hreflangs = buildHreflangLinks(siteBase, subPath);
+const switchPath = buildCanonicalPath(otherLang, subPath);
+
+const navItems = [
+  { id: 'diagnostics', href: buildCanonicalPath(lang, ''), label: t.nav.diagnostics },
+  { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
+  { id: 'generator', href: buildCanonicalPath(lang, 'generator'), label: t.nav.generator },
+  { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },
+  { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
+] as const;
+---
+
+<!doctype html>
+<html lang={t.htmlLang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} — UpdateTLS</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="en" href={hreflangs.en} />
+    <link rel="alternate" hreflang="zh-Hans" href={hreflangs.zh} />
+    <link rel="alternate" hreflang="x-default" href={hreflangs.xDefault} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    {includeTurnstileScript && (
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    )}
+    {jsonLd && (
+      <script type="application/ld+json" set:html={safeJsonForScript(jsonLd)} />
+    )}
+  </head>
+  <body class="ax-body min-h-screen flex flex-col bg-[#F6F6F6] text-[#141414] antialiased selection:bg-[#A5FD02] selection:text-[#111111]">
+    <!-- Top Chrome 2027 Policy Notice Strip -->
+    <div class="bg-[#111111] text-[#C8C8C8] border-b border-white/10">
+      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#40E910] shrink-0"></span>
+          <span>
+            <strong class="text-[#A5FD02]">{t.alert.prefix}</strong> {t.alert.body}
+          </span>
+        </div>
+        <a href={buildCanonicalPath(lang, 'roadmap')} class="text-[#A5FD02] hover:text-white underline underline-offset-4 shrink-0">
+          {t.alert.link}
+        </a>
+      </div>
+    </div>
+
+    <!-- Axnix Clean Top Navbar -->
+    <header class="sticky top-0 z-40 bg-[#F6F6F6]/88 backdrop-blur-md border-b border-black/6">
+      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 h-[72px] flex items-center justify-between gap-4">
+        <a href={buildCanonicalPath(lang, '')} class="flex items-center gap-2.5 shrink-0">
+          <span class="w-8 h-8 rounded-full bg-[#3CD600] text-white flex items-center justify-center font-bold text-base shadow-xs">↗</span>
+          <span class="text-[20px] font-extrabold tracking-tight text-[#141414]">UpdateTLS</span>
+          <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-black/8 font-mono text-[10px] font-semibold text-[#3B3B3B]">
+            {t.brandTag}
+          </span>
+        </a>
+
+        <nav aria-label="Primary" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-white/85 border border-black/8 shadow-2xs">
+          {navItems.map((item) => {
+            const isActive = item.id === activeNav;
+            return (
+              <a
+                href={item.href}
+                class:list={[
+                  'px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors',
+                  isActive
+                    ? 'bg-[#111111] text-white'
+                    : 'text-[#525252] hover:text-[#111111]',
+                ]}
+              >
+                {item.label}
+              </a>
+            );
+          })}
+        </nav>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <a
+            href={switchPath}
+            hreflang={otherLang === 'en' ? 'en' : 'zh-Hans'}
+            class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-mono text-xs font-semibold text-[#141414] transition-colors"
+          >
+            {t.nav.switchLabel}
+          </a>
+          <a
+            href={buildCanonicalPath(lang, 'audit')}
+            class="hidden sm:inline-flex px-4 py-2 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white text-xs font-bold transition-colors"
+          >
+            {t.nav.cta}
+          </a>
+        </div>
+      </div>
+
+      <!-- Mobile nav -->
+      <div class="lg:hidden border-t border-black/6 bg-white/80 overflow-x-auto">
+        <div class="max-w-[1260px] mx-auto px-4 py-2 flex items-center gap-1.5 min-w-max">
+          {navItems.map((item) => (
+            <a
+              href={item.href}
+              class:list={[
+                'px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap',
+                item.id === activeNav ? 'bg-[#111111] text-white' : 'text-[#525252] hover:bg-black/5',
+              ]}
+            >
+              {item.label}
+            </a>
+          ))}
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <!-- Axnix Minimal Footer with Explicit Privacy Boundaries -->
+    <footer class="mt-20 border-t border-black/8 bg-white">
+      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 py-12 grid grid-cols-1 md:grid-cols-12 gap-8 text-sm">
+        <div class="md:col-span-5 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-[#3CD600] text-white flex items-center justify-center font-bold text-xs">↗</span>
+            <span class="font-extrabold text-base text-[#141414]">UpdateTLS</span>
+          </div>
+          <p class="text-[#5E5E5E] leading-relaxed text-xs sm:text-sm">{t.footer.desc}</p>
+          <p class="text-[11px] font-mono text-[#737373] leading-relaxed p-3 rounded-xl bg-[#F6F6F6] border border-black/6">
+            {t.footer.privacy}
+          </p>
+        </div>
+
+        <div class="md:col-span-3 space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-[#737373] font-semibold">{t.footer.modules}</div>
+          <ul class="space-y-1.5 text-xs text-[#525252]">
+            {navItems.map((item) => (
+              <li><a href={item.href} class="hover:text-[#111111] font-medium">{item.label}</a></li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="md:col-span-4 space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-[#737373] font-semibold">{t.footer.endpoints}</div>
+          <div class="space-y-1.5 font-mono text-[11px] text-[#525252]">
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6">POST /api/scan (Go 1.27 · Pinned IP)</div>
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/api/v1/matrix" class="hover:underline">GET /api/v1/matrix</a></div>
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/llms.txt" class="hover:underline">GET /llms.txt</a> · <a href="/sitemap-index.xml" class="hover:underline">sitemap-index.xml</a></div>
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener" class="hover:underline">GitHub: web-casa/updatetls ↗</a></div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

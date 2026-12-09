@@ -1,0 +1,140 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { parseLang } from '../../i18n/config';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+
+const milestones = [
+  {
+    date: 'Aug 2024',
+    tag: 'COMPLETED',
+    urgent: false,
+    title: { en: 'NIST FIPS 203 / 204 / 205 Finalized', zh: 'NIST FIPS 203 / 204 / 205 正式定稿' },
+    desc: { en: 'ML-KEM, ML-DSA, and SLH-DSA become finalized U.S. post-quantum standards.', zh: 'ML-KEM、ML-DSA 与 SLH-DSA 成为正式后量子密码标准。' },
+  },
+  {
+    date: '2025 – 2026',
+    tag: 'DEPLOYED',
+    urgent: false,
+    title: { en: 'OpenSSL 3.5, OpenSSH 10, Go 1.24–1.27, Debian 13, Ubuntu 26.04', zh: 'OpenSSL 3.5 / OpenSSH 10 / Go 1.24–1.27 / Debian 13 / Ubuntu 26.04' },
+    desc: { en: 'Core Linux stacks adopt X25519MLKEM768 & mlkem768x25519-sha256; Go 1.27 adds pure-Go ML-DSA X.509 & TLS 1.3.', zh: '主流 Linux 栈普及混合 KEM；Go 1.27 进一步带来纯 Go ML-DSA 证书与签名支持。' },
+  },
+  {
+    date: 'Oct 27, 2026',
+    tag: 'PUBLISHED',
+    urgent: false,
+    title: { en: 'NIST IR 8547 Final Transition Blueprint', zh: 'NIST IR 8547 迁移指南正式发布' },
+    desc: { en: 'Formalizes post-2030 deprecation, post-2035 disallowance, and ongoing allowance of hybrid key establishment.', zh: '确立 2030 弃用、2035 禁用以及混合密钥交换长期允许原则。' },
+  },
+  {
+    date: 'Early Feb 2027 (Target)',
+    tag: 'TARGET WINDOW',
+    urgent: true,
+    title: { en: 'Let’s Encrypt Merkle Tree Certificates (MTC) Target', zh: 'Let’s Encrypt MTC（ML-DSA）目标上线窗口' },
+    desc: { en: 'Let’s Encrypt targets early Feb 2027 for MTC (no fixed calendar guarantee yet; requires ACME client profile support).', zh: 'Let’s Encrypt 以 2027 年 2 月初为目标（尚未公布确定日期，依赖 ACME 客户端与浏览器生态协同）。' },
+  },
+  {
+    date: 'Mar 15, 2027 (Planned)',
+    tag: 'CHROME POLICY',
+    urgent: true,
+    title: { en: 'Chrome Plans to Distrust ECDSA P-256 CA Keys', zh: 'Chrome 计划停止信任 ECDSA P-256 CA 密钥' },
+    desc: { en: 'Applies to CA keys (not the same rule as leaf P-256 keys). Verify CA rotation plans and re-test before deadline.', zh: '针对 CA 密钥（与网站叶子 P-256 并非同一规则），请核对 CA/CDN 轮换计划并在截止前复测。' },
+  },
+  {
+    date: '2028 – 2035',
+    tag: 'LONG-TERM',
+    urgent: false,
+    title: { en: 'NCSC Discovery (2028) → NIST Deprecation (2030/2031) → Disallowed (2035)', zh: 'NCSC 资产发现 (2028) → NIST 弃用 (2030/2031) → 禁用 (2035)' },
+    desc: { en: 'Phased global retirement of classical RSA/ECDH/ECDSA across regulated infrastructure.', zh: '受监管与关键基础设施分阶段淘汰古典公钥算法。' },
+  },
+];
+
+const copy =
+  lang === 'zh'
+    ? {
+        title: '2027–2035 后量子迁移时间轴与 MCP 威胁模型',
+        desc: '准确追踪 NIST IR 8547、Chrome 2027-03-15 ECDSA P-256 CA 计划政策、Let’s Encrypt MTC 目标窗口，以及 Phase 3 最小权限 MCP Server 安全设计。',
+        pill: '2024–2035 Standards & Policy Timeline',
+        h1: '后量子迁移时间轴与 AI MCP 边界',
+        sub: '严谨区分“已定稿标准”“厂商计划截止日”与“生态目标窗口”，同时提前公开 Phase 3 MCP 集成的最小权限威胁模型。',
+      }
+    : {
+        title: '2027–2035 Post-Quantum Roadmap & MCP Security Boundary',
+        desc: 'Track NIST IR 8547, Chrome’s planned March 15, 2027 ECDSA P-256 CA distrust rule, Let’s Encrypt MTC targets, and our least-privilege MCP Server design.',
+        pill: '2024–2035 Standards & Policy Timeline',
+        h1: '2027–2035 PQC Roadmap & MCP Boundary',
+        sub: 'Separating finalized standards, planned browser policies, and ecosystem target windows — alongside our least-privilege threat model for upcoming AI Ops MCP integration.',
+      };
+---
+
+<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="roadmap" activeNav="roadmap">
+  <section class="ax-sub-bloom border-b border-black/6 py-12">
+    <div class="max-w-[1260px] mx-auto px-4 sm:px-8">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.pill}</span>
+        </div>
+        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
+        <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-[1260px] mx-auto px-4 sm:px-8 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <!-- Timeline -->
+    <div class="lg:col-span-7 ax-card rounded-[24px] p-6 sm:p-8">
+      <h2 class="text-xl font-extrabold text-[#141414] mb-6">
+        {lang === 'zh' ? '2024 → 2035 关键节点' : '2024 → 2035 Key Milestones'}
+      </h2>
+      <div class="relative pl-6 border-l-2 border-black/10 space-y-5">
+        {milestones.map((m) => (
+          <div class="relative">
+            <span class:list={['absolute -left-[31px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white', m.urgent ? 'bg-[#C81E1E]' : 'bg-[#3CD600]']}></span>
+            <div class:list={['p-4 rounded-2xl border', m.urgent ? 'bg-[#FEF2F2]/60 border-[#C81E1E]/25' : 'bg-[#FAFAFA] border-black/8']}>
+              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                <span class="font-bold text-[#141414]">{m.date}</span>
+                <span class:list={['px-2.5 py-0.5 rounded-full text-[10px] font-bold', m.urgent ? 'bg-[#C81E1E] text-white' : 'bg-white border border-black/10 text-[#4A4A4A]']}>
+                  {m.tag}
+                </span>
+              </div>
+              <h3 class="font-bold text-sm text-[#141414] mt-1.5">{m.title[lang]}</h3>
+              <p class="text-xs text-[#5E5E5E] mt-1 leading-relaxed">{m.desc[lang]}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- Phase 3 MCP Least-Privilege Threat Model -->
+    <div class="lg:col-span-5 space-y-5">
+      <div class="ax-terminal rounded-[24px] p-6">
+        <span class="font-mono text-xs font-bold text-[#A5FD02]">PHASE 3 // UPDATETLS MCP SERVER (PLANNED)</span>
+        <h2 class="text-xl font-extrabold text-white mt-2">
+          {lang === 'zh' ? '最小权限 AI Ops 接入边界' : 'Least-Privilege MCP Threat Model'}
+        </h2>
+        <p class="mt-2 text-xs text-white/70 leading-relaxed">
+          {lang === 'zh'
+            ? '我们不会把宿主机文件与无限制网络探测直接裸露给 LLM。Phase 3 的 `updatetls mcp` 子命令将强制遵循以下安全护栏：'
+            : 'We do not expose unrestricted filesystem or network access to AI agents. Our planned `updatetls mcp` subcommand enforces:'}
+        </p>
+        <ul class="mt-4 space-y-2 text-xs font-mono text-white/85 list-disc pl-4">
+          <li>Local stdio only by default (no network bind)</li>
+          <li>Explicit `--allow-dir` and `--allow-target` allowlists</li>
+          <li>Read-only observation only — zero automatic service reloads</li>
+          <li>Structured output redaction + tool-call audit log</li>
+        </ul>
+
+        <pre class="mt-5 p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-[11px] text-[#A5FD02] overflow-x-auto">{`{
+  "mcpServers": {
+    "updatetls": {
+      "command": "updatetls",
+      "args": ["mcp", "--read-only", "--allow-target", "127.0.0.1:443"]
+    }
+  }
+}`}</pre>
+      </div>
+    </div>
+  </section>
+</AxnixLayout>

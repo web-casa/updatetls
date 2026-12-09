@@ -1,0 +1,243 @@
+---
+import AxnixLayout from '../../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../../i18n/config';
+import { MATRIX_ITEMS, categoryLabel, statusLabel } from '../../../data/pqcMatrixBilingual';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+
+const counts = {
+  total: MATRIX_ITEMS.length,
+  defaultOn: MATRIX_ITEMS.filter((i) => i.status === 'default').length,
+  capable: MATRIX_ITEMS.filter((i) => i.status === 'capable' || i.status === 'partial').length,
+  unsupported: MATRIX_ITEMS.filter((i) => i.status === 'unsupported').length,
+};
+
+const copy =
+  lang === 'zh'
+    ? {
+        title: '后量子密码（PQC）发行版与组件兼容矩阵',
+        desc: '核实 Debian 11/12/13、Rocky Linux 8–10、Ubuntu 20.04–26.04、OpenSSL 3.5、Go 1.27、Nginx、Caddy 与 OpenSSH 的真实仓库打包状态、配置陷阱与公开 JSON API。',
+        pill: 'Can I Use for PQC · 公开 JSON API',
+        h1: 'Linux 发行版与组件 PQC 兼容矩阵',
+        sub: '区别于上游发布通稿，本索引逐项记录真实发行版仓库打包状态、已知配置陷阱与实测验证命令。每一条均有独立中英文证据详情页。',
+        searchPh: '搜索 Debian 11, Rocky 8, OpenSSL, Nginx, ML-KEM...',
+        allCat: '全部条目',
+        detailBtn: '查看完整证据详情页 →',
+        apiTitle: '公开只读 JSON API',
+      }
+    : {
+        title: 'Post-Quantum Cryptography (PQC) Compatibility Matrix',
+        desc: 'Verified distro packaging status, configuration traps, and public JSON API for Debian 11–13, Rocky Linux 8–10, Ubuntu 20.04–26.04, OpenSSL 3.5, Go 1.27, Nginx, Caddy & OpenSSH.',
+        pill: 'Can I Use for PQC · Public JSON API',
+        h1: 'Linux Distro & Crypto Stack PQC Matrix',
+        sub: 'Upstream release notes don’t match distro packages. Every entry below documents real repository versions, config pitfalls, and live verification commands with dedicated bilingual detail pages.',
+        searchPh: 'Filter Debian 11, Rocky 8, OpenSSL, Nginx, ML-KEM...',
+        allCat: 'All Entries',
+        detailBtn: 'Open Evidence Detail Page →',
+        apiTitle: 'Public Read-Only JSON API',
+      };
+---
+
+<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="matrix" activeNav="matrix">
+  <section class="ax-sub-bloom border-b border-black/6 py-12">
+    <div class="max-w-[1260px] mx-auto px-4 sm:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+            <span>{copy.pill}</span>
+          </div>
+          <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
+          <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+          <div class="ax-card rounded-2xl px-4 py-3">
+            <div class="font-mono text-[10px] text-[#787878] uppercase">Total</div>
+            <div class="text-2xl font-extrabold mt-0.5">{counts.total}</div>
+          </div>
+          <div class="ax-card rounded-2xl px-4 py-3">
+            <div class="font-mono text-[10px] text-[#1D8C00] uppercase">Default On</div>
+            <div class="text-2xl font-extrabold text-[#1D8C00] mt-0.5">{counts.defaultOn}</div>
+          </div>
+          <div class="ax-card rounded-2xl px-4 py-3">
+            <div class="font-mono text-[10px] text-[#B45309] uppercase">Capable</div>
+            <div class="text-2xl font-extrabold text-[#B45309] mt-0.5">{counts.capable}</div>
+          </div>
+          <div class="ax-card rounded-2xl px-4 py-3">
+            <div class="font-mono text-[10px] text-[#C81E1E] uppercase">Unsupported</div>
+            <div class="text-2xl font-extrabold text-[#C81E1E] mt-0.5">{counts.unsupported}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="mt-7 ax-card rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5" id="mx-cat-bar">
+          {(['all', 'distro', 'library', 'webserver', 'ssh-proxy', 'runtime-db'] as const).map((cat, idx) => (
+            <button
+              type="button"
+              data-mx-cat={cat}
+              class:list={[
+                'mx-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors',
+                idx === 0 ? 'bg-[#111111] text-white' : 'bg-[#F4F5F6] text-[#525252] hover:text-[#111111]',
+              ]}
+            >
+              {cat === 'all' ? copy.allCat : categoryLabel(cat, lang)}
+            </button>
+          ))}
+        </div>
+
+        <input
+          id="mx-search"
+          type="search"
+          placeholder={copy.searchPh}
+          class="w-full md:w-80 px-4 py-2 rounded-full bg-[#F4F5F6] border border-black/10 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[#3CD600]"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-[1260px] mx-auto px-4 sm:px-8 py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-8 space-y-4">
+        {MATRIX_ITEMS.map((item) => (
+          <article
+            data-cat={item.category}
+            data-haystack={`${item.name} ${item.slug} ${item.summary[lang]} ${item.gotcha[lang]} ${item.minPqcVersion}`.toLowerCase()}
+            class="mx-card ax-card rounded-[24px] p-6 hover:border-[#141414] transition-colors"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="font-mono text-[11px] text-[#787878]">
+                  {categoryLabel(item.category, lang)} · {item.evidence.verifiedAt}
+                </div>
+                <h2 class="text-xl font-extrabold text-[#141414] mt-1">
+                  <a href={buildCanonicalPath(lang, `matrix/${item.slug}`)} class="hover:text-[#1D8C00] transition-colors">
+                    {item.name}
+                  </a>
+                </h2>
+              </div>
+              <span class:list={[
+                'px-3 py-1 rounded-full font-mono text-xs font-bold',
+                item.status === 'default'
+                  ? 'bg-[#E8FDE0] text-[#1D8C00]'
+                  : item.status === 'unsupported'
+                    ? 'bg-[#FEF2F2] text-[#C81E1E]'
+                    : 'bg-[#FFFBEB] text-[#B45309]',
+              ]}>
+                {statusLabel(item.status, lang)}
+              </span>
+            </div>
+
+            <p class="mt-3 text-sm text-[#4A4A4A] leading-relaxed">{item.summary[lang]}</p>
+
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-xs">
+              <div class="p-3 rounded-xl bg-[#F6F6F6] border border-black/6">
+                <div class="text-[10px] text-[#787878]">MIN PQC VERSION</div>
+                <div class="font-bold text-[#141414] mt-0.5">{item.minPqcVersion}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-[#F6F6F6] border border-black/6">
+                <div class="text-[10px] text-[#787878]">ML-KEM TLS / SSH</div>
+                <div class="font-bold text-[#141414] mt-0.5 truncate" title={item.capabilities.mlKemTls}>{item.capabilities.mlKemTls}</div>
+              </div>
+            </div>
+
+            <div class="mt-4 p-3.5 rounded-xl bg-[#FFFBEB] border border-[#B45309]/25 text-xs text-[#141414] leading-relaxed">
+              <strong class="font-mono text-[#B45309] mr-1">{lang === 'zh' ? '生产陷阱：' : 'GOTCHA:'}</strong>
+              {item.gotcha[lang]}
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-black/6 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+              <button
+                type="button"
+                data-api-slug={item.slug}
+                class="mx-api-btn px-3 py-1.5 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white text-[#141414] cursor-pointer transition-colors"
+              >
+                JSON API
+              </button>
+              <a href={buildCanonicalPath(lang, `matrix/${item.slug}`)} class="font-bold text-[#141414] hover:text-[#1D8C00]">
+                {copy.detailBtn}
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <aside class="lg:col-span-4 lg:sticky lg:top-24">
+        <div class="ax-terminal rounded-[24px] p-6">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-bold text-[#A5FD02]">{copy.apiTitle}</span>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#40E910]/20 text-[#A5FD02]">200 OK</span>
+          </div>
+          <div id="mx-api-url" class="mt-3 p-2.5 rounded-xl bg-black/50 border border-white/10 font-mono text-[11px] text-white">
+            GET /api/v1/matrix?product=debian-13
+          </div>
+          <pre id="mx-api-pre" class="mt-3 p-3.5 rounded-xl bg-black/50 border border-white/10 font-mono text-[11px] text-[#A5FD02] max-h-[420px] overflow-auto leading-relaxed">Loading...</pre>
+          <div class="mt-3 flex justify-between font-mono text-xs">
+            <a id="mx-api-raw" href="/api/v1/matrix?product=debian-13" target="_blank" rel="noopener" class="text-white/80 hover:text-[#A5FD02] underline">
+              Raw JSON ↗
+            </a>
+            <a href="/llms.txt" target="_blank" rel="noopener" class="text-white/65 hover:text-white">
+              llms.txt ↗
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <script>
+    let curCat = 'all';
+    const searchEl = document.getElementById('mx-search') as HTMLInputElement | null;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.mx-card'));
+
+    function filterCards() {
+      const q = (searchEl?.value || '').trim().toLowerCase();
+      cards.forEach((c) => {
+        const okCat = curCat === 'all' || c.getAttribute('data-cat') === curCat;
+        const okQ = !q || (c.getAttribute('data-haystack') || '').includes(q);
+        c.classList.toggle('hidden', !(okCat && okQ));
+      });
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('.mx-cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        curCat = btn.getAttribute('data-mx-cat') || 'all';
+        document.querySelectorAll<HTMLButtonElement>('.mx-cat-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'mx-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors bg-[#111111] text-white'
+            : 'mx-cat-btn px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors bg-[#F4F5F6] text-[#525252] hover:text-[#111111]';
+        });
+        filterCards();
+      });
+    });
+    searchEl?.addEventListener('input', filterCards);
+
+    async function loadApi(slug: string) {
+      const path = `/api/v1/matrix?product=${encodeURIComponent(slug)}`;
+      const urlEl = document.getElementById('mx-api-url');
+      const preEl = document.getElementById('mx-api-pre');
+      const rawEl = document.getElementById('mx-api-raw');
+      if (urlEl) urlEl.textContent = `GET ${path}`;
+      if (rawEl) rawEl.setAttribute('href', path);
+      if (preEl) preEl.textContent = 'Fetching...';
+      try {
+        const res = await fetch(path);
+        const text = await res.text();
+        if (preEl) preEl.textContent = text;
+      } catch {
+        if (preEl) preEl.textContent = '{"error":"failed"}';
+      }
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('.mx-api-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slug = btn.getAttribute('data-api-slug');
+        if (slug) loadApi(slug);
+      });
+    });
+    loadApi('debian-13');
+  </script>
+</AxnixLayout>

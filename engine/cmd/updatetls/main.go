@@ -1,0 +1,156 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/updatetls/updatetls/engine/pkg/probe"
+	"github.com/updatetls/updatetls/engine/pkg/report"
+)
+
+var (
+	version   = "2.0.0-dev"
+	commit    = "local"
+	buildDate = "unknown"
+)
+
+type multiStringFlag []string
+
+func (m *multiStringFlag) String() string { return strings.Join(*m, ",") }
+func (m *multiStringFlag) Set(v string) error {
+	*m = append(*m, v)
+	return nil
+}
+
+func main() {
+	if version != "" {
+		probe.EngineVersion = version
+	}
+	if len(os.Args) < 2 {
+		printUsage()
+		os.Exit(2)
+	}
+
+	switch os.Args[1] {
+	case "version", "-v", "--version":
+		fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=0 unified PQC engine)\n", version, commit, buildDate)
+
+	case "scan":
+		fs := flag.NewFlagSet("scan", flag.ContinueOnError)
+		host := fs.String("host", "", "Public domain name (or domain:port) for ONLINE observation")
+		timeoutSec := fs.Int("timeout", 10, "End-to-end timeout in seconds")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			os.Exit(2)
+		}
+		if *host == "" {
+			fmt.Fprintln(os.Stderr, `{"error":"missing --host flag"}`)
+			os.Exit(2)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(*timeoutSec)*time.Second)
+		defer cancel()
+		res, err := probe.ScanPublicHost(ctx, *host)
+		if err != nil {
+			b, _ := json.Marshal(map[string]string{"error": err.Error()})
+			fmt.Fprintln(os.Stderr, string(b))
+			os.Exit(1)
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(res)
+
+	case "probe":
+		fs := flag.NewFlagSet("probe", flag.ContinueOnError)
+		outDir := fs.String("out", "./updatetls-report", "Local output directory (0700; pass empty string to skip disk write with --json)")
+		overwrite := fs.Bool("overwrite", false, "Allow overwriting existing report artifacts in --out")
+		var targets multiStringFlag
+		fs.Var(&targets, "target", "Repeatable local target URL (https://127.0.0.1:443?sni=example.com, ssh://127.0.0.1:22, postgres://127.0.0.1:5432?mode=auto)")
+		sni := fs.String("sni", "", "Legacy single-target SNI (use ?sni= in --target URL for multiple targets)")
+		allowNonLoopback := fs.Bool("allow-non-loopback", false, "Explicitly permit probing non-loopback addresses")
+		noExec := fs.Bool("no-exec", false, "Disable external read-only helper commands (openssl/ssh)")
+		redactHost := fs.Bool("redact-host", false, "Redact OS hostname only")
+		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects)")
+		pgDir := fs.String("postgres-dir", "", "Optional explicit PostgreSQL config directory containing postgresql.conf")
+		jsonOut := fs.Bool("json", false, "Print report JSON to stdout")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			os.Exit(2)
+		}
+
+		rep, err := probe.RunHostAudit(probe.ProbeOptions{
+			OutDir:           *outDir,
+			Overwrite:        *overwrite,
+			Targets:          targets,
+			TargetSNI:        *sni,
+			AllowNonLoopback: *allowNonLoopback,
+			NoExec:           *noExec,
+			RedactHost:       *redactHost,
+			RedactFull:       *redactFull,
+			PostgresDir:      *pgDir,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "probe failed: %v\n", err)
+			if strings.Contains(err.Error(), "invalid --target") || strings.Contains(err.Error(), "ambiguous --sni") {
+				os.Exit(2)
+			}
+			os.Exit(1)
+		}
+		if *jsonOut {
+			b, _ := json.MarshalIndent(rep, "", "  ")
+			fmt.Println(string(b))
+			return
+		}
+		fmt.Printf("UpdateTLS Offline Probe (%s, redaction=%s)\n", rep.GoRuntime, rep.RedactionMode)
+		fmt.Printf("Host: %s | OS: %s (%s/%s)\n", rep.Hostname, rep.OS, rep.Kernel, rep.Arch)
+		fmt.Printf("Coverage: %d Observed Live · %d Configured · %d Capable · %d Classical · %d Unknown (Total %d)\n",
+			rep.Coverage.ObservedLive, rep.Coverage.Configured, rep.Coverage.Capable, rep.Coverage.ClassicalOnly, rep.Coverage.Unknown, rep.Coverage.TotalItems)
+		if *outDir != "" {
+			fmt.Printf("Local 0600 artifacts written to: %s (report.json, cbom.cyclonedx.json, report.md, report.html)\n", *outDir)
+		}
+
+	case "diff":
+		fs := flag.NewFlagSet("diff", flag.ContinueOnError)
+		jsonOut := fs.Bool("json", false, "Output structured diff as JSON")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			os.Exit(report.DiffExitError)
+		}
+		if fs.NArg() != 2 {
+			fmt.Fprintln(os.Stderr, "Usage: updatetls diff [--json] <before/report.json> <after/report.json>")
+			os.Exit(report.DiffExitError)
+		}
+		before, err := report.LoadReportFile(fs.Arg(0))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "failed loading before report: %v\n", err)
+			os.Exit(report.DiffExitError)
+		}
+		after, err := report.LoadReportFile(fs.Arg(1))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "failed loading after report: %v\n", err)
+			os.Exit(report.DiffExitError)
+		}
+		diffRes := report.DiffReports(before, after)
+		if *jsonOut {
+			b, _ := json.MarshalIndent(diffRes, "", "  ")
+			fmt.Println(string(b))
+		} else {
+			fmt.Print(report.FormatDiffText(diffRes))
+		}
+		os.Exit(diffRes.ExitCode)
+
+	default:
+		fmt.Fprintf(os.Stderr, "Unknown subcommand: %s\n", os.Args[1])
+		printUsage()
+		os.Exit(2)
+	}
+}
+
+func printUsage() {
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|version> [flags]")
+	fmt.Fprintln(os.Stderr, "  probe    Offline host-local PQC discovery & bounded loopback protocol observation")
+	fmt.Fprintln(os.Stderr, "  diff     Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
+	fmt.Fprintln(os.Stderr, "  scan     Online public domain PQC TLS observation (DNS + pinned-IP TLS + HTTP)")
+	fmt.Fprintln(os.Stderr, "  version  Print engine version and build mode")
+}
