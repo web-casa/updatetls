@@ -1,11 +1,14 @@
 package probe
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"math/big"
 	"net/netip"
 	"os"
@@ -14,6 +17,7 @@ import (
 	"time"
 
 	"github.com/updatetls/updatetls/engine/pkg/host"
+	"github.com/updatetls/updatetls/engine/pkg/probe/chromeroots"
 )
 
 func TestIsPublicRoutableSSRFGuard(t *testing.T) {
@@ -235,5 +239,30 @@ func TestParseProcHexIPv6(t *testing.T) {
 	anyAddr, ok := host.ParseProcHexIPv6("00000000000000000000000000000000")
 	if !ok || anyAddr.String() != "::" {
 		t.Fatalf("expected ::, got %v (%v)", anyAddr, ok)
+	}
+}
+
+func TestIsTLSGroupRejectionError(t *testing.T) {
+	if isTLSGroupRejectionError(context.DeadlineExceeded) {
+		t.Fatal("timeout must NOT be classified as TLS group rejection")
+	}
+	if isTLSGroupRejectionError(errors.New("dial tcp: i/o timeout")) {
+		t.Fatal("network i/o timeout must NOT be classified as TLS group rejection")
+	}
+	if !isTLSGroupRejectionError(tls.AlertError(40)) {
+		t.Fatal("tls.AlertError(40) handshake failure MUST be classified as TLS group rejection")
+	}
+	if !isTLSGroupRejectionError(errors.New("remote error: tls: handshake failure")) {
+		t.Fatal("remote tls handshake failure MUST be classified as TLS group rejection")
+	}
+}
+
+func TestChromeRootsEmbeddedConstraintsAndCount(t *testing.T) {
+	pool, count := chromeroots.Pool()
+	if pool == nil || count != 95 {
+		t.Fatalf("expected 95 Chrome Root Store trust_anchors (excluding additional_certs), got %d (%s)", count, chromeroots.StoreVersion)
+	}
+	if c := chromeroots.ConstraintCount(); c < 40 {
+		t.Fatalf("expected >=40 constrained Chrome trust anchors loaded from constraints.json, got %d", c)
 	}
 }

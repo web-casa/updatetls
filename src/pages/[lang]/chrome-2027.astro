@@ -331,7 +331,7 @@ const jsonLd = {
       setText('c27-verdict-label', c.statusLabel);
       setText('c27-summary', c.summary);
       setText('c27-store-ver', `${c.chromeRootStoreVersion || 'chrome-root-store'} (${c.chromeRootCount || 0} roots)`);
-      setText('c27-path-counts', `${c.verifiedPathCount || 0} total · ${c.safePathCount || 0} safe · ${c.affectedPathCount || 0} P-256`);
+      setText('c27-path-counts', `${c.verifiedPathCount || 0} total · ${c.safePathCount || 0} safe · ${c.constrainedPathCount || 0} constrained · ${c.affectedPathCount || 0} P-256`);
       setText('c27-leaf-key', `${c.leafKeyDetail || 'Unknown'}${c.leafIsP256 ? (lang === 'zh' ? ' (叶子不阻断)' : ' (leaf OK for Mar 2027)') : ''}`);
 
       const hstsEnabled = d.edgeVsOrigin?.hsts === 'enabled';
@@ -356,6 +356,10 @@ const jsonLd = {
           box.className = 'rounded-2xl p-5 border bg-[#FFFBEB] border-[#B45309]/30';
           pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#B45309] text-white';
           pill.textContent = lang === 'zh' ? '部分路径受影响（有安全替代链）' : 'PARTIAL (SAFE ALT PATH EXISTS)';
+        } else if (c.status === 'constrained_verified') {
+          box.className = 'rounded-2xl p-5 border bg-[#FFFBEB] border-[#B45309]/30';
+          pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#B45309] text-white';
+          pill.textContent = lang === 'zh' ? '需核验 Chrome CT/SCT 根约束' : 'INDETERMINATE (ROOT CONSTRAINED)';
         } else if (c.status === 'not_affected_verified') {
           box.className = 'rounded-2xl p-5 border bg-[#F0FDF4] border-[#1D8C00]/30';
           pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#1D8C00] text-white';
@@ -394,11 +398,20 @@ const jsonLd = {
             const tag = document.createElement('span');
             tag.className = p.hasAffectedP256CA
               ? 'px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-mono text-[11px] font-bold'
-              : 'px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[11px] font-bold';
-            tag.textContent = p.hasAffectedP256CA ? 'P-256 CA IN PATH' : 'NO P-256 CA';
+              : p.hasChromeConstraints
+                ? 'px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[11px] font-bold'
+                : 'px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[11px] font-bold';
+            tag.textContent = p.hasAffectedP256CA ? 'P-256 CA IN PATH' : p.hasChromeConstraints ? 'ROOT HAS CHROME CONSTRAINTS' : 'NO P-256 CA';
             head.appendChild(title);
             head.appendChild(tag);
             card.appendChild(head);
+
+            if (p.chromeConstraintNote) {
+              const cn = document.createElement('div');
+              cn.className = 'mt-2.5 p-2.5 rounded-xl bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-[11px] text-[#92400E]';
+              cn.textContent = `⚠ ${p.chromeConstraintNote}`;
+              card.appendChild(cn);
+            }
 
             const list = document.createElement('div');
             list.className = 'mt-3 space-y-2 font-mono text-xs';

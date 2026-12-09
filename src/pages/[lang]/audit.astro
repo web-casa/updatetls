@@ -443,7 +443,10 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       );
 
       if (utApps.length > 0) {
-        utApps.slice(0, 500).forEach((c, idx) => {
+        if (utApps.length > 500) {
+          throw new Error(`CycloneDX CBOM contains ${utApps.length} application components, exceeding the 500-item browser workbench limit (no silent truncation).`);
+        }
+        utApps.forEach((c, idx) => {
           const props = (c.properties as Array<Record<string, unknown>>) || [];
           const getP = (k: string) => clampStr(props.find((p) => clampStr(p?.name, 64) === k)?.value, 160);
           const ref = clampStr(c['bom-ref'], 128);
@@ -473,9 +476,12 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         });
       } else {
         // Case 2: External CycloneDX CBOM (Trivy / CBOMkit / cdxgen cryptographic-asset components)
-        const cryptoAssets = rawComps.filter((c) => c?.type === 'cryptographic-asset').slice(0, 500);
+        const cryptoAssets = rawComps.filter((c) => c?.type === 'cryptographic-asset');
         if (cryptoAssets.length === 0) {
           throw new Error(`CycloneDX ${specVer} file has no cryptographic-asset components (is it an SBOM without CBOM data?).`);
+        }
+        if (cryptoAssets.length > 500) {
+          throw new Error(`CycloneDX CBOM contains ${cryptoAssets.length} cryptographic assets, exceeding the 500-item browser workbench limit (refusing to silently drop assets).`);
         }
         cryptoAssets.forEach((c, idx) => {
           const cp = (c.cryptoProperties && typeof c.cryptoProperties === 'object' ? c.cryptoProperties : {}) as Record<string, unknown>;
@@ -1079,6 +1085,16 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       'CURVE25519-SHA256': { canonicalName: 'curve25519-sha256', bomRef: 'crypto-curve25519-sha256', primitive: 'key-agree', algorithmFamily: 'ECDH', ellipticCurve: 'other/Curve25519', classicalSecBits: 128, nistLevel: 0 },
     };
 
+    // Deterministic 32-bit FNV-1a hex suffix to prevent unknown algorithm bom-ref collisions (Codex P2-3)
+    function shortStableHash(input: string): string {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < input.length; i++) {
+        h ^= input.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return (h >>> 0).toString(16).padStart(8, '0').slice(0, 6);
+    }
+
     function lookupCbomAlgorithm(raw: string): ReviewedAlgMeta {
       const clean = raw.trim();
       let up = clean.toUpperCase();
@@ -1095,7 +1111,7 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       }
       if (REVIEWED_CBOM_REGISTRY[up]) return REVIEWED_CBOM_REGISTRY[up];
       const slug = clean.toLowerCase().replace(/[ /()@:]+/g, '-').replace(/-+$/g, '');
-      return { canonicalName: clean, bomRef: `crypto-unknown-${slug}`, primitive: 'unknown' };
+      return { canonicalName: clean, bomRef: `crypto-unknown-${slug}-${shortStableHash(clean)}`, primitive: 'unknown' };
     }
 
     function exportCbom(specVersion: '1.7' | '1.6') {

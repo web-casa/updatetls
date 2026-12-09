@@ -7,7 +7,9 @@ import (
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -40,19 +42,22 @@ type CertAnalysis struct {
 
 // VerifiedPathAnalysis captures one complete certificate chain verified against the embedded Chrome Root Store.
 type VerifiedPathAnalysis struct {
-	ChainIndex        int            `json:"chainIndex"`
-	RootSubject       string         `json:"rootSubject"`
-	RootKeyDetail     string         `json:"rootKeyDetail"`
-	HasAffectedP256CA bool           `json:"hasAffectedP256CA"`
-	AffectedCAs       []string       `json:"affectedCAs"`
-	Certs             []CertAnalysis `json:"certs"`
+	ChainIndex           int            `json:"chainIndex"`
+	RootSubject          string         `json:"rootSubject"`
+	RootKeyDetail        string         `json:"rootKeyDetail"`
+	HasAffectedP256CA    bool           `json:"hasAffectedP256CA"`
+	HasChromeConstraints bool           `json:"hasChromeConstraints,omitempty"`
+	ChromeConstraintNote string         `json:"chromeConstraintNote,omitempty"`
+	AffectedCAs          []string       `json:"affectedCAs"`
+	Certs                []CertAnalysis `json:"certs"`
 }
 
 type Chrome2027Assessment struct {
 	// Status values:
 	//   "affected_all_paths"      - all Chrome Root Store verified paths include an ECDSA P-256 CA
-	//   "affected_partial_paths"  - some verified paths include a P-256 CA, while at least one safe alternate path exists
-	//   "not_affected_verified"   - verified against Chrome Root Store and zero verified paths include a P-256 CA
+	//   "affected_partial_paths"  - some verified paths include a P-256 CA, while at least one non-P-256 path exists
+	//   "constrained_verified"    - zero P-256 CAs found, but all verified roots carry Chrome trust constraints (e.g. sct_not_after_sec) requiring CT/SCT evaluation
+	//   "not_affected_verified"   - verified against unconstrained Chrome Root Store anchor(s) with zero P-256 CAs
 	//   "observed_p256_ca"        - Chrome trust path could not be built, but a P-256 CA was directly observed in served chain
 	//   "unknown"                 - Chrome trust path could not be built (incomplete chain, untrusted root, or error)
 	Status                 string                 `json:"status"`
@@ -65,6 +70,7 @@ type Chrome2027Assessment struct {
 	ChromeVerifyError      string                 `json:"chromeVerifyError,omitempty"`
 	VerifiedPathCount      int                    `json:"verifiedPathCount"`
 	SafePathCount          int                    `json:"safePathCount"`
+	ConstrainedPathCount   int                    `json:"constrainedPathCount"`
 	AffectedPathCount      int                    `json:"affectedPathCount"`
 	AffectedCAs            []string               `json:"affectedCAs"`
 	LeafIsP256             bool                   `json:"leafIsP256"`
@@ -152,6 +158,8 @@ type ScanObservation struct {
 		OriginVisibilityWarning bool     `json:"originVisibilityWarning"`
 		Summary                 string   `json:"summary"`
 	} `json:"edgeVsOrigin"`
+
+	HTTP3Quic HTTP3QuicObservation `json:"http3Quic"`
 
 	Chrome2027 Chrome2027Assessment `json:"chrome2027"`
 
@@ -345,12 +353,14 @@ func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, chromePo
 			AffectedCAs: []string{},
 			Certs:       make([]CertAnalysis, 0, len(chain)),
 		}
+		var rootCert *x509.Certificate
 		for depth, cert := range chain {
 			node, isAff := inspectCertNode(cert, depth)
 			if depth == len(chain)-1 && cert.IsCA {
 				node.Role = "root_ca"
 				path.RootSubject = node.Subject
 				path.RootKeyDetail = node.KeyDetail
+				rootCert = cert
 			}
 			if isAff {
 				path.HasAffectedP256CA = true
@@ -359,8 +369,26 @@ func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, chromePo
 			}
 			path.Certs = append(path.Certs, node)
 		}
+		// Evaluate Chrome Root Store metadata constraints (e.g. sct_not_after_sec cutoffs) — Codex P1-4
+		if rootCert != nil {
+			if rc, hasC := chromeroots.ConstraintForCert(rootCert); hasC {
+				path.HasChromeConstraints = true
+				if rc.MaxSctNotAfterSec > 0 {
+					cutoff := time.Unix(rc.MaxSctNotAfterSec, 0).UTC().Format("2006-01-02")
+					if certs[0].NotBefore.Unix() > rc.MaxSctNotAfterSec {
+						path.ChromeConstraintNote = fmt.Sprintf("Chrome Root Store specifies SCT cutoff %s for this anchor and leaf NotBefore is after cutoff (requires Chrome CT/SCT check; Chrome may already reject this path).", cutoff)
+					} else {
+						path.ChromeConstraintNote = fmt.Sprintf("Chrome Root Store specifies SCT cutoff %s for this anchor; Go x509.Verify does not verify Certificate Transparency SCT timestamps.", cutoff)
+					}
+				} else {
+					path.ChromeConstraintNote = "Chrome Root Store specifies version/DNS/SCT trust constraints for this anchor that Go x509.Verify does not evaluate."
+				}
+			}
+		}
 		if path.HasAffectedP256CA {
 			out.AffectedPathCount++
+		} else if path.HasChromeConstraints {
+			out.ConstrainedPathCount++
 		} else {
 			out.SafePathCount++
 		}
@@ -371,18 +399,51 @@ func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, chromePo
 	case out.AffectedPathCount == out.VerifiedPathCount:
 		out.Status = "affected_all_paths"
 		out.StatusLabel = "Affected — All Chrome Trust Paths Use ECDSA P-256 CA"
-		out.Summary = fmt.Sprintf("Verified %d trust path(s) against %s and ALL %d rely on an ECDSA P-256 CA (%s). Chrome 164+ plans to distrust ECDSA P-256 CA keys starting March 15, 2027 (hard-blocking HSTS sites). Rotate to a P-384 or RSA 3072+ CA chain before the deadline.", out.VerifiedPathCount, chromeroots.StoreVersion, out.AffectedPathCount, strings.Join(out.AffectedCAs, "; "))
+		out.Summary = fmt.Sprintf("Verified %d trust path(s) against %s and ALL %d rely on an ECDSA P-256 CA (%s). Chrome 164+ plans to distrust ECDSA P-256 CA keys starting March 15, 2027 (hard-blocking HSTS sites). Rotate to a P-384 or RSA 3072+ CA chain before the deadline.", out.VerifiedPathCount, storeVersion, out.AffectedPathCount, strings.Join(out.AffectedCAs, "; "))
 	case out.AffectedPathCount > 0:
 		out.Status = "affected_partial_paths"
-		out.StatusLabel = "Partially Affected — Alternate Safe Chrome Path Exists"
-		out.Summary = fmt.Sprintf("Verified %d Chrome trust path(s): %d path(s) contain an ECDSA P-256 CA (%s), while %d alternate cross-signed path(s) avoid P-256 CAs. Update your served intermediate chain so Chrome never depends on the P-256 CA path.", out.VerifiedPathCount, out.AffectedPathCount, strings.Join(out.AffectedCAs, "; "), out.SafePathCount)
+		out.StatusLabel = "Partially Affected — Alternate Chrome Path Exists"
+		out.Summary = fmt.Sprintf("Verified %d Chrome trust path(s): %d path(s) contain an ECDSA P-256 CA (%s), while %d unconstrained and %d constrained alternate path(s) avoid P-256 CAs. Update your served intermediate chain so Chrome never depends on the P-256 CA path.", out.VerifiedPathCount, out.AffectedPathCount, strings.Join(out.AffectedCAs, "; "), out.SafePathCount, out.ConstrainedPathCount)
+	case out.SafePathCount == 0 && out.ConstrainedPathCount > 0:
+		out.Status = "constrained_verified"
+		out.StatusLabel = "Indeterminate — Root Anchor Has Chrome Trust Constraints"
+		out.Summary = fmt.Sprintf("Zero ECDSA P-256 CA keys were found in %d verified path(s), but every matched root anchor in %s carries Chrome-specific trust constraints (such as SCT cutoffs) that require Certificate Transparency verification in Chrome.", out.ConstrainedPathCount, storeVersion)
 	default:
 		out.Status = "not_affected_verified"
 		out.StatusLabel = "Not Affected — Verified Against Chrome Root Store"
-		out.Summary = fmt.Sprintf("Verified %d complete trust path(s) against %s (%d roots); zero intermediate or root CA certificates in any verified Chrome path use ECDSA P-256.", out.VerifiedPathCount, chromeroots.StoreVersion, rootCount)
+		out.Summary = fmt.Sprintf("Verified %d unconstrained trust path(s) against %s (%d roots); zero intermediate or root CA certificates in any verified Chrome path use ECDSA P-256.", out.SafePathCount, storeVersion, rootCount)
 	}
 
 	return out
+}
+
+// isTLSGroupRejectionError returns true only when the server responded with a TLS handshake alert/rejection
+// rather than a timeout, context cancellation, or TCP connection failure (Codex P2-1).
+func isTLSGroupRejectionError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return false
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return false
+	}
+	var alertErr tls.AlertError
+	if errors.As(err, &alertErr) {
+		return true
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return true
+	}
+	low := strings.ToLower(err.Error())
+	return strings.Contains(low, "handshake failure") ||
+		strings.Contains(low, "remote error: tls:") ||
+		strings.Contains(low, "unrecognized") ||
+		strings.Contains(low, "illegal parameter") ||
+		strings.Contains(low, "protocol version") ||
+		strings.Contains(low, "no mutually supported")
 }
 
 func dialPinnedTLS(ctx context.Context, pinnedIP netip.Addr, host string, port int, protoKind string, curves []tls.CurveID) (tls.ConnectionState, HandshakeTapMetrics, int64, bool, string, error) {
@@ -417,7 +478,7 @@ func dialPinnedTLS(ctx context.Context, pinnedIP netip.Addr, host string, port i
 	tlsConn := tls.Client(tap, tlsCfg)
 	if hsErr := tlsConn.HandshakeContext(ctx); hsErr != nil {
 		metrics := tap.StopCapture()
-		return tls.ConnectionState{}, metrics, time.Since(start).Milliseconds(), false, "", fmt.Errorf("TLS handshake failed: %v", hsErr)
+		return tls.ConnectionState{}, metrics, time.Since(start).Milliseconds(), false, "", fmt.Errorf("TLS handshake failed: %w", hsErr)
 	}
 
 	durationMs := time.Since(start).Milliseconds()
@@ -629,6 +690,7 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 	}
 
 	// Probe 3: Pure-PQ MLKEM1024 (Go 1.27 CurveID=514) bounded check against the SAME pinned IP
+	// Distinguish explicit TLS group rejection (not_supported) from timeouts/network errors (probe_failed) (Codex P2-1).
 	pureCtx, pureCancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	pureState, _, pureMs, _, _, pureErr := dialPinnedTLS(pureCtx, pinnedIP, host, port, protoKind, []tls.CurveID{tls.MLKEM1024})
 	pureCancel()
@@ -644,9 +706,12 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 			obs.Dimensions.PurePQC.Status = "not_supported"
 			obs.Dimensions.PurePQC.Detail = fmt.Sprintf("Server declined MLKEM1024 and negotiated %s instead", pureGrp)
 		}
-	} else {
+	} else if isTLSGroupRejectionError(pureErr) {
 		obs.Dimensions.PurePQC.Status = "not_supported"
-		obs.Dimensions.PurePQC.Detail = "Server did not accept pure-PQ MLKEM1024-only ClientHello (normal on public internet today; hybrid X25519MLKEM768 is the deployed standard)"
+		obs.Dimensions.PurePQC.Detail = fmt.Sprintf("Server rejected pure-PQ MLKEM1024-only ClientHello (%v)", pureErr)
+	} else {
+		obs.Dimensions.PurePQC.Status = "probe_failed"
+		obs.Dimensions.PurePQC.Detail = fmt.Sprintf("MLKEM1024 probe was inconclusive due to network/timeout error (%v)", pureErr)
 	}
 
 	obs.HandshakeWire.PQC = pqcWire
@@ -705,6 +770,16 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 	} else {
 		obs.EdgeVsOrigin.HTTPProbeStatus = "skipped"
 		obs.EdgeVsOrigin.Summary = fmt.Sprintf("Non-HTTPS TLS port (%d / %s): HTTP/HSTS/CDN edge checks are skipped.", port, protoKind)
+	}
+
+	// Real UDP HTTP/3 QUIC PQC handshake (HTTPS ports only, pinned IP, 2.8s budget)
+	if protoKind == "https" {
+		obs.HTTP3Quic = ProbePinnedHTTP3Quic(ctx, pinnedIP, host, port, pqcCurves)
+	} else {
+		obs.HTTP3Quic = HTTP3QuicObservation{
+			Status:  "skipped",
+			Summary: fmt.Sprintf("Non-HTTPS port (%d / %s): UDP HTTP/3 QUIC probe skipped.", port, protoKind),
+		}
 	}
 
 	// Chrome 2027 VerifiedChains Analysis against embedded Chrome Root Store snapshot

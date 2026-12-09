@@ -103,6 +103,25 @@ export function buildConfigRecipe(
 
   // 1. Caddy (Go 1.24+ / 1.27 static binary — independent of OS OpenSSL)
   if (serviceId === 'caddy') {
+    if (isStrictPQ) {
+      return {
+        ...baseMeta,
+        verdict: 'crash-risk-upgrade-needed',
+        verdictTitle: `Policy Unsupported: Caddy Caddyfile Cannot Enforce Strict ML-KEM-Only`,
+        verdictSummary: `Caddy 2.10+ (Go 1.24+) prefers X25519MLKEM768 by default, but its Caddyfile "tls { curves ... }" directive does not allow restricting TLS 1.3 exclusively to hybrid ML-KEM groups (classical X25519 remains accepted).`,
+        crashWarning: `DO NOT deploy Caddy under a "PQC Required" compliance mandate expecting classical clients to be rejected. Either switch policy to "PQC Preferred" / "Modern", or terminate strict ML-KEM-only internal listeners with Nginx/HAProxy on OpenSSL 3.5+.`,
+        preflightCmd: `caddy version\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-caddy-pre`,
+        configPath: '/etc/caddy/Caddyfile (no strict ML-KEM-only directive)',
+        configDiff: [
+          { type: 'ctx', text: '# POLICY BLOCKED: "PQC Required" cannot be enforced via Caddyfile alone.' },
+          { type: 'ctx', text: '# Option A: Switch policy above to "PQC Preferred" or "Modern TLS 1.3".' },
+          { type: 'ctx', text: '# Option B: Use Nginx or HAProxy on OpenSSL 3.5+ (Debian 13 / Ubuntu 26.04 / RHEL 10).' },
+        ],
+        cdnNote,
+        verifyCmd: `updatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-caddy-verify`,
+        rollbackCmd: `# No configuration changes were emitted for unsupported strict policy.`,
+      };
+    }
     const caddyProtocols = pol.tlsVersions.includes('TLSv1.2') ? 'tls1.2 tls1.3' : 'tls1.3';
     return {
       ...baseMeta,
@@ -135,20 +154,36 @@ export function buildConfigRecipe(
         ? '/etc/ssh/sshd_config.d/00-pqc-mlkem.conf  # (overrides usr-merge /usr/etc/ssh/sshd_config)'
         : '/etc/ssh/sshd_config.d/00-pqc-mlkem.conf';
     if (!isNative) {
+      if (isStrictPQ) {
+        return {
+          ...baseMeta,
+          verdict: 'crash-risk-upgrade-needed',
+          verdictTitle: `Policy Blocked: ${osInfo.label} OpenSSH Cannot Enforce "PQC Required"`,
+          verdictSummary: `Stock OpenSSH on ${osInfo.label} does not support mlkem768x25519-sha256 enforcement. No sshd_config snippet is emitted because classical KEX cannot satisfy "PQC Required".`,
+          crashWarning: `Upgrade to OpenSSH 9.9+/10.x (Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10) to enforce mlkem768x25519-sha256, or switch policy to "PQC Preferred" to inspect interim sntrup761 options.`,
+          preflightCmd: `ssh -V\nssh -Q kex | grep -E "mlkem|sntrup"`,
+          configPath: sshCfgPath,
+          configDiff: [
+            { type: 'ctx', text: `# POLICY BLOCKED: "PQC Required" cannot be enforced on ${osInfo.label} stock OpenSSH.` },
+            { type: 'ctx', text: '# Upgrade OS/OpenSSH to >= 9.9 or select a non-strict policy above.' },
+          ],
+          cdnNote: 'Do not apply a classical-only KexAlgorithms line under a PQC Required mandate.',
+          verifyCmd: `updatetls probe --target "ssh://127.0.0.1:22" --out /tmp/ut-ssh-verify`,
+          rollbackCmd: `# No sshd_config changes emitted.`,
+        };
+      }
       return {
         ...baseMeta,
         verdict: 'crash-risk-upgrade-needed',
-        verdictTitle: `Crash Guard: ${osInfo.label} OpenSSH Cannot Enforce NIST ML-KEM-768`,
-        verdictSummary: isStrictPQ
-          ? `Policy "PQC Required" (mlkem768x25519-sha256 only) is NOT supported on stock ${osInfo.label} sshd (or EL9 DEFAULT crypto-policy). Putting mlkem768x25519-sha256 directly in sshd_config can fail "sshd -t" and lock out SSH.`
-          : `Stock OpenSSH on ${osInfo.label} lacks enabled mlkem768x25519-sha256 by default. Use interim sntrup761x25519-sha512@openssh.com safely until upgrading to OpenSSH 10.x (Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10).`,
+        verdictTitle: `Crash Guard: ${osInfo.label} OpenSSH Lacks NIST ML-KEM-768`,
+        verdictSummary: `Stock OpenSSH on ${osInfo.label} lacks enabled mlkem768x25519-sha256 by default. Use interim sntrup761x25519-sha512@openssh.com safely until upgrading to OpenSSH 10.x (Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10).`,
         crashWarning: `DO NOT write mlkem768x25519-sha256 on ${osInfo.label} without verifying "ssh -Q kex | grep mlkem" AND "sudo sshd -t" first! Always keep an open root SSH session while reloading ${osInfo.sshService}.`,
         preflightCmd: `# Confirm supported KEX algorithms BEFORE editing sshd_config\nssh -V\nssh -Q kex | grep -E "mlkem|sntrup"\nsudo sshd -T | grep -i "^kexalgorithms"`,
         configPath: sshCfgPath,
         configDiff: [
           { type: 'ctx', text: `# Safe interim PQC hybrid KEX (Policy: ${pol.badge}; remember OpenSSH first-match-wins!)` },
           { type: 'del', text: 'KexAlgorithms curve25519-sha256,diffie-hellman-group16-sha512' },
-          { type: 'add', text: `KexAlgorithms ${pol.sshKexInterim === 'UNSUPPORTED_ON_OLD_SSH' ? 'sntrup761x25519-sha512@openssh.com,curve25519-sha256' : pol.sshKexInterim}` },
+          { type: 'add', text: `KexAlgorithms ${pol.sshKexInterim}` },
         ],
         cdnNote: 'SSH does not traverse standard HTTP CDNs. Remember OpenSSH evaluates KexAlgorithms with first-match-wins: place this drop-in at 00-pqc-mlkem.conf so it precedes later drop-ins.',
         verifyCmd: `sudo sshd -t && sudo systemctl reload ${osInfo.sshService}\nupdatetls probe --target "ssh://127.0.0.1:22" --out /tmp/ut-ssh-verify`,
@@ -181,6 +216,24 @@ export function buildConfigRecipe(
     const apacheBin = osInfo.sshService === 'ssh' ? 'apache2ctl' : 'httpd';
     const apacheSvc = osInfo.sshService === 'ssh' ? 'apache2' : 'httpd';
     if (!isNative) {
+      if (isStrictPQ) {
+        return {
+          ...baseMeta,
+          verdict: 'crash-risk-upgrade-needed',
+          verdictTitle: `Policy Blocked: Apache on ${osInfo.label} (OpenSSL ${osInfo.openssl}) Cannot Enforce "PQC Required"`,
+          verdictSummary: `OpenSSL ${osInfo.openssl} cannot restrict handshakes to hybrid ML-KEM. No Apache configuration is emitted for "PQC Required" on this OS.`,
+          crashWarning: `Upgrade to an OpenSSL 3.5+ distro (Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10) to enforce "PQC Required", or select "PQC Preferred" / "Modern" for classical preparation.`,
+          preflightCmd: `${apacheBin} -V | head -n 4\nopenssl version`,
+          configPath: osInfo.apacheConfigPath,
+          configDiff: [
+            { type: 'ctx', text: `# POLICY BLOCKED: "PQC Required" cannot be enforced on OpenSSL ${osInfo.openssl}.` },
+            { type: 'ctx', text: '# Upgrade OS to OpenSSL 3.5+ or select a weaker policy above.' },
+          ],
+          cdnNote,
+          verifyCmd: `updatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-apache`,
+          rollbackCmd: `# No Apache configuration changes emitted.`,
+        };
+      }
       return {
         ...baseMeta,
         verdict: 'crash-risk-upgrade-needed',
@@ -192,7 +245,7 @@ export function buildConfigRecipe(
         configDiff: [
           { type: 'del', text: 'SSLProtocol -all +TLSv1.2   # <-- Disables TLS 1.3 completely!' },
           { type: 'add', text: `SSLProtocol ${pol.apacheProtocols}` },
-          { type: 'add', text: `SSLOpenSSLConfCmd Curves ${pol.openssl30Groups === 'UNSUPPORTED_ON_OPENSSL_3_0' ? 'X25519:secp384r1' : pol.openssl30Groups}` },
+          { type: 'add', text: `SSLOpenSSLConfCmd Curves ${pol.openssl30Groups}` },
         ],
         cdnNote,
         verifyCmd: `sudo ${apacheBin} -t && sudo systemctl reload ${apacheSvc}\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-apache`,
@@ -221,6 +274,24 @@ export function buildConfigRecipe(
 
   // 4. OpenLiteSpeed
   if (serviceId === 'openlitespeed') {
+    if (isStrictPQ) {
+      return {
+        ...baseMeta,
+        verdict: 'crash-risk-upgrade-needed',
+        verdictTitle: `Policy Unsupported: OpenLiteSpeed Does Not Expose ML-KEM-Only Group Enforcement`,
+        verdictSummary: `OpenLiteSpeed bundles BoringSSL (supporting X25519MLKEM768 opportunistically on OLS 1.8.4+), but its listener sslProtocol setting does not reject classical TLS 1.3 X25519 clients.`,
+        crashWarning: `DO NOT rely on OpenLiteSpeed listener flags to enforce "PQC Required". Switch policy to "PQC Preferred" / "Modern" or use Nginx/HAProxy on OpenSSL 3.5+ for strict internal ML-KEM-only listeners.`,
+        preflightCmd: `/usr/local/lsws/bin/openlitespeed -v\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-ols-pre`,
+        configPath: '/usr/local/lsws/conf/httpd_config.conf (no ML-KEM-only lock)',
+        configDiff: [
+          { type: 'ctx', text: '# POLICY BLOCKED: OpenLiteSpeed cannot reject classical TLS 1.3 X25519 clients.' },
+          { type: 'ctx', text: '# Switch policy to "PQC Preferred" or use OpenSSL 3.5+ Nginx/HAProxy.' },
+        ],
+        cdnNote,
+        verifyCmd: `updatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-ols-verify`,
+        rollbackCmd: `# No OpenLiteSpeed changes emitted.`,
+      };
+    }
     return {
       ...baseMeta,
       verdict: 'workaround-available',
@@ -289,6 +360,24 @@ export function buildConfigRecipe(
   // 6. HAProxy
   if (serviceId === 'haproxy') {
     if (!isNative) {
+      if (isStrictPQ) {
+        return {
+          ...baseMeta,
+          verdict: 'crash-risk-upgrade-needed',
+          verdictTitle: `Policy Blocked: HAProxy on ${osInfo.label} (OpenSSL ${osInfo.openssl}) Cannot Enforce "PQC Required"`,
+          verdictSummary: `OpenSSL ${osInfo.openssl} cannot enforce ML-KEM-only TLS handshakes. No classical fallback config is emitted under "PQC Required".`,
+          crashWarning: `Upgrade to an OpenSSL 3.5+ host (or AWS-LC HAProxy build) to enforce "PQC Required", or select "PQC Preferred" / "Modern".`,
+          preflightCmd: `haproxy -vv | grep -iE "OpenSSL|AWS-LC|TLS"`,
+          configPath: '/etc/haproxy/haproxy.cfg',
+          configDiff: [
+            { type: 'ctx', text: `# POLICY BLOCKED: "PQC Required" cannot be enforced on OpenSSL ${osInfo.openssl}.` },
+            { type: 'ctx', text: '# Upgrade HAProxy/OpenSSL to 3.5+ or choose a non-strict policy above.' },
+          ],
+          cdnNote,
+          verifyCmd: `updatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-haproxy`,
+          rollbackCmd: `# No HAProxy changes emitted.`,
+        };
+      }
       return {
         ...baseMeta,
         verdict: 'crash-risk-upgrade-needed',
@@ -300,7 +389,7 @@ export function buildConfigRecipe(
         configDiff: [
           { type: 'ctx', text: 'global' },
           { type: 'add', text: `    ssl-default-bind-options ssl-min-ver ${pol.haproxyMinVer} no-tls-tickets` },
-          { type: 'add', text: `    ssl-default-bind-curves ${pol.openssl30Groups === 'UNSUPPORTED_ON_OPENSSL_3_0' ? 'X25519:secp384r1' : pol.openssl30Groups}` },
+          { type: 'add', text: `    ssl-default-bind-curves ${pol.openssl30Groups}` },
         ],
         cdnNote,
         verifyCmd: `sudo haproxy -c -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-haproxy`,
@@ -329,6 +418,24 @@ export function buildConfigRecipe(
 
   // 7. Default: Nginx (HTTPS)
   if (!isNative) {
+    if (isStrictPQ) {
+      return {
+        ...baseMeta,
+        verdict: 'crash-risk-upgrade-needed',
+        verdictTitle: `Policy Blocked: Nginx on ${osInfo.label} (OpenSSL ${osInfo.openssl}) Cannot Enforce "PQC Required"`,
+        verdictSummary: `Stock Nginx on ${osInfo.label} links OpenSSL ${osInfo.openssl} which lacks FIPS 203 ML-KEM. No classical config is emitted under "PQC Required" so you cannot accidentally deploy a classical listener thinking PQC is enforced.`,
+        crashWarning: `Upgrade to Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10 (OpenSSL 3.5+) to enforce "PQC Required", or select "PQC Preferred" / "Modern" for classical preparation.`,
+        preflightCmd: `nginx -V 2>&1 | grep -i openssl\nopenssl version`,
+        configPath: osInfo.nginxConfigPath,
+        configDiff: [
+          { type: 'ctx', text: `# POLICY BLOCKED: "PQC Required" cannot be enforced on OpenSSL ${osInfo.openssl}.` },
+          { type: 'ctx', text: '# Upgrade OS to OpenSSL 3.5+ or choose a non-strict policy above.' },
+        ],
+        cdnNote,
+        verifyCmd: `updatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-nginx`,
+        rollbackCmd: `# No Nginx configuration changes emitted.`,
+      };
+    }
     return {
       ...baseMeta,
       verdict: 'crash-risk-upgrade-needed',
@@ -341,7 +448,7 @@ export function buildConfigRecipe(
         { type: 'ctx', text: `# Safe classical TLS preparation on OpenSSL ${osInfo.openssl} (${pol.badge})` },
         { type: 'del', text: 'ssl_protocols TLSv1.2;' },
         { type: 'add', text: `ssl_protocols ${pol.nginxProtocols};` },
-        { type: 'add', text: `ssl_ecdh_curve ${pol.openssl30Groups === 'UNSUPPORTED_ON_OPENSSL_3_0' ? 'X25519:secp384r1' : pol.openssl30Groups};` },
+        { type: 'add', text: `ssl_ecdh_curve ${pol.openssl30Groups};` },
       ],
       cdnNote,
       verifyCmd: `sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-nginx`,

@@ -1,0 +1,181 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+
+const browsers = [
+  { name: 'Google Chrome / Edge', minVer: '131+ (ML-KEM)', h3: 'Yes (TCP & QUIC)', status: 'default', note: { en: 'X25519MLKEM768 enabled globally since Chrome 131; Chrome 164+ enforces Mar 15, 2027 P-256 CA distrust.', zh: '自 Chrome 131 全局默认启用 X25519MLKEM768；Chrome 164+ 将于 2027-03-15 停信 ECDSA P-256 CA。' } },
+  { name: 'Mozilla Firefox', minVer: '132+ (NSS 3.105+)', h3: 'Yes (TCP & QUIC)', status: 'default', note: { en: 'X25519MLKEM768 enabled by default in Release and ESR 140+.', zh: '正式版 132+ 与 ESR 140+ 默认启用 X25519MLKEM768。' } },
+  { name: 'Apple Safari (macOS / iOS)', minVer: 'Safari 26+ / macOS 26+', h3: 'Yes (Network.framework)', status: 'capable', note: { en: 'Hybrid ML-KEM supported on modern Apple OS TLS stacks; older macOS 14/15 Safari remains classical X25519.', zh: '新版 Apple 系统 TLS 栈支持混合 ML-KEM；较老 macOS 14/15 Safari 仍为经典 X25519。' } },
+  { name: 'Enterprise TLS-Inspecting Proxies', minVer: 'Vendor-dependent', h3: 'Often blocked/downgraded', status: 'partial', note: { en: 'Corporate MITM proxies can strip ML-KEM even when the browser itself supports X25519MLKEM768.', zh: '企业安全审计代理（MITM）常剥离 ML-KEM 扩展，即使浏览器本身支持仍会被降级为经典握手。' } },
+];
+
+const copy =
+  lang === 'zh'
+    ? {
+        title: '浏览器后量子 TLS（PQC）与 HTTP/3 协商检测',
+        desc: '诚实区分“真实服务端 TLS 协商证据”与“浏览器版本参考基线”：绝不凭 User-Agent 伪造握手结论，并提供 Nginx / Caddy / Cloudflare Worker 实测部署模板。',
+        pill: 'Browser PQC Check · 零伪造证据原则',
+        h1: '浏览器后量子 TLS 协商检测',
+        sub: '浏览器 JavaScript 无法直接读取底层 TLS 密钥交换组。本页首先向服务端查询可信边缘反代透传的真实协商元数据；若当前处于本地开发或无反代透传环境，将明确标注为「未验证（需反代透传）」并提供对照参考，绝不伪造“已启用”。',
+        recheckBtn: '重新查询服务端协商证据',
+        proxyTitle: '自托管部署：3 行配置开启真实浏览器曲线回显',
+      }
+    : {
+        title: 'Browser Post-Quantum TLS (PQC) & HTTP/3 Negotiation Check',
+        desc: 'Honestly distinguishes verified server-side TLS handshake metadata from User-Agent reference baselines — never faking wire proof in JavaScript.',
+        pill: 'Browser PQC Check · Zero-Fake-Evidence Guarantee',
+        h1: 'Browser Post-Quantum TLS Check',
+        sub: 'Browser JavaScript cannot read the negotiated TLS 1.3 NamedGroup directly. This page queries /api/v1/browser-tls for trusted reverse-proxy TLS metadata; if absent, it explicitly reports Unverified instead of guessing from User-Agent.',
+        recheckBtn: 'Re-Query Server TLS Evidence',
+        proxyTitle: 'Self-Hosting: 3-Line Reverse Proxy Snippet for Live Curve Echo',
+      };
+---
+
+<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="browser" activeNav="browser">
+  <section class="ax-sub-bloom border-b border-black/6 py-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-8">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.pill}</span>
+        </div>
+        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
+        <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
+    <!-- Live Server-Side Evidence Card -->
+    <div id="br-card" class="rounded-[26px] bg-white border border-black/10 p-6 sm:p-8 shadow-xs">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/6">
+        <div>
+          <span id="br-state-pill" class="px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#F4F5F6] text-[#4A4A4A]">
+            QUERYING /api/v1/browser-tls ...
+          </span>
+          <h2 id="br-headline" class="mt-2 text-2xl font-extrabold text-[#141414]">
+            {lang === 'zh' ? '正在查询当前连接的真实 TLS 协商证据...' : 'Querying server-side TLS negotiation evidence...'}
+          </h2>
+        </div>
+        <button id="br-recheck" type="button" class="px-4 py-2 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
+          {copy.recheckBtn}
+        </button>
+      </div>
+
+      <p id="br-note" class="mt-4 text-sm text-[#4A4A4A] leading-relaxed"></p>
+
+      <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
+        <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-black/6">
+          <div class="text-[10px] text-[#787878]">KEY EXCHANGE GROUP</div>
+          <div id="br-kex" class="font-bold text-[#141414] mt-1">-</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-black/6">
+          <div class="text-[10px] text-[#787878]">TLS VERSION</div>
+          <div id="br-tls" class="font-bold text-[#141414] mt-1">-</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-black/6">
+          <div class="text-[10px] text-[#787878]">CIPHER SUITE</div>
+          <div id="br-cipher" class="font-bold text-[#141414] mt-1 truncate">-</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-black/6">
+          <div class="text-[10px] text-[#787878]">HTTP PROTOCOL</div>
+          <div id="br-http" class="font-bold text-[#141414] mt-1">-</div>
+        </div>
+      </div>
+
+      <div class="mt-4 p-3.5 rounded-2xl bg-[#F6F6F6] border border-black/6 font-mono text-[11px] text-[#5E5E5E] break-all">
+        <strong class="text-[#141414] mr-1">Observed User-Agent (Reference Only):</strong>
+        <span id="br-ua">-</span>
+      </div>
+    </div>
+
+    <!-- Browser Compatibility Reference Matrix -->
+    <div class="ax-card rounded-[24px] p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="text-xl font-extrabold text-[#141414]">
+          {lang === 'zh' ? '主流浏览器 PQC 支持基线（参考数据）' : 'Browser PQC Reference Matrix'}
+        </h2>
+        <a href={buildCanonicalPath(lang, 'chrome-2027')} class="font-mono text-xs font-bold text-[#1D8C00] hover:underline">
+          {lang === 'zh' ? '检测 Chrome 2027 证书链 →' : 'Check Chrome 2027 Chains →'}
+        </a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {browsers.map((b) => (
+          <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-black/6">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-sm text-[#141414]">{b.name}</div>
+              <span class="px-2.5 py-0.5 rounded-full bg-white border border-black/10 font-mono text-[10px] font-bold">{b.minVer}</span>
+            </div>
+            <div class="mt-1 font-mono text-[11px] text-[#1D8C00]">HTTP/3 QUIC: {b.h3}</div>
+            <p class="mt-2 text-xs text-[#5E5E5E] leading-relaxed">{b.note[lang]}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- Self-Hosted Reverse Proxy Setup Snippet -->
+    <div class="ax-terminal rounded-[24px] p-6">
+      <div class="font-mono text-xs font-bold text-[#A5FD02] mb-3">{copy.proxyTitle}</div>
+      <pre class="p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# Nginx (OpenSSL 3.5+) — forward REAL negotiated TLS group to UpdateTLS container
+# Set TRUST_TLS_EDGE_HEADERS=true ONLY when direct public access to port 4321 is blocked!
+proxy_set_header X-UpdateTLS-TLS-Version   $ssl_protocol;
+proxy_set_header X-UpdateTLS-TLS-Curve     $ssl_curve;
+proxy_set_header X-UpdateTLS-TLS-Cipher    $ssl_cipher;
+proxy_set_header X-UpdateTLS-HTTP-Protocol $server_protocol;`}</pre>
+    </div>
+  </section>
+
+  <script define:vars={{ lang }}>
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    async function checkBrowserTls() {
+      try {
+        const res = await fetch('/api/v1/browser-tls', { cache: 'no-store' });
+        const d = await res.json();
+        const pill = document.getElementById('br-state-pill');
+        if (d.evidenceState === 'verified_edge_header') {
+          if (pill) {
+            pill.textContent = d.pqcNegotiated ? '✓ LIVE VERIFIED: HYBRID PQC' : 'LIVE VERIFIED: CLASSICAL TLS';
+            pill.className = d.pqcNegotiated
+              ? 'px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#E8FDE0] text-[#1D8C00]'
+              : 'px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#FFFBEB] text-[#B45309]';
+          }
+          setText(
+            'br-headline',
+            d.pqcNegotiated
+              ? (lang === 'zh' ? `你的浏览器已真实协商 ${d.negotiated.keyExchangeGroup}` : `Your browser negotiated ${d.negotiated.keyExchangeGroup}`)
+              : (lang === 'zh' ? `当前连接协商经典组 ${d.negotiated.keyExchangeGroup}` : `Current connection negotiated classical ${d.negotiated.keyExchangeGroup}`)
+          );
+        } else {
+          if (pill) {
+            pill.textContent = lang === 'zh' ? '未验证（当前入口未透传可信 TLS 协商头）' : 'UNVERIFIED (NO TRUSTED TLS EDGE HEADER)';
+            pill.className = 'px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25';
+          }
+          setText(
+            'br-headline',
+            lang === 'zh'
+              ? '当前连接无法从服务端直接观测 TLS 曲线（绝不按 UA 猜结果）'
+              : 'Live TLS curve unavailable on this connection (refusing to fake from User-Agent)'
+          );
+        }
+        setText('br-note', d.honestNote || '');
+        setText('br-kex', d.negotiated?.keyExchangeGroup || 'unknown');
+        setText('br-tls', d.negotiated?.tlsVersion || 'unknown');
+        setText('br-cipher', d.negotiated?.cipherSuite || 'unknown');
+        setText('br-http', d.negotiated?.httpProtocol || 'unknown');
+        setText('br-ua', d.userAgentObserved || navigator.userAgent);
+      } catch {
+        setText('br-headline', 'Failed to query /api/v1/browser-tls');
+      }
+    }
+
+    document.getElementById('br-recheck')?.addEventListener('click', checkBrowserTls);
+    checkBrowserTls();
+  </script>
+</AxnixLayout>

@@ -282,6 +282,10 @@ const jsonLd = {
               <p id="obs-edge-summary" class="mt-3 text-xs text-[#4A4A4A] leading-relaxed">
                 Detected Cloudflare Edge terminating the public TLS connection. External probes cannot verify whether the CDN → Origin leg negotiates ML-KEM; run the offline Go 1.27 probe directly on your origin server.
               </p>
+              <div class="mt-3 p-2.5 rounded-xl bg-white border border-black/6 font-mono text-[11px] flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[#787878]">UDP HTTP/3 QUIC</span>
+                <span id="obs-quic-line" class="font-bold text-[#1D8C00]">QUIC v1 (h3) · X25519MLKEM768 · 196 ms</span>
+              </div>
               <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <div id="obs-edge-flags" class="font-mono text-[11px] text-[#787878]">HSTS: Yes · HTTP/3: Advertised</div>
                 <a id="obs-origin-link" href={buildCanonicalPath(lang, 'audit')} class="font-mono text-xs font-bold text-[#1D8C00] hover:underline">
@@ -548,6 +552,26 @@ const jsonLd = {
       const probeStatusText = httpStatus === 'ok' ? 'HTTP OK' : httpStatus === 'failed' ? 'HTTP Failed' : 'HTTP Skipped';
       setText('obs-edge-flags', `${probeStatusText} · HSTS: ${hstsText} · HTTP/3: ${h3Text}`);
 
+      // Real UDP HTTP/3 QUIC PQC observation (quic-go)
+      const quicEl = document.getElementById('obs-quic-line');
+      if (quicEl) {
+        const q = d.http3Quic;
+        if (!q || q.status === 'skipped') {
+          quicEl.textContent = 'Skipped (Non-HTTPS port)';
+          quicEl.className = 'font-bold text-[#787878]';
+        } else if (q.status === 'negotiated') {
+          const pqBadge = q.isHybridMlKem || q.isPureMlKem ? 'PQC' : 'Classical';
+          quicEl.textContent = `QUIC ${q.quicVersion || 'v1'} (${q.alpn || 'h3'}) · ${q.negotiatedGroup} [${pqBadge}] · ${q.handshakeMs} ms`;
+          quicEl.className = q.isHybridMlKem || q.isPureMlKem ? 'font-bold text-[#1D8C00]' : 'font-bold text-[#B45309]';
+        } else if (q.status === 'timeout') {
+          quicEl.textContent = 'UDP/443 Timeout (Disabled or Blocked)';
+          quicEl.className = 'font-bold text-[#5E5E5E]';
+        } else {
+          quicEl.textContent = `QUIC Unreachable${q.error ? `: ${q.error.slice(0, 60)}` : ''}`;
+          quicEl.className = 'font-bold text-[#5E5E5E]';
+        }
+      }
+
       // 5-Axis Dimension Strip
       const dims = d.dimensions || {};
       const dimDef = document.getElementById('dim-default-kex');
@@ -562,9 +586,17 @@ const jsonLd = {
       }
       const dimPure = document.getElementById('dim-pure-pqc');
       if (dimPure) {
-        const isPureOk = dims.purePqc?.status === 'supported';
-        dimPure.textContent = isPureOk ? (dims.purePqc.group || 'MLKEM1024') : 'Not Supported';
-        dimPure.className = isPureOk ? 'font-bold text-[#1D8C00] mt-1 truncate' : 'font-bold text-[#5E5E5E] mt-1 truncate';
+        const pStatus = dims.purePqc?.status || 'not_supported';
+        if (pStatus === 'supported') {
+          dimPure.textContent = dims.purePqc.group || 'MLKEM1024';
+          dimPure.className = 'font-bold text-[#1D8C00] mt-1 truncate';
+        } else if (pStatus === 'probe_failed') {
+          dimPure.textContent = 'Probe Failed';
+          dimPure.className = 'font-bold text-[#B45309] mt-1 truncate';
+        } else {
+          dimPure.textContent = 'Not Supported';
+          dimPure.className = 'font-bold text-[#5E5E5E] mt-1 truncate';
+        }
       }
       const dimCls = document.getElementById('dim-classical');
       if (dimCls) {
@@ -575,7 +607,7 @@ const jsonLd = {
       if (dimAuth) {
         const st = d.chrome2027?.status || 'unknown';
         const leaf = dims.authentication?.leafKeyDetail || 'X.509';
-        const tag = st === 'not_affected_verified' ? 'CA OK' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'P-256 CA' : st === 'affected_partial_paths' ? 'Partial CA' : 'Unverified';
+        const tag = st === 'not_affected_verified' ? 'CA OK' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'P-256 CA' : st === 'affected_partial_paths' ? 'Partial CA' : st === 'constrained_verified' ? 'CT/SCT Constraint' : 'Unverified';
         dimAuth.textContent = `${leaf} · ${tag}`;
         dimAuth.className = st === 'not_affected_verified' ? 'font-bold text-[#1D8C00] mt-1 truncate' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'font-bold text-[#C81E1E] mt-1 truncate' : 'font-bold text-[#B45309] mt-1 truncate';
       }

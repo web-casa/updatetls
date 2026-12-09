@@ -13,8 +13,8 @@ interface Props {
   lang: Lang;
   title: string;
   description: string;
-  subPath: string; // e.g. "" | "chrome-2027" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "roadmap"
-  activeNav: 'diagnostics' | 'chrome2027' | 'matrix' | 'generator' | 'audit' | 'roadmap';
+  subPath: string; // e.g. "" | "chrome-2027" | "matrix" | "matrix/debian-13" | "generator" | "audit" | "project" | "browser" | "roadmap"
+  activeNav: 'diagnostics' | 'chrome2027' | 'matrix' | 'generator' | 'audit' | 'project' | 'browser' | 'roadmap';
   jsonLd?: Record<string, unknown>;
   includeTurnstileScript?: boolean;
 }
@@ -42,6 +42,8 @@ const navItems = [
   { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
   { id: 'generator', href: buildCanonicalPath(lang, 'generator'), label: t.nav.generator },
   { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },
+  { id: 'project', href: buildCanonicalPath(lang, 'project'), label: t.nav.project },
+  { id: 'browser', href: buildCanonicalPath(lang, 'browser'), label: t.nav.browser },
   { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
 ] as const;
 ---
@@ -92,19 +94,19 @@ const navItems = [
         <a href={buildCanonicalPath(lang, '')} class="flex items-center gap-2.5 shrink-0">
           <span class="w-8 h-8 rounded-full bg-[#3CD600] text-white flex items-center justify-center font-bold text-base shadow-xs">↗</span>
           <span class="text-[20px] font-extrabold tracking-tight text-[#141414]">UpdateTLS</span>
-          <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-black/8 font-mono text-[10px] font-semibold text-[#3B3B3B]">
+          <span class="hidden xl:inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-black/8 font-mono text-[10px] font-semibold text-[#3B3B3B]">
             {t.brandTag}
           </span>
         </a>
 
-        <nav aria-label="Primary" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-white/85 border border-black/8 shadow-2xs">
+        <nav aria-label="Primary" class="hidden lg:flex items-center gap-0.5 p-1 rounded-full bg-white/85 border border-black/8 shadow-2xs">
           {navItems.map((item) => {
             const isActive = item.id === activeNav;
             return (
               <a
                 href={item.href}
                 class:list={[
-                  'px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors',
+                  'px-2.5 xl:px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors whitespace-nowrap',
                   isActive
                     ? 'bg-[#111111] text-white'
                     : 'text-[#525252] hover:text-[#111111]',
@@ -181,8 +183,8 @@ const navItems = [
         <div class="md:col-span-4 space-y-2">
           <div class="font-mono text-[11px] uppercase tracking-wider text-[#737373] font-semibold">{t.footer.endpoints}</div>
           <div class="space-y-1.5 font-mono text-[11px] text-[#525252]">
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6">POST /api/scan (Go 1.27 · Pinned IP)</div>
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/api/v1/matrix" class="hover:underline">GET /api/v1/matrix</a></div>
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6">POST /api/scan (Go 1.27 TCP + UDP QUIC)</div>
+            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/api/v1/matrix" class="hover:underline">GET /api/v1/matrix</a> · <a href="/api/v1/policies" class="hover:underline">/policies</a> · <a href="/api/v1/browser-tls" class="hover:underline">/browser-tls</a></div>
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/llms.txt" class="hover:underline">GET /llms.txt</a> · <a href="/sitemap-index.xml" class="hover:underline">sitemap-index.xml</a></div>
             <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener" class="hover:underline">GitHub: web-casa/updatetls ↗</a></div>
           </div>

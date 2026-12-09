@@ -1,0 +1,319 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+
+const copy =
+  lang === 'zh'
+    ? {
+        title: '项目依赖后量子密码审计（100% 浏览器本地 · 零上传）',
+        desc: '纯浏览器本地解析 go.mod、Cargo.lock、package-lock.json、requirements.txt、composer.lock、pom.xml，零代码上传即刻识别密码学依赖（rustls/ring/aws-lc-rs/Node 24/OpenJDK 25/国密）并导出 CycloneDX 1.7 CBOM。',
+        pill: 'Project Dependency Crypto Audit · 0B Uploaded · CycloneDX 1.7',
+        h1: '项目依赖后量子密码审计',
+        sub: '直接拖入或粘贴 go.mod / Cargo.lock / package-lock.json / requirements.txt / pom.xml，全部解析在本地浏览器内存完成，0 字节上传服务器。支持一键导出 CycloneDX 1.7 CBOM 并导入离线审计台做对比。',
+        dropLabel: '拖入或点击选择依赖清单文件（≤ 5 MB）',
+        pastePh: '或直接粘贴 go.mod / Cargo.lock / package.json / requirements.txt 内容...',
+        analyzeBtn: '本地分析密码依赖',
+        exportBtn: '↓ 导出 CycloneDX 1.7 CBOM',
+      }
+    : {
+        title: 'Project Dependency Post-Quantum Crypto Audit (100% Browser-Local)',
+        desc: 'Parse go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock, and pom.xml locally in your browser (0 bytes uploaded) to audit PQC readiness and export CycloneDX 1.7 CBOM.',
+        pill: 'Project Dependency Crypto Audit · 0B Uploaded · CycloneDX 1.7',
+        h1: 'Project Dependency PQC Auditor',
+        sub: 'Drop or paste go.mod, Cargo.lock, package-lock.json, requirements.txt, or pom.xml. All parsing runs strictly inside your browser with zero upload, exporting CycloneDX 1.7 CBOMs ready for /audit/.',
+        dropLabel: 'Drop or select a dependency manifest (≤ 5 MB)',
+        pastePh: 'Or paste go.mod / Cargo.lock / package.json / requirements.txt contents here...',
+        analyzeBtn: 'Audit Dependencies Locally',
+        exportBtn: '↓ Export CycloneDX 1.7 CBOM',
+      };
+---
+
+<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="project" activeNav="project">
+  <section class="ax-sub-bloom border-b border-black/6 py-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-8">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.pill}</span>
+        </div>
+        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
+        <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-6">
+    <!-- Input Workbench -->
+    <div class="ax-card rounded-[26px] p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+          <span class="text-[#787878] mr-1">{lang === 'zh' ? '加载示例：' : 'Load sample:'}</span>
+          <button type="button" data-sample="go" class="prj-sample px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white cursor-pointer">go.mod</button>
+          <button type="button" data-sample="rust" class="prj-sample px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white cursor-pointer">Cargo.lock</button>
+          <button type="button" data-sample="node" class="prj-sample px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white cursor-pointer">package.json</button>
+          <button type="button" data-sample="python" class="prj-sample px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white cursor-pointer">requirements.txt</button>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[10px] font-bold">0B UPLOADED</span>
+      </div>
+
+      <label class="block rounded-2xl border-2 border-dashed border-black/15 hover:border-[#3CD600] bg-[#FAFAFA] p-5 text-center cursor-pointer transition-colors">
+        <input id="prj-file" type="file" accept=".mod,.lock,.json,.txt,.toml,.xml" class="hidden" />
+        <div class="font-mono text-xs font-bold text-[#141414]">{copy.dropLabel}</div>
+        <div id="prj-file-name" class="font-mono text-[11px] text-[#787878] mt-1">go.mod · Cargo.lock · package-lock.json · requirements.txt · composer.lock · pom.xml</div>
+      </label>
+
+      <textarea
+        id="prj-text"
+        rows="7"
+        placeholder={copy.pastePh}
+        class="w-full p-4 rounded-2xl bg-[#F6F6F6] border border-black/10 focus:border-[#111111] focus:bg-white outline-none font-mono text-xs text-[#141414]"
+      ></textarea>
+
+      <div id="prj-err" class="hidden p-3 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/25 font-mono text-xs text-[#C81E1E]"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button id="prj-run" type="button" class="px-6 py-2.5 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
+          {copy.analyzeBtn}
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="prj-export-cbom" type="button" class="hidden px-4 py-2 rounded-full bg-[#E8FDE0] hover:bg-[#3CD600] text-[#141414] font-mono text-xs font-bold cursor-pointer transition-colors">
+            {copy.exportBtn}
+          </button>
+          <a href={buildCanonicalPath(lang, 'audit')} class="font-mono text-xs text-[#5E5E5E] hover:text-[#111111] underline">
+            {lang === 'zh' ? '在离线工作台导入 CBOM →' : 'Import CBOM in /audit/ →'}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results Area -->
+    <div id="prj-results" class="hidden space-y-5">
+      <div class="ax-card rounded-[24px] p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-black/6">
+          <div>
+            <div id="prj-eco" class="font-mono text-xs text-[#1D8C00] font-bold"></div>
+            <h2 id="prj-title" class="text-xl font-extrabold text-[#141414] mt-0.5"></h2>
+          </div>
+          <div id="prj-scanned" class="font-mono text-xs text-[#787878]"></div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-center">
+          <div class="p-3 rounded-2xl bg-[#E8FDE0]">
+            <div class="text-[10px] text-[#1D8C00] font-bold">PQC READY</div>
+            <div id="prj-c-ready" class="text-2xl font-extrabold text-[#1D8C00] mt-1">0</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-[#FEF2F2]">
+            <div class="text-[10px] text-[#C81E1E] font-bold">UPGRADE / CLASSICAL</div>
+            <div id="prj-c-upg" class="text-2xl font-extrabold text-[#C81E1E] mt-1">0</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-[#FFFBEB]">
+            <div class="text-[10px] text-[#B45309] font-bold">RUNTIME DEPENDENT</div>
+            <div id="prj-c-rt" class="text-2xl font-extrabold text-[#B45309] mt-1">0</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-[#111111] text-white">
+            <div class="text-[10px] text-[#A5FD02] font-bold">CRYPTO MATCHES</div>
+            <div id="prj-c-tot" class="text-2xl font-extrabold mt-1">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="prj-list" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <script>
+    import { analyzeProjectManifest, type ProjectAuditResult } from '../../lib/projectDepAudit';
+
+    const SAMPLES: Record<string, { name: string; content: string }> = {
+      go: {
+        name: 'go.mod',
+        content: `module example.com/pqc-service\n\ngo 1.27.0\n\nrequire (\n\tgithub.com/quic-go/quic-go v0.66.0\n\tgolang.org/x/crypto v0.54.0\n\tgithub.com/cloudflare/circl v1.6.1\n)\n`,
+      },
+      rust: {
+        name: 'Cargo.lock',
+        content: `[[package]]\nname = "rustls"\nversion = "0.23.27"\n\n[[package]]\nname = "ring"\nversion = "0.17.8"\n\n[[package]]\nname = "aws-lc-rs"\nversion = "1.12.5"\n\n[[package]]\nname = "openssl"\nversion = "0.10.72"\n`,
+      },
+      node: {
+        name: 'package.json',
+        content: JSON.stringify(
+          {
+            name: 'demo-api',
+            engines: { node: '>=22.0.0' },
+            dependencies: {
+              undici: '^7.0.0',
+              'node-forge': '^1.3.1',
+              jose: '^5.9.6',
+              '@noble/post-quantum': '^0.4.0',
+            },
+          },
+          null,
+          2
+        ),
+      },
+      python: {
+        name: 'requirements.txt',
+        content: `cryptography==45.0.2\nparamiko==3.5.0\npyOpenSSL==25.0.0\nliboqs-python==0.12.0\n`,
+      },
+    };
+
+    const fileInput = document.getElementById('prj-file') as HTMLInputElement | null;
+    const textEl = document.getElementById('prj-text') as HTMLTextAreaElement | null;
+    const errEl = document.getElementById('prj-err');
+    const resultsEl = document.getElementById('prj-results');
+    const exportBtn = document.getElementById('prj-export-cbom');
+    let curFileName = 'manifest';
+    let lastResult: ProjectAuditResult | null = null;
+
+    function setText(id: string, val: string) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function renderResult(res: ProjectAuditResult) {
+      lastResult = res;
+      resultsEl?.classList.remove('hidden');
+      exportBtn?.classList.remove('hidden');
+
+      setText('prj-eco', res.ecosystem);
+      setText('prj-title', `${res.fileName} · ${res.totalDependenciesScanned} dependencies inspected`);
+      setText('prj-scanned', res.scannedAt);
+      setText('prj-c-ready', String(res.counts.pqcReady));
+      setText('prj-c-upg', String(res.counts.upgradeNeeded + res.counts.classicalOnly));
+      setText('prj-c-rt', String(res.counts.runtimeDependent + res.counts.gmCrypto));
+      setText('prj-c-tot', String(res.findings.length));
+
+      const listEl = document.getElementById('prj-list');
+      if (!listEl) return;
+      listEl.textContent = '';
+
+      if (res.findings.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'ax-card rounded-2xl p-6 font-mono text-xs text-[#5E5E5E]';
+        empty.textContent = 'No known cryptography/TLS packages matched in this manifest. Check your runtime (Go/OpenSSL/Node/JDK) directly with the offline Go probe.';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      res.findings.forEach((f) => {
+        const card = document.createElement('div');
+        card.className = 'ax-card rounded-2xl p-5';
+
+        const top = document.createElement('div');
+        top.className = 'flex flex-wrap items-center justify-between gap-2';
+        const title = document.createElement('div');
+        title.className = 'font-bold text-sm text-[#141414] font-mono';
+        title.textContent = `${f.pkg}  (${f.version})`;
+
+        const badge = document.createElement('span');
+        badge.className =
+          f.status === 'pqc_ready'
+            ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[11px] font-bold'
+            : f.status === 'upgrade_needed' || f.status === 'classical_only'
+              ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-mono text-[11px] font-bold'
+              : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[11px] font-bold';
+        badge.textContent = f.statusLabel;
+        top.append(title, badge);
+
+        const sum = document.createElement('p');
+        sum.className = 'mt-2 text-xs sm:text-sm text-[#4A4A4A] leading-relaxed';
+        sum.textContent = f.summary;
+
+        const rem = document.createElement('div');
+        rem.className = 'mt-3 p-3 rounded-xl bg-[#FAFAFA] border border-black/6 font-mono text-xs text-[#141414]';
+        rem.textContent = `Next Step: ${f.remediation}`;
+
+        card.append(top, sum, rem);
+        listEl.appendChild(card);
+      });
+    }
+
+    function runAudit() {
+      if (!textEl || !errEl) return;
+      errEl.classList.add('hidden');
+      try {
+        const res = analyzeProjectManifest(curFileName, textEl.value);
+        renderResult(res);
+      } catch (e) {
+        errEl.textContent = e instanceof Error ? e.message : 'Failed to parse manifest.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    fileInput?.addEventListener('change', () => {
+      const f = fileInput.files?.[0];
+      if (!f) return;
+      if (f.size > 5 * 1024 * 1024) {
+        if (errEl) {
+          errEl.textContent = 'File exceeds 5 MB browser limit.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      curFileName = f.name;
+      setText('prj-file-name', `${f.name} (${(f.size / 1024).toFixed(1)} KB)`);
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (textEl) textEl.value = String(reader.result || '');
+        runAudit();
+      };
+      reader.readAsText(f);
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.prj-sample').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-sample') || 'go';
+        const s = SAMPLES[k];
+        if (!s || !textEl) return;
+        curFileName = s.name;
+        setText('prj-file-name', `Sample loaded: ${s.name}`);
+        textEl.value = s.content;
+        runAudit();
+      });
+    });
+
+    document.getElementById('prj-run')?.addEventListener('click', runAudit);
+
+    exportBtn?.addEventListener('click', () => {
+      if (!lastResult || typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') return;
+      const components: Array<Record<string, unknown>> = [];
+      lastResult.findings.forEach((f, idx) => {
+        components.push({
+          type: 'cryptographic-asset',
+          'bom-ref': `dep-${idx}-${f.id.replace(/[^a-zA-Z0-9._-]+/g, '-')}`,
+          name: `${f.pkg} (${f.version})`,
+          description: f.summary,
+          cryptoProperties: {
+            assetType: 'algorithm',
+            algorithmProperties: {
+              primitive: f.status === 'pqc_ready' ? 'kem' : 'unknown',
+              nistQuantumSecurityLevel: f.status === 'pqc_ready' ? 3 : f.status === 'classical_only' ? 0 : undefined,
+            },
+          },
+        });
+      });
+      const cbom = {
+        $schema: 'http://cyclonedx.org/schema/bom-1.7.schema.json',
+        bomFormat: 'CycloneDX',
+        specVersion: '1.7',
+        serialNumber: `urn:uuid:${crypto.randomUUID()}`,
+        version: 1,
+        metadata: {
+          timestamp: lastResult.scannedAt,
+          tools: { components: [{ type: 'application', name: 'updatetls-project-audit', version: '2.3.0' }] },
+          component: { type: 'application', name: lastResult.fileName, version: lastResult.ecosystem },
+        },
+        components,
+      };
+      const blob = new Blob([JSON.stringify(cbom, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cbom-project-${lastResult.fileName.replace(/[^a-z0-9.-]/gi, '_')}.cyclonedx.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</AxnixLayout>

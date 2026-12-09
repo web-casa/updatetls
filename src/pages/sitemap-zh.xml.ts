@@ -4,7 +4,7 @@ import { normalizeSiteBase } from '../i18n/config';
 
 export const GET: APIRoute = async ({ site, url }) => {
   const base = normalizeSiteBase(site, url.origin);
-  const staticPaths = ['', 'chrome-2027', 'matrix', 'generator', 'audit', 'roadmap'];
+  const staticPaths = ['', 'chrome-2027', 'matrix', 'generator', 'audit', 'project', 'browser', 'roadmap'];
   const entries = [
     ...staticPaths.map((p) => ({
       loc: p ? `${base}/zh/${p}/` : `${base}/zh/`,

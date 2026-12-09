@@ -1,0 +1,496 @@
+export type DepStatus = 'pqc_ready' | 'upgrade_needed' | 'runtime_dependent' | 'gm_crypto' | 'classical_only';
+
+export interface DepFinding {
+  id: string;
+  ecosystem: string;
+  pkg: string;
+  version: string;
+  status: DepStatus;
+  statusLabel: string;
+  summary: string;
+  remediation: string;
+  algorithms: string[];
+}
+
+export interface ProjectAuditResult {
+  fileName: string;
+  ecosystem: string;
+  scannedAt: string;
+  totalDependenciesScanned: number;
+  findings: DepFinding[];
+  counts: {
+    pqcReady: number;
+    upgradeNeeded: number;
+    classicalOnly: number;
+    runtimeDependent: number;
+    gmCrypto: number;
+  };
+}
+
+function semverGte(ver: string, minMajor: number, minMinor: number, minPatch = 0): boolean {
+  const m = ver.replace(/^[^0-9]*/, '').match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+  if (!m) return false;
+  const maj = Number(m[1] || 0);
+  const min = Number(m[2] || 0);
+  const pat = Number(m[3] || 0);
+  if (maj !== minMajor) return maj > minMajor;
+  if (min !== minMinor) return min > minMinor;
+  return pat >= minPatch;
+}
+
+function parseGoMod(text: string, fileName: string): ProjectAuditResult {
+  const findings: DepFinding[] = [];
+  let totalDeps = 0;
+
+  const goLine = text.match(/^\s*go\s+(\d+\.\d+(?:\.\d+)?)/m);
+  if (goLine) {
+    const v = goLine[1];
+    const hasMLDSA = semverGte(v, 1, 27);
+    const hasMLKEM = semverGte(v, 1, 24);
+    findings.push({
+      id: 'go-toolchain',
+      ecosystem: 'Go',
+      pkg: 'go (stdlib crypto/tls)',
+      version: v,
+      status: hasMLKEM ? 'pqc_ready' : 'upgrade_needed',
+      statusLabel: hasMLDSA ? 'PQC Ready (ML-KEM + ML-DSA)' : hasMLKEM ? 'PQC Ready (X25519MLKEM768)' : 'Upgrade Needed (< Go 1.24)',
+      summary: hasMLDSA
+        ? `Go ${v} includes native TLS 1.3 X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, pure MLKEM1024, and crypto/mldsa X.509.`
+        : hasMLKEM
+          ? `Go ${v} enables X25519MLKEM768 by default in crypto/tls (Go 1.27 adds pure MLKEM1024 & ML-DSA).`
+          : `Go ${v} predates Go 1.24's standard X25519MLKEM768 support in crypto/tls.`,
+      remediation: hasMLKEM ? 'Ensure tls.Config.CurvePreferences does not pin classical-only curves.' : 'Upgrade go.mod toolchain to Go 1.24+ (or Go 1.27 for ML-DSA & MLKEM1024).',
+      algorithms: hasMLDSA ? ['X25519MLKEM768', 'MLKEM1024', 'ML-DSA-65'] : hasMLKEM ? ['X25519MLKEM768'] : ['X25519'],
+    });
+  }
+
+  const reqRe = /^\s*(?:require\s+)?([a-zA-Z0-9._/-]+\.[a-zA-Z0-9._/-]+)\s+(v[^\s/]+)/gm;
+  let m: RegExpExecArray | null;
+  while ((m = reqRe.exec(text)) !== null) {
+    totalDeps++;
+    const pkg = m[1];
+    const ver = m[2];
+    if (pkg === 'github.com/cloudflare/circl') {
+      findings.push({
+        id: `go-${pkg}`,
+        ecosystem: 'Go',
+        pkg,
+        version: ver,
+        status: 'pqc_ready',
+        statusLabel: 'PQC Library (CIRCL)',
+        summary: 'Cloudflare CIRCL provides ML-KEM, ML-DSA, and hybrid post-quantum primitives in Go.',
+        remediation: 'Keep CIRCL updated to FIPS 203/204 final parameter sets (avoid legacy draft Kyber768).',
+        algorithms: ['ML-KEM-768', 'ML-DSA-65'],
+      });
+    } else if (pkg === 'github.com/quic-go/quic-go') {
+      const ok = semverGte(ver, 0, 50);
+      findings.push({
+        id: `go-${pkg}`,
+        ecosystem: 'Go',
+        pkg,
+        version: ver,
+        status: ok ? 'pqc_ready' : 'upgrade_needed',
+        statusLabel: ok ? 'HTTP/3 QUIC PQC Ready' : 'Upgrade quic-go for Go 1.24+ PQC',
+        summary: 'quic-go delegates TLS 1.3 handshake to Go stdlib crypto/tls (supports X25519MLKEM768 over UDP QUIC on Go 1.24+).',
+        remediation: ok ? 'Verify UDP/443 HTTP/3 negotiation with `updatetls scan`.' : 'Upgrade quic-go to >= v0.50 on Go 1.24+.',
+        algorithms: ok ? ['X25519MLKEM768'] : ['X25519'],
+      });
+    } else if (pkg === 'golang.org/x/crypto') {
+      const ok = semverGte(ver, 0, 35);
+      findings.push({
+        id: `go-${pkg}`,
+        ecosystem: 'Go',
+        pkg,
+        version: ver,
+        status: ok ? 'pqc_ready' : 'upgrade_needed',
+        statusLabel: ok ? 'SSH mlkem768x25519 Ready' : 'Upgrade x/crypto for SSH ML-KEM',
+        summary: 'golang.org/x/crypto/ssh added mlkem768x25519-sha256 support in recent releases.',
+        remediation: ok ? 'Ensure SSH Config.KeyExchanges does not restrict to classical-only KEX.' : 'Upgrade golang.org/x/crypto to latest (>= v0.35.0).',
+        algorithms: ok ? ['mlkem768x25519-sha256'] : ['curve25519-sha256'],
+      });
+    } else if (pkg.includes('gmsm') || pkg.includes('tongsuo')) {
+      findings.push({
+        id: `go-${pkg}`,
+        ecosystem: 'Go',
+        pkg,
+        version: ver,
+        status: 'gm_crypto',
+        statusLabel: 'GM/T Chinese Crypto Module',
+        summary: 'Implements SM2/SM3/SM4/TLCP Chinese national cryptography standards.',
+        remediation: 'Track NGCC post-quantum standards for future hybrid GM + PQC migration.',
+        algorithms: ['SM2'],
+      });
+    }
+  }
+
+  return buildResult(fileName, 'Go (go.mod)', totalDeps, findings);
+}
+
+function parseCargoLock(text: string, fileName: string): ProjectAuditResult {
+  const findings: DepFinding[] = [];
+  const pkgBlocks = text.split(/\[\[package\]\]/).slice(1);
+  const seen = new Set<string>();
+
+  for (const blk of pkgBlocks) {
+    const nameM = blk.match(/name\s*=\s*"([^"]+)"/);
+    const verM = blk.match(/version\s*=\s*"([^"]+)"/);
+    if (!nameM || !verM) continue;
+    const pkg = nameM[1];
+    const ver = verM[1];
+    const key = `${pkg}@${ver}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    if (pkg === 'rustls') {
+      const defOn = semverGte(ver, 0, 23, 27);
+      const minSup = semverGte(ver, 0, 23, 22);
+      findings.push({
+        id: `cargo-${key}`,
+        ecosystem: 'Rust',
+        pkg,
+        version: ver,
+        status: defOn ? 'pqc_ready' : minSup ? 'runtime_dependent' : 'upgrade_needed',
+        statusLabel: defOn ? 'PQC Default (with aws-lc-rs)' : minSup ? 'Capable (opt-in provider)' : 'Upgrade Needed (< 0.23.22)',
+        summary: 'rustls supports X25519MLKEM768 starting at 0.23.22 and enabled by default in 0.23.27+ ONLY when using the aws-lc-rs CryptoProvider (NOT ring).',
+        remediation: 'Use rustls >= 0.23.27 with default aws-lc-rs provider; check if ring is still forced via Cargo features.',
+        algorithms: defOn ? ['X25519MLKEM768'] : ['X25519'],
+      });
+    } else if (pkg === 'aws-lc-rs' || pkg === 'aws-lc-sys') {
+      findings.push({
+        id: `cargo-${key}`,
+        ecosystem: 'Rust',
+        pkg,
+        version: ver,
+        status: 'pqc_ready',
+        statusLabel: 'PQC Provider (AWS-LC)',
+        summary: 'AWS-LC provides FIPS-oriented ML-KEM & hybrid TLS key exchange for rustls.',
+        remediation: 'Keep aws-lc-rs updated and verify rustls activates the aws-lc-rs provider at runtime.',
+        algorithms: ['X25519MLKEM768', 'ML-KEM-768'],
+      });
+    } else if (pkg === 'ring') {
+      findings.push({
+        id: `cargo-${key}`,
+        ecosystem: 'Rust',
+        pkg,
+        version: ver,
+        status: 'classical_only',
+        statusLabel: 'Classical Only (No ML-KEM)',
+        summary: '`ring` does not implement FIPS 203 ML-KEM. If rustls is configured with the `ring` CryptoProvider, TLS 1.3 stays classical X25519.',
+        remediation: 'Switch rustls CryptoProvider from `ring` to `aws-lc-rs` (default in rustls 0.23+).',
+        algorithms: ['X25519'],
+      });
+    } else if (pkg === 'openssl' || pkg === 'native-tls') {
+      findings.push({
+        id: `cargo-${key}`,
+        ecosystem: 'Rust',
+        pkg,
+        version: ver,
+        status: 'runtime_dependent',
+        statusLabel: 'Depends on Host OpenSSL',
+        summary: 'Links host or vendored OpenSSL; PQC requires OpenSSL 3.5+ at runtime or build time.',
+        remediation: 'Check `ldd` on the compiled binary or migrate TLS to rustls + aws-lc-rs for OS-independent PQC.',
+        algorithms: [],
+      });
+    } else if (pkg === 'ml-kem' || pkg === 'fips203' || pkg === 'ml-dsa' || pkg === 'fips204' || pkg.startsWith('pqcrypto')) {
+      findings.push({
+        id: `cargo-${key}`,
+        ecosystem: 'Rust',
+        pkg,
+        version: ver,
+        status: 'pqc_ready',
+        statusLabel: 'Direct PQC Crate',
+        summary: 'Explicit Rust post-quantum cryptography crate detected in Cargo.lock.',
+        remediation: 'Confirm FIPS 203/204 final parameter compliance and constant-time audit status.',
+        algorithms: pkg.includes('dsa') ? ['ML-DSA-65'] : ['ML-KEM-768'],
+      });
+    }
+  }
+
+  return buildResult(fileName, 'Rust (Cargo.lock)', pkgBlocks.length, findings);
+}
+
+function parseNodeJson(text: string, fileName: string): ProjectAuditResult {
+  const obj = JSON.parse(text) as Record<string, unknown>;
+  const findings: DepFinding[] = [];
+  const deps = new Map<string, string>();
+
+  // package.json engines.node
+  const engines = (obj.engines && typeof obj.engines === 'object' ? obj.engines : null) as Record<string, unknown> | null;
+  if (engines && typeof engines.node === 'string') {
+    const ok = semverGte(engines.node, 24, 0);
+    findings.push({
+      id: 'node-engine',
+      ecosystem: 'Node.js',
+      pkg: 'node (engines.node)',
+      version: engines.node,
+      status: ok ? 'pqc_ready' : 'upgrade_needed',
+      statusLabel: ok ? 'Node 24+ (OpenSSL 3.5)' : 'Node < 24 (OpenSSL 3.0)',
+      summary: ok
+        ? 'Node.js 24 LTS+ bundles OpenSSL 3.5 with native X25519MLKEM768.'
+        : 'Node.js 20/22 LTS bundle OpenSSL 3.0 (no native ML-KEM even on OpenSSL 3.5 hosts).',
+      remediation: ok ? 'Verify runtime via `node -p process.versions.openssl`.' : 'Plan runtime upgrade to Node.js 24 LTS+.',
+      algorithms: ok ? ['X25519MLKEM768'] : ['X25519'],
+    });
+  }
+
+  // Collect package-lock v2/v3 packages or package.json dependencies
+  const packagesObj = (obj.packages && typeof obj.packages === 'object' ? obj.packages : null) as Record<string, Record<string, unknown>> | null;
+  if (packagesObj) {
+    for (const [k, v] of Object.entries(packagesObj)) {
+      if (!k || !v || typeof v.version !== 'string') continue;
+      const name = k.replace(/^.*node_modules\//, '');
+      if (name && !deps.has(name)) deps.set(name, v.version);
+    }
+  }
+  for (const field of ['dependencies', 'devDependencies']) {
+    const map = obj[field] as Record<string, unknown> | undefined;
+    if (map && typeof map === 'object') {
+      for (const [k, v] of Object.entries(map)) {
+        if (typeof v === 'string' && !deps.has(k)) deps.set(k, v);
+      }
+    }
+  }
+
+  for (const [pkg, ver] of deps.entries()) {
+    if (pkg === '@noble/post-quantum') {
+      findings.push({
+        id: `npm-${pkg}`,
+        ecosystem: 'Node.js',
+        pkg,
+        version: ver,
+        status: 'pqc_ready',
+        statusLabel: 'Pure-JS FIPS 203/204/205',
+        summary: '@noble/post-quantum provides audited JS implementations of ML-KEM, ML-DSA, and SLH-DSA.',
+        remediation: 'Keep updated to latest FIPS final release.',
+        algorithms: ['ML-KEM-768', 'ML-DSA-65'],
+      });
+    } else if (pkg === 'node-forge') {
+      findings.push({
+        id: `npm-${pkg}`,
+        ecosystem: 'Node.js',
+        pkg,
+        version: ver,
+        status: 'classical_only',
+        statusLabel: 'Classical Pure-JS Crypto',
+        summary: 'node-forge implements legacy RSA/TLS 1.2 in JS with zero TLS 1.3 or PQC support.',
+        remediation: 'Migrate TLS/crypto operations to Node 24+ native `node:crypto` / WebCrypto or `@noble/post-quantum`.',
+        algorithms: ['RSA'],
+      });
+    } else if (pkg === 'jsonwebtoken' || pkg === 'jose') {
+      findings.push({
+        id: `npm-${pkg}`,
+        ecosystem: 'Node.js',
+        pkg,
+        version: ver,
+        status: 'classical_only',
+        statusLabel: 'Classical JWT Signing (RSA/ECDSA)',
+        summary: 'JWT signing relies on classical RS256/ES256/EdDSA unless migrating to future IETF PQ JOSE algorithms.',
+        remediation: 'Short-lived JWT tokens carry lower HNDL risk than TLS transport; prioritize transport ML-KEM first and track IETF JOSE PQ.',
+        algorithms: ['secp256r1'],
+      });
+    } else if (pkg === 'undici' || pkg === 'axios' || pkg === 'got') {
+      findings.push({
+        id: `npm-${pkg}`,
+        ecosystem: 'Node.js',
+        pkg,
+        version: ver,
+        status: 'runtime_dependent',
+        statusLabel: 'Inherits Node.js OpenSSL',
+        summary: 'HTTP client delegates TLS 1.3 key exchange to the host Node.js runtime OpenSSL build.',
+        remediation: 'Upgrade Node.js runtime to v24 LTS+ so outbound HTTPS automatically negotiates X25519MLKEM768.',
+        algorithms: [],
+      });
+    }
+  }
+
+  return buildResult(fileName, 'Node.js (package*.json)', deps.size, findings);
+}
+
+function parsePythonReqs(text: string, fileName: string): ProjectAuditResult {
+  const findings: DepFinding[] = [];
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/#.*$/, '').trim()).filter(Boolean);
+
+  for (const line of lines) {
+    const m = line.match(/^([a-zA-Z0-9_.-]+)(?:\[.*?\])?\s*(?:==|>=|~=)?\s*([0-9][^\s;]*)?/);
+    if (!m) continue;
+    const pkg = m[1].toLowerCase();
+    const ver = m[2] || 'unpinned';
+
+    if (pkg === 'cryptography') {
+      const ok = ver !== 'unpinned' && semverGte(ver, 45, 0);
+      findings.push({
+        id: `py-${pkg}`,
+        ecosystem: 'Python',
+        pkg,
+        version: ver,
+        status: ok ? 'pqc_ready' : 'runtime_dependent',
+        statusLabel: ok ? 'Modern pyca/cryptography (OpenSSL 3.5 wheel)' : 'Check Bundled OpenSSL Version',
+        summary: 'pyca/cryptography wheels bundle OpenSSL; version 45+ tracks OpenSSL 3.5+ builds.',
+        remediation: 'Upgrade cryptography >= 45 and verify `openssl_backend.openssl_version_text()`.',
+        algorithms: ok ? ['ML-KEM-768'] : [],
+      });
+    } else if (pkg === 'pyopenssl') {
+      findings.push({
+        id: `py-${pkg}`,
+        ecosystem: 'Python',
+        pkg,
+        version: ver,
+        status: 'runtime_dependent',
+        statusLabel: 'Depends on pyca/cryptography OpenSSL',
+        summary: 'pyOpenSSL wraps cryptography’s OpenSSL backend; check for hardcoded ECDH curve settings.',
+        remediation: 'Prefer stdlib `ssl` on Python linked to OpenSSL 3.5+ or upgrade cryptography >= 45.',
+        algorithms: [],
+      });
+    } else if (pkg === 'paramiko') {
+      findings.push({
+        id: `py-${pkg}`,
+        ecosystem: 'Python',
+        pkg,
+        version: ver,
+        status: 'classical_only',
+        statusLabel: 'Classical SSH KEX Only',
+        summary: 'Paramiko historically lacks mlkem768x25519-sha256 SSH KEX support.',
+        remediation: 'Verify Paramiko release notes or use OpenSSH 10.x / asyncssh with PQC KEX for quantum-resistant SSH automation.',
+        algorithms: ['curve25519-sha256'],
+      });
+    } else if (pkg === 'liboqs-python' || pkg === 'oqs') {
+      findings.push({
+        id: `py-${pkg}`,
+        ecosystem: 'Python',
+        pkg,
+        version: ver,
+        status: 'pqc_ready',
+        statusLabel: 'OQS Post-Quantum Bindings',
+        summary: 'Direct Python bindings for Open Quantum Safe (liboqs) ML-KEM & ML-DSA.',
+        remediation: 'Ensure liboqs shared library uses finalized FIPS 203/204 names (ML-KEM-768, not draft Kyber).',
+        algorithms: ['ML-KEM-768', 'ML-DSA-65'],
+      });
+    } else if (pkg === 'gmssl') {
+      findings.push({
+        id: `py-${pkg}`,
+        ecosystem: 'Python',
+        pkg,
+        version: ver,
+        status: 'gm_crypto',
+        statusLabel: 'GM/T Chinese Crypto Module',
+        summary: 'Python GM/T library implementing SM2/SM3/SM4.',
+        remediation: 'Track NGCC post-quantum standards for hybrid GM migration.',
+        algorithms: ['SM2'],
+      });
+    }
+  }
+
+  return buildResult(fileName, 'Python (requirements.txt)', lines.length, findings);
+}
+
+function parseGenericManifest(text: string, fileName: string): ProjectAuditResult {
+  const findings: DepFinding[] = [];
+  const low = text.toLowerCase();
+
+  if (fileName.endsWith('.xml') || low.includes('<project')) {
+    const jv = text.match(/<(?:java\.version|maven\.compiler\.release)>([^<]+)<\//i);
+    if (jv) {
+      const ok = semverGte(jv[1].trim(), 25, 0);
+      findings.push({
+        id: 'java-version',
+        ecosystem: 'Java (Maven)',
+        pkg: 'JDK Target',
+        version: jv[1].trim(),
+        status: ok ? 'pqc_ready' : 'upgrade_needed',
+        statusLabel: ok ? 'JDK 25+ SunJSSE ML-KEM' : 'JDK < 25 (No SunJSSE ML-KEM)',
+        summary: ok ? 'OpenJDK 25 LTS+ includes pure-Java ML-KEM & ML-DSA in SunJSSE.' : 'JDK 17/21 lack native SunJSSE X25519MLKEM768.',
+        remediation: ok ? 'Ensure -Djdk.tls.namedGroups does not strip X25519MLKEM768.' : 'Plan upgrade to JDK 25 LTS+ or terminate TLS at Nginx/Envoy/Caddy.',
+        algorithms: ok ? ['X25519MLKEM768'] : ['X25519'],
+      });
+    }
+    if (low.includes('bcprov')) {
+      findings.push({
+        id: 'java-bcprov',
+        ecosystem: 'Java (Maven)',
+        pkg: 'Bouncy Castle (bcprov)',
+        version: 'detected',
+        status: 'pqc_ready',
+        statusLabel: 'PQC Capable (BC >= 1.79)',
+        summary: 'Bouncy Castle 1.79+ implements FIPS 203 ML-KEM and FIPS 204 ML-DSA.',
+        remediation: 'Confirm bcprov version >= 1.79 and verify JSSE provider ordering.',
+        algorithms: ['ML-KEM-768', 'ML-DSA-65'],
+      });
+    }
+    return buildResult(fileName, 'Java (pom.xml)', findings.length, findings);
+  }
+
+  if (low.includes('phpseclib') || low.includes('guzzlehttp') || fileName.includes('composer')) {
+    if (low.includes('phpseclib')) {
+      findings.push({
+        id: 'php-phpseclib',
+        ecosystem: 'PHP',
+        pkg: 'phpseclib/phpseclib',
+        version: 'detected',
+        status: 'classical_only',
+        statusLabel: 'Classical Pure-PHP Crypto',
+        summary: 'phpseclib implements SSH/RSA/ECDSA in PHP without native ML-KEM.',
+        remediation: 'Terminate HTTPS/SSH via OpenSSL 3.5+ Nginx/OpenSSH 10 rather than pure-PHP crypto.',
+        algorithms: ['X25519'],
+      });
+    }
+    if (low.includes('guzzlehttp')) {
+      findings.push({
+        id: 'php-guzzle',
+        ecosystem: 'PHP',
+        pkg: 'guzzlehttp/guzzle',
+        version: 'detected',
+        status: 'runtime_dependent',
+        statusLabel: 'Depends on PHP ext-curl / OpenSSL',
+        summary: 'Guzzle delegates TLS to PHP cURL/OpenSSL extensions on the host.',
+        remediation: 'Run PHP on Debian 13 / Ubuntu 26.04 / RHEL 10 (OpenSSL 3.5+ libcurl).',
+        algorithms: [],
+      });
+    }
+    return buildResult(fileName, 'PHP (composer)', findings.length, findings);
+  }
+
+  return buildResult(fileName, 'Auto-detected Manifest', 0, findings);
+}
+
+function buildResult(fileName: string, ecosystem: string, totalDeps: number, findings: DepFinding[]): ProjectAuditResult {
+  const counts = { pqcReady: 0, upgradeNeeded: 0, classicalOnly: 0, runtimeDependent: 0, gmCrypto: 0 };
+  for (const f of findings) {
+    if (f.status === 'pqc_ready') counts.pqcReady++;
+    else if (f.status === 'upgrade_needed') counts.upgradeNeeded++;
+    else if (f.status === 'classical_only') counts.classicalOnly++;
+    else if (f.status === 'gm_crypto') counts.gmCrypto++;
+    else counts.runtimeDependent++;
+  }
+  return {
+    fileName,
+    ecosystem,
+    scannedAt: new Date().toISOString(),
+    totalDependenciesScanned: totalDeps,
+    findings,
+    counts,
+  };
+}
+
+export function analyzeProjectManifest(fileName: string, rawText: string): ProjectAuditResult {
+  const cleanName = fileName.trim().toLowerCase();
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    throw new Error('Manifest content is empty.');
+  }
+  if (cleanName.endsWith('go.mod') || (/^\s*module\s+/m.test(trimmed) && /^\s*go\s+\d+\.\d+/m.test(trimmed))) {
+    return parseGoMod(trimmed, fileName || 'go.mod');
+  }
+  if (cleanName.endsWith('cargo.lock') || trimmed.includes('[[package]]')) {
+    return parseCargoLock(trimmed, fileName || 'Cargo.lock');
+  }
+  if (cleanName.includes('composer') || (trimmed.startsWith('{') && /"content-hash"|"phpseclib\/|"guzzlehttp\//i.test(trimmed))) {
+    return parseGenericManifest(trimmed, fileName || 'composer.lock');
+  }
+  if (cleanName.endsWith('.json') || trimmed.startsWith('{')) {
+    return parseNodeJson(trimmed, fileName || 'package-lock.json');
+  }
+  if (cleanName.endsWith('requirements.txt') || cleanName.endsWith('.txt')) {
+    return parsePythonReqs(trimmed, fileName || 'requirements.txt');
+  }
+  return parseGenericManifest(trimmed, fileName || 'manifest');
+}
