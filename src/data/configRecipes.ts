@@ -1,8 +1,48 @@
+import rawPolicies from '../../data/tls-policies.json';
+
+export type PolicyId = 'pqc-preferred' | 'pqc-required' | 'modern' | 'compatible';
+
+export interface PolicyProfile {
+  id: PolicyId;
+  label: { en: string; zh: string };
+  badge: string;
+  tlsVersions: string[];
+  nginxProtocols: string;
+  apacheProtocols: string;
+  haproxyMinVer: string;
+  openssl35Groups: string;
+  openssl30Groups: string;
+  sshKexModern: string;
+  sshKexInterim: string;
+  pg18Groups: string;
+  summary: { en: string; zh: string };
+}
+
+export interface OSProfile {
+  id: string;
+  label: string;
+  openssl: string;
+  pqcNative: boolean;
+  sshService: string;
+  nginxConfigPath: string;
+  apacheConfigPath: string;
+  pgConfigPath: string;
+  pgVersionNote: string;
+  evidenceBadge: string;
+  evidenceUrl: string;
+}
+
 export interface ConfigRecipeResult {
   verdict: 'safe-config-only' | 'crash-risk-upgrade-needed' | 'workaround-available';
   verdictTitle: string;
   verdictSummary: string;
   crashWarning?: string;
+  policyBadge: string;
+  policySummaryEn: string;
+  policySummaryZh: string;
+  evidenceBadge: string;
+  evidenceUrl: string;
+  osNote: string;
   preflightCmd: string;
   configPath: string;
   configDiff: Array<{ type: 'ctx' | 'del' | 'add'; text: string }>;
@@ -11,22 +51,18 @@ export interface ConfigRecipeResult {
   rollbackCmd: string;
 }
 
-export const GENERATOR_OS_OPTIONS = [
-  { id: 'debian-13', label: 'Debian 13 (Trixie)', openssl: '3.5.x', pqcNative: true },
-  { id: 'ubuntu-2604', label: 'Ubuntu 26.04 LTS', openssl: '3.5.x', pqcNative: true },
-  { id: 'rhel-10', label: 'RHEL 10 / Alma 10 / Rocky 10', openssl: '3.5.x', pqcNative: true },
-  { id: 'ubuntu-2404', label: 'Ubuntu 24.04 LTS (Stock)', openssl: '3.0.13', pqcNative: false },
-  { id: 'debian-12', label: 'Debian 12 (Bookworm)', openssl: '3.0.15', pqcNative: false },
-  { id: 'rhel-9', label: 'RHEL 9 / Rocky 9', openssl: '3.2.2', pqcNative: false },
-] as const;
+export const TLS_RULES_VERSION: string = rawPolicies.rulesVersion;
+export const GENERATOR_POLICY_OPTIONS: PolicyProfile[] = rawPolicies.policies as PolicyProfile[];
+export const GENERATOR_OS_OPTIONS: OSProfile[] = rawPolicies.osProfiles as OSProfile[];
 
 export const GENERATOR_SERVICE_OPTIONS = [
   { id: 'nginx', label: 'Nginx (HTTPS)' },
-  { id: 'caddy', label: 'Caddy 2.10+ (Go 1.24)' },
+  { id: 'caddy', label: 'Caddy 2.10+ (Go 1.24+)' },
+  { id: 'apache-httpd', label: 'Apache HTTPD (mod_ssl)' },
   { id: 'openssh', label: 'OpenSSH Server (sshd)' },
-  { id: 'openlitespeed', label: 'OpenLiteSpeed' },
   { id: 'postgresql', label: 'PostgreSQL 18+ (TLS)' },
   { id: 'haproxy', label: 'HAProxy 3.x' },
+  { id: 'openlitespeed', label: 'OpenLiteSpeed' },
 ] as const;
 
 export const GENERATOR_TOPOLOGY_OPTIONS = [
@@ -35,26 +71,45 @@ export const GENERATOR_TOPOLOGY_OPTIONS = [
   { id: 'aws-alb', label: 'Behind AWS ALB / CloudFront' },
 ] as const;
 
-export function buildConfigRecipe(osId: string, serviceId: string, topologyId: string): ConfigRecipeResult {
+export function buildConfigRecipe(
+  osId: string,
+  serviceId: string,
+  topologyId: string,
+  policyId: string = 'pqc-preferred'
+): ConfigRecipeResult {
   const osInfo = GENERATOR_OS_OPTIONS.find((o) => o.id === osId) ?? GENERATOR_OS_OPTIONS[0];
+  const pol = GENERATOR_POLICY_OPTIONS.find((p) => p.id === policyId) ?? GENERATOR_POLICY_OPTIONS[0];
   const isNative = osInfo.pqcNative;
+  const isStrictPQ = pol.id === 'pqc-required';
+
+  const baseMeta = {
+    policyBadge: pol.badge,
+    policySummaryEn: pol.summary.en,
+    policySummaryZh: pol.summary.zh,
+    evidenceBadge: osInfo.evidenceBadge,
+    evidenceUrl: osInfo.evidenceUrl,
+    osNote: osInfo.pgVersionNote,
+  };
 
   const cdnNoteMap: Record<string, string> = {
     direct:
-      'Direct origin traffic: Clients connect straight to your server. Keep classical fallback (X25519:secp384r1) after X25519MLKEM768 so legacy bots and strict corporate middleboxes (MTU 1500) degrade cleanly instead of timing out.',
+      'Direct origin traffic: Clients connect straight to your server. Unless using "PQC Required" on controlled internal traffic, keep classical fallback (X25519:secp384r1) after X25519MLKEM768 so legacy bots and MTU-1500 middleboxes degrade cleanly.',
     cloudflare:
-      'Cloudflare Edge-to-Origin Split: Cloudflare already negotiates X25519MLKEM768 with ~70%+ browsers at the edge, which hides non-PQC origins. Set SSL/TLS mode to "Full (Strict)" and enable TLS 1.3 Origin Pull so the Cloudflare → Origin leg also negotiates ML-KEM.',
+      'Cloudflare Edge-to-Origin Split: Cloudflare negotiates X25519MLKEM768 at the edge, hiding non-PQC origins from public scans. Set SSL/TLS mode to "Full (Strict)" and audit your origin directly with `updatetls probe`.',
     'aws-alb':
-      'AWS ALB / CloudFront: Ensure your ALB listener uses a post-quantum security policy (e.g. ELBSecurityPolicy-TLS13-1-2-PQ-2025+) AND upgrade your backend target group TLS stack if end-to-end encryption in VPC is required by NIST IR 8547.',
+      'AWS ALB / CloudFront: Select a post-quantum ALB listener policy (ELBSecurityPolicy-TLS13-1-2-PQ-2025+) AND configure backend origin TLS if NIST IR 8547 end-to-end VPC encryption is required.',
   };
   const cdnNote = cdnNoteMap[topologyId] ?? cdnNoteMap.direct;
 
+  // 1. Caddy (Go 1.24+ / 1.27 static binary — independent of OS OpenSSL)
   if (serviceId === 'caddy') {
+    const caddyProtocols = pol.tlsVersions.includes('TLSv1.2') ? 'tls1.2 tls1.3' : 'tls1.3';
     return {
+      ...baseMeta,
       verdict: 'safe-config-only',
-      verdictTitle: 'Zero-OS-Upgrade PQC Ready (Go 1.24+ Static Binary)',
-      verdictSummary: `Caddy does not depend on ${osInfo.label}'s system OpenSSL (${osInfo.openssl}). Installing Caddy 2.10+ (built with Go 1.24+) immediately enables X25519MLKEM768 even on older LTS distros.`,
-      preflightCmd: `# 1. Verify Caddy is compiled with Go >= 1.24\ncaddy version\ngo version -m "$(which caddy)" 2>/dev/null | head -n 3 || strings "$(which caddy)" | grep -E "go1\\.2[4-9]" | head -n 1`,
+      verdictTitle: `Zero-OS-Upgrade PQC Ready on ${osInfo.label} (Go 1.24+ Caddy)`,
+      verdictSummary: `Caddy ignores ${osInfo.label}'s system OpenSSL (${osInfo.openssl}) and uses Go's native crypto/tls. Live-verified on Fedora 44 (CT 258): Caddy negotiates X25519MLKEM768 even if OS crypto-policies are set to LEGACY.`,
+      preflightCmd: `# 1. Verify Caddy is built with Go >= 1.24\ncaddy version\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-caddy-pre`,
       configPath: '/etc/caddy/Caddyfile',
       configDiff: [
         { type: 'ctx', text: 'example.com {' },
@@ -62,208 +117,255 @@ export function buildConfigRecipe(osId: string, serviceId: string, topologyId: s
         { type: 'del', text: '        curves x25519 secp384r1   # <-- Legacy pinning strips X25519MLKEM768!' },
         { type: 'del', text: '    }' },
         { type: 'add', text: '    tls {' },
-        { type: 'add', text: '        protocols tls1.3          # Go 1.24+ auto-prefers X25519MLKEM768' },
+        { type: 'add', text: `        protocols ${caddyProtocols}  # Policy: ${pol.badge} (Go 1.24+ auto-prefers X25519MLKEM768)` },
         { type: 'add', text: '    }' },
         { type: 'ctx', text: '    reverse_proxy 127.0.0.1:8080' },
         { type: 'ctx', text: '}' },
       ],
       cdnNote,
-      verifyCmd: `# Validate Caddyfile & confirm live X25519MLKEM768 negotiation\ncaddy validate --config /etc/caddy/Caddyfile\nsudo systemctl reload caddy\nopenssl s_client -connect 127.0.0.1:443 -servername example.com -groups X25519MLKEM768 -brief </dev/null`,
+      verifyCmd: `caddy validate --config /etc/caddy/Caddyfile\nsudo systemctl reload caddy\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-caddy-post`,
       rollbackCmd: `sudo cp /etc/caddy/Caddyfile.bak /etc/caddy/Caddyfile && sudo systemctl reload caddy`,
     };
   }
 
+  // 2. OpenSSH Server
   if (serviceId === 'openssh') {
+    const sshCfgPath =
+      osInfo.id === 'opensuse-16'
+        ? '/etc/ssh/sshd_config.d/00-pqc-mlkem.conf  # (overrides usr-merge /usr/etc/ssh/sshd_config)'
+        : '/etc/ssh/sshd_config.d/00-pqc-mlkem.conf';
     if (!isNative) {
       return {
+        ...baseMeta,
         verdict: 'crash-risk-upgrade-needed',
-        verdictTitle: `Crash Guard: ${osInfo.label} OpenSSH Lacks NIST ML-KEM-768`,
-        verdictSummary: `Stock OpenSSH on ${osInfo.label} is < 9.9. Adding mlkem768x25519-sha256 directly to sshd_config will cause "sshd -t" to FAIL and can lock you out of remote SSH.`,
-        crashWarning: `DO NOT add mlkem768x25519-sha256 on ${osInfo.label} stock sshd — it fails validation ("Unsupported KEX algorithm"). Use sntrup761x25519-sha512@openssh.com as an interim hybrid KEX until upgrading to OpenSSH 10.0+.`,
-        preflightCmd: `# Confirm supported KEX algorithms BEFORE editing sshd_config\nssh -V\nssh -Q kex | grep -E "mlkem|sntrup"`,
-        configPath: '/etc/ssh/sshd_config.d/99-pqc-interim.conf',
+        verdictTitle: `Crash Guard: ${osInfo.label} OpenSSH Cannot Enforce NIST ML-KEM-768`,
+        verdictSummary: isStrictPQ
+          ? `Policy "PQC Required" (mlkem768x25519-sha256 only) is NOT supported on stock ${osInfo.label} sshd (or EL9 DEFAULT crypto-policy). Putting mlkem768x25519-sha256 directly in sshd_config can fail "sshd -t" and lock out SSH.`
+          : `Stock OpenSSH on ${osInfo.label} lacks enabled mlkem768x25519-sha256 by default. Use interim sntrup761x25519-sha512@openssh.com safely until upgrading to OpenSSH 10.x (Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10).`,
+        crashWarning: `DO NOT write mlkem768x25519-sha256 on ${osInfo.label} without verifying "ssh -Q kex | grep mlkem" AND "sudo sshd -t" first! Always keep an open root SSH session while reloading ${osInfo.sshService}.`,
+        preflightCmd: `# Confirm supported KEX algorithms BEFORE editing sshd_config\nssh -V\nssh -Q kex | grep -E "mlkem|sntrup"\nsudo sshd -T | grep -i "^kexalgorithms"`,
+        configPath: sshCfgPath,
         configDiff: [
-          { type: 'ctx', text: '# Safe interim PQC hybrid KEX for OpenSSH 9.0–9.8 (no ML-KEM yet)' },
+          { type: 'ctx', text: `# Safe interim PQC hybrid KEX (Policy: ${pol.badge}; remember OpenSSH first-match-wins!)` },
           { type: 'del', text: 'KexAlgorithms curve25519-sha256,diffie-hellman-group16-sha512' },
-          { type: 'add', text: 'KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org' },
+          { type: 'add', text: `KexAlgorithms ${pol.sshKexInterim === 'UNSUPPORTED_ON_OLD_SSH' ? 'sntrup761x25519-sha512@openssh.com,curve25519-sha256' : pol.sshKexInterim}` },
         ],
-        cdnNote: 'SSH does not traverse standard HTTP CDNs (unless using Cloudflare Spectrum / Tunnel). Ensure bastion hosts and client laptops also run OpenSSH 9.9+ to complete the PQC handshake.',
-        verifyCmd: `# Always test config in a separate check before reloading!\nsudo sshd -t && sudo systemctl reload ssh\nssh -vv -o BatchMode=yes -o ConnectTimeout=5 localhost 2>&1 | grep "kex: algorithm:"`,
-        rollbackCmd: `sudo rm -f /etc/ssh/sshd_config.d/99-pqc-interim.conf && sudo sshd -t && sudo systemctl reload ssh`,
+        cdnNote: 'SSH does not traverse standard HTTP CDNs. Remember OpenSSH evaluates KexAlgorithms with first-match-wins: place this drop-in at 00-pqc-mlkem.conf so it precedes later drop-ins.',
+        verifyCmd: `sudo sshd -t && sudo systemctl reload ${osInfo.sshService}\nupdatetls probe --target "ssh://127.0.0.1:22" --out /tmp/ut-ssh-verify`,
+        rollbackCmd: `sudo rm -f /etc/ssh/sshd_config.d/00-pqc-mlkem.conf && sudo sshd -t && sudo systemctl reload ${osInfo.sshService}`,
       };
     }
 
     return {
+      ...baseMeta,
       verdict: 'safe-config-only',
-      verdictTitle: `Native OpenSSH 9.9/10.x ML-KEM-768 Supported on ${osInfo.label}`,
-      verdictSummary: `${osInfo.label} ships OpenSSH with native mlkem768x25519-sha256. The main pitfall is legacy CIS/Ansible hardening rules pinning classical KexAlgorithms.`,
-      preflightCmd: `# Verify sshd supports mlkem768x25519-sha256 and inspect effective runtime KEX\nssh -Q kex | grep mlkem\nsudo sshd -T | grep -i "^kexalgorithms"`,
-      configPath: '/etc/ssh/sshd_config.d/99-pqc-mlkem.conf',
+      verdictTitle: `Native OpenSSH ML-KEM-768 Ready on ${osInfo.label} (${pol.badge})`,
+      verdictSummary: `${osInfo.label} ships OpenSSH with native mlkem768x25519-sha256. Placing the override in 00-pqc-mlkem.conf ensures OpenSSH first-match-wins precedence over legacy CIS/Ansible drop-ins.`,
+      preflightCmd: `ssh -Q kex | grep mlkem\nsudo sshd -T | grep -i "^kexalgorithms"`,
+      configPath: sshCfgPath,
       configDiff: [
-        { type: 'ctx', text: '# Prioritize NIST FIPS 203 hybrid KEX while retaining clean classical fallback' },
+        { type: 'ctx', text: `# Policy: ${pol.badge} (OpenSSH first-match-wins: 00-*.conf wins over 99-*.conf)` },
         { type: 'del', text: 'KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256' },
-        { type: 'add', text: 'KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256' },
+        { type: 'add', text: `KexAlgorithms ${pol.sshKexModern}` },
       ],
-      cdnNote: 'OpenSSH PQC protects session confidentiality against Harvest-Now-Decrypt-Later (HNDL) today. Keep an open root/admin SSH terminal while reloading sshd.',
-      verifyCmd: `sudo sshd -t && sudo systemctl reload ssh\nssh -vv -o KexAlgorithms=mlkem768x25519-sha256 -o BatchMode=yes 127.0.0.1 2>&1 | grep -E "kex: algorithm:|SSH-2.0"`,
-      rollbackCmd: `sudo rm -f /etc/ssh/sshd_config.d/99-pqc-mlkem.conf && sudo sshd -t && sudo systemctl reload ssh`,
+      cdnNote: isStrictPQ
+        ? 'WARNING (PQC Required): Clients running OpenSSH < 9.9 (e.g., Debian 12 / Ubuntu 24.04 laptops) will be REJECTED when KexAlgorithms contains only mlkem768x25519-sha256. Keep a fallback terminal open!'
+        : 'Hybrid OpenSSH ML-KEM protects interactive and git/SFTP traffic against Harvest-Now-Decrypt-Later today while keeping clean fallback for older SSH clients.',
+      verifyCmd: `sudo sshd -t && sudo systemctl reload ${osInfo.sshService}\nupdatetls probe --target "ssh://127.0.0.1:22" --out /tmp/ut-ssh-verify`,
+      rollbackCmd: `sudo rm -f /etc/ssh/sshd_config.d/00-pqc-mlkem.conf && sudo sshd -t && sudo systemctl reload ${osInfo.sshService}`,
     };
   }
 
+  // 3. Apache HTTPD (mod_ssl)
+  if (serviceId === 'apache-httpd') {
+    const apacheBin = osInfo.sshService === 'ssh' ? 'apache2ctl' : 'httpd';
+    const apacheSvc = osInfo.sshService === 'ssh' ? 'apache2' : 'httpd';
+    if (!isNative) {
+      return {
+        ...baseMeta,
+        verdict: 'crash-risk-upgrade-needed',
+        verdictTitle: `Blocked: Apache mod_ssl on ${osInfo.label} Links OpenSSL ${osInfo.openssl}`,
+        verdictSummary: `Setting "SSLOpenSSLConfCmd Groups X25519MLKEM768" on ${osInfo.label} (OpenSSL ${osInfo.openssl}) will fail "${apacheBin} -t". Prepare TLS 1.3 now or front Apache with Caddy 2.10+.`,
+        crashWarning: `Live-verified on Ubuntu 24.04 (CT 256): Apache 2.4 linked to OpenSSL 3.0 cannot negotiate ML-KEM. Remove legacy "SSLProtocol -all +TLSv1.2" downgrades first, then upgrade OS or front with Caddy.`,
+        preflightCmd: `${apacheBin} -V | head -n 4\nopenssl version`,
+        configPath: osInfo.apacheConfigPath,
+        configDiff: [
+          { type: 'del', text: 'SSLProtocol -all +TLSv1.2   # <-- Disables TLS 1.3 completely!' },
+          { type: 'add', text: `SSLProtocol ${pol.apacheProtocols}` },
+          { type: 'add', text: `SSLOpenSSLConfCmd Curves ${pol.openssl30Groups === 'UNSUPPORTED_ON_OPENSSL_3_0' ? 'X25519:secp384r1' : pol.openssl30Groups}` },
+        ],
+        cdnNote,
+        verifyCmd: `sudo ${apacheBin} -t && sudo systemctl reload ${apacheSvc}\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-apache`,
+        rollbackCmd: `sudo cp ${osInfo.apacheConfigPath}.bak ${osInfo.apacheConfigPath} && sudo ${apacheBin} -t && sudo systemctl reload ${apacheSvc}`,
+      };
+    }
+
+    return {
+      ...baseMeta,
+      verdict: 'safe-config-only',
+      verdictTitle: `Native Apache mod_ssl PQC Ready on ${osInfo.label} (${pol.badge})`,
+      verdictSummary: `${osInfo.label} links Apache mod_ssl against OpenSSL ${osInfo.openssl}. Configure SSLOpenSSLConfCmd Groups to enforce ${pol.badge} cleanly without legacy curve locks.`,
+      preflightCmd: `sudo cp ${osInfo.apacheConfigPath} ${osInfo.apacheConfigPath}.bak\nopenssl list -kem-algorithms | grep -i ML-KEM`,
+      configPath: osInfo.apacheConfigPath,
+      configDiff: [
+        { type: 'del', text: 'SSLProtocol -all +TLSv1.2' },
+        { type: 'del', text: 'SSLOpenSSLConfCmd Curves X25519:prime256v1' },
+        { type: 'add', text: `SSLProtocol ${pol.apacheProtocols}` },
+        { type: 'add', text: `SSLOpenSSLConfCmd Groups ${pol.openssl35Groups}` },
+      ],
+      cdnNote,
+      verifyCmd: `sudo ${apacheBin} -t && sudo systemctl reload ${apacheSvc}\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-apache`,
+      rollbackCmd: `sudo cp ${osInfo.apacheConfigPath}.bak ${osInfo.apacheConfigPath} && sudo ${apacheBin} -t && sudo systemctl reload ${apacheSvc}`,
+    };
+  }
+
+  // 4. OpenLiteSpeed
   if (serviceId === 'openlitespeed') {
     return {
+      ...baseMeta,
       verdict: 'workaround-available',
-      verdictTitle: 'Independent Bundled BoringSSL Stack Detected',
-      verdictSummary: `OpenLiteSpeed ignores ${osInfo.label}'s system OpenSSL (${osInfo.openssl}) because it statically bundles BoringSSL. Upgrade OLS to >= 1.8.4 rather than recompiling OS OpenSSL.`,
-      preflightCmd: `# Check OpenLiteSpeed version and live TLS group support\n/usr/local/lsws/bin/openlitespeed -v\nopenssl s_client -connect 127.0.0.1:443 -groups X25519MLKEM768 -brief </dev/null`,
+      verdictTitle: `Bundled BoringSSL Stack on ${osInfo.label}`,
+      verdictSummary: `OpenLiteSpeed ignores ${osInfo.label}'s system OpenSSL (${osInfo.openssl}) because it statically bundles BoringSSL. Upgrade OLS to >= 1.8.4 and ensure TLS 1.3 (bit 16) is enabled.`,
+      preflightCmd: `/usr/local/lsws/bin/openlitespeed -v\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-ols-pre`,
       configPath: '/usr/local/lsws/conf/httpd_config.conf',
       configDiff: [
         { type: 'ctx', text: 'listener SSL {' },
         { type: 'ctx', text: '  address                 *:443' },
         { type: 'ctx', text: '  secure                  1' },
-        { type: 'del', text: '  sslProtocol             24   # TLS 1.2 + 1.3 (check if TLS 1.3 disabled)' },
-        { type: 'add', text: '  sslProtocol             24   # Ensure TLSv1.3 (bit 16) is enabled' },
+        { type: 'del', text: '  sslProtocol             8    # TLS 1.2 only (no TLS 1.3 / no ML-KEM)' },
+        { type: 'add', text: `  sslProtocol             ${pol.tlsVersions.includes('TLSv1.2') ? '24   # TLS 1.2 + TLS 1.3' : '16   # TLS 1.3 only (' + pol.badge + ')'}` },
         { type: 'add', text: '  enableQuic              1    # Optional HTTP/3 QUIC with BoringSSL PQC' },
         { type: 'ctx', text: '}' },
       ],
       cdnNote,
-      verifyCmd: `# Upgrade OpenLiteSpeed if needed, restart gracefully, and probe live\nsudo apt-get update && sudo apt-get install --only-upgrade openlitespeed\nsudo /usr/local/lsws/bin/lswsctrl restart\nopenssl s_client -connect 127.0.0.1:443 -groups X25519MLKEM768 -brief </dev/null`,
-      rollbackCmd: `sudo /usr/local/lsws/bin/lswsctrl restart # Restore previous httpd_config.conf backup if needed`,
+      verifyCmd: `sudo /usr/local/lsws/bin/lswsctrl restart\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-ols-post`,
+      rollbackCmd: `sudo cp /usr/local/lsws/conf/httpd_config.conf.bak /usr/local/lsws/conf/httpd_config.conf && sudo /usr/local/lsws/bin/lswsctrl restart`,
     };
   }
 
+  // 5. PostgreSQL 18+
   if (serviceId === 'postgresql') {
     if (!isNative) {
       return {
+        ...baseMeta,
         verdict: 'crash-risk-upgrade-needed',
-        verdictTitle: `Blocked: ${osInfo.label} Links PostgreSQL Against OpenSSL ${osInfo.openssl}`,
-        verdictSummary: `Setting X25519MLKEM768 in postgresql.conf on ${osInfo.label} will prevent PostgreSQL from starting. In addition, the ssl_groups directive was introduced in PostgreSQL 18 (PostgreSQL 17 only accepts ssl_ecdh_curve).`,
-        crashWarning: `PostgreSQL links dynamically to system libcrypto (${osInfo.openssl}), and ssl_groups requires PostgreSQL 18+. Do NOT set X25519MLKEM768 or ssl_groups until running PostgreSQL 18+ on OpenSSL 3.5 (Debian 13 / Ubuntu 26.04 / RHEL 10), or front PostgreSQL with a PQC TLS proxy.`,
-        preflightCmd: `# Verify PostgreSQL major version (>= 18 for ssl_groups) and linked libcrypto\npsql --version\nldd "$(which postgres 2>/dev/null || find /usr/lib/postgresql -name postgres | head -n 1)" | grep -E "ssl|crypto"\nopenssl version`,
-        configPath: '/etc/postgresql/<pg-major>/main/postgresql.conf',
+        verdictTitle: `Blocked: PostgreSQL on ${osInfo.label} Links OpenSSL ${osInfo.openssl}`,
+        verdictSummary: `Setting ssl_groups = 'X25519MLKEM768' fails on ${osInfo.label} because OpenSSL ${osInfo.openssl} lacks ML-KEM AND PostgreSQL < 18 lacks the ssl_groups directive (PG 17 locks ssl_ecdh_curve via OBJ_sn2nid).`,
+        crashWarning: `DO NOT set ssl_groups or X25519MLKEM768 until running PostgreSQL 18+ on OpenSSL 3.5+ (live-verified on Ubuntu 26.04 CT 257 & Arch CT 260).`,
+        preflightCmd: `psql --version\nopenssl version\nldd "$(which postgres 2>/dev/null || find /usr/lib/postgresql -name postgres | head -n 1)" | grep -E "ssl|crypto"`,
+        configPath: osInfo.pgConfigPath,
         configDiff: [
-          { type: 'ctx', text: '# Safe preparation on OpenSSL 3.0/3.2 (enforce TLS 1.3 first)' },
+          { type: 'ctx', text: '# Safe preparation on OpenSSL 3.0 / PG < 18 (enforce TLS 1.3 first)' },
           { type: 'del', text: "ssl_min_protocol_version = 'TLSv1.2'" },
           { type: 'add', text: "ssl_min_protocol_version = 'TLSv1.3'" },
-          { type: 'add', text: "# Only on PostgreSQL 18+ AND OpenSSL 3.5+: ssl_groups = 'X25519MLKEM768:X25519:prime256v1'" },
+          { type: 'add', text: "# Upgrade to PG 18+ & OpenSSL 3.5+ before adding: ssl_groups = 'X25519MLKEM768:X25519'" },
         ],
-        cdnNote: 'Database connections are typically east-west VPC traffic. Remember both server AND client (libpq / Go pgx / Rust tokio-postgres) must support X25519MLKEM768.',
-        verifyCmd: `psql "host=127.0.0.1 sslmode=require" -c "SELECT version, cipher, bits FROM pg_stat_ssl WHERE pid = pg_backend_pid();"`,
-        rollbackCmd: `sudo cp /etc/postgresql/<pg-major>/main/postgresql.conf.bak /etc/postgresql/<pg-major>/main/postgresql.conf && sudo systemctl reload postgresql`,
+        cdnNote: 'Database TLS is east-west traffic. Verify both server AND client driver (libpq / Go pgx) support ML-KEM, and test both sslrequest & direct ALPN modes.',
+        verifyCmd: `updatetls probe --target "postgres://127.0.0.1:5432?mode=sslrequest" --out /tmp/ut-pg`,
+        rollbackCmd: `sudo cp ${osInfo.pgConfigPath}.bak ${osInfo.pgConfigPath} && sudo systemctl reload postgresql`,
       };
     }
 
     return {
+      ...baseMeta,
       verdict: 'safe-config-only',
-      verdictTitle: `PostgreSQL 18+ & OpenSSL 3.5 Ready on ${osInfo.label}`,
-      verdictSummary: `${osInfo.label} provides OpenSSL 3.5 to both PostgreSQL server and libpq clients. Important verified trap: PostgreSQL 17 hardcodes ssl_ecdh_curve = 'prime256v1' via OBJ_sn2nid() and rejects X25519MLKEM768 — PostgreSQL 18+ (ssl_groups) is required for native ML-KEM, or front PG 17 with a PQC TLS proxy.`,
-      preflightCmd: `# 1. Back up postgresql.conf and confirm PostgreSQL >= 18 + OpenSSL 3.5\nsudo cp /etc/postgresql/18/main/postgresql.conf /etc/postgresql/18/main/postgresql.conf.bak\npsql --version\nopenssl version && openssl list -kem-algorithms | grep -i ML-KEM`,
-      configPath: '/etc/postgresql/18/main/postgresql.conf',
+      verdictTitle: `PostgreSQL 18+ Native ssl_groups Ready on ${osInfo.label} (${pol.badge})`,
+      verdictSummary: `Live-verified on Ubuntu 26.04 PG 18.7 (CT 257): PG 18 defaults ssl_groups to classical X25519:prime256v1 until explicitly configured. Setting ssl_groups enables X25519MLKEM768 on BOTH sslrequest and PG 17+ direct ALPN ("postgresql"). Note: PG 17 and earlier still lock P-256 via ssl_ecdh_curve.`,
+      preflightCmd: `# Confirm PostgreSQL >= 18 and OpenSSL 3.5+\npsql --version\nsu - postgres -c "psql -tAc 'SHOW ssl_groups;'"\nopenssl list -kem-algorithms | grep -i ML-KEM`,
+      configPath: osInfo.pgConfigPath,
       configDiff: [
-        { type: 'ctx', text: '# Requires PostgreSQL 18+ (verified on Debian 13: PG 17 ssl_ecdh_curve rejects X25519MLKEM768 via OBJ_sn2nid)' },
+        { type: 'ctx', text: `# PostgreSQL 18+ TLS (${pol.badge}) — or apply via ALTER SYSTEM SET ssl_groups = '...'` },
         { type: 'ctx', text: 'ssl = on' },
-        { type: 'del', text: "#ssl_ecdh_curve = 'prime256v1'" },
+        { type: 'del', text: "ssl_min_protocol_version = 'TLSv1.2'" },
         { type: 'add', text: "ssl_min_protocol_version = 'TLSv1.3'" },
-        { type: 'add', text: "ssl_groups = 'X25519MLKEM768:X25519:prime256v1'" },
+        { type: 'add', text: `ssl_groups = '${pol.pg18Groups}'` },
       ],
-      cdnNote: 'Audit application container base images too — an app running inside `python:3.12-bookworm` (OpenSSL 3.0) will silently fall back to classical X25519 when connecting to this database.',
-      verifyCmd: `sudo systemctl reload postgresql\nopenssl s_client -starttls postgres -connect 127.0.0.1:5432 -groups X25519MLKEM768 -brief </dev/null`,
-      rollbackCmd: `sudo cp /etc/postgresql/18/main/postgresql.conf.bak /etc/postgresql/18/main/postgresql.conf && sudo systemctl reload postgresql`,
+      cdnNote: `Note: ${osInfo.pgVersionNote} UpdateTLS v2.0.3+ automatically reads both postgresql.conf and split data_directory/postgresql.auto.conf.`,
+      verifyCmd: `sudo systemctl reload postgresql\nupdatetls probe --target "postgres://127.0.0.1:5432?mode=sslrequest" --target "postgres://127.0.0.1:5432?mode=direct" --out /tmp/ut-pg18`,
+      rollbackCmd: `sudo -u postgres psql -c "ALTER SYSTEM RESET ssl_groups;" && sudo systemctl reload postgresql`,
     };
   }
 
+  // 6. HAProxy
   if (serviceId === 'haproxy') {
     if (!isNative) {
       return {
+        ...baseMeta,
         verdict: 'crash-risk-upgrade-needed',
-        verdictTitle: `Crash Guard: Stock HAProxy on ${osInfo.label} Uses OpenSSL ${osInfo.openssl}`,
-        verdictSummary: `Adding X25519MLKEM768 to HAProxy curves on ${osInfo.label} will cause "haproxy -c" to abort with unknown group error.`,
-        crashWarning: `System OpenSSL is ${osInfo.openssl}. Either upgrade the proxy node to Debian 13 / Ubuntu 26.04, or run HAProxy 3.2 built against AWS-LC / OpenSSL 3.5 in a container.`,
-        preflightCmd: `haproxy -vv | grep -E "OpenSSL|AWS-LC|TLS"`,
+        verdictTitle: `Blocked: HAProxy on ${osInfo.label} Links OpenSSL ${osInfo.openssl}`,
+        verdictSummary: `Live-verified on Ubuntu 24.04 (CT 256): HAProxy linked to OpenSSL ${osInfo.openssl} fails "haproxy -c" if curves includes X25519MLKEM768.`,
+        crashWarning: `Do NOT pass "curves X25519MLKEM768" until "haproxy -vv" reports OpenSSL 3.5+ or AWS-LC!`,
+        preflightCmd: `haproxy -vv | grep -iE "OpenSSL|AWS-LC|TLS"`,
         configPath: '/etc/haproxy/haproxy.cfg',
         configDiff: [
           { type: 'ctx', text: 'global' },
-          { type: 'add', text: '    # Wait until haproxy -vv reports OpenSSL 3.5+ or AWS-LC 1.38+' },
-          { type: 'ctx', text: '    ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets' },
+          { type: 'add', text: `    ssl-default-bind-options ssl-min-ver ${pol.haproxyMinVer} no-tls-tickets` },
+          { type: 'add', text: `    ssl-default-bind-curves ${pol.openssl30Groups === 'UNSUPPORTED_ON_OPENSSL_3_0' ? 'X25519:secp384r1' : pol.openssl30Groups}` },
         ],
         cdnNote,
-        verifyCmd: `haproxy -c -f /etc/haproxy/haproxy.cfg`,
-        rollbackCmd: `sudo cp /etc/haproxy/haproxy.cfg.bak /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy`,
+        verifyCmd: `sudo haproxy -c -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-haproxy`,
+        rollbackCmd: `sudo cp /etc/haproxy/haproxy.cfg.bak /etc/haproxy/haproxy.cfg && sudo haproxy -c -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy`,
       };
     }
 
     return {
+      ...baseMeta,
       verdict: 'safe-config-only',
-      verdictTitle: `HAProxy + OpenSSL 3.5 Ready on ${osInfo.label}`,
-      verdictSummary: `${osInfo.label}'s HAProxy links OpenSSL 3.5. Configure explicit curve ordering with classical fallback and enable TLS 1.3 on frontend binds.`,
-      preflightCmd: `haproxy -vv | grep -E "Built with OpenSSL|Running on OpenSSL"`,
+      verdictTitle: `Native HAProxy ML-KEM Ready on ${osInfo.label} (${pol.badge})`,
+      verdictSummary: `HAProxy linked to OpenSSL ${osInfo.openssl} on ${osInfo.label} supports X25519MLKEM768 via ssl-default-bind-curves.`,
+      preflightCmd: `sudo cp /etc/haproxy/haproxy.cfg /etc/haproxy/haproxy.cfg.bak\nhaproxy -vv | grep -iE "OpenSSL|TLS"`,
       configPath: '/etc/haproxy/haproxy.cfg',
       configDiff: [
         { type: 'ctx', text: 'global' },
-        { type: 'del', text: '    ssl-default-bind-curves X25519:P-256' },
-        { type: 'add', text: '    ssl-default-bind-curves X25519MLKEM768:X25519:secp384r1' },
-        { type: 'add', text: '    ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets' },
+        { type: 'del', text: '    ssl-default-bind-curves X25519:prime256v1' },
+        { type: 'add', text: `    ssl-default-bind-options ssl-min-ver ${pol.haproxyMinVer} no-tls-tickets` },
+        { type: 'add', text: `    ssl-default-bind-curves ${pol.openssl35Groups}` },
       ],
       cdnNote,
-      verifyCmd: `haproxy -c -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy\nopenssl s_client -connect 127.0.0.1:443 -groups X25519MLKEM768 -brief </dev/null`,
-      rollbackCmd: `sudo cp /etc/haproxy/haproxy.cfg.bak /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy`,
+      verifyCmd: `sudo haproxy -c -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-haproxy`,
+      rollbackCmd: `sudo cp /etc/haproxy/haproxy.cfg.bak /etc/haproxy/haproxy.cfg && sudo haproxy -c -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy`,
     };
   }
 
-  // Default: Nginx
+  // 7. Default: Nginx (HTTPS)
   if (!isNative) {
     return {
+      ...baseMeta,
       verdict: 'crash-risk-upgrade-needed',
-      verdictTitle: `Crash Guard: Do NOT Add X25519MLKEM768 to Stock Nginx on ${osInfo.label}`,
-      verdictSummary: `${osInfo.label} links stock Nginx against OpenSSL ${osInfo.openssl}, which has no native ML-KEM support. Editing ssl_ecdh_curve directly will break "nginx -t".`,
-      crashWarning: `Pasting "ssl_ecdh_curve X25519MLKEM768;" on ${osInfo.label} triggers: nginx: [emerg] SSL_CTX_set1_curves_list("X25519MLKEM768") failed. Choose one of two safe paths: (A) upgrade host to Debian 13 / Ubuntu 26.04, or (B) front Nginx with Caddy 2.10+ / OpenSSL 3.5 edge container.`,
-      preflightCmd: `# 1. Confirm why stock Nginx cannot negotiate ML-KEM yet\nnginx -V 2>&1 | grep -oE "OpenSSL [0-9.a-z-]+" \nopenssl list -kem-algorithms 2>/dev/null | grep -i ML-KEM || echo "NO_NATIVE_MLKEM_IN_OPENSSL"`,
-      configPath: '/etc/nginx/conf.d/pqc-audit-prep.conf',
+      verdictTitle: `Crash Guard: ${osInfo.label} Stock Nginx Links OpenSSL ${osInfo.openssl}`,
+      verdictSummary: `Adding "ssl_ecdh_curve X25519MLKEM768;" to stock Nginx on ${osInfo.label} immediately FAILS "nginx -t" (unknown curve name). Keep classical TLS 1.3 clean today and front with Caddy 2.10+ or upgrade OS.`,
+      crashWarning: `DO NOT put X25519MLKEM768 in nginx.conf on ${osInfo.label} (OpenSSL ${osInfo.openssl}). Use Caddy 2.10+ for zero-OS-upgrade PQC or upgrade to Debian 13 / Ubuntu 26.04 / RHEL 10.`,
+      preflightCmd: `nginx -V 2>&1 | grep -i openssl\nopenssl version`,
+      configPath: osInfo.nginxConfigPath,
       configDiff: [
-        { type: 'ctx', text: '# Safe preparation step on OpenSSL 3.0/3.2 (will NOT crash nginx -t)' },
-        { type: 'add', text: 'log_format tls_pqc_audit \'$remote_addr "$request" $status proto=$ssl_protocol curve=$ssl_curve\';' },
-        { type: 'add', text: 'access_log /var/log/nginx/tls_pqc_audit.log tls_pqc_audit;' },
-        { type: 'ctx', text: '# Ensure TLSv1.3 is active before migrating OpenSSL:' },
-        { type: 'add', text: 'ssl_protocols TLSv1.2 TLSv1.3;' },
+        { type: 'ctx', text: `# Safe classical TLS preparation on OpenSSL ${osInfo.openssl} (${pol.badge})` },
+        { type: 'del', text: 'ssl_protocols TLSv1.2;' },
+        { type: 'add', text: `ssl_protocols ${pol.nginxProtocols};` },
+        { type: 'add', text: `ssl_ecdh_curve ${pol.openssl30Groups === 'UNSUPPORTED_ON_OPENSSL_3_0' ? 'X25519:secp384r1' : pol.openssl30Groups};` },
       ],
       cdnNote,
-      verifyCmd: `# Validate prep config safely\nsudo nginx -t && sudo systemctl reload nginx\n# Recommended fast-path without OS reinstall: front port 443 with Caddy 2.10+ (select Caddy on left)`,
-      rollbackCmd: `sudo rm -f /etc/nginx/conf.d/pqc-audit-prep.conf && sudo nginx -t && sudo systemctl reload nginx`,
+      verifyCmd: `sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-nginx`,
+      rollbackCmd: `sudo cp ${osInfo.nginxConfigPath}.bak ${osInfo.nginxConfigPath} && sudo nginx -t && sudo systemctl reload nginx`,
     };
   }
 
   return {
+    ...baseMeta,
     verdict: 'safe-config-only',
-    verdictTitle: `Safe Config Patch: Nginx + OpenSSL 3.5 Ready on ${osInfo.label}`,
-    verdictSummary: `${osInfo.label} links Nginx against OpenSSL 3.5. Remove legacy ssl_ecdh_curve locks (or put X25519MLKEM768 first) and enable $ssl_curve logging to prove live negotiation.`,
-    preflightCmd: `# 1. Confirm Nginx runtime actually links OpenSSL >= 3.5.0\nnginx -V 2>&1 | grep -oE "OpenSSL [0-9.a-z-]+"\nldd "$(which nginx)" | grep libcrypto\n# 2. Find any legacy ssl_ecdh_curve directives silently blocking ML-KEM\ngrep -rn "ssl_ecdh_curve" /etc/nginx/`,
-    configPath: '/etc/nginx/conf.d/tls-pqc.conf',
+    verdictTitle: `Native Nginx + OpenSSL ${osInfo.openssl} PQC Ready on ${osInfo.label} (${pol.badge})`,
+    verdictSummary: `Live-verified on OVH-PVE: ${osInfo.label} links Nginx to OpenSSL ${osInfo.openssl}. Beware of multi-vhost split-brain (default_server SSL_CTX curves can affect sibling vhosts on the same IP:443) and openSUSE DEFAULT crypto-policy overrides.`,
+    preflightCmd: `sudo cp ${osInfo.nginxConfigPath} ${osInfo.nginxConfigPath}.bak 2>/dev/null || true\nnginx -V 2>&1 | grep -i openssl\nopenssl list -kem-algorithms | grep -i ML-KEM`,
+    configPath: osInfo.nginxConfigPath,
     configDiff: [
-      { type: 'ctx', text: '# Modern hybrid PQC TLS 1.3 profile (safe fallback for older clients & middleboxes)' },
-      { type: 'del', text: 'ssl_protocols TLSv1.2;' },
-      { type: 'del', text: 'ssl_ecdh_curve X25519:secp384r1;   # <-- Blocks OpenSSL 3.5 default X25519MLKEM768!' },
-      { type: 'add', text: 'ssl_protocols TLSv1.2 TLSv1.3;' },
-      { type: 'add', text: 'ssl_ecdh_curve X25519MLKEM768:X25519:secp384r1;' },
-      { type: 'add', text: '' },
-      { type: 'add', text: '# Audit real negotiated key-exchange groups in access logs' },
-      { type: 'add', text: 'log_format pqc_verify \'$remote_addr $ssl_protocol $ssl_cipher group=$ssl_curve "$request"\';' },
-      { type: 'add', text: 'access_log /var/log/nginx/pqc_verify.log pqc_verify;' },
+      { type: 'ctx', text: `# Policy: ${pol.badge} (apply in http {} or default_server to avoid vhost curve split-brain)` },
+      { type: 'del', text: 'ssl_ecdh_curve X25519:prime256v1;' },
+      { type: 'add', text: `ssl_protocols ${pol.nginxProtocols};` },
+      { type: 'add', text: `ssl_ecdh_curve ${pol.openssl35Groups};` },
     ],
-    cdnNote,
-    verifyCmd: `# Test config, reload gracefully, and verify real X25519MLKEM768 negotiation\nsudo nginx -t && sudo systemctl reload nginx\nopenssl s_client -connect 127.0.0.1:443 -servername yourdomain.com -groups X25519MLKEM768 -brief </dev/null\ntail -n 5 /var/log/nginx/pqc_verify.log`,
-    rollbackCmd: `sudo cp /etc/nginx/conf.d/tls-pqc.conf.bak /etc/nginx/conf.d/tls-pqc.conf && sudo nginx -t && sudo systemctl reload nginx`,
+    cdnNote: isStrictPQ
+      ? 'WARNING (PQC Required): Classical-only browsers/bots/health-checks will FAIL handshake with this strict curve list. Use only on controlled internal listeners!'
+      : cdnNote,
+    verifyCmd: `sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-nginx-after`,
+    rollbackCmd: `sudo cp ${osInfo.nginxConfigPath}.bak ${osInfo.nginxConfigPath} && sudo nginx -t && sudo systemctl reload nginx`,
   };
 }
-
-// Precomputed ONCE at module initialization (eliminates 108x per-request recipe rebuild in SSR; Pi P1-3)
-export const ALL_CONFIG_RECIPES: Readonly<Record<string, ConfigRecipeResult>> = (() => {
-  const map: Record<string, ConfigRecipeResult> = {};
-  for (const os of GENERATOR_OS_OPTIONS) {
-    for (const svc of GENERATOR_SERVICE_OPTIONS) {
-      for (const topo of GENERATOR_TOPOLOGY_OPTIONS) {
-        map[`${os.id}|${svc.id}|${topo.id}`] = buildConfigRecipe(os.id, svc.id, topo.id);
-      }
-    }
-  }
-  return map;
-})();

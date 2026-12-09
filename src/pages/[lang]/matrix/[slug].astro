@@ -1,7 +1,7 @@
 ---
 import AxnixLayout from '../../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../../i18n/config';
-import { MATRIX_ITEMS, categoryLabel, getMatrixItem, statusLabel } from '../../../data/pqcMatrixBilingual';
+import { MATRIX_ITEMS, categoryLabel, getMatrixItem, statusLabel, verificationLabel } from '../../../data/pqcMatrixBilingual';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
@@ -52,16 +52,26 @@ const jsonLd = {
           <h1 class="text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{item.name}</h1>
           <p class="mt-3 text-base sm:text-lg text-[#4A4A4A] max-w-3xl leading-relaxed">{item.summary[lang]}</p>
         </div>
-        <span class:list={[
-          'px-4 py-1.5 rounded-full font-mono text-xs font-bold shrink-0',
-          item.status === 'default'
-            ? 'bg-[#E8FDE0] text-[#1D8C00]'
-            : item.status === 'unsupported'
-              ? 'bg-[#FEF2F2] text-[#C81E1E]'
-              : 'bg-[#FFFBEB] text-[#B45309]',
-        ]}>
-          {statusLabel(item.status, lang)}
-        </span>
+        <div class="flex flex-col items-end gap-2 shrink-0">
+          <span class:list={[
+            'px-4 py-1.5 rounded-full font-mono text-xs font-bold',
+            item.status === 'default'
+              ? 'bg-[#E8FDE0] text-[#1D8C00]'
+              : item.status === 'unsupported'
+                ? 'bg-[#FEF2F2] text-[#C81E1E]'
+                : 'bg-[#FFFBEB] text-[#B45309]',
+          ]}>
+            {statusLabel(item.status, lang)}
+          </span>
+          <span class:list={[
+            'px-3 py-1 rounded-full font-mono text-[10px] font-bold border',
+            item.verificationTier === 'live_tested_ovh_pve'
+              ? 'bg-white text-[#1D8C00] border-[#3CD600]/40'
+              : 'bg-white text-[#5E5E5E] border-black/10',
+          ]}>
+            {verificationLabel(item.verificationTier, lang)}
+          </span>
+        </div>
       </div>
     </div>
   </section>

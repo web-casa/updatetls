@@ -1,0 +1,2887 @@
+{
+  "schema": "updatetls.pqc-data.v1",
+  "dataVersion": "2026-12-09.2",
+  "updatedAt": "2026-12-09",
+  "count": 52,
+  "items": [
+    {
+      "slug": "debian-13",
+      "name": "Debian 13 (Trixie)",
+      "category": "distro",
+      "status": "default",
+      "minPqcVersion": "13.0",
+      "defaultEnabledVersion": "13.0 (OpenSSL 3.5 + OpenSSH 10.0)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "OpenSSL 3.5",
+        "x509MlDsa": "OpenSSL 3.5",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Ships OpenSSL 3.5 and OpenSSH 10.0 out of the box, making it the cleanest Debian LTS baseline for post-quantum hybrid TLS and SSH.",
+        "zh": "官方仓库直接内置 OpenSSL 3.5 与 OpenSSH 10.0，是 Debian 系列部署混合后量子 TLS 与 SSH 最省心的生产基线。"
+      },
+      "gotcha": {
+        "en": "Upgraded Nginx/Apache configs often keep legacy `ssl_ecdh_curve X25519:secp384r1;`, which silently disables OpenSSL 3.5’s default ML-KEM groups. Docker containers running bookworm images remain classical-only.",
+        "zh": "从旧系统迁移过来的 Nginx/Apache 配置常残留 `ssl_ecdh_curve X25519:secp384r1;`，会静默覆盖 OpenSSL 3.5 默认的 ML-KEM 组；同时基于 bookworm 的 Docker 容器仍停留在 OpenSSL 3.0。"
+      },
+      "upgradePath": {
+        "en": "Audit `/etc/nginx` and `/etc/ssh/sshd_config` for explicit curve/KEX pinning, then verify live listening ports with the UpdateTLS Go 1.27 probe.",
+        "zh": "排查 `/etc/nginx` 与 `/etc/ssh/sshd_config` 中的显式曲线/KEX 锁定，并用 UpdateTLS Go 1.27 探针对监听端口执行实测验证。"
+      },
+      "verifyCommand": "openssl version && openssl list -kem-algorithms | grep -i ML-KEM",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "3.5.x",
+          "status": "default",
+          "note": {
+            "en": "Native FIPS 203/204/205 in default provider",
+            "zh": "默认 provider 原生支持 FIPS 203/204/205"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "10.0p2",
+          "status": "default",
+          "note": {
+            "en": "mlkem768x25519-sha256 preferred by default",
+            "zh": "默认优先协商 mlkem768x25519-sha256"
+          }
+        },
+        {
+          "target": "Nginx / HAProxy",
+          "version": "Linked to 3.5",
+          "status": "capable",
+          "note": {
+            "en": "Requires TLS 1.3 without classical-only curve pin",
+            "zh": "需开启 TLS 1.3 且不被旧曲线指令锁死"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Debian Trixie Package Tracker",
+        "url": "https://tracker.debian.org/pkg/openssl",
+        "verifiedAt": "2026-12-09"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true
+    },
+    {
+      "slug": "debian-12",
+      "name": "Debian 12 (Bookworm)",
+      "category": "distro",
+      "status": "unsupported",
+      "minPqcVersion": "N/A (Stock OpenSSL 3.0.15)",
+      "defaultEnabledVersion": "Not in stock repo",
+      "capabilities": {
+        "mlKemTls": "Unsupported in stock",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Stock Bookworm ships OpenSSL 3.0.15 and OpenSSH 9.2 (pre-NIST sntrup761 only). System-linked Nginx and PostgreSQL cannot negotiate X25519MLKEM768.",
+        "zh": "Bookworm 官方源自带 OpenSSL 3.0.15 与 OpenSSH 9.2（仅支持非 NIST 标准 sntrup761），系统动态链接的 Nginx/PostgreSQL 无法协商 X25519MLKEM768。"
+      },
+      "gotcha": {
+        "en": "Adding `ssl_ecdh_curve X25519MLKEM768;` to stock Nginx fails `nginx -t` immediately. You also cannot use host `openssl s_client` to probe PQC containers on this machine — use our static Go 1.27 CLI instead.",
+        "zh": "在 stock Nginx 中直接添加 `ssl_ecdh_curve X25519MLKEM768;` 会导致 `nginx -t` 直接报错；且宿主机自带 `openssl` 也无法测试本机容器是否开启了 PQC，需用静态 Go 1.27 探针实测。"
+      },
+      "upgradePath": {
+        "en": "Upgrade to Debian 13 (Trixie), or front HTTPS traffic with a static Go 1.24+/1.27 binary such as Caddy 2.10+.",
+        "zh": "计划升级至 Debian 13 (Trixie)，或在不动系统库的前提下前置 Caddy 2.10+（Go 1.24+ 静态编译）终结 HTTPS。"
+      },
+      "verifyCommand": "updatetls probe --target 127.0.0.1:443 --sni example.com",
+      "generatorPreset": {
+        "os": "debian-12",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "3.0.15",
+          "status": "unsupported",
+          "note": {
+            "en": "No native FIPS 203 ML-KEM",
+            "zh": "无原生 FIPS 203 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "9.2p1",
+          "status": "partial",
+          "note": {
+            "en": "sntrup761 only, no ML-KEM-768",
+            "zh": "仅支持 sntrup761，无 ML-KEM-768"
+          }
+        },
+        {
+          "target": "Go 1.27 Static Binaries",
+          "version": "Independent",
+          "status": "default",
+          "note": {
+            "en": "Runs cleanly (glibc 2.36 / kernel 6.1)",
+            "zh": "独立于系统 OpenSSL 直接协商 PQC"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Debian Bookworm Packages",
+        "url": "https://packages.debian.org/bookworm/openssl",
+        "verifiedAt": "2026-12-09"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "debian-11",
+      "name": "Debian 11 (Bullseye LTS)",
+      "category": "distro",
+      "status": "unsupported",
+      "minPqcVersion": "N/A (OpenSSL 1.1.1w)",
+      "defaultEnabledVersion": "Not supported",
+      "capabilities": {
+        "mlKemTls": "Unsupported",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Legacy LTS running OpenSSL 1.1.1w and glibc 2.31 (kernel 5.10). Stock daemons have zero post-quantum capability, though static Go 1.27 binaries run cleanly.",
+        "zh": "老旧 LTS 系统，自带 OpenSSL 1.1.1w 与 glibc 2.31（内核 5.10）。系统服务无任何后量子能力，但纯静态 Go 1.27 二进制可直接运行审计。"
+      },
+      "gotcha": {
+        "en": "Many modern Rust `gnu` binaries crash on Bullseye with `GLIBC_2.34 not found`. Always use `CGO_ENABLED=0` Go or `musl` static tools.",
+        "zh": "大量新版 Rust `gnu` 动态二进制会在 Debian 11 上直接报 `GLIBC_2.34 not found`；务必使用 `CGO_ENABLED=0` 静态 Go 或 `musl` 工具。"
+      },
+      "upgradePath": {
+        "en": "Plan OS lifecycle migration to Debian 13, or terminate public TLS on a modern edge/Caddy 2.10+ layer.",
+        "zh": "规划操作系统迁移至 Debian 13，或短期通过外置 Caddy 2.10+ / 现代反代承接公网 TLS。"
+      },
+      "verifyCommand": "updatetls probe --out ./bullseye-audit",
+      "generatorPreset": {
+        "os": "debian-12",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "1.1.1w",
+          "status": "unsupported",
+          "note": {
+            "en": "Upstream EOL 1.1.1 branch",
+            "zh": "上游已 EOL 的 1.1.1 分支"
+          }
+        },
+        {
+          "target": "glibc / Kernel",
+          "version": "2.31 / 5.10",
+          "status": "capable",
+          "note": {
+            "en": "Compatible with Go 1.27 static probe",
+            "zh": "兼容 Go 1.27 静态单二进制探针"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Debian LTS Tracker",
+        "url": "https://wiki.debian.org/LTS",
+        "verifiedAt": "2026-12-09"
+      },
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "rocky-linux-8",
+      "name": "Rocky Linux 8 / RHEL 8",
+      "category": "distro",
+      "status": "unsupported",
+      "minPqcVersion": "N/A (OpenSSL 1.1.1k)",
+      "defaultEnabledVersion": "Not supported",
+      "capabilities": {
+        "mlKemTls": "Unsupported",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Widely deployed enterprise EL8 baseline with glibc 2.28, kernel 4.18, and OpenSSL 1.1.1k. System crypto-policies do not support NIST ML-KEM.",
+        "zh": "企业生产环境广泛服役的 EL8 基线，配备 glibc 2.28、内核 4.18 与 OpenSSL 1.1.1k，系统 crypto-policies 不支持 NIST ML-KEM。"
+      },
+      "gotcha": {
+        "en": "Because glibc is 2.28, tools compiled against newer Linux distros fail to launch. UpdateTLS ships a `CGO_ENABLED=0` Go 1.27 binary tested for EL8 so you can audit local containers and reverse proxies accurately.",
+        "zh": "glibc 2.28 极老，多数新编译的动态工具无法启动；UpdateTLS 提供零 glibc 的 Go 1.27 静态二进制，可直接核验 EL8 上的容器或前置反代。"
+      },
+      "upgradePath": {
+        "en": "Migrate long-term workloads to Rocky Linux 10 (OpenSSL 3.5), or offload public TLS to Caddy 2.10+ / Envoy built with modern BoringSSL.",
+        "zh": "长期规划升级至 Rocky Linux 10（OpenSSL 3.5），短期可通过 Caddy 2.10+ 或新版 Envoy 终结公网 TLS。"
+      },
+      "verifyCommand": "updatetls probe --target 127.0.0.1:443 --out ./el8-audit",
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "1.1.1k",
+          "status": "unsupported",
+          "note": {
+            "en": "No FIPS 203 ML-KEM support",
+            "zh": "无 FIPS 203 ML-KEM 支持"
+          }
+        },
+        {
+          "target": "glibc / Kernel",
+          "version": "2.28 / 4.18",
+          "status": "capable",
+          "note": {
+            "en": "Runs Go 1.27 static probe cleanly",
+            "zh": "可直接运行 Go 1.27 静态探针"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Rocky Linux 8 Lifecycle",
+        "url": "https://endoflife.date/rocky-linux",
+        "verifiedAt": "2026-12-09"
+      },
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "ubuntu-20-04",
+      "name": "Ubuntu 20.04 LTS (Focal)",
+      "category": "distro",
+      "status": "unsupported",
+      "minPqcVersion": "N/A (OpenSSL 1.1.1f)",
+      "defaultEnabledVersion": "Not supported",
+      "capabilities": {
+        "mlKemTls": "Unsupported",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Legacy Ubuntu LTS (ESM phase) shipping OpenSSL 1.1.1f and glibc 2.31. Stock packages cannot negotiate PQC TLS or SSH.",
+        "zh": "处于 ESM 阶段的老旧 Ubuntu LTS，自带 OpenSSL 1.1.1f 与 glibc 2.31，仓库默认包不支持后量子 TLS 或 SSH。"
+      },
+      "gotcha": {
+        "en": "Even if Cloudflare sits in front of an Ubuntu 20.04 origin and shows X25519MLKEM768 externally, the CDN-to-origin leg remains classical TLS.",
+        "zh": "即使站点前面套了 Cloudflare 边缘显示 X25519MLKEM768，回源到 Ubuntu 20.04 源站的链路依然是古典加密。"
+      },
+      "upgradePath": {
+        "en": "Plan migration to Ubuntu 26.04 LTS (OpenSSL 3.5 + OpenSSH 10.2), or front port 443 with Caddy 2.10+.",
+        "zh": "规划迁移至 Ubuntu 26.04 LTS（OpenSSL 3.5 + OpenSSH 10.2），或短期使用 Caddy 2.10+ 前置反代。"
+      },
+      "verifyCommand": "updatetls probe --target 127.0.0.1:443 --out ./focal-audit",
+      "generatorPreset": {
+        "os": "ubuntu-2404",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "1.1.1f",
+          "status": "unsupported",
+          "note": {
+            "en": "Standard support ended; ESM only",
+            "zh": "常规支持已结束，无 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "8.2p1",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical KEX only",
+            "zh": "仅古典密钥交换"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Ubuntu Release Cycle",
+        "url": "https://ubuntu.com/about/release-cycle",
+        "verifiedAt": "2026-12-09"
+      },
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "ubuntu-24-04",
+      "name": "Ubuntu 24.04 LTS (Noble)",
+      "category": "distro",
+      "status": "unsupported",
+      "minPqcVersion": "N/A (OpenSSL 3.0.13)",
+      "defaultEnabledVersion": "Not in stock repo",
+      "capabilities": {
+        "mlKemTls": "Unsupported in stock",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Currently the most common cloud VPS OS, but stock OpenSSL 3.0.13 predates FIPS 203 ML-KEM. Stock Nginx and Apache cannot negotiate X25519MLKEM768.",
+        "zh": "当前云主机存量最大的 LTS 发行版，但自带 OpenSSL 3.0.13 早于 FIPS 203 标准，默认 Nginx/Apache 无法协商 X25519MLKEM768。"
+      },
+      "gotcha": {
+        "en": "Copying `ssl_ecdh_curve X25519MLKEM768;` from online blogs onto Ubuntu 24.04 causes `nginx -t` to fail immediately.",
+        "zh": "直接抄网上的 `ssl_ecdh_curve X25519MLKEM768;` 到 Ubuntu 24.04 的 Nginx 配置中会立刻导致 `nginx -t` 报错失败。"
+      },
+      "upgradePath": {
+        "en": "Upgrade to Ubuntu 26.04 LTS when ready, or deploy Caddy 2.10+ (Go 1.24+ static binary) in front of local apps without replacing OS OpenSSL.",
+        "zh": "条件允许时升级至 Ubuntu 26.04 LTS；如需零系统升级过渡，可用 Caddy 2.10+ 静态二进制接管 443 端口。"
+      },
+      "verifyCommand": "openssl version && updatetls probe --target 127.0.0.1:443",
+      "generatorPreset": {
+        "os": "ubuntu-2404",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "3.0.13",
+          "status": "unsupported",
+          "note": {
+            "en": "No native ML-KEM",
+            "zh": "无原生 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "9.6p1",
+          "status": "partial",
+          "note": {
+            "en": "sntrup761 only, not NIST ML-KEM",
+            "zh": "仅 sntrup761，非 NIST ML-KEM"
+          }
+        },
+        {
+          "target": "Caddy (Official Repo)",
+          "version": "2.10+ (Go 1.24+)",
+          "status": "default",
+          "note": {
+            "en": "Works independently of OpenSSL 3.0",
+            "zh": "不依赖系统 OpenSSL 3.0，开箱支持"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Ubuntu Noble Package Archive",
+        "url": "https://packages.ubuntu.com/noble/openssl",
+        "verifiedAt": "2026-12-09"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "ubuntu-26-04",
+      "name": "Ubuntu 26.04 LTS",
+      "category": "distro",
+      "status": "default",
+      "minPqcVersion": "26.04",
+      "defaultEnabledVersion": "26.04 (OpenSSL 3.5 + OpenSSH 10.2)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "OpenSSL 3.5",
+        "x509MlDsa": "OpenSSL 3.5",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Modern Ubuntu LTS with native OpenSSL 3.5 and OpenSSH 10.2 enabling hybrid ML-KEM key exchange across the default system stack.",
+        "zh": "新一代 Ubuntu LTS，默认搭载 OpenSSL 3.5 与 OpenSSH 10.2，全系统默认栈开箱支持混合 ML-KEM。"
+      },
+      "gotcha": {
+        "en": "In-place `do-release-upgrade` preserves old `/etc/nginx` and `/etc/ssh/sshd_config` files that may still pin classical-only curves.",
+        "zh": "通过 `do-release-upgrade` 就地升级会保留旧 `/etc/nginx` 与 `/etc/ssh/sshd_config`，其中的旧曲线锁定会继续屏蔽 ML-KEM。"
+      },
+      "upgradePath": {
+        "en": "Run `updatetls probe` right after upgrading to verify live listening endpoints negotiate X25519MLKEM768.",
+        "zh": "升级后立即用 `updatetls probe` 实测监听端口，确认从“库支持”真正变为“实测协商”。"
+      },
+      "verifyCommand": "openssl version && ssh -Q kex | grep mlkem",
+      "generatorPreset": {
+        "os": "ubuntu-2604",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "3.5.x",
+          "status": "default",
+          "note": {
+            "en": "FIPS 203/204/205 native",
+            "zh": "原生支持 FIPS 203/204/205"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "10.2p1",
+          "status": "default",
+          "note": {
+            "en": "mlkem768x25519-sha256 default",
+            "zh": "默认优先 mlkem768x25519-sha256"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Ubuntu Releases",
+        "url": "https://releases.ubuntu.com/",
+        "verifiedAt": "2026-12-09"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true
+    },
+    {
+      "slug": "rhel-10",
+      "name": "RHEL 10 / AlmaLinux 10 / Rocky 10",
+      "category": "distro",
+      "status": "default",
+      "minPqcVersion": "10.0",
+      "defaultEnabledVersion": "10.0 (crypto-policies)",
+      "capabilities": {
+        "mlKemTls": "Default (via crypto-policies)",
+        "mlDsaSig": "OpenSSL 3.5",
+        "x509MlDsa": "OpenSSL 3.5",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Enterprise Linux 10 generation integrating OpenSSL 3.5 and OpenSSH 9.9+/10 with centralized `update-crypto-policies` governance.",
+        "zh": "EL10 企业级发行版家族，集成 OpenSSL 3.5 与 OpenSSH 9.9+/10，并通过 `update-crypto-policies` 统一治理。"
+      },
+      "gotcha": {
+        "en": "Enabling strict `FIPS` crypto-policy may alter hybrid group availability depending on minor point release FIPS validation status.",
+        "zh": "切换至严格 `FIPS` 策略时，部分次版本可能影响非 FIPS 认证混合组的默认协商，需以实测为准。"
+      },
+      "upgradePath": {
+        "en": "Inspect `update-crypto-policies --show` and verify live TLS endpoints directly with `updatetls probe`.",
+        "zh": "先核查 `update-crypto-policies --show`，再对真实业务端口运行 `updatetls probe` 验证。"
+      },
+      "verifyCommand": "update-crypto-policies --show && openssl list -kem-algorithms | grep -i ML-KEM",
+      "generatorPreset": {
+        "os": "rhel-10",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "3.5.x",
+          "status": "default",
+          "note": {
+            "en": "Governed by /etc/crypto-policies",
+            "zh": "受 /etc/crypto-policies 统一控制"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "9.9p1+",
+          "status": "default",
+          "note": {
+            "en": "ML-KEM-768 KEX supported",
+            "zh": "支持 ML-KEM-768 密钥交换"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Red Hat Documentation",
+        "url": "https://docs.redhat.com/",
+        "verifiedAt": "2026-12-06"
+      },
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true
+    },
+    {
+      "slug": "openssl-3-5",
+      "name": "OpenSSL 3.5 LTS",
+      "category": "library",
+      "status": "default",
+      "minPqcVersion": "3.5.0",
+      "defaultEnabledVersion": "3.5.0",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024)",
+        "mlDsaSig": "ML-DSA-44/65/87 + SLH-DSA",
+        "x509MlDsa": "Supported",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "The landmark OpenSSL LTS release bringing native FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA) into the default provider.",
+        "zh": "里程碑式 OpenSSL LTS 版本，在默认 provider 中原生实现 FIPS 203 (ML-KEM)、FIPS 204 (ML-DSA) 与 FIPS 205 (SLH-DSA)。"
+      },
+      "gotcha": {
+        "en": "Having OpenSSL 3.5 installed does NOT guarantee services use it: OpenLiteSpeed bundles BoringSSL, Go uses stdlib, and explicit `SSL_CTX_set1_groups_list` overrides defaults.",
+        "zh": "系统装了 OpenSSL 3.5 不等于业务已生效：OpenLiteSpeed 自带 BoringSSL、Go 用标准库、且显式曲线配置会覆盖默认组。"
+      },
+      "upgradePath": {
+        "en": "Verify `ldd` linkage of each daemon and test live TLS handshakes.",
+        "zh": "逐个核对业务进程的动态库链接，并通过真实握手验证协商结果。"
+      },
+      "verifyCommand": "openssl version && openssl list -kem-algorithms | grep -i ML-KEM",
+      "distroRows": [
+        {
+          "target": "Debian 13 / Ubuntu 26.04 / RHEL 10",
+          "version": "3.5.x",
+          "status": "default",
+          "note": {
+            "en": "Stock default system library",
+            "zh": "官方源默认系统库"
+          }
+        },
+        {
+          "target": "Ubuntu 24.04 / Debian 12",
+          "version": "3.0.x",
+          "status": "unsupported",
+          "note": {
+            "en": "No native ML-KEM",
+            "zh": "无原生 ML-KEM"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "OpenSSL 3.5 Release Notes",
+        "url": "https://openssl-library.org/news/openssl-3.5-notes/",
+        "verifiedAt": "2026-12-01"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "go-1-27",
+      "name": "Go 1.27 (crypto/tls + crypto/mldsa)",
+      "category": "runtime-db",
+      "status": "default",
+      "minPqcVersion": "1.24 (ML-KEM) · 1.27 (ML-DSA)",
+      "defaultEnabledVersion": "1.27.0 (Pure Go, CGO_ENABLED=0)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024)",
+        "mlDsaSig": "crypto/mldsa (44/65/87)",
+        "x509MlDsa": "crypto/x509 ML-DSA",
+        "mtcSupport": "Not yet verified (separate from X.509 ML-DSA)"
+      },
+      "summary": {
+        "en": "Pure-Go standard library combining FIPS 203 ML-KEM hybrid TLS groups and Go 1.27’s new `crypto/mldsa` X.509 & TLS 1.3 signature support with zero CGO.",
+        "zh": "纯 Go 零 CGO 标准库，集齐 FIPS 203 全部主流混合 ML-KEM 组以及 Go 1.27 新增的 `crypto/mldsa` X.509 与 TLS 1.3 签名支持。"
+      },
+      "gotcha": {
+        "en": "Setting custom `tls.Config{CurvePreferences: []tls.CurveID{tls.X25519}}` disables Go’s built-in ML-KEM defaults. Also note: X.509 ML-DSA support is distinct from Let’s Encrypt MTC acquisition.",
+        "zh": "手动设置 `CurvePreferences` 为仅古典曲线会关闭默认 ML-KEM；另外需区分 X.509 ML-DSA 与 Let’s Encrypt MTC 生态格式。"
+      },
+      "upgradePath": {
+        "en": "Rebuild Go services with Go 1.27 and keep `CurvePreferences` unset (or include `tls.X25519MLKEM768` first).",
+        "zh": "使用 Go 1.27 重新编译服务并保持默认曲线顺序（或将 `tls.X25519MLKEM768` 放首位）。"
+      },
+      "verifyCommand": "go version && go version -m ./your-binary | head -n 3",
+      "distroRows": [
+        {
+          "target": "Static Linux Builds (amd64/arm64)",
+          "version": "Go 1.27.x",
+          "status": "default",
+          "note": {
+            "en": "Runs on Rocky 8 / Ubuntu 20.04 / Debian 11–13",
+            "zh": "零 glibc 依赖，通吃老旧与新版 Linux"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Go 1.27 Release Notes",
+        "url": "https://go.dev/doc/go1.27",
+        "verifiedAt": "2026-12-09"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "aws-lc",
+      "name": "AWS-LC",
+      "category": "library",
+      "status": "default",
+      "minPqcVersion": "1.38.0",
+      "defaultEnabledVersion": "1.46.0+",
+      "capabilities": {
+        "mlKemTls": "X25519MLKEM768, SecP256r1MLKEM768",
+        "mlDsaSig": "ML-DSA-44/65/87",
+        "x509MlDsa": "Supported",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "AWS’s general-purpose cryptographic library powering CloudFront, ALB, and Rustls’s default `aws-lc-rs` backend.",
+        "zh": "AWS 主导的现代密码库，是 CloudFront、ALB 以及 Rustls 默认 `aws-lc-rs` 后端的底层实现。"
+      },
+      "gotcha": {
+        "en": "Cross-compiling `aws-lc-sys` to `aarch64-unknown-linux-musl` requires careful musl C toolchain setup (`cross` container recommended) and avoiding `opt-level=\"s/z\"` bugs.",
+        "zh": "交叉编译 `aws-lc-sys` 到 `aarch64-unknown-linux-musl` 易遇到 linker/头文件坑，建议用 `cross` 并避免 `opt-level=\"s/z\"`。"
+      },
+      "upgradePath": {
+        "en": "Keep `aws-lc-rs` updated and avoid forcing legacy `ring` provider in Rustls.",
+        "zh": "保持 `aws-lc-rs` 更新，避免在 Rustls 中切回不支持 ML-KEM 的 `ring`。"
+      },
+      "verifyCommand": "cargo tree | grep -E \"rustls|aws-lc\"",
+      "distroRows": [
+        {
+          "target": "crates.io (aws-lc-rs)",
+          "version": "1.12+",
+          "status": "default",
+          "note": {
+            "en": "Default Rustls PQC provider",
+            "zh": "Rustls 默认 PQC 提供者"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "AWS-LC Releases",
+        "url": "https://github.com/aws/aws-lc",
+        "verifiedAt": "2026-12-01"
+      },
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "rustls",
+      "name": "Rustls",
+      "category": "library",
+      "status": "default",
+      "minPqcVersion": "0.23.22",
+      "defaultEnabledVersion": "0.23.27 (with aws-lc-rs)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "Via provider",
+        "x509MlDsa": "Experimental",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Memory-safe TLS implementation in Rust enabling X25519MLKEM768 by default since 0.23.27 when paired with `aws-lc-rs`.",
+        "zh": "Rust 内存安全 TLS 协议栈，自 0.23.27 起搭配 `aws-lc-rs` 默认启用 X25519MLKEM768。"
+      },
+      "gotcha": {
+        "en": "Disabling default features and selecting `ring` silently removes ML-KEM support with zero compiler warning.",
+        "zh": "在 Cargo.toml 里关闭默认特性改用 `ring` 会静默失去 ML-KEM 支持，且编译期无任何警告。"
+      },
+      "upgradePath": {
+        "en": "Audit Cargo.lock for `rustls >= 0.23.27` + `aws-lc-rs` and verify live endpoint negotiation.",
+        "zh": "核查 Cargo.lock 确保使用 `rustls >= 0.23.27` + `aws-lc-rs` 并实测协商结果。"
+      },
+      "verifyCommand": "cargo tree -p rustls",
+      "distroRows": [
+        {
+          "target": "rustls + aws-lc-rs",
+          "version": "0.23.27+",
+          "status": "default",
+          "note": {
+            "en": "X25519MLKEM768 preferred",
+            "zh": "默认优先 X25519MLKEM768"
+          }
+        },
+        {
+          "target": "rustls + ring",
+          "version": "0.17.x",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical curves only",
+            "zh": "仅古典曲线"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Rustls Repository",
+        "url": "https://github.com/rustls/rustls",
+        "verifiedAt": "2026-12-03"
+      },
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "nginx",
+      "name": "Nginx",
+      "category": "webserver",
+      "status": "capable",
+      "minPqcVersion": "Linked OpenSSL >= 3.5.0",
+      "defaultEnabledVersion": "Depends on OS OpenSSL & config",
+      "capabilities": {
+        "mlKemTls": "Via OpenSSL 3.5+",
+        "mlDsaSig": "Via OpenSSL 3.5+",
+        "x509MlDsa": "Via OpenSSL 3.5+",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Nginx inherits post-quantum TLS directly from its linked OpenSSL build — making `nginx -V` and `ssl_ecdh_curve` audits mandatory.",
+        "zh": "Nginx 的后量子能力完全取决于实际链接的 OpenSSL 版本，因此 `nginx -V` 与 `ssl_ecdh_curve` 排查缺一不可。"
+      },
+      "gotcha": {
+        "en": "1) Legacy `ssl_ecdh_curve X25519:secp384r1;` blocks ML-KEM even on Debian 13; 2) Pasting `X25519MLKEM768` on Ubuntu 24.04 breaks `nginx -t`. Always verify syntax before reloading.",
+        "zh": "1) 旧加固配置 `ssl_ecdh_curve X25519:secp384r1;` 会在 Debian 13 上屏蔽 ML-KEM；2) 在 Ubuntu 24.04 上写 `X25519MLKEM768` 会让 `nginx -t` 报错。重载前务必先做语法校验。"
+      },
+      "upgradePath": {
+        "en": "Run `nginx -V` to confirm OpenSSL 3.5+, update `ssl_ecdh_curve` with classical fallback, log `$ssl_curve`, and run `nginx -t` before reloading.",
+        "zh": "先用 `nginx -V` 确认 OpenSSL 3.5+，配置带古典回退的 `ssl_ecdh_curve` 与 `$ssl_curve` 日志，经 `nginx -t` 校验后再手动重载。"
+      },
+      "verifyCommand": "nginx -V 2>&1 | grep -oE \"OpenSSL [0-9.a-z-]+\" && sudo nginx -t",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "Debian 13 / Ubuntu 26.04",
+          "version": "OpenSSL 3.5",
+          "status": "default",
+          "note": {
+            "en": "Works unless ssl_ecdh_curve overrides it",
+            "zh": "不被旧指令覆盖时即生效"
+          }
+        },
+        {
+          "target": "Ubuntu 24.04 / Debian 12",
+          "version": "OpenSSL 3.0",
+          "status": "unsupported",
+          "note": {
+            "en": "Cannot negotiate ML-KEM in stock package",
+            "zh": "仓库默认包不支持 ML-KEM"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Nginx ngx_http_ssl_module",
+        "url": "https://nginx.org/en/docs/http/ngx_http_ssl_module.html",
+        "verifiedAt": "2026-12-05"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true
+    },
+    {
+      "slug": "caddy",
+      "name": "Caddy",
+      "category": "webserver",
+      "status": "default",
+      "minPqcVersion": "2.9.1 (Go 1.24 build)",
+      "defaultEnabledVersion": "2.10+ (Go 1.24–1.27)",
+      "capabilities": {
+        "mlKemTls": "Default (Go crypto/tls)",
+        "mlDsaSig": "Go 1.27 builds",
+        "x509MlDsa": "Go 1.27 builds",
+        "mtcSupport": "Tracking LE ACME MTC"
+      },
+      "summary": {
+        "en": "Fastest zero-OS-upgrade path to post-quantum HTTPS on Rocky 8, Ubuntu 20.04/24.04, and Debian 11/12 because Caddy relies on Go’s built-in crypto/tls.",
+        "zh": "在 Rocky 8、Ubuntu 20.04/24.04、Debian 11/12 上无需升级系统即可启用后量子 HTTPS 的最快方案（直接复用 Go 标准库 TLS）。"
+      },
+      "gotcha": {
+        "en": "Older distro repo packages (like Ubuntu 24.04 Universe Caddy 2.6) were built with Go 1.22. Always verify the Go compiler version embedded in the binary.",
+        "zh": "部分发行版仓库自带的旧版 Caddy（如 Ubuntu 24.04 的 2.6）是用 Go 1.22 编译的，务必核对二进制内嵌 Go 版本。"
+      },
+      "upgradePath": {
+        "en": "Install official Caddy 2.10+ and avoid pinning classical-only curves in Caddyfile.",
+        "zh": "安装官方 Caddy 2.10+ 并避免在 Caddyfile 中写死仅古典曲线。"
+      },
+      "verifyCommand": "caddy version && go version -m \"$(which caddy)\" | head -n 3",
+      "generatorPreset": {
+        "os": "ubuntu-2404",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "Official Caddy Repo",
+          "version": "2.10+ (Go 1.24+)",
+          "status": "default",
+          "note": {
+            "en": "X25519MLKEM768 out of the box",
+            "zh": "开箱协商 X25519MLKEM768"
+          }
+        },
+        {
+          "target": "Ubuntu 24.04 Universe",
+          "version": "2.6.2 (Go 1.22)",
+          "status": "unsupported",
+          "note": {
+            "en": "Replace with official repo binary",
+            "zh": "需替换为官方源版本"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Caddy Releases",
+        "url": "https://github.com/caddyserver/caddy/releases",
+        "verifiedAt": "2026-12-01"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "openlitespeed",
+      "name": "OpenLiteSpeed",
+      "category": "webserver",
+      "status": "partial",
+      "minPqcVersion": "1.8.3+ (Bundled BoringSSL)",
+      "defaultEnabledVersion": "1.8.4+",
+      "capabilities": {
+        "mlKemTls": "Via bundled BoringSSL",
+        "mlDsaSig": "Depends on BoringSSL build",
+        "x509MlDsa": "Depends on build",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Statically bundles its own BoringSSL build — completely independent of host OpenSSL upgrades.",
+        "zh": "静态内嵌私有 BoringSSL，与宿主机系统 OpenSSL 版本完全无关。"
+      },
+      "gotcha": {
+        "en": "Upgrading a host to Debian 13 / OpenSSL 3.5 has zero effect on OpenLiteSpeed. Always verify its actual port 443 negotiation live.",
+        "zh": "把系统升级到 Debian 13 / OpenSSL 3.5 对 OpenLiteSpeed 毫无影响，必须对 443 端口执行实测握手。"
+      },
+      "upgradePath": {
+        "en": "Upgrade OpenLiteSpeed directly from LiteSpeed’s official repo to >= 1.8.4 and verify with `updatetls probe --target`.",
+        "zh": "直接从官方源升级 OpenLiteSpeed 至 >= 1.8.4，并用 `updatetls probe --target` 实测确认。"
+      },
+      "verifyCommand": "/usr/local/lsws/bin/openlitespeed -v && updatetls probe --target 127.0.0.1:443",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "openlitespeed"
+      },
+      "distroRows": [
+        {
+          "target": "LiteSpeed Official Repo",
+          "version": "1.8.4+",
+          "status": "capable",
+          "note": {
+            "en": "Verify live 0x11EC negotiation",
+            "zh": "请实测确认 0x11EC 协商生效"
+          }
+        },
+        {
+          "target": "1.7.x / 1.8.1",
+          "version": "Older BoringSSL",
+          "status": "unsupported",
+          "note": {
+            "en": "Predates standardized ML-KEM",
+            "zh": "早于标准化 ML-KEM 码点"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "OpenLiteSpeed Release Log",
+        "url": "https://openlitespeed.org/release-log/",
+        "verifiedAt": "2026-12-04"
+      },
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false
+    },
+    {
+      "slug": "openssh",
+      "name": "OpenSSH",
+      "category": "ssh-proxy",
+      "status": "default",
+      "minPqcVersion": "9.9",
+      "defaultEnabledVersion": "10.0 (mlkem768x25519-sha256 default)",
+      "capabilities": {
+        "mlKemTls": "SSH KEX: mlkem768x25519-sha256",
+        "mlDsaSig": "Pending IETF PQ host keys",
+        "x509MlDsa": "N/A",
+        "mtcSupport": "N/A"
+      },
+      "summary": {
+        "en": "OpenSSH 10.0 made NIST ML-KEM-768 hybrid key exchange (`mlkem768x25519-sha256`) the default for SSH session confidentiality.",
+        "zh": "OpenSSH 10.0 将 NIST ML-KEM-768 混合密钥交换（`mlkem768x25519-sha256`）设为默认算法，直接防 HNDL 窃听。"
+      },
+      "gotcha": {
+        "en": "1) `ssh -Q kex` checks client capability, NOT `sshd` server runtime config; 2) CIS/Ansible hardening rules often pin `KexAlgorithms curve25519-sha256`, silently disabling ML-KEM. Keep an open admin session before reloading sshd!",
+        "zh": "1) `ssh -Q kex` 仅代表客户端能力，不等于 `sshd` 运行配置；2) CIS/Ansible 基线常写死古典 KEX 覆盖默认值；重载 sshd 前务必保持一个现有 SSH 会话防失联。"
+      },
+      "upgradePath": {
+        "en": "Check effective server config via `sudo sshd -T | grep -i kexalgorithms`, test syntax with `sudo sshd -t`, and keep an active session open.",
+        "zh": "使用 `sudo sshd -T | grep -i kexalgorithms` 核对服务端真实配置，改后先跑 `sudo sshd -t` 校验。"
+      },
+      "verifyCommand": "sudo sshd -T | grep -i \"^kexalgorithms\"",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "openssh"
+      },
+      "distroRows": [
+        {
+          "target": "Debian 13 / Ubuntu 26.04",
+          "version": "10.0p2 / 10.2p1",
+          "status": "default",
+          "note": {
+            "en": "ML-KEM-768 preferred by default",
+            "zh": "默认优先 ML-KEM-768"
+          }
+        },
+        {
+          "target": "Ubuntu 24.04 / Debian 12",
+          "version": "9.6p1 / 9.2p1",
+          "status": "partial",
+          "note": {
+            "en": "sntrup761 hybrid only",
+            "zh": "仅支持 sntrup761 非 NIST 混合"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "OpenSSH 10.0 Release Notes",
+        "url": "https://www.openssh.com/txt/release-10.0",
+        "verifiedAt": "2026-12-01"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true
+    },
+    {
+      "slug": "postgresql",
+      "name": "PostgreSQL (TLS)",
+      "category": "runtime-db",
+      "status": "capable",
+      "minPqcVersion": "18.0 (ssl_groups + OpenSSL 3.5)",
+      "defaultEnabledVersion": "Not enabled by default in 18.7 (defaults to X25519:prime256v1)",
+      "capabilities": {
+        "mlKemTls": "Via OpenSSL 3.5 + ssl_groups",
+        "mlDsaSig": "Via OpenSSL 3.5",
+        "x509MlDsa": "Via OpenSSL 3.5",
+        "mtcSupport": "N/A"
+      },
+      "summary": {
+        "en": "PostgreSQL 18 introduced multi-value `ssl_groups` enabling native X25519MLKEM768 over both SSLRequest and Direct TLS ALPN (`postgresql`) on OpenSSL 3.5+, while PostgreSQL 17 and earlier lock TLS 1.3 to classical curves via `ssl_ecdh_curve`.",
+        "zh": "PostgreSQL 18 引入多值 `ssl_groups` 指令，配合 OpenSSL 3.5+ 可在 SSLRequest 与 Direct TLS ALPN (`postgresql`) 两种模式下原生协商 X25519MLKEM768；而 PostgreSQL 17 及更早版本受限于 `ssl_ecdh_curve` 仍锁定经典曲线。"
+      },
+      "gotcha": {
+        "en": "Live-verified on OVH-PVE: (1) Debian 13 PG 17.12 rejects X25519MLKEM768 in `ssl_ecdh_curve` via `OBJ_sn2nid()` and forces P-256 even on OpenSSL 3.5.10; (2) Ubuntu 26.04 PG 18.7 still defaults `ssl_groups = X25519:prime256v1` until explicitly configured via `ALTER SYSTEM` or `postgresql.conf`.",
+        "zh": "OVH-PVE 真机实证：(1) Debian 13 PG 17.12 因 `OBJ_sn2nid()` 拒绝 X25519MLKEM768，即使底层是 OpenSSL 3.5.10 仍锁定 P-256；(2) Ubuntu 26.04 PG 18.7 出厂默认 `ssl_groups = X25519:prime256v1`，必须显式配置才启用 ML-KEM。"
+      },
+      "upgradePath": {
+        "en": "Confirm server `libssl` linkage, configure `ssl_min_protocol_version = TLSv1.3` and `ssl_groups`, and audit client container images.",
+        "zh": "核对服务端 `libssl` 链接，配置 `ssl_min_protocol_version` 与 `ssl_groups`，同时核查客户端容器基础镜像。"
+      },
+      "verifyCommand": "updatetls probe --target \"postgres://127.0.0.1:5432?mode=sslrequest\" --target \"postgres://127.0.0.1:5432?mode=direct\"",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "postgresql"
+      },
+      "distroRows": [
+        {
+          "target": "Debian 13 / Ubuntu 26.04",
+          "version": "PG 17/18 + OpenSSL 3.5",
+          "status": "capable",
+          "note": {
+            "en": "Configure ssl_groups explicitly",
+            "zh": "需显式配置 ssl_groups 并核对客户端"
+          }
+        },
+        {
+          "target": "postgres:17-bookworm",
+          "version": "OpenSSL 3.0",
+          "status": "unsupported",
+          "note": {
+            "en": "Rebase to trixie image",
+            "zh": "需迁移至 trixie 基础镜像"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "PostgreSQL SSL Docs",
+        "url": "https://www.postgresql.org/docs/current/runtime-config-connection.html",
+        "verifiedAt": "2026-12-03"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true
+    },
+    {
+      "slug": "haproxy",
+      "name": "HAProxy",
+      "category": "ssh-proxy",
+      "status": "capable",
+      "minPqcVersion": "3.0+ (OpenSSL 3.5 or AWS-LC)",
+      "defaultEnabledVersion": "3.2 LTS (depends on TLS backend)",
+      "capabilities": {
+        "mlKemTls": "Via OpenSSL 3.5 / AWS-LC",
+        "mlDsaSig": "Via TLS backend",
+        "x509MlDsa": "Via TLS backend",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "High-performance L4/L7 load balancer supporting hybrid ML-KEM when linked against OpenSSL 3.5 or AWS-LC.",
+        "zh": "高性能四/七层负载均衡，链接 OpenSSL 3.5 或 AWS-LC 时即可在前端监听协商混合 ML-KEM。"
+      },
+      "gotcha": {
+        "en": "Setting `ssl-default-bind-curves X25519MLKEM768` on an OpenSSL 3.0 build fails `haproxy -c` config check.",
+        "zh": "在 OpenSSL 3.0 构建版本上写入 `X25519MLKEM768` 会导致 `haproxy -c` 配置检验失败。"
+      },
+      "upgradePath": {
+        "en": "Check `haproxy -vv` TLS backend first, configure curves with classical tail, and validate via `haproxy -c -f /etc/haproxy/haproxy.cfg`.",
+        "zh": "先用 `haproxy -vv` 核对 TLS 后端版本，配置带古典回退的曲线并通过 `haproxy -c` 预检。"
+      },
+      "verifyCommand": "haproxy -vv | grep -E \"OpenSSL|AWS-LC\" && haproxy -c -f /etc/haproxy/haproxy.cfg",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "haproxy"
+      },
+      "distroRows": [
+        {
+          "target": "Debian 13 / RHEL 10",
+          "version": "3.0+ / OpenSSL 3.5",
+          "status": "default",
+          "note": {
+            "en": "Inherits OpenSSL 3.5 hybrid groups",
+            "zh": "继承 OpenSSL 3.5 混合组"
+          }
+        },
+        {
+          "target": "Ubuntu 24.04",
+          "version": "2.8.5 / OpenSSL 3.0",
+          "status": "unsupported",
+          "note": {
+            "en": "Needs OpenSSL 3.5 / AWS-LC build",
+            "zh": "需 OpenSSL 3.5 或 AWS-LC 构建"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "HAProxy Documentation",
+        "url": "https://www.haproxy.org/",
+        "verifiedAt": "2026-12-01"
+      },
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true
+    },
+    {
+      "slug": "ubuntu-22-04",
+      "name": "Ubuntu 22.04 LTS (Jammy)",
+      "category": "distro",
+      "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
+      "minPqcVersion": "N/A (Stock OpenSSL 3.0.2)",
+      "defaultEnabledVersion": "Not in stock repo",
+      "capabilities": {
+        "mlKemTls": "Unsupported in stock",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Standard support LTS shipping OpenSSL 3.0.2 and OpenSSH 8.9p1. System-linked services lack FIPS 203 ML-KEM; requires OS upgrade to 26.04 LTS or a Go 1.24+/1.27 static TLS terminator.",
+        "zh": "主流 LTS 发行版，官方仓库内置 OpenSSL 3.0.2 与 OpenSSH 8.9p1。系统动态链接服务不具备 FIPS 203 ML-KEM 能力，需升级至 26.04 LTS 或前置 Go 1.24+/1.27 静态 TLS 终结器。"
+      },
+      "gotcha": {
+        "en": "OpenSSH 8.9p1 predates even interim `sntrup761x25519-sha512` default enablement (added in 9.0). Do not copy OpenSSH 10 `mlkem768x25519-sha256` snippets onto Jammy.",
+        "zh": "自带 OpenSSH 8.9p1 甚至早于过渡态 `sntrup761x25519-sha512` 默认启用版本（9.0），切勿直接套用 OpenSSH 10 的 ML-KEM 配置。"
+      },
+      "upgradePath": {
+        "en": "Front public HTTPS with Caddy 2.10+ (static Go binary) today and schedule LTS upgrade to Ubuntu 26.04 LTS.",
+        "zh": "短期可通过 Caddy 2.10+（静态 Go 二进制）前置终结公网 HTTPS，中期规划升级至 Ubuntu 26.04 LTS。"
+      },
+      "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "ubuntu-2404",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "3.0.2-0ubuntu1.x",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical TLS 1.3 only",
+            "zh": "仅支持经典 TLS 1.3"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "8.9p1",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical KEX only",
+            "zh": "仅支持经典 KEX"
+          }
+        },
+        {
+          "target": "Go 1.27 Static CLI",
+          "version": "Independent",
+          "status": "default",
+          "note": {
+            "en": "Runs cleanly with CGO_ENABLED=0",
+            "zh": "CGO_ENABLED=0 零依赖直接运行"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Ubuntu Jammy Packages",
+        "url": "https://packages.ubuntu.com/jammy/openssl",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "rocky-linux-9",
+      "name": "Rocky Linux 9 (EL9)",
+      "category": "distro",
+      "status": "capable",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "9.x (late-2026 OpenSSL 3.5.9 + OpenSSH 9.9p1 backport)",
+      "defaultEnabledVersion": "Policy-restricted under DEFAULT crypto-policy",
+      "capabilities": {
+        "mlKemTls": "Library capable (policy-gated)",
+        "mlDsaSig": "OpenSSL 3.5 backport",
+        "x509MlDsa": "Policy-gated",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE: Rocky 9 late-2026 updates backported OpenSSL 3.5.9 and OpenSSH 9.9p1, yet the system `DEFAULT` crypto-policy still keeps live `sshd` on classical KEX unless policy/config is adjusted.",
+        "zh": "OVH-PVE 真机实测：Rocky 9 2026 年底更新已回移 OpenSSL 3.5.9 与 OpenSSH 9.9p1，但系统 `DEFAULT` crypto-policy 仍将实时 `sshd` 保持在经典 KEX，必须结合策略与实测核验。"
+      },
+      "gotcha": {
+        "en": "Seeing `OpenSSL 3.5.9` on EL9 does NOT guarantee PQC negotiation — `/etc/crypto-policies/state/current` overrides system library and OpenSSH defaults.",
+        "zh": "在 EL9 上看到 `OpenSSL 3.5.9` 并不代表服务已启用 PQC——`/etc/crypto-policies/state/current` 会接管系统密码库与 OpenSSH 默认算法列表。"
+      },
+      "upgradePath": {
+        "en": "Audit live endpoints with `updatetls probe`, review EL9 crypto-policy subpolicies, or plan migration to Rocky Linux 10 for out-of-box PQC.",
+        "zh": "使用 `updatetls probe` 实测各监听端口，评估 EL9 crypto-policies 子策略，或迁移至开箱启用 PQC 的 Rocky Linux 10。"
+      },
+      "verifyCommand": "cat /etc/crypto-policies/state/current && updatetls probe --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "openssh"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL (OVH-PVE)",
+          "version": "3.5.9 backport",
+          "status": "capable",
+          "note": {
+            "en": "ML-KEM present in default provider",
+            "zh": "默认 provider 已具备 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH (OVH-PVE)",
+          "version": "9.9p1",
+          "status": "partial",
+          "note": {
+            "en": "DEFAULT crypto-policy keeps live sshd classical",
+            "zh": "DEFAULT 策略下实时 sshd 仍为经典协商"
+          }
+        },
+        {
+          "target": "crypto-policies",
+          "version": "DEFAULT",
+          "status": "partial",
+          "note": {
+            "en": "Requires explicit subpolicy or EL10 upgrade",
+            "zh": "需自定义子策略或升级 EL10"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 253)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "rocky-linux-10",
+      "name": "Rocky Linux 10 (EL10)",
+      "category": "distro",
+      "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "10.0",
+      "defaultEnabledVersion": "10.0 (OpenSSL 3.5 + OpenSSH 9.9+ DEFAULT)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "OpenSSL 3.5",
+        "x509MlDsa": "OpenSSL 3.5",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE: Rocky Linux 10 ships OpenSSL 3.5 and OpenSSH advertising `mlkem768x25519-sha256` out of the box under the `DEFAULT` crypto-policy.",
+        "zh": "OVH-PVE 真机实测：Rocky Linux 10 在默认 `DEFAULT` crypto-policy 下即具备 OpenSSL 3.5 与默认广播 `mlkem768x25519-sha256` 的 OpenSSH，是企业级 RPM 生态的后量子基线。"
+      },
+      "gotcha": {
+        "en": "Switching `update-crypto-policies --set LEGACY` or pinning legacy Nginx `ssl_ecdh_curve` silently disables PQC on system-linked daemons while leaving Go binaries unaffected.",
+        "zh": "执行 `update-crypto-policies --set LEGACY` 或在 Nginx 中残留旧 `ssl_ecdh_curve` 会静默关闭系统服务 PQC，而静态 Go 服务不受系统策略影响。"
+      },
+      "upgradePath": {
+        "en": "Keep `DEFAULT` or `FUTURE` policy, remove legacy curve pins, and verify cross-host TLS & SSH handshakes via `updatetls probe`.",
+        "zh": "保持 `DEFAULT` 或 `FUTURE` 策略，清理旧曲线锁定，并用 `updatetls probe` 实测验证本机与跨机握手。"
+      },
+      "verifyCommand": "update-crypto-policies --show && updatetls probe --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "rhel-10",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL (OVH-PVE)",
+          "version": "3.5.x",
+          "status": "default",
+          "note": {
+            "en": "ML-KEM & ML-DSA enabled in default provider",
+            "zh": "默认 provider 启用 ML-KEM 与 ML-DSA"
+          }
+        },
+        {
+          "target": "OpenSSH (OVH-PVE)",
+          "version": "9.9p1+",
+          "status": "default",
+          "note": {
+            "en": "Live KEXINIT advertises mlkem768x25519-sha256",
+            "zh": "实时 KEXINIT 默认广播 mlkem768x25519-sha256"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 254)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "almalinux-9",
+      "name": "AlmaLinux 9 (EL9)",
+      "category": "distro",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "9.x (OpenSSL 3.5 backport stream)",
+      "defaultEnabledVersion": "Policy-gated by crypto-policies",
+      "capabilities": {
+        "mlKemTls": "Library capable (policy-gated)",
+        "mlDsaSig": "OpenSSL 3.5 backport",
+        "x509MlDsa": "Policy-gated",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "RHEL 9 ABI-compatible enterprise distro tracking EL9 OpenSSL/OpenSSH security backports and `crypto-policies` governance.",
+        "zh": "与 RHEL 9 ABI 兼容的企业级发行版，跟随 EL9 OpenSSL/OpenSSH 回移节奏并受 `crypto-policies` 统一策略约束。"
+      },
+      "gotcha": {
+        "en": "Like Rocky 9, library capability does not equal active daemon negotiation under `DEFAULT` crypto-policy; always confirm live with `updatetls probe`.",
+        "zh": "与 Rocky 9 相同，底层库支持不等于 `DEFAULT` 策略下守护进程已激活 PQC，需用 `updatetls probe` 现场验证。"
+      },
+      "upgradePath": {
+        "en": "Validate live daemons, audit `crypto-policies`, or migrate greenfield workloads to AlmaLinux 10.",
+        "zh": "实测现有服务协商结果，审查 `crypto-policies` 策略，或将新业务部署至 AlmaLinux 10。"
+      },
+      "verifyCommand": "update-crypto-policies --show && updatetls probe --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "crypto-policies",
+          "version": "EL9 DEFAULT",
+          "status": "partial",
+          "note": {
+            "en": "Controls OpenSSL & OpenSSH algorithms",
+            "zh": "统一控制 OpenSSL 与 OpenSSH 算法列表"
+          }
+        },
+        {
+          "target": "Go 1.27 Static CLI",
+          "version": "Independent",
+          "status": "default",
+          "note": {
+            "en": "Zero dependency on host crypto-policies",
+            "zh": "不受宿主机策略影响独立运行"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "AlmaLinux 9 Release Notes",
+        "url": "https://wiki.almalinux.org/release-notes/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "almalinux-10",
+      "name": "AlmaLinux 10 (EL10)",
+      "category": "distro",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "10.0",
+      "defaultEnabledVersion": "10.0 (OpenSSL 3.5 + OpenSSH 9.9+)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "OpenSSL 3.5",
+        "x509MlDsa": "OpenSSL 3.5",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "EL10 enterprise platform shipping OpenSSL 3.5 and PQC-capable OpenSSH with modern `crypto-policies` defaults.",
+        "zh": "EL10 企业级平台，默认内置 OpenSSL 3.5 与支持 ML-KEM 的 OpenSSH 及现代 `crypto-policies` 基线。"
+      },
+      "gotcha": {
+        "en": "Legacy migrated Nginx/Apache configs or third-party RPMs built with static older OpenSSL still bypass host OpenSSL 3.5.",
+        "zh": "迁移自老系统的 Nginx/Apache 配置，或静态打包旧版 OpenSSL 的第三方 RPM，仍会绕过宿主机 OpenSSL 3.5。"
+      },
+      "upgradePath": {
+        "en": "Use `updatetls probe` to verify every listening daemon and export CycloneDX 1.7 CBOM for compliance tracking.",
+        "zh": "使用 `updatetls probe` 逐一实测监听进程并导出 CycloneDX 1.7 CBOM 留存合规基线。"
+      },
+      "verifyCommand": "openssl version && updatetls probe --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "rhel-10",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "3.5.x",
+          "status": "default",
+          "note": {
+            "en": "FIPS 203/204/205 ready",
+            "zh": "原生支持 FIPS 203/204/205"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "9.9p1+",
+          "status": "default",
+          "note": {
+            "en": "mlkem768x25519-sha256 enabled",
+            "zh": "默认启用 mlkem768x25519-sha256"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "AlmaLinux 10 Documentation",
+        "url": "https://wiki.almalinux.org/release-notes/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "fedora-44",
+      "name": "Fedora Linux 44",
+      "category": "distro",
+      "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Fedora 42+ (OpenSSL 3.5)",
+      "defaultEnabledVersion": "Fedora 44 (OpenSSL 3.5.9 + OpenSSH 10.2p1 + Caddy 2.10.2)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "OpenSSL 3.5.9",
+        "x509MlDsa": "OpenSSL 3.5.9",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE: Fedora 44 ships OpenSSL 3.5.9, OpenSSH 10.2p1, and Caddy 2.10.2 (built with Go 1.26.10). Verified live `DEFAULT → LEGACY → FUTURE` crypto-policy drift detection via `updatetls diff`.",
+        "zh": "OVH-PVE 真机实测：Fedora 44 内置 OpenSSL 3.5.9、OpenSSH 10.2p1 与 Go 1.26.10 构建的 Caddy 2.10.2；已实测 `DEFAULT → LEGACY → FUTURE` 策略切换与 `updatetls diff` 精确捕获。"
+      },
+      "gotcha": {
+        "en": "Verified empirically: switching `update-crypto-policies --set LEGACY` affects dynamically linked OpenSSL/OpenSSH daemons, while Go-compiled Caddy continues negotiating `X25519MLKEM768` independently.",
+        "zh": "真机实证：切换 `update-crypto-policies --set LEGACY` 仅约束动态链接系统库的服务，Go 构建的 Caddy 仍独立协商 `X25519MLKEM768`。"
+      },
+      "upgradePath": {
+        "en": "Keep `DEFAULT` or `FUTURE` policy and audit both system-linked and statically compiled Go/Rust daemons with `updatetls probe`.",
+        "zh": "保持 `DEFAULT` 或 `FUTURE` 策略，并使用 `updatetls probe` 同时盘点系统动态链接服务与 Go/Rust 静态服务。"
+      },
+      "verifyCommand": "update-crypto-policies --show && updatetls probe --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "fedora-44",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL (OVH-PVE)",
+          "version": "3.5.9",
+          "status": "default",
+          "note": {
+            "en": "Full FIPS 203/204/205 in default provider",
+            "zh": "默认 provider 完整支持 FIPS 203/204/205"
+          }
+        },
+        {
+          "target": "OpenSSH (OVH-PVE)",
+          "version": "10.2p1",
+          "status": "default",
+          "note": {
+            "en": "mlkem768x25519-sha256 live advertised",
+            "zh": "实时广播 mlkem768x25519-sha256"
+          }
+        },
+        {
+          "target": "Caddy (OVH-PVE)",
+          "version": "2.10.2 (go1.26.10)",
+          "status": "default",
+          "note": {
+            "en": "Live X25519MLKEM768 even under LEGACY policy",
+            "zh": "即使在 LEGACY 策略下仍协商 X25519MLKEM768"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 258)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "opensuse-leap-16",
+      "name": "openSUSE Leap 16.0",
+      "category": "distro",
+      "status": "capable",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "16.0 (OpenSSL 3.5.0)",
+      "defaultEnabledVersion": "Policy-restricted under DEFAULT (verified classical out of box)",
+      "capabilities": {
+        "mlKemTls": "Capable (DEFAULT policy classical)",
+        "mlDsaSig": "OpenSSL 3.5.0",
+        "x509MlDsa": "OpenSSL 3.5.0",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE: openSUSE Leap 16.0 ships OpenSSL 3.5.0 (ML-KEM capable), yet under its default `crypto-policies=DEFAULT`, stock Nginx 1.27.2 and `sshd` still negotiated classical X25519/KEX out of the box!",
+        "zh": "OVH-PVE 真机实测：openSUSE Leap 16.0 虽内置 OpenSSL 3.5.0（具备 ML-KEM 能力），但在其默认 `crypto-policies=DEFAULT` 下，原生 Nginx 1.27.2 与 `sshd` 开箱实测仍回退经典 X25519 / 经典 KEX！"
+      },
+      "gotcha": {
+        "en": "Two verified SUSE traps: (1) OpenSSL 3.5.0 presence does NOT mean Nginx/sshd negotiate ML-KEM under Leap 16 DEFAULT policy; (2) Leap 16 uses usr-merge `/usr/etc/ssh/sshd_config` (no `/etc/ssh/sshd_config` by default) with admin overrides in `/etc/ssh/sshd_config.d/*.conf`.",
+        "zh": "两项真机实测陷阱：(1) 看到 OpenSSL 3.5.0 不代表 Nginx/sshd 在 Leap 16 DEFAULT 策略下已协商 ML-KEM；(2) Leap 16 采用 usr-merge 布局，默认配置位于 `/usr/etc/ssh/sshd_config`（`/etc/ssh/sshd_config` 不存在），管理员覆盖放 `/etc/ssh/sshd_config.d/*.conf`。"
+      },
+      "upgradePath": {
+        "en": "Explicitly configure `ssl_ecdh_curve X25519MLKEM768:X25519;` in Nginx, add `/etc/ssh/sshd_config.d/00-pqc.conf` or adjust crypto-policies, and verify live via `updatetls probe`.",
+        "zh": "在 Nginx 显式配置 `ssl_ecdh_curve X25519MLKEM768:X25519;`、在 `/etc/ssh/sshd_config.d/` 调整 KEX 或切换 crypto-policies，并用 `updatetls probe` 实测。"
+      },
+      "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "opensuse-16",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL (OVH-PVE)",
+          "version": "3.5.0",
+          "status": "capable",
+          "note": {
+            "en": "ML-KEM present in provider, gated by policy",
+            "zh": "Provider 支持 ML-KEM，但受策略限制"
+          }
+        },
+        {
+          "target": "Nginx (OVH-PVE)",
+          "version": "1.27.2",
+          "status": "partial",
+          "note": {
+            "en": "Negotiated X25519 under stock DEFAULT policy",
+            "zh": "默认策略下实测协商经典 X25519"
+          }
+        },
+        {
+          "target": "OpenSSH (OVH-PVE)",
+          "version": "/usr/etc/ssh",
+          "status": "partial",
+          "note": {
+            "en": "Usr-merge config layout; UpdateTLS v2.0.3+ supported",
+            "zh": "Usr-merge 目录布局，UpdateTLS v2.0.3+ 已原生适配"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 259)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "alpine-3-24",
+      "name": "Alpine Linux 3.24 (musl)",
+      "category": "distro",
+      "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "3.22+ (OpenSSL 3.5)",
+      "defaultEnabledVersion": "3.24 (OpenSSL 3.5+ on musl)",
+      "capabilities": {
+        "mlKemTls": "Default (OpenSSL 3.5+)",
+        "mlDsaSig": "OpenSSL 3.5+",
+        "x509MlDsa": "OpenSSL 3.5+",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE (including true `link_down=1` air-gapped offline execution and non-root `utuser`): Alpine 3.24 pairs OpenSSL 3.5+ with lightweight musl libc for modern container base images.",
+        "zh": "OVH-PVE 真机实测（含 `link_down=1` 真实物理断网与非 root 用户权限降级测试）：Alpine 3.24 基于轻量 musl libc 提供 OpenSSL 3.5+，非常适合作为 PQC 容器基础镜像。"
+      },
+      "gotcha": {
+        "en": "Many glibc-linked CLI tools crash on Alpine musl containers; UpdateTLS static `CGO_ENABLED=0` binaries run with zero shared libraries.",
+        "zh": "大量动态链接 glibc 的扫描工具无法在 Alpine musl 容器中运行；UpdateTLS 纯静态 `CGO_ENABLED=0` 二进制 0 依赖直接运行。"
+      },
+      "upgradePath": {
+        "en": "Migrate older `alpine:3.19`/`3.20` Dockerfiles (OpenSSL 3.1/3.3) to `alpine:3.24` and re-probe exposed container ports.",
+        "zh": "将老旧 `alpine:3.19`/`3.20`（OpenSSL 3.1/3.3）镜像升级至 `alpine:3.24`，并用离线探针复测容器暴露端口。"
+      },
+      "verifyCommand": "openssl version && updatetls probe --out /tmp/alpine-audit",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL (OVH-PVE)",
+          "version": "3.5.x (musl)",
+          "status": "default",
+          "note": {
+            "en": "ML-KEM native on musl",
+            "zh": "musl 环境下原生支持 ML-KEM"
+          }
+        },
+        {
+          "target": "UpdateTLS Static CLI",
+          "version": "0 NEEDED",
+          "status": "default",
+          "note": {
+            "en": "Verified air-gapped & non-root 0700/0600",
+            "zh": "已实测断网与非 root 0700/0600 落盘"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 255)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "arch-linux",
+      "name": "Arch Linux (Rolling)",
+      "category": "distro",
+      "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Rolling (2025-04+)",
+      "defaultEnabledVersion": "Rolling (OpenSSL 4.1.1 + OpenSSH 10.6p2 + PostgreSQL 18.7)",
+      "capabilities": {
+        "mlKemTls": "Default (OpenSSL 4.1.1)",
+        "mlDsaSig": "OpenSSL 4.1.1",
+        "x509MlDsa": "OpenSSL 4.1.1",
+        "mtcSupport": "Tracking upstream"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE: Arch Linux rolling already ships OpenSSL 4.1.1 (`libcrypto.so.4`), OpenSSH 10.6p2 (`mlkem768x25519-sha256` default), and PostgreSQL 18.7 (`/var/lib/postgres/data`).",
+        "zh": "OVH-PVE 真机实测：Arch Linux 滚动仓库已率先升级至 OpenSSL 4.1.1（`libcrypto.so.4`）、OpenSSH 10.6p2（默认 ML-KEM）与 PostgreSQL 18.7（`/var/lib/postgres/data`）。"
+      },
+      "gotcha": {
+        "en": "OpenSSL 4.x bumps the SONAME to `libcrypto.so.4` / `libssl.so.4` (legacy packages may still link `libcrypto.so.3` simultaneously), and Arch PostgreSQL 18.7 still defaults `ssl_groups` to classical `X25519:prime256v1` until configured.",
+        "zh": "OpenSSL 4.x 将动态库 SONAME 升级至 `libcrypto.so.4` / `libssl.so.4`（部分老包可能仍并行链接 `.so.3`），且 Arch PG 18.7 默认 `ssl_groups` 仍为经典 `X25519:prime256v1`。"
+      },
+      "upgradePath": {
+        "en": "Check mixed `.so.3`/`.so.4` daemon linkages and explicitly enable `ssl_groups = X25519MLKEM768:X25519` in `/var/lib/postgres/data/postgresql.conf`.",
+        "zh": "核查进程映射的是 `libcrypto.so.4` 还是旧版 `.so.3`，并在 `/var/lib/postgres/data/postgresql.conf` 显式配置 `ssl_groups`。"
+      },
+      "verifyCommand": "openssl version && updatetls probe --target \"ssh://127.0.0.1:22\" --target \"postgres://127.0.0.1:5432?mode=auto\"",
+      "generatorPreset": {
+        "os": "arch-linux",
+        "service": "postgresql"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL (OVH-PVE)",
+          "version": "4.1.1 (libcrypto.so.4)",
+          "status": "default",
+          "note": {
+            "en": "Latest OpenSSL 4 SONAME verified",
+            "zh": "已实测兼容 OpenSSL 4.1.1 SONAME"
+          }
+        },
+        {
+          "target": "OpenSSH (OVH-PVE)",
+          "version": "10.6p2",
+          "status": "default",
+          "note": {
+            "en": "Live KEXINIT advertises mlkem768x25519-sha256",
+            "zh": "实时广播 mlkem768x25519-sha256"
+          }
+        },
+        {
+          "target": "PostgreSQL (OVH-PVE)",
+          "version": "18.7 (/var/lib/postgres/data)",
+          "status": "capable",
+          "note": {
+            "en": "Auto-discovered by UpdateTLS v2.0.3+; configure ssl_groups",
+            "zh": "UpdateTLS v2.0.3+ 自动发现，需配置 ssl_groups"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 260)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "openeuler-25-03",
+      "name": "openEuler 25.03",
+      "category": "distro",
+      "status": "partial",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Stock OpenSSL 3.0.12 (OpenSSH 9.6p1 sntrup761)",
+      "defaultEnabledVersion": "Not enabled in stock OpenSSL 3.0.12",
+      "capabilities": {
+        "mlKemTls": "Unsupported in stock OpenSSL 3.0.12",
+        "mlDsaSig": "Via openHiTLS / Tongsuo",
+        "x509MlDsa": "Via GM/PQC plugin",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE: openEuler 25.03 ships OpenSSL 3.0.12, OpenSSH 9.6p1 (interim `sntrup761x25519-sha512`), and Nginx 1.26.3. Supports Chinese enterprise GM/T ecosystems via openHiTLS / Tongsuo.",
+        "zh": "OVH-PVE 真机实测：openEuler 25.03 默认内置 OpenSSL 3.0.12、OpenSSH 9.6p1（支持过渡态 `sntrup761`）与 Nginx 1.26.3；面向信创与国密生态可结合 openHiTLS / Tongsuo 演进。"
+      },
+      "gotcha": {
+        "en": "Stock Nginx 1.26.3 links OpenSSL 3.0.12 (classical X25519 only). Do not enable `X25519MLKEM768` in stock Nginx config; use a static Go 1.27/Caddy terminator or Tongsuo/openHiTLS build.",
+        "zh": "默认 Nginx 1.26.3 链接 OpenSSL 3.0.12（仅经典 X25519），切勿直接写入 `X25519MLKEM768`；可前置静态 Go 1.27 / Caddy 或采用 Tongsuo / openHiTLS 构建。"
+      },
+      "upgradePath": {
+        "en": "Run `updatetls probe` locally for baseline CycloneDX 1.7 CBOM, front external HTTPS with Go 1.24+/Caddy, or track openEuler OpenSSL 3.5 / openHiTLS packages.",
+        "zh": "使用 `updatetls probe` 建立本地 CycloneDX 1.7 基线，公网入口可前置 Caddy/Go 1.27，同时跟踪 openEuler 后续 OpenSSL 3.5 / openHiTLS 仓库更新。"
+      },
+      "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "openeuler-2503",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "OpenSSL (OVH-PVE)",
+          "version": "3.0.12",
+          "status": "unsupported",
+          "note": {
+            "en": "No native FIPS 203 ML-KEM in stock 3.0.12",
+            "zh": "默认 3.0.12 无原生 FIPS 203 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH (OVH-PVE)",
+          "version": "9.6p1",
+          "status": "partial",
+          "note": {
+            "en": "Live KEXINIT advertises interim sntrup761",
+            "zh": "实时广播过渡态 sntrup761"
+          }
+        },
+        {
+          "target": "Nginx (OVH-PVE)",
+          "version": "1.26.3",
+          "status": "unsupported",
+          "note": {
+            "en": "Negotiates classical X25519 on stock OpenSSL",
+            "zh": "基于默认 OpenSSL 协商经典 X25519"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 261)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "devuan-5",
+      "name": "Devuan 5 (Daedalus · SysVinit)",
+      "category": "distro",
+      "status": "unsupported",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false,
+      "minPqcVersion": "N/A (OpenSSL 3.0.22 + OpenSSH 9.2p1)",
+      "defaultEnabledVersion": "Not in stock repo",
+      "capabilities": {
+        "mlKemTls": "Unsupported in stock",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE (PID 1 = `init`, zero systemd): Devuan 5 tracks Debian 12 security updates (OpenSSL 3.0.22, OpenSSH 9.2p1, Nginx 1.22.1) and proves UpdateTLS has zero dependency on systemd.",
+        "zh": "OVH-PVE 真机实测（PID 1 = `init`，零 systemd）：Devuan 5 跟随 Debian 12 安全维护流（OpenSSL 3.0.22、OpenSSH 9.2p1、Nginx 1.22.1），同时验证了 UpdateTLS 对 systemd 零硬依赖。"
+      },
+      "gotcha": {
+        "en": "Same OpenSSL 3.0.x limits as Debian 12; service reloads use `/etc/init.d/<svc> reload` rather than `systemctl`.",
+        "zh": "底层与 Debian 12 同属 OpenSSL 3.0.x 限制；重载服务需使用 `/etc/init.d/<svc> reload` 而非 `systemctl`。"
+      },
+      "upgradePath": {
+        "en": "Use static Caddy 2.10+ for public PQC TLS today, or plan migration to Devuan 6 (Excalibur, Debian 13 base).",
+        "zh": "当前可用静态 Caddy 2.10+ 终结公网 PQC TLS，中期升级至基于 Debian 13 的 Devuan 6 (Excalibur)。"
+      },
+      "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --target \"ssh://127.0.0.1:22\"",
+      "generatorPreset": {
+        "os": "debian-12",
+        "service": "caddy"
+      },
+      "distroRows": [
+        {
+          "target": "Init System (OVH-PVE)",
+          "version": "SysVinit (PID 1 = init)",
+          "status": "default",
+          "note": {
+            "en": "UpdateTLS /proc & config audit verified zero-systemd",
+            "zh": "UpdateTLS 零 systemd 全链路实测通过"
+          }
+        },
+        {
+          "target": "OpenSSL (OVH-PVE)",
+          "version": "3.0.22",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical TLS 1.3 only",
+            "zh": "仅经典 TLS 1.3"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 262)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "openssl-4-1",
+      "name": "OpenSSL 4.1 (libcrypto.so.4)",
+      "category": "library",
+      "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "4.0.0",
+      "defaultEnabledVersion": "4.1.1 (Default Provider)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768 + SecP256r1/384r1)",
+        "mlDsaSig": "Default Provider",
+        "x509MlDsa": "Default Provider",
+        "mtcSupport": "Upstream tracking"
+      },
+      "summary": {
+        "en": "Live-tested on Arch Linux (OVH-PVE CT 260): OpenSSL 4.1.1 removes legacy pre-3.0 APIs, bumps SONAME to `libcrypto.so.4`/`libssl.so.4`, and enables FIPS 203/204/205 natively.",
+        "zh": "已在 Arch Linux（OVH-PVE CT 260）真机实测：OpenSSL 4.1.1 清理旧 API 并升级 SONAME 至 `libcrypto.so.4`/`libssl.so.4`，默认完整支持 FIPS 203/204/205。"
+      },
+      "gotcha": {
+        "en": "During rolling upgrades, some daemons may remain linked to compatibility `libcrypto.so.3` while others load `libcrypto.so.4`. Inspect `/proc/<pid>/maps` via `updatetls probe`.",
+        "zh": "滚动升级过渡期内，同一台主机上可能同时存在链接 `libcrypto.so.3` 与 `libcrypto.so.4` 的进程，务必通过 `updatetls probe` 核查真实内存映射。"
+      },
+      "upgradePath": {
+        "en": "Verify daemon linkage (`ldd` / `updatetls probe`) and confirm live handshake groups after upgrading.",
+        "zh": "升级后核查守护进程实际链接的 SONAME，并对监听端口执行实时握手验证。"
+      },
+      "verifyCommand": "openssl version && openssl list -kem-algorithms | grep -i ML-KEM",
+      "generatorPreset": {
+        "os": "arch-linux",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "Arch Linux (OVH-PVE)",
+          "version": "4.1.1",
+          "status": "default",
+          "note": {
+            "en": "Verified libcrypto.so.4 mapping & ML-KEM",
+            "zh": "已实测 libcrypto.so.4 映射与 ML-KEM"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 260)",
+        "url": "https://www.openssl.org/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "boringssl",
+      "name": "BoringSSL (Google)",
+      "category": "library",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "2024-Q3+ (X25519MLKEM768)",
+      "defaultEnabledVersion": "HEAD (Used in Chrome, Envoy, OpenLiteSpeed)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "ML-DSA-65/87",
+        "x509MlDsa": "Experimental / MTC track",
+        "mtcSupport": "Active Chrome MTC track"
+      },
+      "summary": {
+        "en": "Google’s OpenSSL fork powering Chrome, Envoy, Cloudflare Pingora/Quiche ecosystems, and OpenLiteSpeed; one of the earliest production implementations of X25519MLKEM768 and Chrome MTC.",
+        "zh": "Google 维护的 OpenSSL 分支，驱动 Chrome、Envoy 与 OpenLiteSpeed；是全球最早大规模上线 X25519MLKEM768 并推进 Chrome MTC 的核心密码库。"
+      },
+      "gotcha": {
+        "en": "BoringSSL has no semver release tags and is usually statically linked into Envoy/OpenLiteSpeed/Node/gRPC — host OpenSSL version tells you nothing about BoringSSL-linked apps.",
+        "zh": "BoringSSL 不发布语义化版本号且通常静态编译进 Envoy/OpenLiteSpeed/gRPC 中，宿主机 OpenSSL 版本与这些应用完全无关。"
+      },
+      "upgradePath": {
+        "en": "Track the parent application release (e.g., Envoy 1.33+, OpenLiteSpeed 1.8.4+) and verify live wire negotiation.",
+        "zh": "跟随宿主软件版本（如 Envoy 1.33+、OpenLiteSpeed 1.8.4+）升级，并以实时握手结果为准。"
+      },
+      "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
+      "generatorPreset": {
+        "os": "debian-12",
+        "service": "openlitespeed"
+      },
+      "distroRows": [
+        {
+          "target": "Chrome / Chromium",
+          "version": "Bundled",
+          "status": "default",
+          "note": {
+            "en": "X25519MLKEM768 enabled globally",
+            "zh": "全局默认启用 X25519MLKEM768"
+          }
+        },
+        {
+          "target": "Envoy / OpenLiteSpeed",
+          "version": "Static link",
+          "status": "capable",
+          "note": {
+            "en": "Depends on build commit & listener config",
+            "zh": "取决于构建提交与监听器配置"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "BoringSSL Upstream",
+        "url": "https://boringssl.googlesource.com/boringssl/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "gnutls",
+      "name": "GnuTLS",
+      "category": "library",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "3.8.9+ (ML-KEM hybrid groups)",
+      "defaultEnabledVersion": "3.8.10+ (policy-dependent)",
+      "capabilities": {
+        "mlKemTls": "3.8.9+ (X25519MLKEM768)",
+        "mlDsaSig": "3.8.10+ (ML-DSA)",
+        "x509MlDsa": "In progress",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "LGPL TLS library widely used by Linux system tools, OpenConnect, Samba, and Debian/Fedora mail & messaging components.",
+        "zh": "LGPL 许可的 TLS 密码库，广泛用于 Linux 系统组件、OpenConnect、Samba 及部分邮件/通信服务。"
+      },
+      "gotcha": {
+        "en": "Priority strings (e.g. `NORMAL:-VERS-ALL:+VERS-TLS1.3`) and RHEL/Fedora `crypto-policies` override GnuTLS default group order.",
+        "zh": "应用自定义 Priority String 及 RHEL/Fedora `crypto-policies` 会覆盖 GnuTLS 默认曲线组顺序。"
+      },
+      "upgradePath": {
+        "en": "Upgrade to GnuTLS 3.8.10+ (Debian 13 / Fedora 44 / RHEL 10) and audit priority strings.",
+        "zh": "升级至 GnuTLS 3.8.10+（Debian 13 / Fedora 44 / RHEL 10）并核查应用 Priority String。"
+      },
+      "verifyCommand": "gnutls-cli --list | grep -iE \"MLKEM|HYBRID\"",
+      "distroRows": [
+        {
+          "target": "Debian 13 / Fedora 44",
+          "version": "3.8.9+",
+          "status": "capable",
+          "note": {
+            "en": "Hybrid ML-KEM supported via Nettle/liboqs",
+            "zh": "支持混合 ML-KEM 密钥交换"
+          }
+        },
+        {
+          "target": "Debian 12 / Ubuntu 24.04",
+          "version": "3.7.x / 3.8.3",
+          "status": "unsupported",
+          "note": {
+            "en": "No FIPS 203 ML-KEM",
+            "zh": "无 FIPS 203 ML-KEM"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "GnuTLS Release Notes",
+        "url": "https://www.gnutls.org/news.html",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "nss",
+      "name": "Mozilla NSS",
+      "category": "library",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "3.105+ (X25519MLKEM768)",
+      "defaultEnabledVersion": "3.107+ (Firefox & Linux system NSS)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "3.112+ (ML-DSA)",
+        "x509MlDsa": "Experimental",
+        "mtcSupport": "Tracking IETF"
+      },
+      "summary": {
+        "en": "Mozilla’s Network Security Services library powering Firefox, Thunderbird, LibreOffice, and RHEL/Fedora system components (including curl/ipsec in some builds).",
+        "zh": "Mozilla 维护的网络安全库，驱动 Firefox、Thunderbird 及部分 RHEL/Fedora 系统组件。"
+      },
+      "gotcha": {
+        "en": "On RHEL/Rocky/Fedora, system NSS obeys `/etc/crypto-policies/back-ends/nss.config`, which can restrict algorithms even on newer NSS versions.",
+        "zh": "在 RHEL/Rocky/Fedora 上系统 NSS 受 `/etc/crypto-policies/back-ends/nss.config` 控制，策略限制会覆盖库默认能力。"
+      },
+      "upgradePath": {
+        "en": "Keep NSS >= 3.107 and verify active `crypto-policies` back-end configuration.",
+        "zh": "保持 NSS >= 3.107 并检查 `crypto-policies` 后端配置。"
+      },
+      "verifyCommand": "rpm -q nss 2>/dev/null || dpkg -l libnss3",
+      "distroRows": [
+        {
+          "target": "Firefox 132+",
+          "version": "NSS 3.105+",
+          "status": "default",
+          "note": {
+            "en": "X25519MLKEM768 enabled by default",
+            "zh": "默认启用 X25519MLKEM768"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Mozilla NSS Release Notes",
+        "url": "https://firefox-source-docs.mozilla.org/security/nss/releases/index.html",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "wolfssl",
+      "name": "wolfSSL",
+      "category": "library",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "5.7.2+ (Native ML-KEM / ML-DSA)",
+      "defaultEnabledVersion": "Opt-in compile flags (--enable-mlkem)",
+      "capabilities": {
+        "mlKemTls": "Compile-time opt-in",
+        "mlDsaSig": "Compile-time opt-in",
+        "x509MlDsa": "Supported with flags",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Embedded & IoT TLS library supporting native FIPS 203 ML-KEM and FIPS 204 ML-DSA without external liboqs when compiled with PQC build flags.",
+        "zh": "嵌入式与物联网主流 TLS 库，启用编译选项后可无需 liboqs 原生支持 FIPS 203 ML-KEM 与 FIPS 204 ML-DSA。"
+      },
+      "gotcha": {
+        "en": "Distro/firmware builds often omit `--enable-mlkem` to save flash space on OpenWrt/IoT targets; version alone does not prove PQC is compiled in.",
+        "zh": "OpenWrt 或嵌入式固件常为节省闪存而关闭 `--enable-mlkem`，仅凭版本号无法证明已编入 PQC。"
+      },
+      "upgradePath": {
+        "en": "Rebuild with `--enable-mlkem --enable-dilithium` (or wolfSSL 5.8+ native flags) and verify live handshake.",
+        "zh": "启用对应编译开关重新构建并执行实时 TLS 握手验证。"
+      },
+      "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
+      "distroRows": [
+        {
+          "target": "Embedded / OpenWrt",
+          "version": "5.7.2+ (custom build)",
+          "status": "capable",
+          "note": {
+            "en": "Requires PQC compile flags",
+            "zh": "需开启 PQC 编译参数"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "wolfSSL Post-Quantum Docs",
+        "url": "https://www.wolfssl.com/docs/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "tongsuo",
+      "name": "Tongsuo (铜锁 · GM/T + PQC)",
+      "category": "library",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "8.4+ (TLCP + Hybrid PQC)",
+      "defaultEnabledVersion": "Opt-in build & TLCP/TLS1.3 config",
+      "capabilities": {
+        "mlKemTls": "Supported (Hybrid + SM2 tracks)",
+        "mlDsaSig": "Supported (experimental/plugin)",
+        "x509MlDsa": "Dual-cert TLCP + PQC track",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Open-source cryptography library (formerly BabaSSL) focused on Chinese GM/T standards (SM2/SM3/SM4, TLCP RFC 8998) alongside post-quantum hybrid TLS research.",
+        "zh": "开源密码学基础库（原 BabaSSL），专注国密标准（SM2/SM3/SM4、TLCP、RFC 8998）并与后量子混合 TLS 并行演进，是国内信创场景核心选型。"
+      },
+      "gotcha": {
+        "en": "Standard Go `crypto/tls` does not speak TLCP (GB/T 38636); full live TLCP probing requires a dedicated Tongsuo/CGO adapter (planned for UpdateTLS Phase 3).",
+        "zh": "标准 Go `crypto/tls` 不支持国密 TLCP 协议，真实 TLCP 在线握手检测需借助 Tongsuo/CGO 适配器（已纳入 UpdateTLS Phase 3 规划）。"
+      },
+      "upgradePath": {
+        "en": "Pair Tengine/Nginx compiled against Tongsuo 8.4+ for dual-stack GM/T + international TLS 1.3 PQC compliance.",
+        "zh": "结合基于 Tongsuo 8.4+ 编译的 Tengine/Nginx 实现国密 TLCP 与国际 TLS 1.3 PQC 双栈兼容。"
+      },
+      "verifyCommand": "tongsuo version && tongsuo ciphers -v | head -n 10",
+      "distroRows": [
+        {
+          "target": "Tengine / Nginx (GM)",
+          "version": "Tongsuo 8.4+",
+          "status": "capable",
+          "note": {
+            "en": "Supports TLCP dual-cert & TLS 1.3 RFC 8998",
+            "zh": "支持 TLCP 双证书与 TLS 1.3 RFC 8998"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Tongsuo GitHub",
+        "url": "https://github.com/Tongsuo-Project/Tongsuo",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "openhitls",
+      "name": "openHiTLS (国产开源密码库)",
+      "category": "library",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "0.2+ (ML-KEM / ML-DSA / SLH-DSA + GM/T)",
+      "defaultEnabledVersion": "Modular compile-time selection",
+      "capabilities": {
+        "mlKemTls": "Native ML-KEM + Hybrid",
+        "mlDsaSig": "Native ML-DSA & SLH-DSA",
+        "x509MlDsa": "Supported",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Modular open-source crypto & TLS library backed by Chinese open-source communities (openEuler ecosystem), implementing both GM/T (SM2/SM3/SM4/TLCP) and NIST PQC (ML-KEM, ML-DSA, SLH-DSA).",
+        "zh": "面向国产与开源生态（openEuler 社区）的模块化密码与 TLS 基础库，同时内置国密（SM2/SM3/SM4/TLCP）与 NIST PQC（ML-KEM/ML-DSA/SLH-DSA）。"
+      },
+      "gotcha": {
+        "en": "Integration with mainstream Nginx/OpenSSH requires provider/engine integration or application-level linking.",
+        "zh": "与主流 Nginx/OpenSSH 集成需通过 Provider 或应用层显式链接，不会自动替换宿主机 OpenSSL。"
+      },
+      "upgradePath": {
+        "en": "Evaluate openHiTLS on openEuler 25.03+ for unified GM/T + PQC compliance architectures.",
+        "zh": "在 openEuler 25.03+ 信创环境中评估 openHiTLS 以兼顾国密与后量子双重合规。"
+      },
+      "verifyCommand": "ldconfig -p | grep -i hitls",
+      "distroRows": [
+        {
+          "target": "openEuler Ecosystem",
+          "version": "0.2+",
+          "status": "capable",
+          "note": {
+            "en": "Unified GM/T + NIST PQC library",
+            "zh": "国密与 NIST PQC 一体化密码库"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "openHiTLS GitHub",
+        "url": "https://github.com/openHiTLS/openHiTLS",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "gmssl",
+      "name": "GmSSL (国密密码库)",
+      "category": "library",
+      "status": "partial",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "3.1+ (SM2/SM3/SM4/TLCP + LMS/XMSS)",
+      "defaultEnabledVersion": "GM/T default; stateful hash-based PQ",
+      "capabilities": {
+        "mlKemTls": "Tracking NGCC / PQC",
+        "mlDsaSig": "LMS / XMSS stateful PQ",
+        "x509MlDsa": "SM2 X.509 / TLCP",
+        "mtcSupport": "Unsupported"
+      },
+      "summary": {
+        "en": "Widely deployed Chinese GM/T cryptography library supporting SM2/SM3/SM4/SM9/ZUC, TLCP, and hash-based post-quantum signatures (LMS/XMSS).",
+        "zh": "国内广泛使用的国密密码库，完整支持 SM2/SM3/SM4/SM9/ZUC、TLCP 及基于哈希的后量子签名（LMS/XMSS）。"
+      },
+      "gotcha": {
+        "en": "GmSSL 3.x is an independent codebase (no longer an OpenSSL fork); do not confuse it with GmSSL 2.x OpenSSL drop-in replacements.",
+        "zh": "GmSSL 3.x 已重构为独立代码库（不再是 OpenSSL 分支），不可直接替代系统 `libssl.so`。"
+      },
+      "upgradePath": {
+        "en": "Track Chinese NGCC PQC standardization alongside GmSSL 3.x updates for hybrid GM + PQC migration.",
+        "zh": "结合中国 NGCC 后量子算法标准化进展与 GmSSL 3.x 更新规划国密后量子演进。"
+      },
+      "verifyCommand": "gmssl version",
+      "distroRows": [
+        {
+          "target": "GM/T Applications",
+          "version": "3.1+",
+          "status": "partial",
+          "note": {
+            "en": "Full GM/T + LMS/XMSS",
+            "zh": "完整国密 + 哈希后量子签名"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "GmSSL GitHub",
+        "url": "https://github.com/guanzhi/GmSSL",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "apache-httpd",
+      "name": "Apache HTTP Server (mod_ssl)",
+      "category": "webserver",
+      "status": "capable",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "2.4.x linked to OpenSSL 3.5+",
+      "defaultEnabledVersion": "Depends on host OpenSSL & SSLOpenSSLConfCmd",
+      "capabilities": {
+        "mlKemTls": "Via OpenSSL 3.5+",
+        "mlDsaSig": "Via OpenSSL 3.5+",
+        "x509MlDsa": "Via OpenSSL 3.5+",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Live-tested on OVH-PVE (Ubuntu 24.04 Apache 2.4.58): `mod_ssl` delegates TLS 1.3 groups directly to system OpenSSL. Works natively with ML-KEM on Debian 13 / Ubuntu 26.04 / RHEL 10 unless `SSLProtocol` or `SSLOpenSSLConfCmd Curves` restricts it.",
+        "zh": "OVH-PVE 真机实测（Ubuntu 24.04 Apache 2.4.58）：`mod_ssl` 将 TLS 1.3 曲线直接委托给系统 OpenSSL；在 Debian 13 / Ubuntu 26.04 / RHEL 10 上原生可用，需防止 `SSLProtocol` 或 `SSLOpenSSLConfCmd Curves` 锁死。"
+      },
+      "gotcha": {
+        "en": "Legacy hardening snippets often set `SSLProtocol -all +TLSv1.2` (disabling TLS 1.3 and ML-KEM completely) or `SSLOpenSSLConfCmd Curves X25519:secp384r1`.",
+        "zh": "历史安全加固模板常包含 `SSLProtocol -all +TLSv1.2`（直接禁用 TLS 1.3 与 ML-KEM）或硬编码经典 `SSLOpenSSLConfCmd Curves`。"
+      },
+      "upgradePath": {
+        "en": "Ensure `SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1` (enabling TLSv1.3) and configure `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp384r1` on OpenSSL 3.5+ hosts.",
+        "zh": "确保开启 TLSv1.3，并在 OpenSSL 3.5+ 主机上配置 `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp384r1`。"
+      },
+      "verifyCommand": "apache2ctl -t && updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "apache-httpd"
+      },
+      "distroRows": [
+        {
+          "target": "Debian 13 / Ubuntu 26.04",
+          "version": "2.4.6x (OpenSSL 3.5)",
+          "status": "default",
+          "note": {
+            "en": "ML-KEM active when TLS 1.3 enabled",
+            "zh": "开启 TLS 1.3 即生效 ML-KEM"
+          }
+        },
+        {
+          "target": "Ubuntu 24.04 (OVH-PVE)",
+          "version": "2.4.58 (OpenSSL 3.0.13)",
+          "status": "unsupported",
+          "note": {
+            "en": "Verified classical-only on stock OpenSSL 3.0",
+            "zh": "实测默认 OpenSSL 3.0 仅支持经典 TLS"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UpdateTLS OVH-PVE Live Test (CT 256)",
+        "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "traefik",
+      "name": "Traefik Proxy",
+      "category": "webserver",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "v3.3+ (compiled with Go 1.24+)",
+      "defaultEnabledVersion": "v3.4+ (Go 1.24–1.27 default X25519MLKEM768)",
+      "capabilities": {
+        "mlKemTls": "Default (Go 1.24+)",
+        "mlDsaSig": "Go 1.27 builds",
+        "x509MlDsa": "Go 1.27 builds",
+        "mtcSupport": "Upstream tracking"
+      },
+      "summary": {
+        "en": "Cloud-native Go reverse proxy & Kubernetes Ingress controller; inherits Go `crypto/tls` hybrid ML-KEM automatically when compiled with Go 1.24+.",
+        "zh": "云原生 Go 反向代理与 K8s Ingress 控制器；使用 Go 1.24+ 编译的版本自动继承 `crypto/tls` 混合 ML-KEM 能力，不依赖宿主机 OpenSSL。"
+      },
+      "gotcha": {
+        "en": "Explicit `tls.options.curvePreferences` in Traefik dynamic config (e.g. `CurveP384`, `X25519`) overrides Go’s default and silently strips `X25519MLKEM768`.",
+        "zh": "在 Traefik 动态配置中显式设置 `curvePreferences`（如仅列 `X25519`/`CurveP384`）会覆盖 Go 默认值并静默移除 `X25519MLKEM768`。"
+      },
+      "upgradePath": {
+        "en": "Upgrade to Traefik v3.4+ (verify Go build version via `updatetls probe` `debug/buildinfo`) and remove classical-only `curvePreferences`.",
+        "zh": "升级至 Traefik v3.4+（可用 `updatetls probe` 核验 Go 构建版本）并移除仅含经典曲线的 `curvePreferences`。"
+      },
+      "verifyCommand": "traefik version && updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
+      "distroRows": [
+        {
+          "target": "Docker / K8s",
+          "version": "v3.4+ (Go 1.24+)",
+          "status": "default",
+          "note": {
+            "en": "Independent of container base OS OpenSSL",
+            "zh": "不依赖容器基础镜像 OpenSSL 版本"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Traefik Releases",
+        "url": "https://github.com/traefik/traefik/releases",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "envoy",
+      "name": "Envoy Proxy",
+      "category": "webserver",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "1.33+ (BoringSSL X25519MLKEM768)",
+      "defaultEnabledVersion": "1.34+ (ecdh_curves config)",
+      "capabilities": {
+        "mlKemTls": "BoringSSL X25519MLKEM768",
+        "mlDsaSig": "BoringSSL track",
+        "x509MlDsa": "Experimental",
+        "mtcSupport": "Upstream tracking"
+      },
+      "summary": {
+        "en": "High-performance C++ service mesh & edge proxy statically linked with BoringSSL; supports `X25519MLKEM768` via `common_tls_context.tls_params.ecdh_curves`.",
+        "zh": "高性能 C++ 服务网格与边缘代理，静态链接 BoringSSL；可通过 `common_tls_context.tls_params.ecdh_curves` 启用 `X25519MLKEM768`。"
+      },
+      "gotcha": {
+        "en": "Istio / Envoy control planes frequently inject explicit `ecdh_curves: [X25519, P-256]`, blocking BoringSSL’s ML-KEM capability until updated.",
+        "zh": "Istio / Envoy 控制面常默认注入 `ecdh_curves: [X25519, P-256]`，需在控制面模板中显式加入 `X25519MLKEM768`。"
+      },
+      "upgradePath": {
+        "en": "Upgrade to Envoy 1.34+ and configure `ecdh_curves: [\"X25519MLKEM768\", \"X25519\", \"P-256\"]`, then verify with `updatetls probe`.",
+        "zh": "升级至 Envoy 1.34+ 并在 `ecdh_curves` 首位加入 `X25519MLKEM768`，随后通过实时握手验证。"
+      },
+      "verifyCommand": "envoy --version && updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
+      "distroRows": [
+        {
+          "target": "Container / Istio",
+          "version": "1.34+ (BoringSSL)",
+          "status": "capable",
+          "note": {
+            "en": "Static BoringSSL; check ecdh_curves",
+            "zh": "静态链接 BoringSSL，需检查 ecdh_curves"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Envoy TLS Docs",
+        "url": "https://www.envoyproxy.io/docs/envoy/latest/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "curl",
+      "name": "curl / libcurl",
+      "category": "ssh-proxy",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Depends on TLS backend (OpenSSL 3.5 / AWS-LC / BoringSSL / NSS 3.105+)",
+      "defaultEnabledVersion": "Default when linked to OpenSSL 3.5+ / AWS-LC",
+      "capabilities": {
+        "mlKemTls": "Backend-dependent (--curves)",
+        "mlDsaSig": "Backend-dependent",
+        "x509MlDsa": "Backend-dependent",
+        "mtcSupport": "Backend-dependent"
+      },
+      "summary": {
+        "en": "Ubiquitous CLI & HTTP client library; PQC TLS 1.3 support depends strictly on the linked TLS backend (`curl -V`). Supports explicit `--curves X25519MLKEM768`.",
+        "zh": "最常用的 HTTP 客户端与基础库，PQC 能力完全取决于底层链接的 TLS 后端（通过 `curl -V` 确认），支持 `--curves X25519MLKEM768` 显式测试。"
+      },
+      "gotcha": {
+        "en": "Many Linux distros ship `curl` linked to OpenSSL 3.0 or GnuTLS 3.7, causing `--curves X25519MLKEM768` to fail even when the remote server supports PQC.",
+        "zh": "老发行版自带的 `curl` 链接 OpenSSL 3.0 或旧 GnuTLS，执行 `--curves X25519MLKEM768` 会直接报错，不代表远端不支持 PQC。"
+      },
+      "upgradePath": {
+        "en": "Check `curl -V` TLS backend; on older hosts use `updatetls scan` / `updatetls probe` for independent Go 1.27 PQC verification.",
+        "zh": "通过 `curl -V` 核对底层 TLS 库；在老系统上直接用自带 Go 1.27 协议栈的 `updatetls` 验证。"
+      },
+      "verifyCommand": "curl -V && curl -sS --curves X25519MLKEM768 -I https://cloudflare.com | head -n 5",
+      "distroRows": [
+        {
+          "target": "Debian 13 / Ubuntu 26.04 / Fedora 44",
+          "version": "OpenSSL 3.5 backend",
+          "status": "default",
+          "note": {
+            "en": "ML-KEM enabled by default",
+            "zh": "默认启用 ML-KEM"
+          }
+        },
+        {
+          "target": "Debian 12 / Ubuntu 24.04",
+          "version": "OpenSSL 3.0 backend",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical TLS only",
+            "zh": "仅经典 TLS"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "curl TLS Backends",
+        "url": "https://curl.se/docs/ssl-compared.html",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "strongswan",
+      "name": "strongSwan (IPsec IKEv2)",
+      "category": "ssh-proxy",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "6.0.0 (RFC 9370 IKEv2 Multi-KE + ML-KEM)",
+      "defaultEnabledVersion": "Opt-in `proposals` (x25519-ke1_mlkem768)",
+      "capabilities": {
+        "mlKemTls": "IKEv2 RFC 9370 (ke1_mlkem768)",
+        "mlDsaSig": "6.0+ ML-DSA (OpenSSL 3.5 / liboqs)",
+        "x509MlDsa": "Experimental",
+        "mtcSupport": "N/A (IPsec)"
+      },
+      "summary": {
+        "en": "Leading Linux IPsec VPN daemon supporting RFC 9370 IKEv2 multiple key exchanges with FIPS 203 ML-KEM (`ke1_mlkem768` / `ke1_mlkem1024`) starting in strongSwan 6.0.",
+        "zh": "主流 Linux IPsec VPN 守护进程，自 6.0 起原生支持 RFC 9370 IKEv2 多重密钥交换与 FIPS 203 ML-KEM（`ke1_mlkem768` / `ke1_mlkem1024`）。"
+      },
+      "gotcha": {
+        "en": "IKEv2 ML-KEM requires BOTH peers to run strongSwan 6.0+ (or RFC 9370-capable peer) and handle fragmented UDP IKE_INTERMEDIATE packets cleanly across NAT/firewalls.",
+        "zh": "IKEv2 ML-KEM 要求隧道两端均支持 RFC 9370，且需确保防火墙/NAT 允许 IKE_INTERMEDIATE 报文分片。"
+      },
+      "upgradePath": {
+        "en": "Upgrade site-to-site gateways to strongSwan 6.0+ with OpenSSL 3.5/ml plugin and add `ke1_mlkem768` to `swanctl.conf` proposals.",
+        "zh": "将点对点网关升级至 strongSwan 6.0+，在 `swanctl.conf` 中配置 `ke1_mlkem768` 并实测隧道建立。"
+      },
+      "verifyCommand": "swanctl --version && swanctl --list-algs | grep -i mlkem",
+      "distroRows": [
+        {
+          "target": "strongSwan 6.0+",
+          "version": "6.0.x",
+          "status": "capable",
+          "note": {
+            "en": "RFC 9370 hybrid IKEv2 ML-KEM",
+            "zh": "支持 RFC 9370 混合 IKEv2 ML-KEM"
+          }
+        },
+        {
+          "target": "Debian 12 / Ubuntu 24.04",
+          "version": "5.9.x",
+          "status": "unsupported",
+          "note": {
+            "en": "No FIPS 203 ML-KEM plugin",
+            "zh": "无 FIPS 203 ML-KEM 插件"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "strongSwan Post-Quantum Docs",
+        "url": "https://docs.strongswan.org/docs/latest/features/postQuantum.html",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "mysql",
+      "name": "MySQL 8.4 / 9.x",
+      "category": "runtime-db",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "8.4 / 9.x linked to OpenSSL 3.5+",
+      "defaultEnabledVersion": "Depends on OS/bundled OpenSSL",
+      "capabilities": {
+        "mlKemTls": "Via OpenSSL 3.5+ linkage",
+        "mlDsaSig": "Via OpenSSL 3.5+",
+        "x509MlDsa": "Via OpenSSL 3.5+",
+        "mtcSupport": "N/A"
+      },
+      "summary": {
+        "en": "MySQL TLS 1.3 key exchange depends entirely on whether the `mysqld` binary links system OpenSSL 3.5+ or ships an older bundled OpenSSL 3.0 shared library.",
+        "zh": "MySQL 的 TLS 1.3 密钥交换完全取决于 `mysqld` 是动态链接宿主机 OpenSSL 3.5+，还是自带旧版 OpenSSL 3.0 动态库。"
+      },
+      "gotcha": {
+        "en": "Official Oracle MySQL binary tarballs/RPMs frequently bundle OpenSSL 3.0 even when installed on Debian 13 / RHEL 10! Check `ldd $(which mysqld)` instead of trusting host `openssl version`.",
+        "zh": "Oracle 官方 MySQL 安装包常自带旧版 OpenSSL 3.0，即使装在 Debian 13 / RHEL 10 上也无法协商 ML-KEM；必须执行 `ldd $(which mysqld)` 核实。"
+      },
+      "upgradePath": {
+        "en": "Verify `tls_version = TLSv1.3`, inspect `ldd $(which mysqld)`, and front non-PQC MySQL instances with a local PQC TLS proxy or upgrade to an OpenSSL 3.5-linked build.",
+        "zh": "确认 `tls_version` 启用 TLSv1.3，核查 `mysqld` 链接的 OpenSSL 版本，必要时升级或前置 PQC TLS 代理。"
+      },
+      "verifyCommand": "ldd \"$(which mysqld)\" | grep -E \"ssl|crypto\"",
+      "distroRows": [
+        {
+          "target": "Distro-packaged (OpenSSL 3.5)",
+          "version": "8.4+ / 9.x",
+          "status": "capable",
+          "note": {
+            "en": "Inherits system OpenSSL 3.5 groups",
+            "zh": "继承系统 OpenSSL 3.5 曲线组"
+          }
+        },
+        {
+          "target": "Bundled OpenSSL 3.0 Tarball",
+          "version": "8.0 / 8.4",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical TLS 1.3 only",
+            "zh": "仅经典 TLS 1.3"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "MySQL TLS Reference",
+        "url": "https://dev.mysql.com/doc/refman/8.4/en/encrypted-connection-protocols-ciphers.html",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "mariadb",
+      "name": "MariaDB 11.x",
+      "category": "runtime-db",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "11.x linked to OpenSSL 3.5+",
+      "defaultEnabledVersion": "Default on OpenSSL 3.5+ distros (Debian 13 / RHEL 10)",
+      "capabilities": {
+        "mlKemTls": "Via system OpenSSL 3.5+",
+        "mlDsaSig": "Via OpenSSL 3.5+",
+        "x509MlDsa": "Via OpenSSL 3.5+",
+        "mtcSupport": "N/A"
+      },
+      "summary": {
+        "en": "Distro-packaged MariaDB links dynamically against system OpenSSL, inheriting X25519MLKEM768 automatically on OpenSSL 3.5+ hosts when `require_secure_transport` / TLS 1.3 is enabled.",
+        "zh": "发行版打包的 MariaDB 动态链接系统 OpenSSL，在 OpenSSL 3.5+ 宿主机上启用 TLS 1.3 后即可继承 X25519MLKEM768 能力。"
+      },
+      "gotcha": {
+        "en": "Ensure `tls_version=TLSv1.2,TLSv1.3` (or `TLSv1.3`) is set and verify both server AND `libmariadb` client drivers link OpenSSL 3.5+.",
+        "zh": "需确认 `tls_version` 包含 TLSv1.3，并核实客户端 `libmariadb` 驱动同样链接 OpenSSL 3.5+。"
+      },
+      "upgradePath": {
+        "en": "Run on Debian 13 / Ubuntu 26.04 / RHEL 10, enable TLS 1.3, and verify live connection ciphers.",
+        "zh": "部署在 Debian 13 / Ubuntu 26.04 / RHEL 10 并启用 TLS 1.3，实测数据库连接握手。"
+      },
+      "verifyCommand": "ldd \"$(which mariadbd)\" | grep -E \"ssl|crypto\"",
+      "distroRows": [
+        {
+          "target": "Debian 13 / Ubuntu 26.04",
+          "version": "11.4+ / 11.8+",
+          "status": "capable",
+          "note": {
+            "en": "Links system OpenSSL 3.5",
+            "zh": "链接系统 OpenSSL 3.5"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "MariaDB TLS Docs",
+        "url": "https://mariadb.com/kb/en/securing-connections-for-client-and-server/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "redis-valkey",
+      "name": "Redis / Valkey (TLS)",
+      "category": "runtime-db",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Redis 7.2+ / Valkey 8.x (linked to OpenSSL 3.5+)",
+      "defaultEnabledVersion": "Opt-in (`tls-port` + OpenSSL 3.5)",
+      "capabilities": {
+        "mlKemTls": "Via OpenSSL 3.5+ (TLS 1.3)",
+        "mlDsaSig": "Via OpenSSL 3.5+",
+        "x509MlDsa": "Via OpenSSL 3.5+",
+        "mtcSupport": "N/A"
+      },
+      "summary": {
+        "en": "Both Redis and Valkey use OpenSSL for optional `tls-port` encryption; linking OpenSSL 3.5+ enables X25519MLKEM768 on TLS 1.3 connections.",
+        "zh": "Redis 与 Valkey 均通过 OpenSSL 实现可选的 `tls-port` 加密；在 OpenSSL 3.5+ 环境下开启 TLS 1.3 即可协商 X25519MLKEM768。"
+      },
+      "gotcha": {
+        "en": "Default Redis/Valkey runs plaintext on port 6379, and official Docker images based on Debian Bookworm still ship OpenSSL 3.0.",
+        "zh": "默认 6379 端口为明文，且基于 Debian Bookworm 的官方容器镜像仍自带 OpenSSL 3.0。"
+      },
+      "upgradePath": {
+        "en": "Enable `tls-port 6379` + `tls-protocols \"TLSv1.3\"`, migrate container base to Alpine 3.24 / Debian 13, and verify via `updatetls probe --target tls://127.0.0.1:6379`.",
+        "zh": "启用 `tls-port` 与 TLSv1.3，将容器基础镜像迁移至 Alpine 3.24 / Debian 13，并用 `updatetls probe --target tls://127.0.0.1:6379` 实测。"
+      },
+      "verifyCommand": "updatetls probe --target \"tls://127.0.0.1:6379\"",
+      "distroRows": [
+        {
+          "target": "Valkey 8 / Redis 7.4+",
+          "version": "OpenSSL 3.5 build",
+          "status": "capable",
+          "note": {
+            "en": "Requires tls-port & TLSv1.3 enabled",
+            "zh": "需启用 tls-port 与 TLSv1.3"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Valkey / Redis TLS Docs",
+        "url": "https://valkey.io/topics/encryption/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "nodejs",
+      "name": "Node.js (v22 / v24 / v26)",
+      "category": "runtime-db",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Node.js 24+ (OpenSSL 3.5 bundled)",
+      "defaultEnabledVersion": "Node.js 24 LTS / 26 (X25519MLKEM768 default)",
+      "capabilities": {
+        "mlKemTls": "Default in Node 24+ (OpenSSL 3.5)",
+        "mlDsaSig": "Node 24.7+ crypto API",
+        "x509MlDsa": "OpenSSL 3.5",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Node.js bundles its own OpenSSL statically unless built with `--shared-openssl`. Node.js 24 LTS upgraded to OpenSSL 3.5, bringing native X25519MLKEM768 to HTTPS/fetch/TLS sockets across all OSes.",
+        "zh": "官方 Node.js 默认静态内置 OpenSSL（除非使用 `--shared-openssl` 编译）。Node.js 24 LTS 起升级至 OpenSSL 3.5，在全平台为 HTTPS/fetch/TLS 原生启用 X25519MLKEM768。"
+      },
+      "gotcha": {
+        "en": "Node.js 20 LTS and 22 LTS bundle OpenSSL 3.0.x (no ML-KEM), even if deployed on Debian 13 or Ubuntu 26.04! Check `node -p process.versions.openssl`.",
+        "zh": "Node.js 20 / 22 LTS 静态内置 OpenSSL 3.0.x，即便部署在 Debian 13 或 Ubuntu 26.04 上也无 ML-KEM；务必执行 `node -p process.versions.openssl` 核对。"
+      },
+      "upgradePath": {
+        "en": "Upgrade runtime to Node.js 24 LTS+ and ensure `tls.DEFAULT_ECDH_CURVE` is not overridden to classical-only values.",
+        "zh": "将运行时升级至 Node.js 24 LTS+，并确认代码未将 `ecdhCurve` 写死为经典曲线。"
+      },
+      "verifyCommand": "node -p \"process.versions.node + ' / OpenSSL ' + process.versions.openssl\"",
+      "distroRows": [
+        {
+          "target": "Node.js 24 LTS / 26",
+          "version": "OpenSSL 3.5.x",
+          "status": "default",
+          "note": {
+            "en": "Native X25519MLKEM768 independent of OS",
+            "zh": "跨平台原生启用 X25519MLKEM768"
+          }
+        },
+        {
+          "target": "Node.js 20 / 22 LTS",
+          "version": "OpenSSL 3.0.x",
+          "status": "unsupported",
+          "note": {
+            "en": "Bundled OpenSSL 3.0 lacks ML-KEM",
+            "zh": "内置 OpenSSL 3.0 无 ML-KEM"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Node.js Release Changelog",
+        "url": "https://nodejs.org/en/about/previous-releases",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "python",
+      "name": "Python (ssl / cryptography)",
+      "category": "runtime-db",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Python linked to OpenSSL 3.5+ (or cryptography 45+)",
+      "defaultEnabledVersion": "Inherits linked OpenSSL 3.5+",
+      "capabilities": {
+        "mlKemTls": "Via linked OpenSSL 3.5+",
+        "mlDsaSig": "cryptography / OpenSSL 3.5+",
+        "x509MlDsa": "Tracking upstream",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "Python’s `ssl` module dynamically links the host/pyenv OpenSSL library, while `pyca/cryptography` wheels bundle their own OpenSSL/Rust crypto build.",
+        "zh": "Python 标准库 `ssl` 模块链接宿主机/pyenv 的 OpenSSL，而 `pyca/cryptography` 二进制 Wheel 通常自带独立的 OpenSSL/Rust 构建。"
+      },
+      "gotcha": {
+        "en": "Official python.org macOS/Windows installers and manylinux containers may bundle OpenSSL 3.0 even on newer hosts. Always check `python3 -c \"import ssl; print(ssl.OPENSSL_VERSION)\"`.",
+        "zh": "官方安装包或容器镜像中的 Python 可能绑定 OpenSSL 3.0；务必用 `import ssl; print(ssl.OPENSSL_VERSION)` 实测而非猜测。"
+      },
+      "upgradePath": {
+        "en": "Run Python on Debian 13 / Ubuntu 26.04 / Fedora 44 / Arch (OpenSSL 3.5+/4.1) and avoid `ctx.set_ecdh_curve(\"prime256v1\")`.",
+        "zh": "在 OpenSSL 3.5+/4.1 发行版上运行 Python，并清理代码中硬编码的 `set_ecdh_curve`。"
+      },
+      "verifyCommand": "python3 -c \"import ssl; print(ssl.OPENSSL_VERSION)\"",
+      "distroRows": [
+        {
+          "target": "Debian 13 / Ubuntu 26.04 / Fedora 44",
+          "version": "Python 3.13/3.14 + OpenSSL 3.5",
+          "status": "default",
+          "note": {
+            "en": "ssl module inherits OpenSSL 3.5 ML-KEM",
+            "zh": "ssl 模块自动继承 OpenSSL 3.5 ML-KEM"
+          }
+        },
+        {
+          "target": "Debian 12 / Ubuntu 24.04",
+          "version": "Python 3.11/3.12 + OpenSSL 3.0",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical TLS only",
+            "zh": "仅经典 TLS"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Python ssl Documentation",
+        "url": "https://docs.python.org/3/library/ssl.html",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "java-jdk",
+      "name": "OpenJDK / Java (JSSE)",
+      "category": "runtime-db",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "JDK 24 (JEP 496/497 ML-KEM & ML-DSA) / JDK 25+ TLS",
+      "defaultEnabledVersion": "JDK 25 LTS / 26 (X25519MLKEM768 in SunJSSE)",
+      "capabilities": {
+        "mlKemTls": "JDK 25+ SunJSSE (X25519MLKEM768)",
+        "mlDsaSig": "JEP 497 (JDK 24+)",
+        "x509MlDsa": "JDK 25+",
+        "mtcSupport": "Not yet verified"
+      },
+      "summary": {
+        "en": "OpenJDK 24 delivered pure-Java FIPS 203 ML-KEM (JEP 496) and FIPS 204 ML-DSA (JEP 497), and JDK 25 LTS+ enables hybrid `X25519MLKEM768` in SunJSSE TLS 1.3 independent of host OpenSSL.",
+        "zh": "OpenJDK 24 引入纯 Java 实现的 FIPS 203 ML-KEM（JEP 496）与 FIPS 204 ML-DSA（JEP 497），JDK 25 LTS+ 在 SunJSSE TLS 1.3 中原生启用 `X25519MLKEM768`，不依赖宿主机 OpenSSL。"
+      },
+      "gotcha": {
+        "en": "Applications on JDK 17 / JDK 21 LTS have zero native ML-KEM in SunJSSE unless upgraded to JDK 25 LTS or fronted by a PQC reverse proxy; custom `-Djdk.tls.namedGroups` flags can also disable ML-KEM.",
+        "zh": "JDK 17 / JDK 21 LTS 原生 SunJSSE 不含 ML-KEM；此外 JVM 启动参数 `-Djdk.tls.namedGroups` 若写死经典组也会屏蔽 ML-KEM。"
+      },
+      "upgradePath": {
+        "en": "Migrate Java services to JDK 25 LTS+, audit `-Djdk.tls.namedGroups`, or terminate PQC TLS at Nginx/Envoy/Caddy.",
+        "zh": "升级至 JDK 25 LTS+ 并清理 `-Djdk.tls.namedGroups` 经典锁定，或在反向代理层终结 PQC TLS。"
+      },
+      "verifyCommand": "java -version && updatetls probe --target \"https://127.0.0.1:8443?sni=example.com\"",
+      "distroRows": [
+        {
+          "target": "OpenJDK 25 LTS / 26",
+          "version": "25+",
+          "status": "default",
+          "note": {
+            "en": "Pure-Java ML-KEM & ML-DSA in SunJSSE",
+            "zh": "SunJSSE 纯 Java 支持 ML-KEM 与 ML-DSA"
+          }
+        },
+        {
+          "target": "OpenJDK 17 / 21 LTS",
+          "version": "17 / 21",
+          "status": "unsupported",
+          "note": {
+            "en": "Requires Bouncy Castle or TLS proxy",
+            "zh": "需升级或前置 TLS 代理"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "OpenJDK JEP 496 & 497",
+        "url": "https://openjdk.org/jeps/496",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "cloudflare-edge",
+      "name": "Cloudflare Edge & Origin Pull",
+      "category": "edge-client",
+      "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Enabled globally (2024+)",
+      "defaultEnabledVersion": "Default on Edge + Full (Strict) Origin Pull",
+      "capabilities": {
+        "mlKemTls": "Default Edge (X25519MLKEM768)",
+        "mlDsaSig": "Tracking MTC",
+        "x509MlDsa": "Chrome 2027 GTS WE1 watch",
+        "mtcSupport": "Active partner with Let’s Encrypt / Chrome"
+      },
+      "summary": {
+        "en": "Live-verified via UpdateTLS: Cloudflare Edge negotiates `X25519MLKEM768` by default for public browsers, hiding non-PQC origins unless audited locally. Many Universal SSL chains currently traverse GTS WE1 (P-256 CA).",
+        "zh": "UpdateTLS 实测验证：Cloudflare 边缘默认与浏览器协商 `X25519MLKEM768`，但这会掩盖源站本身仍为经典 TLS 的盲区；同时大量 Universal SSL 证书链当前经由 GTS WE1（ECDSA P-256 中间 CA），需关注 2027-03-15 自动轮换。"
+      },
+      "gotcha": {
+        "en": "External online PQC scanners only measure Client → Cloudflare Edge! To verify Cloudflare → Origin, run `updatetls probe` directly on your origin server and set SSL/TLS mode to Full (Strict).",
+        "zh": "公网在线检测只能测到“浏览器 → Cloudflare 边缘”！要确认“Cloudflare → 源站”是否协商 ML-KEM，必须在源站运行离线 `updatetls probe` 并开启 Full (Strict)。"
+      },
+      "upgradePath": {
+        "en": "Enable Full (Strict) + TLS 1.3 Origin Pull, upgrade origin to OpenSSL 3.5+/Caddy, and monitor Chrome 2027 CA rotation on `/chrome-2027/`.",
+        "zh": "开启 Full (Strict) 与源站 TLS 1.3，将源站升级至 OpenSSL 3.5+/Caddy，并在 `/chrome-2027/` 持续追踪 CA 轮换。"
+      },
+      "verifyCommand": "updatetls scan --host cloudflare.com",
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "nginx"
+      },
+      "distroRows": [
+        {
+          "target": "Client → Cloudflare Edge",
+          "version": "Live Verified",
+          "status": "default",
+          "note": {
+            "en": "X25519MLKEM768 negotiated in ~1 RTT",
+            "zh": "实测默认协商 X25519MLKEM768"
+          }
+        },
+        {
+          "target": "Universal SSL (GTS WE1)",
+          "version": "Chrome 2027 Watch",
+          "status": "partial",
+          "note": {
+            "en": "Verified P-256 intermediate CA; watch auto-rotation before Mar 2027",
+            "zh": "实测含 P-256 中间 CA，需在 2027-03 前复测自动轮换"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Cloudflare PQC & UpdateTLS Live Scan",
+        "url": "https://blog.cloudflare.com/post-quantum-cryptography-ga/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "aws-cloudfront",
+      "name": "AWS CloudFront & ALB",
+      "category": "edge-client",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "2025 PQ Security Policies (AWS-LC)",
+      "defaultEnabledVersion": "Opt-in PQ Security Policy (ALB) / Default CloudFront",
+      "capabilities": {
+        "mlKemTls": "X25519MLKEM768 & SecP256r1MLKEM768",
+        "mlDsaSig": "AWS-LC ready",
+        "x509MlDsa": "ACM tracking",
+        "mtcSupport": "Tracking"
+      },
+      "summary": {
+        "en": "Powered by AWS-LC (FIPS-validated BoringSSL derivative), AWS CloudFront and ALB support hybrid `X25519MLKEM768` and `SecP256r1MLKEM768` when configured with post-quantum TLS policies.",
+        "zh": "底层采用通过 FIPS 认证的 AWS-LC 密码库，AWS CloudFront 与 ALB 在选用后量子安全策略后支持 `X25519MLKEM768` 与 `SecP256r1MLKEM768`。"
+      },
+      "gotcha": {
+        "en": "Existing ALB listeners pinned to `ELBSecurityPolicy-TLS13-1-2-2021-06` do NOT negotiate ML-KEM until switched to a `-PQ-` security policy.",
+        "zh": "存量 ALB 监听器若停留在 `ELBSecurityPolicy-TLS13-1-2-2021-06` 不会协商 ML-KEM，需切换至 `-PQ-` 安全策略。"
+      },
+      "upgradePath": {
+        "en": "Switch ALB listeners to `ELBSecurityPolicy-TLS13-1-2-PQ-2025+` and audit backend VPC origins with `updatetls probe`.",
+        "zh": "将 ALB 监听器切换为后量子安全策略，并用 `updatetls probe` 核查 VPC 后端源站。"
+      },
+      "verifyCommand": "updatetls scan --host your-alb-domain.example.com",
+      "distroRows": [
+        {
+          "target": "AWS ALB / CloudFront",
+          "version": "AWS-LC PQ Policy",
+          "status": "capable",
+          "note": {
+            "en": "Select PQ TLS security policy on listener",
+            "zh": "在监听器上启用 PQ TLS 安全策略"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "AWS Post-Quantum TLS Docs",
+        "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "chrome-chromium",
+      "name": "Google Chrome / Edge (Chromium)",
+      "category": "edge-client",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
+      "minPqcVersion": "Chrome 131+ (X25519MLKEM768)",
+      "defaultEnabledVersion": "Chrome 131+ default; Chrome 164+ Mar 15, 2027 P-256 CA distrust",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "Chrome Root Program 1.0.0",
+        "x509MlDsa": "MTC track",
+        "mtcSupport": "Quantum-resistant Root Program 1.0.0"
+      },
+      "summary": {
+        "en": "Chrome 131+ enables `X25519MLKEM768` globally by default. On Dec 3, 2026, Google announced Chrome 164+ will distrust ECDSA P-256 CA keys starting March 15, 2027, and published Quantum-resistant Root Program Policy 1.0.0.",
+        "zh": "Chrome 131+ 已全局默认启用 `X25519MLKEM768`。Google 于 2026 年 12 月 3 日宣布 Chrome 164+ 计划在 2027-03-15 停信 ECDSA P-256 CA 密钥，并发布抗量子根证书计划政策 1.0.0。"
+      },
+      "gotcha": {
+        "en": "Sites using HSTS with an affected ECDSA P-256 intermediate or root CA will display an unbypassable full-page security block on March 15, 2027. Check your exact verified paths on `/chrome-2027/`.",
+        "zh": "启用了 HSTS 且信任链含 ECDSA P-256 中间/根 CA 的站点将在 2027-03-15 遭遇不可跳过的全屏阻断，请务必通过 `/chrome-2027/` 提前核验完整信任链。"
+      },
+      "upgradePath": {
+        "en": "Audit your public domains with UpdateTLS `/chrome-2027/` (embedded Chrome Root Store v45) and rotate any P-256 CA chain before Q1 2027.",
+        "zh": "使用 UpdateTLS `/chrome-2027/`（内置 Chrome Root Store v45）逐个核查公网域名，在 2027 年一季度前完成 P-256 CA 链轮换。"
+      },
+      "verifyCommand": "updatetls scan --host your-domain.com",
+      "distroRows": [
+        {
+          "target": "Chrome 131+ / Edge 131+",
+          "version": "BoringSSL",
+          "status": "default",
+          "note": {
+            "en": "X25519MLKEM768 enabled on TCP & QUIC",
+            "zh": "TCP 与 QUIC 默认启用 X25519MLKEM768"
+          }
+        },
+        {
+          "target": "Chrome 164+ (Mar 15, 2027)",
+          "version": "Root Program Policy",
+          "status": "partial",
+          "note": {
+            "en": "Distrusts ECDSA P-256 CA keys",
+            "zh": "停止信任 ECDSA P-256 CA 密钥"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Chrome Root Program Policy",
+        "url": "https://googlechrome.github.io/chromerootprogram/",
+        "verifiedAt": "2026-12-09"
+      }
+    },
+    {
+      "slug": "firefox",
+      "name": "Mozilla Firefox",
+      "category": "edge-client",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
+      "minPqcVersion": "Firefox 132+ (X25519MLKEM768)",
+      "defaultEnabledVersion": "Firefox 132+ (NSS 3.105+)",
+      "capabilities": {
+        "mlKemTls": "Default (X25519MLKEM768)",
+        "mlDsaSig": "NSS 3.112+",
+        "x509MlDsa": "Experimental",
+        "mtcSupport": "Tracking IETF PLANTS"
+      },
+      "summary": {
+        "en": "Firefox 132+ ships `X25519MLKEM768` enabled by default via Mozilla NSS over both TLS 1.3 TCP and HTTP/3 QUIC.",
+        "zh": "Firefox 132+ 通过 Mozilla NSS 在 TLS 1.3 TCP 与 HTTP/3 QUIC 上默认启用 `X25519MLKEM768`。"
+      },
+      "gotcha": {
+        "en": "Enterprise GPO/policies (`security.tls.enable_kyber` legacy pref vs modern ML-KEM pref) or TLS-inspecting corporate proxies can strip hybrid ClientHello extensions.",
+        "zh": "企业代理或旧版策略配置可能剥离或降级混合 ML-KEM ClientHello 扩展。"
+      },
+      "upgradePath": {
+        "en": "Ensure Firefox ESR/Release >= 132 and verify end-to-end negotiation with servers offering X25519MLKEM768.",
+        "zh": "保持 Firefox ESR/正式版 >= 132，并确保服务端优先协商 X25519MLKEM768。"
+      },
+      "verifyCommand": "updatetls scan --host mozilla.org",
+      "distroRows": [
+        {
+          "target": "Firefox 132+ / ESR 140+",
+          "version": "NSS 3.105+",
+          "status": "default",
+          "note": {
+            "en": "X25519MLKEM768 enabled by default",
+            "zh": "默认启用 X25519MLKEM768"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Mozilla Security Blog",
+        "url": "https://blog.mozilla.org/security/",
+        "verifiedAt": "2026-12-09"
+      }
+    }
+  ]
+}

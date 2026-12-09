@@ -35,37 +35,54 @@ jobs:
           chmod +x scripts/build-release.sh
           VERSION="ci-${GITHUB_SHA::7}" ./scripts/build-release.sh
 
-      - name: Validate CycloneDX 1.6 CBOM output against official schema
+      - name: Validate CycloneDX 1.7 (default) & 1.6 CBOM outputs against official schemas
         run: |
           tar -xzf dist-release/updatetls_ci-${GITHUB_SHA::7}_linux_amd64.tar.gz -C /tmp updatetls
-          /tmp/updatetls probe --out /tmp/ci-probe --redact
+          /tmp/updatetls probe --out /tmp/ci-probe-17 --redact
+          /tmp/updatetls probe --cbom-spec 1.6 --out /tmp/ci-probe-16 --redact
           python3 -m pip install --quiet jsonschema
+          curl -fsSL https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.7.schema.json -o /tmp/bom-1.7.schema.json
           curl -fsSL https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.6.schema.json -o /tmp/bom-1.6.schema.json
+          curl -fsSL https://raw.githubusercontent.com/CycloneDX/specification/master/schema/cryptography-defs.schema.json -o /tmp/cryptography-defs.schema.json
           curl -fsSL https://raw.githubusercontent.com/CycloneDX/specification/master/schema/spdx.schema.json -o /tmp/spdx.schema.json
           curl -fsSL https://raw.githubusercontent.com/CycloneDX/specification/master/schema/jsf-0.82.schema.json -o /tmp/jsf-0.82.schema.json
           python3 - <<'PY'
           import json
           from jsonschema import Draft7Validator, RefResolver
-          with open("/tmp/bom-1.6.schema.json") as f:
-              bom_schema = json.load(f)
-          with open("/tmp/spdx.schema.json") as f:
-              spdx_schema = json.load(f)
-          with open("/tmp/jsf-0.82.schema.json") as f:
-              jsf_schema = json.load(f)
-          with open("/tmp/ci-probe/cbom.cyclonedx.json") as f:
-              cbom = json.load(f)
-          store = {
-              "spdx.schema.json": spdx_schema,
-              "jsf-0.82.schema.json": jsf_schema,
+          spdx = json.load(open("/tmp/spdx.schema.json"))
+          jsf = json.load(open("/tmp/jsf-0.82.schema.json"))
+          cdefs = json.load(open("/tmp/cryptography-defs.schema.json"))
+
+          # 1. Validate CycloneDX 1.7 (default)
+          s17 = json.load(open("/tmp/bom-1.7.schema.json"))
+          cbom17 = json.load(open("/tmp/ci-probe-17/cbom.cyclonedx.json"))
+          store17 = {
+              "http://cyclonedx.org/schema/cryptography-defs.schema.json": cdefs,
+              "cryptography-defs.schema.json": cdefs,
+              "http://cyclonedx.org/schema/spdx.schema.json": spdx,
+              "spdx.schema.json": spdx,
+              "http://cyclonedx.org/schema/jsf-0.82.schema.json": jsf,
+              "jsf-0.82.schema.json": jsf,
           }
-          resolver = RefResolver.from_schema(bom_schema, store=store)
-          validator = Draft7Validator(bom_schema, resolver=resolver)
-          errors = sorted(validator.iter_errors(cbom), key=lambda e: list(e.path))
-          if errors:
-              for e in errors[:10]:
-                  print("CBOM SCHEMA ERROR:", list(e.path), e.message)
+          r17 = RefResolver(base_uri="http://cyclonedx.org/schema/bom-1.7.schema.json", referrer=s17, store=store17)
+          errs17 = sorted(Draft7Validator(s17, resolver=r17).iter_errors(cbom17), key=lambda e: list(e.path))
+          if errs17:
+              for e in errs17[:10]:
+                  print("CDX 1.7 ERROR:", list(e.path), e.message)
               raise SystemExit(1)
-          print(f"PASS: CycloneDX 1.6 official schema validated ({len(cbom['components'])} components)")
+          print(f"PASS: CycloneDX 1.7 official schema validated ({len(cbom17['components'])} components)")
+
+          # 2. Validate CycloneDX 1.6 (compat)
+          s16 = json.load(open("/tmp/bom-1.6.schema.json"))
+          cbom16 = json.load(open("/tmp/ci-probe-16/cbom.cyclonedx.json"))
+          store16 = {"spdx.schema.json": spdx, "jsf-0.82.schema.json": jsf}
+          r16 = RefResolver.from_schema(s16, store=store16)
+          errs16 = sorted(Draft7Validator(s16, resolver=r16).iter_errors(cbom16), key=lambda e: list(e.path))
+          if errs16:
+              for e in errs16[:10]:
+                  print("CDX 1.6 ERROR:", list(e.path), e.message)
+              raise SystemExit(1)
+          print(f"PASS: CycloneDX 1.6 official schema validated ({len(cbom16['components'])} components)")
           PY
 
   legacy-linux-offline-smoke:
@@ -130,4 +147,4 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check && pnpm build
+      - run: node scripts/validate-data.mjs && pnpm check && pnpm build

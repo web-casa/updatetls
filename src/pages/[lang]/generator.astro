@@ -2,42 +2,45 @@
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { parseLang } from '../../i18n/config';
 import {
-  ALL_CONFIG_RECIPES,
+  buildConfigRecipe,
   GENERATOR_OS_OPTIONS,
+  GENERATOR_POLICY_OPTIONS,
   GENERATOR_SERVICE_OPTIONS,
   GENERATOR_TOPOLOGY_OPTIONS,
+  TLS_RULES_VERSION,
 } from '../../data/configRecipes';
 import { safeJsonForScript } from '../../lib/safeJson';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
 
-const initialOs = Astro.url.searchParams.get('os') ?? 'debian-13';
-const initialService = Astro.url.searchParams.get('service') ?? 'nginx';
-const initialTopology = Astro.url.searchParams.get('topology') ?? 'cloudflare';
+const reqOs = Astro.url.searchParams.get('os') ?? 'debian-13';
+const reqSvc = Astro.url.searchParams.get('service') ?? 'nginx';
+const reqTopo = Astro.url.searchParams.get('topology') ?? 'cloudflare';
+const reqPol = Astro.url.searchParams.get('policy') ?? 'pqc-preferred';
 
-const allRecipes = ALL_CONFIG_RECIPES;
-const initialKey = allRecipes[`${initialOs}|${initialService}|${initialTopology}`]
-  ? `${initialOs}|${initialService}|${initialTopology}`
-  : 'debian-13|nginx|cloudflare';
-const [selOs, selSvc, selTopo] = initialKey.split('|');
-const initialRecipe = allRecipes[initialKey];
+const selOs = GENERATOR_OS_OPTIONS.some((o) => o.id === reqOs) ? reqOs : 'debian-13';
+const selSvc = GENERATOR_SERVICE_OPTIONS.some((s) => s.id === reqSvc) ? reqSvc : 'nginx';
+const selTopo = GENERATOR_TOPOLOGY_OPTIONS.some((t) => t.id === reqTopo) ? reqTopo : 'cloudflare';
+const selPol = GENERATOR_POLICY_OPTIONS.some((p) => p.id === reqPol) ? reqPol : 'pqc-preferred';
+
+const initialRecipe = buildConfigRecipe(selOs, selSvc, selTopo, selPol);
 
 const copy =
   lang === 'zh'
     ? {
-        title: '版本校验型后量子 TLS 升级配置生成器',
-        desc: '按操作系统、OpenSSL/Go 栈、Nginx/Caddy/OpenSSH/PostgreSQL 与 CDN 架构生成经测试的配置 Diff、语法预检、验证命令与回滚步骤。',
-        pill: 'Tested Config Recipes · Pre-flight + Syntax Check + Rollback',
-        h1: '版本校验型 PQC 配置生成器',
-        sub: '不盲目宣称“绝对防炸机”——根据指定发行版与服务版本输出前置检查、配置 Diff、语法校验与回滚步骤；先跑语法校验，再由你自行确认重载生产服务。',
+        title: '策略驱动型 PQC 配置生成器（TLSRef 架构 · 10 发行版实测）',
+        desc: '参考 TLSRef 将安全策略与模板解耦：按 10 大 Linux 发行版、7 款服务（Nginx/Caddy/Apache/OpenSSH/PostgreSQL/HAProxy/OLS）、4 档策略与 CDN 拓扑动态生成附带实测证据的配置 Diff、预检、验证与回滚命令。',
+        pill: `TLSRef-Style Policy Engine · ${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services × 4 Policies`,
+        h1: '策略驱动型 PQC 配置生成器',
+        sub: '参考 TLSRef 将安全规则（data/tls-policies.json）与配置生成解耦，直接关联 OVH-PVE 真机实测记录。先跑前置检查与语法校验，再由你自行确认重载生产服务。',
       }
     : {
-        title: 'Tested Post-Quantum TLS Config & Upgrade Generator',
-        desc: 'Generate version-checked config diffs, syntax pre-flight checks, live verification commands, and rollback steps for Nginx, Caddy, OpenSSH, OpenLiteSpeed, PostgreSQL & HAProxy.',
-        pill: 'Tested Config Recipes · Pre-flight + Syntax Check + Rollback',
-        h1: 'Version-Checked PQC Config Generator',
-        sub: 'Select your OS, daemon, and edge topology to generate pre-flight linkage checks, unified config diffs, syntax checks, and rollback commands. Always test syntax and keep an active admin session before reloading.',
+        title: 'Policy-Driven PQC Config Generator (TLSRef Architecture · 10 Distros Verified)',
+        desc: 'TLSRef-inspired rule-driven generator: dynamically compose version-checked config diffs, syntax pre-flight checks, live updatetls verification, and rollback steps across 10 Linux distros, 7 daemons, and 4 security policies.',
+        pill: `TLSRef-Style Policy Engine · ${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services × 4 Policies`,
+        h1: 'Policy-Driven PQC Config Generator',
+        sub: 'Rules live in data/tls-policies.json separated from generator logic and linked directly to real OVH-PVE distro test suites. Always run pre-flight & syntax checks before reloading.',
       };
 ---
 
@@ -57,42 +60,42 @@ const copy =
 
   <section class="max-w-[1260px] mx-auto px-4 sm:px-8 py-10">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- Left Environment Selectors -->
-      <div class="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+      <!-- Left Environment & Policy Selectors -->
+      <div class="lg:col-span-4 space-y-5">
+        <!-- 1. Security Policy (TLSRef-inspired 4 tiers) -->
         <div class="ax-card rounded-[24px] p-5">
-          <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
-            {lang === 'zh' ? '1. 操作系统与基础密码库' : '1. Operating System & OpenSSL'}
+          <div class="flex items-center justify-between mb-3">
+            <span class="font-mono text-[11px] uppercase text-[#787878] font-semibold">
+              {lang === 'zh' ? '1. 安全策略档位（TLSRef 模型）' : '1. Security Policy (TLSRef Model)'}
+            </span>
+            <span class="font-mono text-[10px] text-[#787878]">{TLS_RULES_VERSION}</span>
           </div>
-          <div class="space-y-2">
-            {GENERATOR_OS_OPTIONS.map((os) => (
+          <div class="grid grid-cols-2 gap-2">
+            {GENERATOR_POLICY_OPTIONS.map((pol) => (
               <button
                 type="button"
-                data-os-opt={os.id}
+                data-pol-opt={pol.id}
                 class:list={[
-                  'os-opt-btn w-full text-left px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2',
-                  os.id === selOs ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]',
+                  'pol-opt-btn px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                  pol.id === selPol ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]',
                 ]}
               >
-                <div>
-                  <div class="text-xs font-bold">{os.label}</div>
-                  <div class:list={['font-mono text-[10px]', os.id === selOs ? 'text-[#A5FD02]' : 'text-[#787878]']}>
-                    OpenSSL {os.openssl}
-                  </div>
+                <div class="text-xs font-bold leading-snug">{pol.label[lang]}</div>
+                <div class:list={['font-mono text-[10px] mt-0.5', pol.id === selPol ? 'text-[#A5FD02]' : 'text-[#787878]']}>
+                  {pol.badge}
                 </div>
-                <span class:list={[
-                  'font-mono text-[10px] font-bold px-2 py-0.5 rounded-full',
-                  os.pqcNative ? 'bg-[#E8FDE0] text-[#1D8C00]' : 'bg-[#FEF2F2] text-[#C81E1E]',
-                ]}>
-                  {os.pqcNative ? 'ML-KEM' : 'NO 3.5'}
-                </span>
               </button>
             ))}
           </div>
+          <p id="gen-policy-summary" class="mt-3 text-xs text-[#5E5E5E] leading-relaxed">
+            {lang === 'zh' ? initialRecipe.policySummaryZh : initialRecipe.policySummaryEn}
+          </p>
         </div>
 
+        <!-- 2. Service / Terminator (7 daemons) -->
         <div class="ax-card rounded-[24px] p-5">
           <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
-            {lang === 'zh' ? '2. 服务 / 终结器' : '2. Service / Terminator'}
+            {lang === 'zh' ? '2. 服务 / 终结器（7 款）' : '2. Service / Terminator (7)'}
           </div>
           <div class="grid grid-cols-2 gap-2">
             {GENERATOR_SERVICE_OPTIONS.map((svc) => (
@@ -110,9 +113,42 @@ const copy =
           </div>
         </div>
 
+        <!-- 3. Operating System (10 real distros) -->
         <div class="ax-card rounded-[24px] p-5">
           <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
-            {lang === 'zh' ? '3. 边缘 / CDN 拓扑' : '3. Edge / CDN Topology'}
+            {lang === 'zh' ? '3. Linux 发行版（10 个真机实测）' : '3. Operating System (10 Live-Tested)'}
+          </div>
+          <div class="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
+            {GENERATOR_OS_OPTIONS.map((os) => (
+              <button
+                type="button"
+                data-os-opt={os.id}
+                class:list={[
+                  'os-opt-btn w-full text-left px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2',
+                  os.id === selOs ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]',
+                ]}
+              >
+                <div class="min-w-0">
+                  <div class="text-xs font-bold truncate">{os.label}</div>
+                  <div class:list={['font-mono text-[10px]', os.id === selOs ? 'text-[#A5FD02]' : 'text-[#787878]']}>
+                    OpenSSL {os.openssl}
+                  </div>
+                </div>
+                <span class:list={[
+                  'font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0',
+                  os.pqcNative ? 'bg-[#E8FDE0] text-[#1D8C00]' : 'bg-[#FEF2F2] text-[#C81E1E]',
+                ]}>
+                  {os.pqcNative ? 'ML-KEM' : 'NO 3.5'}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <!-- 4. Edge / CDN Topology -->
+        <div class="ax-card rounded-[24px] p-5">
+          <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
+            {lang === 'zh' ? '4. 边缘 / CDN 拓扑' : '4. Edge / CDN Topology'}
           </div>
           <div class="space-y-2">
             {GENERATOR_TOPOLOGY_OPTIONS.map((topo) => (
@@ -152,10 +188,23 @@ const copy =
                   ? '⚡ BUNDLED TLS STACK'
                   : '✓ TESTED CONFIG RECIPE'}
             </span>
-            <span id="gen-crumb" class="text-[#5E5E5E]">{selOs} · {selSvc} · {selTopo}</span>
+            <span id="gen-crumb" class="text-[#5E5E5E]">{selOs} · {selSvc} · {selPol} · {selTopo}</span>
           </div>
           <h2 id="gen-verdict-title" class="text-xl font-extrabold text-[#141414] mt-2">{initialRecipe.verdictTitle}</h2>
           <p id="gen-verdict-summary" class="mt-2 text-sm text-[#4A4A4A] leading-relaxed">{initialRecipe.verdictSummary}</p>
+
+          <!-- Real-Distro Empirical Verification Evidence Strip -->
+          <div class="mt-4 p-3.5 rounded-xl bg-white/90 border border-black/8 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <div>
+              <span class="px-2 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-bold mr-2">✓ EVIDENCE</span>
+              <span id="gen-evidence-badge" class="text-[#141414] font-semibold">{initialRecipe.evidenceBadge}</span>
+            </div>
+            <a id="gen-evidence-link" href={initialRecipe.evidenceUrl} target="_blank" rel="noopener" class="text-[#1D8C00] hover:underline font-bold">
+              {lang === 'zh' ? '查看真机测试脚本 ↗' : 'View Live Test Suite ↗'}
+            </a>
+          </div>
+          <div id="gen-os-note" class="mt-2 font-mono text-[11px] text-[#4A4A4A]">{initialRecipe.osNote}</div>
+
           <div id="gen-crash-warn" class:list={['mt-3 p-3.5 rounded-xl bg-white border border-[#C81E1E]/30 font-mono text-xs text-[#C81E1E]', !initialRecipe.crashWarning && 'hidden']}>
             {initialRecipe.crashWarning ?? ''}
           </div>
@@ -193,7 +242,7 @@ const copy =
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="ax-terminal rounded-[24px] overflow-hidden">
             <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-              <span class="font-mono text-[11px] text-[#A5FD02]">STEP 4A // SYNTAX &amp; VERIFY</span>
+              <span class="font-mono text-[11px] text-[#A5FD02]">STEP 4A // SYNTAX &amp; LIVE VERIFY</span>
               <button type="button" data-copy-id="gen-verify" class="gen-copy-btn px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 font-mono text-[11px] text-white cursor-pointer">Copy</button>
             </div>
             <pre id="gen-verify" class="p-4 text-xs font-mono text-emerald-200 overflow-x-auto whitespace-pre-wrap">{initialRecipe.verifyCmd}</pre>
@@ -211,35 +260,24 @@ const copy =
     </div>
   </section>
 
-  <script id="gen-recipes-json" type="application/json" set:html={safeJsonForScript({ allRecipes, initialOs: selOs, initialService: selSvc, initialTopology: selTopo })} />
+  <script id="gen-init-state" type="application/json" set:html={safeJsonForScript({ initialOs: selOs, initialService: selSvc, initialTopology: selTopo, initialPolicy: selPol, lang })} />
 
   <script>
-    interface DiffLine { type: 'ctx' | 'del' | 'add'; text: string; }
-    interface Recipe {
-      verdict: string;
-      verdictTitle: string;
-      verdictSummary: string;
-      crashWarning?: string;
-      preflightCmd: string;
-      configPath: string;
-      configDiff: DiffLine[];
-      cdnNote: string;
-      verifyCmd: string;
-      rollbackCmd: string;
-    }
+    import { buildConfigRecipe } from '../../data/configRecipes';
 
-    const rawEl = document.getElementById('gen-recipes-json');
-    const payload = rawEl ? JSON.parse(rawEl.textContent || '{}') : {};
-    const recipes: Record<string, Recipe> = payload.allRecipes || {};
-    let curOs: string = payload.initialOs || 'debian-13';
-    let curSvc: string = payload.initialService || 'nginx';
-    let curTopo: string = payload.initialTopology || 'cloudflare';
+    const rawEl = document.getElementById('gen-init-state');
+    const init = rawEl ? JSON.parse(rawEl.textContent || '{}') : {};
+    let curOs: string = init.initialOs || 'debian-13';
+    let curSvc: string = init.initialService || 'nginx';
+    let curTopo: string = init.initialTopology || 'cloudflare';
+    let curPol: string = init.initialPolicy || 'pqc-preferred';
+    const curLang: string = init.lang || 'en';
 
-    function renderDiffSafe(lines: DiffLine[]) {
+    function renderDiffSafe(lines: Array<{ type: 'ctx' | 'del' | 'add'; text: string }>) {
       const box = document.getElementById('gen-diff-box');
       if (!box) return;
       box.textContent = '';
-      (lines || []).forEach((line: DiffLine) => {
+      (lines || []).forEach((line) => {
         const div = document.createElement('div');
         const cls =
           line.type === 'add'
@@ -255,8 +293,7 @@ const copy =
     }
 
     function render() {
-      const r = recipes[`${curOs}|${curSvc}|${curTopo}`];
-      if (!r) return;
+      const r = buildConfigRecipe(curOs, curSvc, curTopo, curPol);
       const set = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       const card = document.getElementById('gen-verdict-card');
       if (card) {
@@ -274,11 +311,17 @@ const copy =
           ? '⚠ VERSION INCOMPATIBILITY GUARD'
           : r.verdict === 'workaround-available'
             ? '⚡ BUNDLED TLS STACK'
-            : '✓ TESTED CONFIG RECIPE'
+            : `✓ TESTED CONFIG RECIPE (${r.policyBadge})`
       );
-      set('gen-crumb', `${curOs} · ${curSvc} · ${curTopo}`);
+      set('gen-crumb', `${curOs} · ${curSvc} · ${curPol} · ${curTopo}`);
       set('gen-verdict-title', r.verdictTitle);
       set('gen-verdict-summary', r.verdictSummary);
+      set('gen-policy-summary', curLang === 'zh' ? r.policySummaryZh : r.policySummaryEn);
+      set('gen-evidence-badge', r.evidenceBadge);
+      set('gen-os-note', r.osNote);
+      const evLink = document.getElementById('gen-evidence-link');
+      if (evLink) evLink.setAttribute('href', r.evidenceUrl);
+
       const cw = document.getElementById('gen-crash-warn');
       if (cw) {
         cw.textContent = r.crashWarning || '';
@@ -293,6 +336,14 @@ const copy =
     }
 
     function refreshBtns() {
+      document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) => {
+        const sel = b.getAttribute('data-pol-opt') === curPol;
+        b.className = `pol-opt-btn px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+          sel ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]'
+        }`;
+        const sub = b.children[1] as HTMLElement | undefined;
+        if (sub) sub.className = `font-mono text-[10px] mt-0.5 ${sel ? 'text-[#A5FD02]' : 'text-[#787878]'}`;
+      });
       document.querySelectorAll<HTMLButtonElement>('.os-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-os-opt') === curOs;
         b.className = `os-opt-btn w-full text-left px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
@@ -313,6 +364,7 @@ const copy =
       });
     }
 
+    document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) => b.addEventListener('click', () => { curPol = b.getAttribute('data-pol-opt') || curPol; refreshBtns(); render(); }));
     document.querySelectorAll<HTMLButtonElement>('.os-opt-btn').forEach((b) => b.addEventListener('click', () => { curOs = b.getAttribute('data-os-opt') || curOs; refreshBtns(); render(); }));
     document.querySelectorAll<HTMLButtonElement>('.svc-opt-btn').forEach((b) => b.addEventListener('click', () => { curSvc = b.getAttribute('data-svc-opt') || curSvc; refreshBtns(); render(); }));
     document.querySelectorAll<HTMLButtonElement>('.topo-opt-btn').forEach((b) => b.addEventListener('click', () => { curTopo = b.getAttribute('data-topo-opt') || curTopo; refreshBtns(); render(); }));
@@ -330,9 +382,9 @@ const copy =
 
     document.getElementById('gen-copy-diff')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget as HTMLButtonElement | null;
-      const r = recipes[`${curOs}|${curSvc}|${curTopo}`];
-      if (!r || !btn) return;
-      const added = r.configDiff.filter((l: DiffLine) => l.type !== 'del').map((l: DiffLine) => l.text).join('\n');
+      const r = buildConfigRecipe(curOs, curSvc, curTopo, curPol);
+      if (!btn) return;
+      const added = r.configDiff.filter((l) => l.type !== 'del').map((l) => l.text).join('\n');
       await navigator.clipboard.writeText(added);
       btn.textContent = 'Copied!';
       setTimeout(() => (btn.textContent = 'Copy Added Lines'), 1200);
