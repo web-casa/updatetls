@@ -142,7 +142,7 @@ func TestAnalyzeDERChainChrome2027Fixtures(t *testing.T) {
 	safeLeaf, _ := makeSignedCert(t, "safe.example.com", []string{"safe.example.com"}, elliptic.P256(), false, intP384, intP384Key)
 	pool := x509.NewCertPool()
 	pool.AddCert(rootP384)
-	resSafe := analyzeChrome2027WithRoots("safe.example.com", []*x509.Certificate{safeLeaf, intP384}, pool, 1, "mock-v1", "2026-12-09", now)
+	resSafe := analyzeChrome2027WithRoots("safe.example.com", []*x509.Certificate{safeLeaf, intP384}, nil, pool, 1, "mock-v1", "2026-12-09", now)
 	if resSafe.Status != "not_affected_verified" || resSafe.VerifiedPathCount != 1 || resSafe.SafePathCount != 1 || !resSafe.LeafIsP256 {
 		t.Fatalf("verified P-384 chain with P-256 leaf must be not_affected_verified: %+v", resSafe)
 	}
@@ -150,7 +150,7 @@ func TestAnalyzeDERChainChrome2027Fixtures(t *testing.T) {
 	// 4. Verified affected chain: P-384 Root -> P-256 Intermediate -> P-256 Leaf -> affected_all_paths!
 	intP256, intP256Key := makeSignedCert(t, "Mock Intermediate P256", nil, elliptic.P256(), true, rootP384, rootP384Key)
 	affLeaf, _ := makeSignedCert(t, "aff.example.com", []string{"aff.example.com"}, elliptic.P256(), false, intP256, intP256Key)
-	resAff := analyzeChrome2027WithRoots("aff.example.com", []*x509.Certificate{affLeaf, intP256}, pool, 1, "mock-v1", "2026-12-09", now)
+	resAff := analyzeChrome2027WithRoots("aff.example.com", []*x509.Certificate{affLeaf, intP256}, nil, pool, 1, "mock-v1", "2026-12-09", now)
 	if resAff.Status != "affected_all_paths" || resAff.AffectedPathCount != 1 || len(resAff.AffectedCAs) != 1 {
 		t.Fatalf("verified chain with P-256 intermediate must be affected_all_paths: %+v", resAff)
 	}
@@ -161,7 +161,7 @@ func TestAnalyzeDERChainChrome2027Fixtures(t *testing.T) {
 	rootAffLeaf, _ := makeSignedCert(t, "rootaff.example.com", []string{"rootaff.example.com"}, elliptic.P384(), false, intUnderP256Root, intUnderP256Key)
 	poolP256 := x509.NewCertPool()
 	poolP256.AddCert(rootP256)
-	resRootAff := analyzeChrome2027WithRoots("rootaff.example.com", []*x509.Certificate{rootAffLeaf, intUnderP256Root}, poolP256, 1, "mock-v1", "2026-12-09", now)
+	resRootAff := analyzeChrome2027WithRoots("rootaff.example.com", []*x509.Certificate{rootAffLeaf, intUnderP256Root}, nil, poolP256, 1, "mock-v1", "2026-12-09", now)
 	if resRootAff.Status != "affected_all_paths" || resRootAff.AffectedPathCount != 1 || len(resRootAff.AffectedCAs) != 1 {
 		t.Fatalf("omitted P-256 root anchor MUST be caught via VerifiedChains: %+v", resRootAff)
 	}

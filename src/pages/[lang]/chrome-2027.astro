@@ -487,20 +487,46 @@ const jsonLd = {
             title.textContent = `Path #${p.chainIndex} → Anchor: ${p.rootSubject} (${p.rootKeyDetail})`;
             const tag = document.createElement('span');
             tag.className = p.hasAffectedP256CA
+            const evalStatus = p.constraintEvaluation?.status || (p.hasChromeConstraints ? 'unknown' : 'satisfied');
+            const isConstraintSatisfied = !p.hasChromeConstraints || evalStatus === 'satisfied';
+            tag.className = p.hasAffectedP256CA
               ? 'px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-mono text-[11px] font-bold'
-              : p.hasChromeConstraints
+              : !isConstraintSatisfied
                 ? 'px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[11px] font-bold'
                 : 'px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[11px] font-bold';
-            tag.textContent = p.hasAffectedP256CA ? 'P-256 CA IN PATH' : p.hasChromeConstraints ? 'ROOT HAS CHROME CONSTRAINTS' : 'NO P-256 CA';
+            tag.textContent = p.hasAffectedP256CA
+              ? 'P-256 CA IN PATH'
+              : !isConstraintSatisfied
+                ? 'ROOT CONSTRAINT UNRESOLVED'
+                : p.hasChromeConstraints
+                  ? 'NO P-256 CA · ROOT SCT SATISFIED'
+                  : 'NO P-256 CA';
             head.appendChild(title);
             head.appendChild(tag);
             card.appendChild(head);
 
             if (p.chromeConstraintNote) {
               const cn = document.createElement('div');
-              cn.className = 'mt-2.5 p-2.5 rounded-xl bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-[11px] text-[#92400E]';
-              cn.textContent = `⚠ ${p.chromeConstraintNote}`;
+              cn.className = isConstraintSatisfied
+                ? 'mt-2.5 p-2.5 rounded-xl bg-[#F0FDF4] border border-[#1D8C00]/20 font-mono text-[11px] text-[#166534]'
+                : 'mt-2.5 p-2.5 rounded-xl bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-[11px] text-[#92400E]';
+              cn.textContent = `${isConstraintSatisfied ? '✓' : '⚠'} ${p.chromeConstraintNote}`;
               card.appendChild(cn);
+            }
+
+            if (p.sctVerification && p.sctVerification.totalObserved > 0) {
+              const sctBox = document.createElement('div');
+              sctBox.className = 'mt-2 p-2.5 rounded-xl bg-[#F4F5F6] border border-black/6 font-mono text-[11px] text-[#3B3B3B]';
+              const ops = (p.sctVerification.distinctOperators || []).join(', ') || 'none';
+              sctBox.textContent = `RFC 6962 SCTs: ${p.sctVerification.verifiedCount}/${p.sctVerification.totalObserved} cryptographically verified (${p.sctVerification.constraintEligibleCount} eligible · operators: ${ops} · Chrome CT Log List v${p.sctVerification.snapshotVersion || '?'})`;
+              card.appendChild(sctBox);
+            }
+
+            if (c.leafExpiresBeforeEnforcement && c.leafEnforcementNote) {
+              const expNote = document.createElement('div');
+              expNote.className = 'mt-2 p-2.5 rounded-xl bg-[#EFF6FF] border border-[#1D4ED8]/20 font-mono text-[11px] text-[#1E40AF]';
+              expNote.textContent = `ℹ ${c.leafEnforcementNote}`;
+              card.appendChild(expNote);
             }
 
             const list = document.createElement('div');

@@ -3,25 +3,29 @@ package wire
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"net"
+	"net/netip"
+	"strconv"
 	"time"
 )
 
 // LocalTLSObservation captures a single local/loopback TLS handshake observation.
 type LocalTLSObservation struct {
-	Addr             string `json:"addr"`
-	SNI              string `json:"sni,omitempty"`
-	Version          string `json:"version"`
-	CipherSuite      string `json:"cipherSuite"`
-	NegotiatedGroup  string `json:"negotiatedGroup"`
-	IsHybridMLKEM    bool   `json:"isHybridMlKem"`
-	ALPN             string `json:"alpn,omitempty"`
-	CertVerifyStatus string `json:"certVerifyStatus"` // "verified" | "unverified" | "not_attempted"
+	Addr             string   `json:"addr"`
+	SNI              string   `json:"sni,omitempty"`
+	Version          string   `json:"version"`
+	CipherSuite      string   `json:"cipherSuite"`
+	NegotiatedGroup  string   `json:"negotiatedGroup"`
+	IsHybridMLKEM    bool     `json:"isHybridMlKem"`
+	ALPN             string   `json:"alpn,omitempty"`
+	CertVerifyStatus string   `json:"certVerifyStatus"` // "verified" | "unverified" | "not_attempted"
 	CertVerifyError  string   `json:"certVerifyError,omitempty"`
 	LeafSubject      string   `json:"leafSubject,omitempty"`
 	HandshakeMs      int64    `json:"handshakeMs"`
 	PeerCertDERs     [][]byte `json:"-"`
+	TLSSCTs          [][]byte `json:"-"`
 }
 
 // TLSVersionString maps Go tls version uint16 constants to human-readable labels.
@@ -66,13 +70,104 @@ func CurveName(c tls.CurveID) (string, bool) {
 	}
 }
 
+func hybridCurvePreferences() []tls.CurveID {
+	return []tls.CurveID{
+		tls.X25519MLKEM768,
+		tls.SecP256r1MLKEM768,
+		tls.SecP384r1MLKEM1024,
+		tls.X25519,
+		tls.CurveP256,
+	}
+}
+
+// dialPinnedTarget resolves spec.Host, enforces the loopback gate on the ACTUAL resolved IP(s)
+// (preventing DNS rebinding or /etc/hosts bypasses), and dials the pinned IP directly (Codex P1-6).
+func dialPinnedTarget(ctx context.Context, spec TargetSpec) (net.Conn, error) {
+	host := spec.Host
+	port := spec.Port
+	if host == "" && spec.Addr != "" {
+		if h, pStr, err := net.SplitHostPort(spec.Addr); err == nil {
+			host = h
+			if p, pErr := strconv.Atoi(pStr); pErr == nil {
+				port = p
+			}
+		}
+	}
+	var targetIP netip.Addr
+	if parsed, err := netip.ParseAddr(host); err == nil {
+		unmapped := parsed.Unmap()
+		if !spec.AllowNonLoopback && !unmapped.IsLoopback() {
+			return nil, fmt.Errorf("resolved target %s is non-loopback (pass --allow-non-loopback to opt in)", unmapped)
+		}
+		targetIP = unmapped
+	} else {
+		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		if err != nil || len(ips) == 0 {
+			return nil, fmt.Errorf("failed resolving target host %q: %w", host, err)
+		}
+		for _, ip := range ips {
+			u := ip.Unmap()
+			if !spec.AllowNonLoopback && !u.IsLoopback() {
+				return nil, fmt.Errorf("target %q resolved to non-loopback IP %s (pass --allow-non-loopback to opt in)", host, u)
+			}
+			if !targetIP.IsValid() {
+				targetIP = u
+			}
+		}
+	}
+	dialAddr := net.JoinHostPort(targetIP.String(), strconv.Itoa(port))
+	dialer := &net.Dialer{Timeout: 4 * time.Second}
+	return dialer.DialContext(ctx, "tcp", dialAddr)
+}
+
+// buildTargetTLSConfig separates TLS SNI (never sending raw IP literals as SNI) from
+// certificate verification name (allowing IP SAN verification in strict mode — Codex P1-6).
+func buildTargetTLSConfig(spec TargetSpec, nextProtos []string) (*tls.Config, string) {
+	sni := spec.SNI
+	if _, err := netip.ParseAddr(sni); err == nil {
+		sni = "" // RFC 6066 forbids IP literals in TLS SNI extension
+	}
+	verifyName := spec.SNI
+	if verifyName == "" {
+		verifyName = spec.Host
+	}
+
+	strict := spec.VerifyMode == "strict"
+	cfg := &tls.Config{
+		MinVersion:         tls.VersionTLS12,
+		MaxVersion:         tls.VersionTLS13,
+		ServerName:         sni,
+		NextProtos:         nextProtos,
+		InsecureSkipVerify: true, // Always run explicit verification below so IP SANs & diagnostic status stay uniform
+		CurvePreferences:   hybridCurvePreferences(),
+	}
+	if strict {
+		cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+			status, errStr, _ := verifyPeerChain(cs.PeerCertificates, verifyName)
+			if status != "verified" {
+				return fmt.Errorf("strict certificate verification failed for %q: %s", verifyName, errStr)
+			}
+			return nil
+		}
+	}
+	return cfg, verifyName
+}
+
+func extractPeerDERs(certs []*x509.Certificate) [][]byte {
+	ders := make([][]byte, 0, len(certs))
+	for _, c := range certs {
+		if c != nil && len(c.Raw) > 0 {
+			ders = append(ders, c.Raw)
+		}
+	}
+	return ders
+}
+
 // ProbeLocalTLS performs a bounded Go 1.27 TLS handshake against a local/explicit endpoint.
-// It never invents a default "localhost" SNI for IP literals, and independently reports
-// certificate verification status without silently turning unverified handshakes into authenticated proof.
+// Sends HTTP ALPN ("h2", "http/1.1") strictly for https:// targets, never for tls:// or rediss:// (Codex P2-13).
 func ProbeLocalTLS(ctx context.Context, spec TargetSpec) (*LocalTLSObservation, error) {
 	start := time.Now()
-	dialer := &net.Dialer{Timeout: 4 * time.Second}
-	rawConn, err := dialer.DialContext(ctx, "tcp", spec.Addr)
+	rawConn, err := dialPinnedTarget(ctx, spec)
 	if err != nil {
 		return nil, fmt.Errorf("TLS dial failed: %w", err)
 	}
@@ -84,20 +179,11 @@ func ProbeLocalTLS(ctx context.Context, spec TargetSpec) (*LocalTLSObservation, 
 	}
 	_ = rawConn.SetDeadline(deadline)
 
-	cfg := &tls.Config{
-		MinVersion:         tls.VersionTLS12,
-		MaxVersion:         tls.VersionTLS13,
-		ServerName:         spec.SNI,
-		NextProtos:         []string{"h2", "http/1.1"},
-		InsecureSkipVerify: spec.VerifyMode != "strict",
-		CurvePreferences: []tls.CurveID{
-			tls.X25519MLKEM768,
-			tls.SecP256r1MLKEM768,
-			tls.SecP384r1MLKEM1024,
-			tls.X25519,
-			tls.CurveP256,
-		},
+	var nextProtos []string
+	if spec.Scheme == "https" {
+		nextProtos = []string{"h2", "http/1.1"}
 	}
+	cfg, verifyName := buildTargetTLSConfig(spec, nextProtos)
 
 	tlsConn := tls.Client(rawConn, cfg)
 	if err := tlsConn.HandshakeContext(ctx); err != nil {
@@ -107,14 +193,7 @@ func ProbeLocalTLS(ctx context.Context, spec TargetSpec) (*LocalTLSObservation, 
 
 	cs := tlsConn.ConnectionState()
 	group, isHybrid := CurveName(cs.CurveID)
-	verifyStatus, verifyErr, leafSubj := verifyPeerChain(cs.PeerCertificates, spec.SNI)
-
-	ders := make([][]byte, 0, len(cs.PeerCertificates))
-	for _, c := range cs.PeerCertificates {
-		if c != nil && len(c.Raw) > 0 {
-			ders = append(ders, c.Raw)
-		}
-	}
+	verifyStatus, verifyErr, leafSubj := verifyPeerChain(cs.PeerCertificates, verifyName)
 
 	return &LocalTLSObservation{
 		Addr:             spec.Addr,
@@ -128,6 +207,7 @@ func ProbeLocalTLS(ctx context.Context, spec TargetSpec) (*LocalTLSObservation, 
 		CertVerifyError:  verifyErr,
 		LeafSubject:      leafSubj,
 		HandshakeMs:      time.Since(start).Milliseconds(),
-		PeerCertDERs:     ders,
+		PeerCertDERs:     extractPeerDERs(cs.PeerCertificates),
+		TLSSCTs:          cs.SignedCertificateTimestamps,
 	}, nil
 }

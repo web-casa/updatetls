@@ -153,21 +153,24 @@ const copy =
               <span class="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-white/10 text-white/80">linux/amd64 · linux/arm64</span>
             </div>
             <pre id="cli-go-cmd" class="mt-4 p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-[#A5FD02] overflow-x-auto leading-relaxed">{`# 1. Download & verify static Go 1.27.5 binary (Rocky 8 / Ubuntu 20.04 / Debian 11–13 / Alpine)
-VER="v2.7.0" # check latest tag at https://github.com/web-casa/updatetls/releases
+VER="v2.9.0" # check latest tag at https://github.com/web-casa/updatetls/releases
 ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
 curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/updatetls_\${VER}_linux_\${ARCH}.tar.gz"
 curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/SHA256SUMS"
 grep "updatetls_\${VER}_linux_\${ARCH}.tar.gz" SHA256SUMS | sha256sum -c -
 tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 
-# 2. Run offline discovery + loopback TLS / SSH KEXINIT / PostgreSQL probe (0B uploaded)
+# 2. Run offline discovery + loopback TLS / SSH / PostgreSQL / MySQL / SMTP / IMAP / Redis probe (0B uploaded)
 ./updatetls probe \\
   --target 'https://127.0.0.1:443?sni=api.example.com' \\
   --target 'ssh://127.0.0.1:22' \\
   --target 'postgres://127.0.0.1:5432?mode=auto' \\
+  --target 'mysql://127.0.0.1:3306' \\
+  --target 'smtp://127.0.0.1:587' \\
   --out ./before-fix --redact
 
-# 3. After upgrading, re-probe & diff offline (exit 0=same, 1=changed, 3=incomparable):
+# 3. Unify external Trivy/CBOMkit CBOMs with host report & SARIF 2.1.0, or re-probe & diff offline:
+./updatetls import-cbom --cbom ./trivy-cbom.json --base ./before-fix/report.json --policy nist-ir-8547 --out ./unified --redact
 ./updatetls probe --target 'https://127.0.0.1:443?sni=api.example.com' --out ./after-fix --redact
 ./updatetls diff ./before-fix/report.json ./after-fix/report.json`}</pre>
             <div class="mt-3 text-[11px] font-mono text-white/65 leading-relaxed">

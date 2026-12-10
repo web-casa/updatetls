@@ -19,6 +19,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/updatetls/updatetls/engine/pkg/host"
 )
 
 // TestChrome2027ZLintEdgeCases verifies all 9 edge cases from ZLint v3.7.4-rc1
@@ -350,5 +352,49 @@ func TestRunHostAudit_Rocky9CryptoPolicyClassicalPinned(t *testing.T) {
 	}
 	if pol.EvidenceState != "classical_only" || pol.EvidenceModel == nil || pol.EvidenceModel.Activation.Status != "disabled" {
 		t.Fatalf("expected Rocky 9 DEFAULT to report classical_only + activation=disabled, got %+v (em=%+v)", pol, pol.EvidenceModel)
+	}
+}
+
+// TestConfigLibraryMismatchAdvisoryConservative verifies Codex P1-11:
+// 1) Static BoringSSL nginx MUST NOT trigger a false-positive mismatch advisory.
+// 2) Running nginx mapping OpenSSL 3.0.15 alongside ML-KEM config emits a conservative unknown advisory.
+func TestConfigLibraryMismatchAdvisoryConservative(t *testing.T) {
+	repStatic := &HostAuditReport{
+		Findings: []AuditFinding{
+			{ID: "config-nginx", EvidenceKind: "configured", EvidenceState: "configured", AlgorithmsFound: []string{"X25519MLKEM768"}},
+		},
+	}
+	discBoring := &host.DiscoveryResult{
+		Listeners: []host.ListenerEntry{{
+			Owners: []host.ProcessOwner{{
+				PID:         100,
+				Comm:        "nginx",
+				CryptoHints: []string{"boringssl-with-mlkem"},
+				CryptoLibs:  []host.MappedCryptoLib{{ForkFamily: "openssl", EmbeddedVersion: "3.0.15"}},
+			}},
+		}},
+	}
+	appendConfigLibraryMismatchAdvisories(repStatic, discBoring)
+	if len(repStatic.Findings) != 1 {
+		t.Fatalf("static/bundled BoringSSL nginx must NOT emit false-positive advisory: %+v", repStatic.Findings)
+	}
+
+	repDynamic := &HostAuditReport{
+		Findings: []AuditFinding{
+			{ID: "config-nginx", EvidenceKind: "configured", EvidenceState: "configured", AlgorithmsFound: []string{"X25519MLKEM768"}},
+		},
+	}
+	discOldOSSL := &host.DiscoveryResult{
+		Listeners: []host.ListenerEntry{{
+			Owners: []host.ProcessOwner{{
+				PID:        200,
+				Comm:       "nginx",
+				CryptoLibs: []host.MappedCryptoLib{{ForkFamily: "openssl", EmbeddedVersion: "3.0.15"}},
+			}},
+		}},
+	}
+	appendConfigLibraryMismatchAdvisories(repDynamic, discOldOSSL)
+	if len(repDynamic.Findings) != 2 || repDynamic.Findings[1].EvidenceState != "unknown" || repDynamic.Findings[1].ID != "advisory-cfg-lib-nginx" {
+		t.Fatalf("expected conservative unknown advisory for mapped OpenSSL 3.0.15 nginx, got %+v", repDynamic.Findings)
 	}
 }

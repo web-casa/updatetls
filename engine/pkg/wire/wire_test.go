@@ -59,8 +59,9 @@ func TestParseTargetsContract(t *testing.T) {
 	if _, err := ParseTargets([]string{"https://127.0.0.1:443?evil=1"}, "", false); err == nil || !errors.Is(err, ErrInvalidTargetSpec) {
 		t.Fatalf("expected ErrInvalidTargetSpec for unknown query param, got %v", err)
 	}
-	if _, err := ParseTargets([]string{"https://127.0.0.1:443?verify=strict"}, "", false); err == nil || !errors.Is(err, ErrInvalidTargetSpec) {
-		t.Fatalf("expected ErrInvalidTargetSpec for verify=strict without sni on literal IP, got %v", err)
+	// verify=strict on literal IP is permitted (verifies against IP SAN without sending IP literal as SNI — Codex P2-5)
+	if specsIPStrict, err := ParseTargets([]string{"https://127.0.0.1:443?verify=strict"}, "", false); err != nil || len(specsIPStrict) != 1 || specsIPStrict[0].VerifyMode != "strict" || specsIPStrict[0].SNI != "" {
+		t.Fatalf("expected verify=strict on literal IP to succeed without inventing SNI, got specs=%+v err=%v", specsIPStrict, err)
 	}
 }
 

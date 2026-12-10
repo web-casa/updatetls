@@ -19,15 +19,16 @@ var ErrInvalidTargetSpec = errors.New("invalid target specification")
 
 // TargetSpec represents a validated, normalized active-probe target for offline/local host auditing.
 type TargetSpec struct {
-	Raw        string `json:"raw"`
-	Scheme     string `json:"scheme"`     // "https" | "tls" | "ssh" | "postgres"
-	Host       string `json:"host"`       // literal IP or hostname
-	Port       int    `json:"port"`       // 1..65535
-	Addr       string `json:"addr"`       // net.JoinHostPort(Host, Port)
-	SNI        string `json:"sni"`        // optional explicit SNI; never auto-set to "localhost" for IPs
-	PGMode     string `json:"pgMode"`     // for postgres: "sslrequest" | "direct" | "auto"
-	VerifyMode string `json:"verifyMode"` // "diagnostic" | "strict"
-	IsLoopback bool   `json:"isLoopback"`
+	Raw              string `json:"raw"`
+	Scheme           string `json:"scheme"`     // "https" | "tls" | "rediss" | "ssh" | "postgres" | "mysql" | "smtp" | "imap"
+	Host             string `json:"host"`       // literal IP or hostname
+	Port             int    `json:"port"`       // 1..65535
+	Addr             string `json:"addr"`       // net.JoinHostPort(Host, Port)
+	SNI              string `json:"sni"`        // optional explicit SNI; never auto-set to "localhost" for IPs
+	PGMode           string `json:"pgMode"`     // for postgres: "sslrequest" | "direct" | "auto"
+	VerifyMode       string `json:"verifyMode"` // "diagnostic" | "strict"
+	IsLoopback       bool   `json:"isLoopback"`
+	AllowNonLoopback bool   `json:"-"`
 }
 
 func isLoopbackHost(host string) bool {
@@ -84,14 +85,15 @@ func parseOneTarget(raw string, legacySNI string, allowNonLoopback bool) (Target
 			return TargetSpec{}, fmt.Errorf("non-loopback target %q blocked by default; pass --allow-non-loopback to opt in", h)
 		}
 		return TargetSpec{
-			Raw:        cleaned,
-			Scheme:     "https",
-			Host:       h,
-			Port:       p,
-			Addr:       net.JoinHostPort(h, strconv.Itoa(p)),
-			SNI:        legacySNI,
-			VerifyMode: "diagnostic",
-			IsLoopback: loopback,
+			Raw:              cleaned,
+			Scheme:           "https",
+			Host:             h,
+			Port:             p,
+			Addr:             net.JoinHostPort(h, strconv.Itoa(p)),
+			SNI:              legacySNI,
+			VerifyMode:       "diagnostic",
+			IsLoopback:       loopback,
+			AllowNonLoopback: allowNonLoopback,
 		}, nil
 	}
 
@@ -114,13 +116,22 @@ func parseOneTarget(raw string, legacySNI string, allowNonLoopback bool) (Target
 	switch scheme {
 	case "https", "tls":
 		defaultPort = 443
+	case "rediss":
+		defaultPort = 6379
 	case "ssh":
 		defaultPort = 22
 	case "postgres", "postgresql":
 		scheme = "postgres"
 		defaultPort = 5432
+	case "mysql", "mariadb":
+		scheme = "mysql"
+		defaultPort = 3306
+	case "smtp":
+		defaultPort = 587
+	case "imap":
+		defaultPort = 143
 	default:
-		return TargetSpec{}, fmt.Errorf("unsupported scheme %q (supported: https, tls, ssh, postgres)", scheme)
+		return TargetSpec{}, fmt.Errorf("unsupported scheme %q (supported: https, tls, rediss, ssh, postgres, mysql, smtp, imap)", scheme)
 	}
 
 	host := u.Hostname()
@@ -143,14 +154,15 @@ func parseOneTarget(raw string, legacySNI string, allowNonLoopback bool) (Target
 	}
 
 	spec := TargetSpec{
-		Raw:        cleaned,
-		Scheme:     scheme,
-		Host:       host,
-		Port:       port,
-		Addr:       net.JoinHostPort(host, strconv.Itoa(port)),
-		PGMode:     "sslrequest",
-		VerifyMode: "diagnostic",
-		IsLoopback: isLoopbackHost(host),
+		Raw:              cleaned,
+		Scheme:           scheme,
+		Host:             host,
+		Port:             port,
+		Addr:             net.JoinHostPort(host, strconv.Itoa(port)),
+		PGMode:           "sslrequest",
+		VerifyMode:       "diagnostic",
+		IsLoopback:       isLoopbackHost(host),
+		AllowNonLoopback: allowNonLoopback,
 	}
 
 	for key, vals := range q {
@@ -195,13 +207,6 @@ func parseOneTarget(raw string, legacySNI string, allowNonLoopback bool) (Target
 
 	if spec.SNI == "" && legacySNI != "" && scheme != "ssh" {
 		spec.SNI = legacySNI
-	}
-
-	// Shard1 P2-7: verify=strict without SNI on a raw IP always fails Go tls.Config validation; catch at CLI parse time
-	if spec.VerifyMode == "strict" && spec.SNI == "" {
-		if _, ipErr := netip.ParseAddr(spec.Host); ipErr == nil {
-			return TargetSpec{}, errors.New("verify=strict on a literal IP address requires an explicit ?sni=<hostname>")
-		}
 	}
 
 	if !spec.IsLoopback && !allowNonLoopback {

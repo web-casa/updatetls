@@ -96,27 +96,39 @@ type AuditFinding struct {
 	EvidenceModel    *FindingEvidenceModel `json:"evidenceModel,omitempty"`
 }
 
-// HostAuditReport is the canonical offline audit payload (updatetls.audit.v1, additive v2.6 evidenceModel & assetIdentity).
+// ImportedCBOMSource tracks external CycloneDX CBOM provenance merged via `updatetls import-cbom`
+// so diff and compliance consumers distinguish external static discovery from live host evidence.
+type ImportedCBOMSource struct {
+	SourceID       string `json:"sourceId"`
+	Tool           string `json:"tool"`
+	SpecVersion    string `json:"specVersion"`
+	SourceAsset    string `json:"sourceAsset"`
+	Timestamp      string `json:"timestamp,omitempty"`
+	ComponentCount int    `json:"componentCount"`
+}
+
+// HostAuditReport is the canonical offline audit payload (updatetls.audit.v1, additive v2.6-v2.9 metadata).
 type HostAuditReport struct {
-	Schema          string             `json:"schema"`
-	RulesVersion    string             `json:"rulesVersion,omitempty"`
-	ProbeVersion    string             `json:"probeVersion"`
-	ClientProfile   string             `json:"clientProfile"`
-	GoRuntime       string             `json:"goRuntime"`
-	RedactionMode   string             `json:"redactionMode"` // "none" | "host" | "full"
-	EvaluatedPolicy string             `json:"evaluatedPolicy,omitempty"`
-	AssetIdentity   *HostAssetIdentity `json:"assetIdentity,omitempty"`
-	Hostname        string             `json:"hostname"`
-	OS              string             `json:"os"`
-	Kernel          string             `json:"kernel"`
-	Arch            string             `json:"arch"`
-	ScannedAt       string             `json:"scannedAt"`
-	PrivacyBoundary string             `json:"privacyBoundary"`
-	NamespaceNote   string             `json:"namespaceNote,omitempty"`
-	Coverage        AuditCoverage      `json:"coverage"`
-	ListenersFound  []string           `json:"listenersFound"`
-	Warnings        []string           `json:"warnings,omitempty"`
-	Findings        []AuditFinding     `json:"findings"`
+	Schema          string               `json:"schema"`
+	RulesVersion    string               `json:"rulesVersion,omitempty"`
+	ProbeVersion    string               `json:"probeVersion"`
+	ClientProfile   string               `json:"clientProfile"`
+	GoRuntime       string               `json:"goRuntime"`
+	RedactionMode   string               `json:"redactionMode"` // "none" | "host" | "full"
+	EvaluatedPolicy string               `json:"evaluatedPolicy,omitempty"`
+	AssetIdentity   *HostAssetIdentity   `json:"assetIdentity,omitempty"`
+	Hostname        string               `json:"hostname"`
+	OS              string               `json:"os"`
+	Kernel          string               `json:"kernel"`
+	Arch            string               `json:"arch"`
+	ScannedAt       string               `json:"scannedAt"`
+	PrivacyBoundary string               `json:"privacyBoundary"`
+	NamespaceNote   string               `json:"namespaceNote,omitempty"`
+	ImportedSources []ImportedCBOMSource `json:"importedSources,omitempty"`
+	Coverage        AuditCoverage        `json:"coverage"`
+	ListenersFound  []string             `json:"listenersFound"`
+	Warnings        []string             `json:"warnings,omitempty"`
+	Findings        []AuditFinding       `json:"findings"`
 }
 
 // BuildStableAssetIdentity computes a deterministic, privacy-preserving host AssetID using

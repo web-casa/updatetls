@@ -225,6 +225,9 @@ func scrubLiteral(r *HostAuditReport, needle, replacement string) {
 		return strings.ReplaceAll(s, needle, replacement)
 	}
 	r.NamespaceNote = rep(r.NamespaceNote)
+	for i := range r.ImportedSources {
+		r.ImportedSources[i].SourceAsset = rep(r.ImportedSources[i].SourceAsset)
+	}
 	for i := range r.ListenersFound {
 		r.ListenersFound[i] = rep(r.ListenersFound[i])
 	}

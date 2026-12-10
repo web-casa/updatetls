@@ -98,7 +98,7 @@ func main() {
 		outDir := fs.String("out", "./updatetls-report", "Local output directory (0700; pass empty string to skip disk write with --json)")
 		overwrite := fs.Bool("overwrite", false, "Allow overwriting existing report artifacts in --out")
 		var targets multiStringFlag
-		fs.Var(&targets, "target", "Repeatable local target URL (https://127.0.0.1:443?sni=example.com, ssh://127.0.0.1:22, postgres://127.0.0.1:5432?mode=auto)")
+		fs.Var(&targets, "target", "Repeatable local target URL (https/tls/rediss/ssh/postgres/mysql/smtp/imap://127.0.0.1:port)")
 		sni := fs.String("sni", "", "Legacy single-target SNI (use ?sni= in --target URL for multiple targets)")
 		allowNonLoopback := fs.Bool("allow-non-loopback", false, "Explicitly permit probing non-loopback addresses")
 		noExec := fs.Bool("no-exec", false, "Disable external read-only helper commands (openssl/ssh)")
@@ -267,6 +267,55 @@ func main() {
 			rep.Coverage.Configured, rep.Coverage.Capable, rep.Coverage.ClassicalOnly, rep.Coverage.Unknown, rep.Coverage.TotalItems)
 		fmt.Printf("Local 0600 artifacts written to: %s\n", *outDir)
 
+	case "import-cbom":
+		fs := flag.NewFlagSet("import-cbom", flag.ContinueOnError)
+		var cbomPaths multiStringFlag
+		fs.Var(&cbomPaths, "cbom", "Repeatable external CycloneDX 1.6/1.7 CBOM JSON path (Trivy, CBOMkit, cdxgen, or UpdateTLS)")
+		basePath := fs.String("base", "", "Optional existing UpdateTLS report.json to merge imported CBOM findings into")
+		outDir := fs.String("out", "", "Optional output directory for 0600 unified report.json / cbom.cyclonedx.json / report.sarif.json / report.md / report.html")
+		overwrite := fs.Bool("overwrite", false, "Allow overwriting existing output files in --out (never overwrites input files)")
+		redactHost := fs.Bool("redact-host", false, "Redact hostname")
+		redactFull := fs.Bool("redact", false, "Full shareable redaction across all base and imported fields")
+		policy := fs.String("policy", "", "Optional explicit policy evaluation (nist-ir-8547 | cnsa-2.0 | chrome-2027)")
+		cbomSpec := fs.String("cbom-spec", "1.7", "Derived CycloneDX CBOM spec version (1.7 default, or 1.6)")
+		jsonOut := fs.Bool("json", false, "Print unified report JSON to stdout")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		if len(cbomPaths) == 0 {
+			fmt.Fprintln(os.Stderr, "import-cbom failed: provide at least one --cbom <path>")
+			os.Exit(2)
+		}
+		if *cbomSpec != "1.7" && *cbomSpec != "1.6" {
+			fmt.Fprintln(os.Stderr, "import-cbom failed: --cbom-spec must be 1.7 or 1.6")
+			os.Exit(2)
+		}
+		rep, err := report.ImportAndMergeCBOMs(report.ImportCBOMOptions{
+			CBOMPaths:     cbomPaths,
+			BaseReport:    *basePath,
+			OutDir:        *outDir,
+			Overwrite:     *overwrite,
+			RedactHost:    *redactHost,
+			RedactFull:    *redactFull,
+			Policy:        *policy,
+			CBOMSpec:      *cbomSpec,
+			EngineVersion: version,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "import-cbom failed: %v\n", err)
+			os.Exit(1)
+		}
+		if *jsonOut || *outDir == "" {
+			b, _ := json.MarshalIndent(rep, "", "  ")
+			fmt.Println(string(b))
+			return
+		}
+		fmt.Printf("Imported %d external CBOM source(s) (redaction=%s, totalFindings=%d)\n", len(rep.ImportedSources), rep.RedactionMode, rep.Coverage.TotalItems)
+		fmt.Printf("Local 0600 artifacts written to: %s (report.json, cbom.cyclonedx.json [derived], report.sarif.json, report.md, report.html)\n", *outDir)
+
 	case "fleet-summary":
 		fs := flag.NewFlagSet("fleet-summary", flag.ContinueOnError)
 		dir := fs.String("dir", "", "Directory containing UpdateTLS report.json files")
@@ -344,13 +393,14 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|image-scan|fleet-summary|mcp|version> [flags]")
-	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC discovery & bounded loopback protocol observation")
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|image-scan|import-cbom|fleet-summary|mcp|version> [flags]")
+	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC discovery & bounded loopback protocol observation (TLS/SSH/PG/MySQL/SMTP/IMAP/Redis)")
 	fmt.Fprintln(os.Stderr, "  diff           Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
-	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS + UDP HTTP/3 QUIC observation")
+	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS + UDP HTTP/3 QUIC + RFC 6962 SCT observation")
 	fmt.Fprintln(os.Stderr, "  serve-scanner  Run isolated Bearer-authenticated HTTP worker for egress-separated public scanning")
 	fmt.Fprintln(os.Stderr, "  tlcp-probe     GB/T 38636 TLCP 1.1 wire probe (or full CGO/Tongsuo NTLS when built with -tags tongsuo)")
 	fmt.Fprintln(os.Stderr, "  image-scan     Air-gapped Docker/OCI container image tar crypto & OpenSSL/Go binary scanner")
+	fmt.Fprintln(os.Stderr, "  import-cbom    Import & unify external Trivy/CBOMkit CycloneDX 1.6/1.7 CBOMs (with optional --base report merge & SARIF)")
 	fmt.Fprintln(os.Stderr, "  fleet-summary  Aggregate a directory of offline report.json files into JSON, Markdown, or CSV")
 	fmt.Fprintln(os.Stderr, "  mcp            Run strictly read-only MCP JSON-RPC 2.0 server over stdio")
 	fmt.Fprintln(os.Stderr, "  version        Print engine version and build mode")

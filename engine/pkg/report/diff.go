@@ -87,20 +87,21 @@ func sortedAlgsKey(algs []string) string {
 	return strings.Join(cp, ",")
 }
 
+const MaxReportFileBytes = 5 * 1024 * 1024
+
 // LoadReportFile reads and validates an updatetls.audit.v1 JSON report from disk using a strict 5 MiB LimitReader.
 func LoadReportFile(path string) (*HostAuditReport, error) {
-	const maxBytes = 5 * 1024 * 1024
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 
-	b, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	b, err := io.ReadAll(io.LimitReader(f, MaxReportFileBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > maxBytes {
+	if len(b) > MaxReportFileBytes {
 		return nil, fmt.Errorf("report file %s exceeds 5 MiB limit", path)
 	}
 	var rep HostAuditReport
@@ -156,6 +157,9 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 	}
 	if before.RulesVersion != after.RulesVersion && (before.RulesVersion != "" || after.RulesVersion != "") {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("rulesVersion changed between snapshots (before=%q vs after=%q); some label or classification changes may reflect updated detection rules rather than host changes.", before.RulesVersion, after.RulesVersion))
+	}
+	if !sameImportedSourceSet(before.ImportedSources, after.ImportedSources) {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("external imported CBOM source scope differs (before=%d source(s) vs after=%d source(s)); added/removed external CBOM findings may reflect different assessed sources rather than asset changes.", len(before.ImportedSources), len(after.ImportedSources)))
 	}
 
 	if before.Schema != after.Schema || (before.Schema != "" && before.Schema != AuditSchemaVersion) {
@@ -347,4 +351,27 @@ func FormatDiffText(d *DiffResult) string {
 		fmt.Fprintf(&sb, "  [-] REMOVED   [%s] %s: %s\n", e.ID, e.Name, e.BeforeLabel)
 	}
 	return sb.String()
+}
+
+func sameImportedSourceSet(a, b []ImportedCBOMSource) bool {
+	if len(a) == 0 && len(b) == 0 {
+		return true
+	}
+	setA := make(map[string]struct{}, len(a))
+	for _, s := range a {
+		setA[s.SourceID] = struct{}{}
+	}
+	setB := make(map[string]struct{}, len(b))
+	for _, s := range b {
+		setB[s.SourceID] = struct{}{}
+	}
+	if len(setA) != len(setB) {
+		return false
+	}
+	for k := range setA {
+		if _, ok := setB[k]; !ok {
+			return false
+		}
+	}
+	return true
 }

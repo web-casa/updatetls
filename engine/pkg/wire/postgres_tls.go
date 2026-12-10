@@ -70,8 +70,7 @@ func ProbePostgresTLS(ctx context.Context, spec TargetSpec) (*PostgresTLSObserva
 
 func probePGSSLRequest(ctx context.Context, spec TargetSpec, reqMode string) (*PostgresTLSObservation, error) {
 	start := time.Now()
-	dialer := &net.Dialer{Timeout: 4 * time.Second}
-	rawConn, err := dialer.DialContext(ctx, "tcp", spec.Addr)
+	rawConn, err := dialPinnedTarget(ctx, spec)
 	if err != nil {
 		return nil, fmt.Errorf("postgres dial failed: %w", err)
 	}
@@ -140,8 +139,7 @@ func probePGSSLRequest(ctx context.Context, spec TargetSpec, reqMode string) (*P
 
 func probePGDirectALPN(ctx context.Context, spec TargetSpec, reqMode string) (*PostgresTLSObservation, error) {
 	start := time.Now()
-	dialer := &net.Dialer{Timeout: 4 * time.Second}
-	rawConn, err := dialer.DialContext(ctx, "tcp", spec.Addr)
+	rawConn, err := dialPinnedTarget(ctx, spec)
 	if err != nil {
 		return nil, fmt.Errorf("postgres direct TLS dial failed: %w", err)
 	}

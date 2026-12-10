@@ -1,0 +1,159 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "metadata": {
+    "timestamp": "2026-12-10T01:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "group": "aquasecurity",
+          "name": "trivy",
+          "version": "0.77.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "container",
+      "name": "registry.example/app:v1",
+      "version": "sha256:abcd"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg-ecdsa-p256",
+      "name": "ECDSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.10045.2.1",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "ellipticCurve": "nist/P-256"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "key-ca-p256",
+      "name": "CA Public Key",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "etc/ssl/certs/internal-subca.pem"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 256,
+          "algorithmRef": "alg-ecdsa-p256"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "cert-p256-ca",
+      "name": "CN=Internal TLS SubCA",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "etc/ssl/certs/internal-subca.pem"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Internal TLS SubCA",
+          "issuerName": "CN=Root CA",
+          "notValidAfter": "2029-01-01T00:00:00Z",
+          "certificateFormat": "X.509",
+          "fingerprint": {
+            "alg": "SHA-256",
+            "content": "deadbeef"
+          },
+          "certificateExtensions": [
+            {
+              "common": {
+                "name": "basicConstraints",
+                "value": "CA:TRUE, pathlen:0"
+              }
+            },
+            {
+              "common": {
+                "name": "extendedKeyUsage",
+                "value": "TLS Web Server Authentication"
+              }
+            }
+          ],
+          "relatedCryptographicAssets": [
+            {
+              "type": "public-key",
+              "ref": "key-ca-p256"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "cert-smime-ca",
+      "name": "CN=Internal SMIME SubCA",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "etc/ssl/certs/smime-ca.pem"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Internal SMIME SubCA",
+          "issuerName": "CN=Root CA",
+          "notValidAfter": "2029-01-01T00:00:00Z",
+          "certificateExtensions": [
+            {
+              "common": {
+                "name": "basicConstraints",
+                "value": "CA:TRUE"
+              }
+            },
+            {
+              "common": {
+                "name": "extendedKeyUsage",
+                "value": "E-mail Protection"
+              }
+            }
+          ],
+          "relatedCryptographicAssets": [
+            {
+              "type": "public-key",
+              "ref": "key-ca-p256"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "cert-incomplete-ext",
+      "name": "CN=Incomplete Export Cert",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=Incomplete Export Cert",
+          "relatedCryptographicAssets": [
+            {
+              "type": "public-key",
+              "ref": "key-ca-p256"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

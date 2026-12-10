@@ -44,42 +44,47 @@ type CertAnalysis struct {
 
 // VerifiedPathAnalysis captures one complete certificate chain verified against the embedded Chrome Root Store.
 type VerifiedPathAnalysis struct {
-	ChainIndex           int            `json:"chainIndex"`
-	RootSubject          string         `json:"rootSubject"`
-	RootKeyDetail        string         `json:"rootKeyDetail"`
-	HasAffectedP256CA    bool           `json:"hasAffectedP256CA"`
-	HasChromeConstraints bool           `json:"hasChromeConstraints,omitempty"`
-	ChromeConstraintNote string         `json:"chromeConstraintNote,omitempty"`
-	AffectedCAs          []string       `json:"affectedCAs"`
-	Certs                []CertAnalysis `json:"certs"`
+	ChainIndex           int                               `json:"chainIndex"`
+	RootSubject          string                            `json:"rootSubject"`
+	RootKeyDetail        string                            `json:"rootKeyDetail"`
+	HasAffectedP256CA    bool                              `json:"hasAffectedP256CA"`
+	HasChromeConstraints bool                              `json:"hasChromeConstraints,omitempty"`
+	ChromeConstraintNote string                            `json:"chromeConstraintNote,omitempty"`
+	ConstraintEvaluation *chromeroots.ConstraintEvalResult `json:"constraintEvaluation,omitempty"`
+	SCTVerification      *chromeroots.ChainSCTSummary      `json:"sctVerification,omitempty"`
+	AffectedCAs          []string                          `json:"affectedCAs"`
+	Certs                []CertAnalysis                    `json:"certs"`
 }
 
 type Chrome2027Assessment struct {
 	// Status values:
 	//   "affected_all_paths"      - all Chrome Root Store verified paths include an ECDSA P-256 CA
 	//   "affected_partial_paths"  - some verified paths include a P-256 CA, while at least one non-P-256 path exists
-	//   "constrained_verified"    - zero P-256 CAs found, but all verified roots carry Chrome trust constraints (e.g. sct_not_after_sec) requiring CT/SCT evaluation
-	//   "not_affected_verified"   - verified against unconstrained Chrome Root Store anchor(s) with zero P-256 CAs
+	//   "constrained_verified"    - zero P-256 CAs found, but all verified roots carry unresolved Chrome trust constraints (e.g. unverified SCTs / unknown fields)
+	//   "not_affected_verified"   - verified against Chrome Root Store anchor(s) with zero P-256 CAs and satisfied root constraints for Chrome 164
 	//   "observed_p256_ca"        - Chrome trust path could not be built, but a P-256 CA was directly observed in served chain
 	//   "unknown"                 - Chrome trust path could not be built (incomplete chain, untrusted root, or error)
-	Status                 string                 `json:"status"`
-	StatusLabel            string                 `json:"statusLabel"`
-	Summary                string                 `json:"summary"`
-	Caveat                 string                 `json:"caveat"`
-	ChromeRootStoreVersion string                 `json:"chromeRootStoreVersion"`
-	ChromeRootStoreDate    string                 `json:"chromeRootStoreDate"`
-	ChromeRootCount        int                    `json:"chromeRootCount"`
-	ChromeVerifyError      string                 `json:"chromeVerifyError,omitempty"`
-	VerifiedPathCount      int                    `json:"verifiedPathCount"`
-	SafePathCount          int                    `json:"safePathCount"`
-	ConstrainedPathCount   int                    `json:"constrainedPathCount"`
-	AffectedPathCount      int                    `json:"affectedPathCount"`
-	AffectedCAs            []string               `json:"affectedCAs"`
-	LeafIsP256             bool                   `json:"leafIsP256"`
-	LeafKeyDetail          string                 `json:"leafKeyDetail,omitempty"`
-	LeafSignatureAlgorithm string                 `json:"leafSignatureAlgorithm,omitempty"`
-	VerifiedPaths          []VerifiedPathAnalysis `json:"verifiedPaths"`
-	ServedChain            []CertAnalysis         `json:"servedChain"`
+	Status                       string                 `json:"status"`
+	StatusLabel                  string                 `json:"statusLabel"`
+	Summary                      string                 `json:"summary"`
+	Caveat                       string                 `json:"caveat"`
+	EvaluatedChromeVersion       string                 `json:"evaluatedChromeVersion,omitempty"`
+	ChromeRootStoreVersion       string                 `json:"chromeRootStoreVersion"`
+	ChromeRootStoreDate          string                 `json:"chromeRootStoreDate"`
+	ChromeRootCount              int                    `json:"chromeRootCount"`
+	ChromeVerifyError            string                 `json:"chromeVerifyError,omitempty"`
+	LeafExpiresBeforeEnforcement bool                   `json:"leafExpiresBeforeEnforcement,omitempty"`
+	LeafEnforcementNote          string                 `json:"leafEnforcementNote,omitempty"`
+	VerifiedPathCount            int                    `json:"verifiedPathCount"`
+	SafePathCount                int                    `json:"safePathCount"`
+	ConstrainedPathCount         int                    `json:"constrainedPathCount"`
+	AffectedPathCount            int                    `json:"affectedPathCount"`
+	AffectedCAs                  []string               `json:"affectedCAs"`
+	LeafIsP256                   bool                   `json:"leafIsP256"`
+	LeafKeyDetail                string                 `json:"leafKeyDetail,omitempty"`
+	LeafSignatureAlgorithm       string                 `json:"leafSignatureAlgorithm,omitempty"`
+	VerifiedPaths                []VerifiedPathAnalysis `json:"verifiedPaths"`
+	ServedChain                  []CertAnalysis         `json:"servedChain"`
 }
 
 // ScanDimensions separates default negotiation, hybrid PQC, pure PQC (MLKEM1024),
@@ -315,26 +320,41 @@ func AnalyzeDERChain(certs []*x509.Certificate) Chrome2027Assessment {
 // (handling root anchors and cross-signed alternative paths) and evaluates Chrome's planned
 // March 15, 2027 ECDSA P-256 CA distrust policy.
 func AnalyzeChrome2027(host string, certs []*x509.Certificate, now time.Time) Chrome2027Assessment {
-	chromePool, rootCount := chromeroots.Pool()
-	return analyzeChrome2027WithRoots(host, certs, chromePool, rootCount, chromeroots.StoreVersion, chromeroots.StoreSnapshotDate, now)
+	return AnalyzeChrome2027WithSCTs(host, certs, nil, now)
 }
 
-func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, chromePool *x509.CertPool, rootCount int, storeVersion, storeDate string, now time.Time) Chrome2027Assessment {
+// AnalyzeChrome2027WithSCTs evaluates VerifiedChains against Chrome Root Store ConstraintSets
+// (using embedded X.509 precertificate SCTs and optional TLS handshake SCTs) at Chrome 164.
+func AnalyzeChrome2027WithSCTs(host string, certs []*x509.Certificate, tlsSCTs [][]byte, now time.Time) Chrome2027Assessment {
+	chromePool, rootCount := chromeroots.Pool()
+	return analyzeChrome2027WithRoots(host, certs, tlsSCTs, chromePool, rootCount, chromeroots.StoreVersion, chromeroots.StoreSnapshotDate, now)
+}
+
+var chrome2027EnforcementDate = time.Date(2027, 3, 15, 0, 0, 0, 0, time.UTC)
+
+func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, tlsSCTs [][]byte, chromePool *x509.CertPool, rootCount int, storeVersion, storeDate string, now time.Time) Chrome2027Assessment {
+	ctMeta := chromeroots.CTLogMeta()
 	out := Chrome2027Assessment{
 		Status:                 "unknown",
 		StatusLabel:            "Unable to Determine",
+		EvaluatedChromeVersion: chromeroots.TargetChromeVersion27,
 		ChromeRootStoreVersion: storeVersion,
 		ChromeRootStoreDate:    storeDate,
 		ChromeRootCount:        rootCount,
 		AffectedCAs:            []string{},
 		VerifiedPaths:          []VerifiedPathAnalysis{},
 		ServedChain:            make([]CertAnalysis, 0, len(certs)),
-		Caveat:                 fmt.Sprintf("Evaluated against embedded %s (%d roots, snapshot %s). Chrome may also apply platform/enterprise overrides or AIA intermediate fetching not performed during passive inspection.", storeVersion, rootCount, storeDate),
+		Caveat:                 fmt.Sprintf("Evaluated for Chrome %s against embedded %s (%d roots, %s) + Chrome CT Log List v%s (%d logs, %s). Evaluates X.509/TLS RFC 6962 SCTs against root ConstraintSets only; does NOT replicate full Chrome CT Policy (multi-operator diversity), OCSP stapled SCTs, revocation, AIA fetching, or platform overrides.", chromeroots.TargetChromeVersion27, storeVersion, rootCount, storeDate, ctMeta.Version, ctMeta.LogCount, ctMeta.LogListTimestamp),
 	}
 
 	if len(certs) == 0 {
 		out.Summary = "No peer certificates were observed during the handshake."
 		return out
+	}
+
+	if certs[0].NotAfter.Before(chrome2027EnforcementDate) {
+		out.LeafExpiresBeforeEnforcement = true
+		out.LeafEnforcementNote = fmt.Sprintf("Observed leaf certificate expires %s (before Chrome's March 15, 2027 enforcement date); this result reflects the currently served issuer chain, not a future renewed certificate.", certs[0].NotAfter.UTC().Format("2006-01-02"))
 	}
 
 	seenAffected := make(map[string]bool)
@@ -413,28 +433,42 @@ func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, chromePo
 			}
 			path.Certs = append(path.Certs, node)
 		}
-		// Evaluate Chrome Root Store metadata constraints (e.g. sct_not_after_sec cutoffs) — Codex P1-4
+		// Verify RFC 6962 embedded & TLS SCTs against THIS verified path's exact issuer (chain[1])
+		sctSum, eligibleTsMs := chromeroots.VerifyChainSCTs(chain, tlsSCTs, now)
+		path.SCTVerification = &sctSum
+
+		// Evaluate full Chrome Root Store ConstraintSets independently of P-256 exposure (Codex P1-1..P1-4)
+		constraintStatus := "satisfied"
 		if rootCert != nil {
 			if rc, hasC := chromeroots.ConstraintForCert(rootCert); hasC {
 				path.HasChromeConstraints = true
-				if rc.MaxSctNotAfterSec > 0 {
-					cutoff := time.Unix(rc.MaxSctNotAfterSec, 0).UTC().Format("2006-01-02")
-					if certs[0].NotBefore.Unix() > rc.MaxSctNotAfterSec {
-						path.ChromeConstraintNote = fmt.Sprintf("Chrome Root Store specifies SCT cutoff %s for this anchor and leaf NotBefore is after cutoff (requires Chrome CT/SCT check; Chrome may already reject this path).", cutoff)
-					} else {
-						path.ChromeConstraintNote = fmt.Sprintf("Chrome Root Store specifies SCT cutoff %s for this anchor; Go x509.Verify does not verify Certificate Transparency SCT timestamps.", cutoff)
+				evalRes := chromeroots.EvaluateRootConstraint(rc, chromeroots.TargetChromeVersion27, eligibleTsMs, false, sctSum.SnapshotStale)
+				path.ConstraintEvaluation = &evalRes
+				constraintStatus = evalRes.Status
+				if evalRes.ActiveSctNotAfterSec > 0 {
+					cutoff := time.Unix(evalRes.ActiveSctNotAfterSec, 0).UTC().Format("2006-01-02")
+					switch evalRes.Status {
+					case "satisfied":
+						path.ChromeConstraintNote = fmt.Sprintf("Root anchor SCT cutoff %s satisfied for Chrome %s via %d cryptographically verified RFC 6962 SCT(s) (%d distinct operator(s); separate from full Chrome CT Policy).", cutoff, chromeroots.TargetChromeVersion27, sctSum.ConstraintEligibleCnt, len(sctSum.DistinctOperators))
+					case "unsatisfied":
+						path.ChromeConstraintNote = fmt.Sprintf("Root anchor SCT cutoff %s unsatisfied for Chrome %s.", cutoff, chromeroots.TargetChromeVersion27)
+					default:
+						path.ChromeConstraintNote = fmt.Sprintf("Root anchor carries Chrome %s SCT cutoff %s (%s).", chromeroots.TargetChromeVersion27, cutoff, evalRes.Reason)
 					}
 				} else {
-					path.ChromeConstraintNote = "Chrome Root Store specifies version/DNS/SCT trust constraints for this anchor that Go x509.Verify does not evaluate."
+					path.ChromeConstraintNote = evalRes.Reason
 				}
 			}
 		}
-		if path.HasAffectedP256CA {
+
+		// Aggregate path outcomes with independent constraint vs P-256 handling
+		switch {
+		case path.HasAffectedP256CA:
 			out.AffectedPathCount++
-		} else if path.HasChromeConstraints {
-			out.ConstrainedPathCount++
-		} else {
+		case constraintStatus == "satisfied":
 			out.SafePathCount++
+		default:
+			out.ConstrainedPathCount++
 		}
 		out.VerifiedPaths = append(out.VerifiedPaths, path)
 	}
@@ -447,15 +481,19 @@ func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, chromePo
 	case out.AffectedPathCount > 0:
 		out.Status = "affected_partial_paths"
 		out.StatusLabel = "Partially Affected — Alternate Chrome Path Exists"
-		out.Summary = fmt.Sprintf("Verified %d Chrome trust path(s): %d path(s) contain an ECDSA P-256 CA (%s), while %d unconstrained and %d constrained alternate path(s) avoid P-256 CAs. Update your served intermediate chain so Chrome never depends on the P-256 CA path.", out.VerifiedPathCount, out.AffectedPathCount, strings.Join(out.AffectedCAs, "; "), out.SafePathCount, out.ConstrainedPathCount)
+		out.Summary = fmt.Sprintf("Verified %d Chrome trust path(s): %d path(s) contain an ECDSA P-256 CA (%s), while %d non-P-256 path(s) satisfied root constraints and %d remained constrained/unknown. Update your served intermediate chain so Chrome never depends on the P-256 CA path.", out.VerifiedPathCount, out.AffectedPathCount, strings.Join(out.AffectedCAs, "; "), out.SafePathCount, out.ConstrainedPathCount)
 	case out.SafePathCount == 0 && out.ConstrainedPathCount > 0:
 		out.Status = "constrained_verified"
-		out.StatusLabel = "Indeterminate — Root Anchor Has Chrome Trust Constraints"
-		out.Summary = fmt.Sprintf("Zero ECDSA P-256 CA keys were found in %d verified path(s), but every matched root anchor in %s carries Chrome-specific trust constraints (such as SCT cutoffs) that require Certificate Transparency verification in Chrome.", out.ConstrainedPathCount, storeVersion)
+		out.StatusLabel = "Indeterminate — Root Anchor Constraint Unresolved"
+		out.Summary = fmt.Sprintf("Zero ECDSA P-256 CA keys were found in %d verified path(s), but matched root anchor constraint(s) in %s could not be definitively resolved from observed X.509/TLS SCTs.", out.ConstrainedPathCount, storeVersion)
+	case out.SafePathCount > 0 && out.ConstrainedPathCount > 0:
+		out.Status = "constrained_verified"
+		out.StatusLabel = "Partially Resolved — Safe Path Exists Alongside Unresolved Constrained Path"
+		out.Summary = fmt.Sprintf("Zero ECDSA P-256 CA keys were found across %d verified path(s): %d path(s) satisfied root ConstraintSets for Chrome %s, while %d additional path(s) carry unresolved anchor constraints (cannot assert every Chrome path is resolved).", out.VerifiedPathCount, out.SafePathCount, chromeroots.TargetChromeVersion27, out.ConstrainedPathCount)
 	default:
 		out.Status = "not_affected_verified"
 		out.StatusLabel = "Not Affected — Verified Against Chrome Root Store"
-		out.Summary = fmt.Sprintf("Verified %d unconstrained trust path(s) against %s (%d roots); zero intermediate or root CA certificates in any verified Chrome path use ECDSA P-256.", out.SafePathCount, storeVersion, rootCount)
+		out.Summary = fmt.Sprintf("Verified all %d trust path(s) against %s (%d roots) for Chrome %s with zero ECDSA P-256 CA keys and satisfied root ConstraintSets (note: does not replace full Chrome CT Policy or revocation checks).", out.SafePathCount, storeVersion, rootCount, chromeroots.TargetChromeVersion27)
 	}
 
 	return out
@@ -917,8 +955,8 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 		}
 	}
 
-	// Chrome 2027 VerifiedChains Analysis against embedded Chrome Root Store snapshot
-	obs.Chrome2027 = AnalyzeChrome2027(host, pqcState.PeerCertificates, time.Now())
+	// Chrome 2027 VerifiedChains + RFC 6962 SCT ConstraintSet Analysis against embedded Chrome Root Store snapshot
+	obs.Chrome2027 = AnalyzeChrome2027WithSCTs(host, pqcState.PeerCertificates, pqcState.SignedCertificateTimestamps, time.Now())
 
 	// Dimension 5: Certificate authentication & Chrome 2027 trust path status
 	obs.Dimensions.Authentication.LeafKeyDetail = obs.Chrome2027.LeafKeyDetail

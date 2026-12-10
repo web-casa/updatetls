@@ -43,7 +43,7 @@ const (
 )
 
 // EngineVersion is overridden at build time via ldflags for tagged releases.
-var EngineVersion = "2.8.0-dev"
+var EngineVersion = "2.9.0-dev"
 
 var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
@@ -404,6 +404,14 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 
 	// 3. Traversal-safe os.Root static config inspection (Nginx, OpenSSH, PostgreSQL, Caddy, Apache, HAProxy)
 	inspectStaticConfigs(rep, opts, hostRootHandle, hostRoot)
+
+	// 3b. Observational Linux /proc/crypto kernel registrations (no CNSA/FIPS compliance claim — Codex P1-10)
+	if kc := host.InspectKernelCrypto(hostRoot); kc != nil && kc.Provenance != "unavailable" && kc.BlocksParsed > 0 {
+		rep.Findings = append(rep.Findings, buildKernelCryptoFinding(kc))
+	}
+
+	// 3c. Conservative same-namespace config-vs-mapped-library advisory (never infers from system dpkg/rpm — Codex P1-11)
+	appendConfigLibraryMismatchAdvisories(rep, disc)
 
 	// 4. Bounded concurrent active local/explicit --target handshakes
 	// Dynamic global timeout ensures up to MaxProbeTargets (32) all get a fair dial budget unless overridden.
@@ -1369,6 +1377,12 @@ func runBoundedTargetProbes(ctx context.Context, specs []wire.TargetSpec) []Audi
 				results[idx] = executeSSHTarget(tCtx, idx, sp)
 			case "postgres":
 				results[idx] = executePostgresTarget(tCtx, idx, sp)
+			case "mysql":
+				results[idx] = executeMySQLTarget(tCtx, idx, sp)
+			case "smtp":
+				results[idx] = executeStartTLSTarget(tCtx, idx, sp, "smtp")
+			case "imap":
+				results[idx] = executeStartTLSTarget(tCtx, idx, sp, "imap")
 			default:
 				results[idx] = executeTLSTarget(tCtx, idx, sp)
 			}
@@ -1381,12 +1395,25 @@ func runBoundedTargetProbes(ctx context.Context, specs []wire.TargetSpec) []Audi
 func buildBudgetSkippedFinding(idx int, sp wire.TargetSpec) AuditFinding {
 	prefix := "live-tls"
 	cat := "Live Endpoint (TLS)"
-	if sp.Scheme == "ssh" {
+	switch sp.Scheme {
+	case "ssh":
 		prefix = "live-ssh"
 		cat = "Live Endpoint (SSH)"
-	} else if sp.Scheme == "postgres" {
+	case "postgres":
 		prefix = "live-pg"
 		cat = "Live Endpoint (PostgreSQL)"
+	case "mysql":
+		prefix = "live-mysql"
+		cat = "Live Endpoint (MySQL)"
+	case "smtp":
+		prefix = "live-smtp"
+		cat = "Live Endpoint (SMTP STARTTLS)"
+	case "imap":
+		prefix = "live-imap"
+		cat = "Live Endpoint (IMAP STARTTLS)"
+	case "rediss":
+		prefix = "live-redis"
+		cat = "Live Endpoint (Redis TLS)"
 	}
 	return AuditFinding{
 		ID:               sanitizeID(fmt.Sprintf("%s-%d-%s", prefix, idx+1, sp.Addr)),
@@ -1443,8 +1470,14 @@ func executeTLSTarget(ctx context.Context, idx int, sp wire.TargetSpec) AuditFin
 			}
 		}
 		if len(parsedCerts) > 0 {
-			if c27 := AnalyzeChrome2027(sp.SNI, parsedCerts, time.Now()); c27.Status != "" {
-				chromeStatus = c27.Status
+			verifyName := sp.SNI
+			if verifyName == "" {
+				verifyName = sp.Host
+			}
+			if verifyName != "" {
+				if c27 := AnalyzeChrome2027WithSCTs(verifyName, parsedCerts, obs.TLSSCTs, time.Now()); c27.Status != "" {
+					chromeStatus = c27.Status
+				}
 			}
 		}
 	}
@@ -1682,6 +1715,383 @@ func executePostgresTarget(ctx context.Context, idx int, sp wire.TargetSpec) Aud
 		AlgorithmsFound:  []string{obs.NegotiatedGroup},
 		Remediation:      "Upgrade host OpenSSL to 3.5+ (and configure ssl_groups on PostgreSQL 18+) or front with a PQC TLS proxy.",
 	}
+}
+
+func evalChrome2027FromDERs(sp wire.TargetSpec, ders [][]byte, tlsSCTs [][]byte) string {
+	// Always pass the effective verification identity (explicit SNI or target host) so x509.Verify
+	// never skips hostname/IP-SAN matching (Codex P1-3).
+	verifyName := sp.SNI
+	if verifyName == "" {
+		verifyName = sp.Host
+	}
+	if verifyName == "" || len(ders) == 0 {
+		return "unknown"
+	}
+	parsed := make([]*x509.Certificate, 0, len(ders))
+	for _, der := range ders {
+		if c, err := x509.ParseCertificate(der); err == nil && c != nil {
+			parsed = append(parsed, c)
+		}
+	}
+	if len(parsed) == 0 {
+		return "unknown"
+	}
+	if c27 := AnalyzeChrome2027WithSCTs(verifyName, parsed, tlsSCTs, time.Now()); c27.Status != "" {
+		return c27.Status
+	}
+	return "unknown"
+}
+
+func executeMySQLTarget(ctx context.Context, idx int, sp wire.TargetSpec) AuditFinding {
+	id := sanitizeID(fmt.Sprintf("live-mysql-%d-%s", idx+1, sp.Addr))
+	obs, err := wire.ProbeMySQLTLS(ctx, sp)
+	if err != nil {
+		ver := "unreachable"
+		mode := "error"
+		if obs != nil {
+			if obs.ServerVersion != "" {
+				ver = obs.ServerVersion
+			}
+			mode = obs.ModeObserved
+		}
+		return AuditFinding{
+			ID:               id,
+			Category:         "Live Endpoint (MySQL)",
+			Name:             fmt.Sprintf("MySQL/MariaDB %s", sp.Addr),
+			Version:          ver,
+			EvidenceState:    "unknown",
+			EvidenceKind:     "unknown",
+			EvidenceLabel:    fmt.Sprintf("MySQL TLS Probe Failed (%s)", mode),
+			Method:           "MySQL Handshake v10 + SSLRequest (Zero Credentials)",
+			Source:           sp.Addr,
+			Endpoint:         sp.Raw,
+			CertVerifyStatus: "not_attempted",
+			Confidence:       "low",
+			Summary:          fmt.Sprintf("Could not complete MySQL/MariaDB TLS probe against %s (%s).", sp.Addr, mode),
+			EvidenceDetail:   err.Error(),
+			Limitations:      "Zero credentials sent; server access ACLs (e.g. host not allowed) or non-v10 protocols prevent TLS upgrade observation.",
+			AlgorithmsFound:  []string{},
+			Remediation:      "Confirm MySQL/MariaDB listener allows TLS connections from this host and retry --target.",
+		}
+	}
+
+	if obs.ModeObserved == "declined" {
+		return AuditFinding{
+			ID:               id,
+			Category:         "Live Endpoint (MySQL)",
+			Name:             fmt.Sprintf("MySQL/MariaDB %s", sp.Addr),
+			Version:          obs.ServerVersion,
+			EvidenceState:    "classical_only",
+			EvidenceKind:     "negotiated",
+			EvidenceLabel:    "TLS Not Advertised (No CLIENT_SSL)",
+			Method:           "MySQL Handshake v10 capability inspection",
+			Source:           sp.Addr,
+			Endpoint:         sp.Raw,
+			CertVerifyStatus: "not_attempted",
+			Confidence:       "high",
+			Summary:          fmt.Sprintf("MySQL/MariaDB %s did not advertise CLIENT_SSL (0x0800) in Handshake v10.", obs.ServerVersion),
+			EvidenceDetail:   fmt.Sprintf("mode=declined serverVersion=%s", obs.ServerVersion),
+			Limitations:      "Reflects unauthenticated Handshake v10 capability advertisement only.",
+			AlgorithmsFound:  []string{},
+			Remediation:      "Configure TLS certificates on MySQL/MariaDB (require_secure_transport=ON) with OpenSSL 3.5+.",
+		}
+	}
+
+	chromeStatus := evalChrome2027FromDERs(sp, obs.PeerCertDERs, obs.TLSSCTs)
+	if obs.IsHybridMLKEM {
+		return AuditFinding{
+			ID:               id,
+			Category:         "Live Endpoint (MySQL)",
+			Name:             fmt.Sprintf("MySQL/MariaDB %s", sp.Addr),
+			Version:          fmt.Sprintf("%s (%s)", obs.TLSVersion, obs.ServerVersion),
+			EvidenceState:    "observed_live",
+			EvidenceKind:     "negotiated",
+			EvidenceLabel:    fmt.Sprintf("Observed Live (%s via SSLRequest)", obs.NegotiatedGroup),
+			Method:           "MySQL Handshake v10 + SSLRequest + Go 1.27 TLS 1.3",
+			Source:           sp.Addr,
+			Endpoint:         sp.Raw,
+			CertVerifyStatus: obs.CertVerifyStatus,
+			Chrome2027Status: chromeStatus,
+			Confidence:       "high",
+			Summary:          fmt.Sprintf("MySQL/MariaDB %s negotiated %s with %s via SSLRequest (certVerify=%s).", obs.ServerVersion, obs.TLSVersion, obs.NegotiatedGroup, obs.CertVerifyStatus),
+			EvidenceDetail:   fmt.Sprintf("mode=sslrequest serverVersion=%s cipher=%s group=%s certVerify=%s subject=%s", obs.ServerVersion, obs.CipherSuite, obs.NegotiatedGroup, obs.CertVerifyStatus, obs.LeafSubject),
+			Limitations:      "Zero-credential single attempt; verify database client drivers also negotiate ML-KEM.",
+			AlgorithmsFound:  []string{obs.NegotiatedGroup},
+			Remediation:      "Hybrid ML-KEM confirmed on this MySQL/MariaDB endpoint.",
+		}
+	}
+
+	return AuditFinding{
+		ID:               id,
+		Category:         "Live Endpoint (MySQL)",
+		Name:             fmt.Sprintf("MySQL/MariaDB %s", sp.Addr),
+		Version:          fmt.Sprintf("%s (%s)", obs.TLSVersion, obs.ServerVersion),
+		EvidenceState:    "classical_only",
+		EvidenceKind:     "negotiated",
+		EvidenceLabel:    fmt.Sprintf("Classical Negotiated (%s)", obs.NegotiatedGroup),
+		Method:           "MySQL Handshake v10 + SSLRequest + Go 1.27 TLS 1.3",
+		Source:           sp.Addr,
+		Endpoint:         sp.Raw,
+		CertVerifyStatus: obs.CertVerifyStatus,
+		Chrome2027Status: chromeStatus,
+		Confidence:       "high",
+		Summary:          fmt.Sprintf("MySQL/MariaDB %s negotiated classical %s (%s via SSLRequest).", obs.ServerVersion, obs.NegotiatedGroup, obs.TLSVersion),
+		EvidenceDetail:   fmt.Sprintf("mode=sslrequest serverVersion=%s cipher=%s group=%s certVerify=%s subject=%s", obs.ServerVersion, obs.CipherSuite, obs.NegotiatedGroup, obs.CertVerifyStatus, obs.LeafSubject),
+		Limitations:      "Single-attempt observation; check linked OpenSSL version and tls_version / tls_ciphersuites config.",
+		AlgorithmsFound:  []string{obs.NegotiatedGroup},
+		Remediation:      "Upgrade MySQL/MariaDB host OpenSSL to 3.5+ and ensure TLS 1.3 is enabled.",
+	}
+}
+
+func executeStartTLSTarget(ctx context.Context, idx int, sp wire.TargetSpec, proto string) AuditFinding {
+	upperProto := strings.ToUpper(proto)
+	id := sanitizeID(fmt.Sprintf("live-%s-%d-%s", proto, idx+1, sp.Addr))
+	var obs *wire.StartTLSObservation
+	var err error
+	if proto == "smtp" {
+		obs, err = wire.ProbeSMTPStartTLS(ctx, sp)
+	} else {
+		obs, err = wire.ProbeIMAPStartTLS(ctx, sp)
+	}
+
+	cat := fmt.Sprintf("Live Endpoint (%s STARTTLS)", upperProto)
+	if err != nil {
+		mode := "error"
+		if obs != nil && obs.ModeObserved != "" {
+			mode = obs.ModeObserved
+		}
+		return AuditFinding{
+			ID:               id,
+			Category:         cat,
+			Name:             fmt.Sprintf("%s STARTTLS %s", upperProto, sp.Addr),
+			Version:          mode,
+			EvidenceState:    "unknown",
+			EvidenceKind:     "unknown",
+			EvidenceLabel:    fmt.Sprintf("%s STARTTLS Probe Failed (%s)", upperProto, mode),
+			Method:           fmt.Sprintf("%s STARTTLS + Go 1.27 TLS 1.3", upperProto),
+			Source:           sp.Addr,
+			Endpoint:         sp.Raw,
+			CertVerifyStatus: "not_attempted",
+			Confidence:       "low",
+			Summary:          fmt.Sprintf("Could not complete %s STARTTLS handshake against %s (%s).", upperProto, sp.Addr, mode),
+			EvidenceDetail:   err.Error(),
+			Limitations:      "Pre-TLS plaintext exchange is unauthenticated; buffered-byte check detects only already-buffered pipelined plaintext, not all MITM downgrade attacks.",
+			AlgorithmsFound:  []string{},
+			Remediation:      fmt.Sprintf("Verify %s listener supports STARTTLS and check for middlebox/pipelining issues.", upperProto),
+		}
+	}
+
+	if obs.ModeObserved == "preauth_unavailable" || obs.ModeObserved == "server_closed" {
+		return AuditFinding{
+			ID:               id,
+			Category:         cat,
+			Name:             fmt.Sprintf("%s STARTTLS %s", upperProto, sp.Addr),
+			Version:          obs.ModeObserved,
+			EvidenceState:    "unknown",
+			EvidenceKind:     "unknown",
+			EvidenceLabel:    fmt.Sprintf("%s STARTTLS Unavailable (%s)", upperProto, obs.ModeObserved),
+			Method:           fmt.Sprintf("%s STARTTLS state inspection", upperProto),
+			Source:           sp.Addr,
+			Endpoint:         sp.Raw,
+			CertVerifyStatus: "not_attempted",
+			Confidence:       "medium",
+			Summary:          fmt.Sprintf("%s endpoint returned %s; STARTTLS negotiation could not be tested on this session.", upperProto, obs.ModeObserved),
+			EvidenceDetail:   fmt.Sprintf("mode=%s", obs.ModeObserved),
+			Limitations:      "PREAUTH indicates an already-authenticated session where RFC 3501 prohibits STARTTLS; use implicit TLS (IMAPS 993) where applicable.",
+			AlgorithmsFound:  []string{},
+			Remediation:      "Prefer implicit TLS (e.g. IMAPS 993 / SMTPS 465) and verify with tls:// target.",
+		}
+	}
+
+	if obs.ModeObserved == "declined" {
+		return AuditFinding{
+			ID:               id,
+			Category:         cat,
+			Name:             fmt.Sprintf("%s STARTTLS %s", upperProto, sp.Addr),
+			Version:          "plaintext",
+			EvidenceState:    "classical_only",
+			EvidenceKind:     "negotiated",
+			EvidenceLabel:    fmt.Sprintf("%s STARTTLS Not Advertised/Declined", upperProto),
+			Method:           fmt.Sprintf("%s STARTTLS capability inspection", upperProto),
+			Source:           sp.Addr,
+			Endpoint:         sp.Raw,
+			CertVerifyStatus: "not_attempted",
+			Confidence:       "high",
+			Summary:          fmt.Sprintf("%s endpoint did not advertise or declined STARTTLS upgrade.", upperProto),
+			EvidenceDetail:   fmt.Sprintf("mode=declined err=%s", obs.ServerError),
+			Limitations:      "Pre-TLS plaintext capability advertisement is unauthenticated and susceptible to active stripping on untrusted networks.",
+			AlgorithmsFound:  []string{},
+			Remediation:      fmt.Sprintf("Enable STARTTLS with TLS 1.3 + OpenSSL 3.5+ on %s (or migrate to implicit TLS on 465/993).", upperProto),
+		}
+	}
+
+	chromeStatus := evalChrome2027FromDERs(sp, obs.PeerCertDERs, obs.TLSSCTs)
+	if obs.IsHybridMLKEM {
+		return AuditFinding{
+			ID:               id,
+			Category:         cat,
+			Name:             fmt.Sprintf("%s STARTTLS %s", upperProto, sp.Addr),
+			Version:          obs.TLSVersion,
+			EvidenceState:    "observed_live",
+			EvidenceKind:     "negotiated",
+			EvidenceLabel:    fmt.Sprintf("Observed Live (%s via STARTTLS)", obs.NegotiatedGroup),
+			Method:           fmt.Sprintf("%s STARTTLS + Go 1.27 TLS 1.3", upperProto),
+			Source:           sp.Addr,
+			Endpoint:         sp.Raw,
+			CertVerifyStatus: obs.CertVerifyStatus,
+			Chrome2027Status: chromeStatus,
+			Confidence:       "high",
+			Summary:          fmt.Sprintf("%s STARTTLS negotiated %s with %s (certVerify=%s).", upperProto, obs.TLSVersion, obs.NegotiatedGroup, obs.CertVerifyStatus),
+			EvidenceDetail:   fmt.Sprintf("mode=starttls cipher=%s group=%s certVerify=%s subject=%s", obs.CipherSuite, obs.NegotiatedGroup, obs.CertVerifyStatus, obs.LeafSubject),
+			Limitations:      "Reflects one zero-credential STARTTLS attempt; pre-TLS plaintext exchange is unauthenticated.",
+			AlgorithmsFound:  []string{obs.NegotiatedGroup},
+			Remediation:      fmt.Sprintf("Hybrid ML-KEM confirmed on %s STARTTLS.", upperProto),
+		}
+	}
+
+	return AuditFinding{
+		ID:               id,
+		Category:         cat,
+		Name:             fmt.Sprintf("%s STARTTLS %s", upperProto, sp.Addr),
+		Version:          obs.TLSVersion,
+		EvidenceState:    "classical_only",
+		EvidenceKind:     "negotiated",
+		EvidenceLabel:    fmt.Sprintf("Classical Negotiated (%s via STARTTLS)", obs.NegotiatedGroup),
+		Method:           fmt.Sprintf("%s STARTTLS + Go 1.27 TLS 1.3", upperProto),
+		Source:           sp.Addr,
+		Endpoint:         sp.Raw,
+		CertVerifyStatus: obs.CertVerifyStatus,
+		Chrome2027Status: chromeStatus,
+		Confidence:       "high",
+		Summary:          fmt.Sprintf("%s STARTTLS negotiated classical %s (%s).", upperProto, obs.NegotiatedGroup, obs.TLSVersion),
+		EvidenceDetail:   fmt.Sprintf("mode=starttls cipher=%s group=%s certVerify=%s subject=%s", obs.CipherSuite, obs.NegotiatedGroup, obs.CertVerifyStatus, obs.LeafSubject),
+		Limitations:      "Single-attempt observation; verify linked OpenSSL version and TLS 1.3 group policy.",
+		AlgorithmsFound:  []string{obs.NegotiatedGroup},
+		Remediation:      fmt.Sprintf("Upgrade %s mail server OpenSSL to 3.5+ and enable TLS 1.3 hybrid ML-KEM groups.", upperProto),
+	}
+}
+
+func buildKernelCryptoFinding(kc *host.KernelCryptoObservation) AuditFinding {
+	details := []string{
+		"provenance=" + kc.Provenance,
+		"blocks=" + strconv.Itoa(kc.BlocksParsed),
+		"aes256=" + kc.AES256Status,
+	}
+	if len(kc.AES256Drivers) > 0 {
+		details = append(details, "aes256Drivers="+strings.Join(kc.AES256Drivers, ","))
+	}
+	if len(kc.SHA384Drivers) > 0 {
+		details = append(details, "sha384Drivers="+strings.Join(kc.SHA384Drivers, ","))
+	}
+	if len(kc.SHA512Drivers) > 0 {
+		details = append(details, "sha512Drivers="+strings.Join(kc.SHA512Drivers, ","))
+	}
+	if kc.FailedSelftest > 0 {
+		details = append(details, fmt.Sprintf("failedSelftestBlocks=%d", kc.FailedSelftest))
+	}
+
+	f := AuditFinding{
+		ID:              "host-kernel-crypto",
+		Category:        "Kernel Crypto",
+		Name:            "Linux /proc/crypto Registrations",
+		Version:         fmt.Sprintf("AES-256: %s (%d SHA-384 / %d SHA-512 drivers)", kc.AES256Status, len(kc.SHA384Drivers), len(kc.SHA512Drivers)),
+		EvidenceState:   "unknown", // Observational context only; never asserts TLS runtime usage or CNSA/FIPS compliance
+		EvidenceKind:    "binary_capability",
+		EvidenceLabel:   fmt.Sprintf("Kernel Crypto Observed (%s)", kc.Provenance),
+		Method:          "os.OpenRoot bounded read of /proc/crypto (selftest=passed, internal=no)",
+		Source:          "/proc/crypto",
+		Confidence:      "medium",
+		Summary:         fmt.Sprintf("Observed %d registered kernel crypto blocks via %s (AES-256=%s; SHA-384 drivers=%d; SHA-512 drivers=%d). Kernel registrations are contextual evidence only and do not prove userspace TLS usage or FIPS/CNSA compliance.", kc.BlocksParsed, kc.Provenance, kc.AES256Status, len(kc.SHA384Drivers), len(kc.SHA512Drivers)),
+		EvidenceDetail:  strings.Join(details, " · "),
+		Limitations:     "Kernel /proc/crypto shows registered kernel implementations (which in containers reflect the shared host kernel unless masked), not whether userspace TLS services invoke them or hold FIPS 140-3 validation.",
+		AlgorithmsFound: []string{},
+		Remediation:     "Use this as symmetric/hash context alongside live --target TLS handshakes and library checks.",
+	}
+	em := report.DeriveEvidenceModel(&f)
+	em.Asset.Type = "system_policy"
+	em.Asset.Product = "linux-kernel-crypto"
+	em.Capability.Status = "unknown"
+	if kc.AES256Status == "available" {
+		em.Capability.Status = "supported"
+	}
+	em.Activation.Status = "unknown"
+	em.Verification.Status = "not_tested"
+	em.PolicyResult = "unknown"
+	f.EvidenceModel = em
+	return f
+}
+
+func appendConfigLibraryMismatchAdvisories(rep *HostAuditReport, disc *host.DiscoveryResult) {
+	if rep == nil || disc == nil {
+		return
+	}
+	// Map config finding IDs to expected listening process comm names in the SAME namespace
+	cfgToComms := map[string][]string{
+		"config-nginx":    {"nginx"},
+		"config-apache":   {"httpd", "apache2"},
+		"config-haproxy":  {"haproxy"},
+		"config-postgres": {"postgres", "postmaster"},
+	}
+
+	// Collect running listening processes that have fstat-verified mapped OpenSSL < 3.5 AND zero bundled PQ forks
+	prePQCProcByComm := make(map[string]string)
+	for _, l := range disc.Listeners {
+		for _, owner := range l.Owners {
+			lowHints := strings.ToLower(strings.Join(owner.CryptoHints, " "))
+			if strings.Contains(lowHints, "boringssl") || strings.Contains(lowHints, "aws-lc") || strings.Contains(lowHints, "rustls") {
+				continue
+			}
+			for _, lib := range owner.CryptoLibs {
+				if lib.ForkFamily == "openssl" && lib.EmbeddedVersion != "" && !semverAtLeast(lib.EmbeddedVersion, 3, 5, 0) {
+					prePQCProcByComm[strings.ToLower(owner.Comm)] = fmt.Sprintf("%s (pid=%d, mapped OpenSSL %s)", owner.Comm, owner.PID, lib.EmbeddedVersion)
+				}
+			}
+		}
+	}
+	if len(prePQCProcByComm) == 0 {
+		return
+	}
+
+	var advisories []AuditFinding
+	for _, f := range rep.Findings {
+		comms, ok := cfgToComms[f.ID]
+		if !ok || f.EvidenceKind != "configured" {
+			continue
+		}
+		requestsMLKEM := false
+		for _, alg := range f.AlgorithmsFound {
+			if strings.Contains(strings.ToUpper(alg), "MLKEM") || strings.Contains(strings.ToUpper(alg), "ML-KEM") {
+				requestsMLKEM = true
+				break
+			}
+		}
+		if !requestsMLKEM {
+			continue
+		}
+		for _, comm := range comms {
+			if procInfo, found := prePQCProcByComm[comm]; found {
+				advisories = append(advisories, AuditFinding{
+					ID:              sanitizeID("advisory-cfg-lib-" + comm),
+					Category:        "Config vs Runtime Advisory",
+					Name:            fmt.Sprintf("%s Config vs Mapped Library Advisory", comm),
+					Version:         procInfo,
+					EvidenceState:   "unknown", // Conservative advisory — upstream version string is NOT definitive proof of incompatibility (Codex P1-11)
+					EvidenceKind:    "unknown",
+					EvidenceLabel:   "Verify Live: Mapped OpenSSL < 3.5 Alongside ML-KEM Config",
+					Method:          "Same-namespace static config + fstat-verified /proc/<pid>/maps correlation",
+					Source:          f.Source,
+					Confidence:      "medium",
+					Summary:         fmt.Sprintf("Static config (%s) requests ML-KEM, while a running %s process in the same namespace maps an OpenSSL < 3.5 library (%s). Unless vendor backports or oqsprovider are active, the service may fail reload or silently fall back to classical KEX.", f.ID, comm, procInfo),
+					EvidenceDetail:  fmt.Sprintf("configFinding=%s mappedProcess=%s", f.ID, procInfo),
+					Limitations:     "Upstream OpenSSL version strings cannot exclude vendor backports, external providers (oqsprovider), or separate worker binaries; verify with a live handshake.",
+					AlgorithmsFound: []string{},
+					Remediation:     "Verify actual negotiated KEX via `updatetls probe --target` and confirm service config reload succeeds.",
+				})
+				break
+			}
+		}
+	}
+	rep.Findings = append(rep.Findings, advisories...)
 }
 
 func sanitizeID(s string) string {
