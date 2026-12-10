@@ -303,7 +303,7 @@
     },
     {
       "slug": "rocky-linux-8",
-      "name": "Rocky Linux 8 / RHEL 8",
+      "name": "Rocky Linux 8 (EL8)",
       "category": "distro",
       "topic": "distros",
       "docPath": "/docs/distros/rocky-linux-8/",
@@ -680,7 +680,7 @@
     },
     {
       "slug": "rhel-10",
-      "name": "RHEL 10 / AlmaLinux 10 / Rocky 10",
+      "name": "Red Hat Enterprise Linux 10 (RHEL 10)",
       "category": "distro",
       "topic": "distros",
       "docPath": "/docs/distros/rhel-10/",
@@ -934,13 +934,15 @@
               "rhel-9",
               "rocky-9",
               "rocky-linux-9",
-              "almalinux-9"
+              "almalinux-9",
+              "oracle-linux-9",
+              "ol-9"
             ],
             "state": "possible_backport",
             "evidenceState": "unknown",
             "algorithms": [],
-            "label": "Possible EL9.6+ Backport (Verify crypto-policies & Live Handshake)",
-            "note": "RHEL/Rocky/Alma 9.6+ may backport ML-KEM onto 3.2.2-6.el9_6+, but DEFAULT crypto-policies can still disable it. Verify with live probe."
+            "label": "EL9 3.2.x Package (Verify 9.7+ OpenSSL 3.5 Rebase, Backports & Live Handshake)",
+            "note": "EL 9.6 ships OpenSSL 3.2.2 without native ML-KEM (RHEL/Oracle Linux 9.7 rebase to OpenSSL 3.5 adds native ML-KEM/ML-DSA, gated by crypto-policies). Treat 3.2.2–3.4.x on EL9 conservatively until verified via live probe."
           },
           {
             "id": "openssl-below-35",
@@ -5532,6 +5534,734 @@
       ],
       "sources": [
         "src-firefox"
+      ]
+    },
+    {
+      "slug": "almalinux-8",
+      "name": "AlmaLinux 8 (EL8)",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/almalinux-8/",
+      "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
+      "minPqcVersion": "N/A (OpenSSL 1.1.1k)",
+      "defaultEnabledVersion": "Not supported",
+      "capabilities": {
+        "mlKemTls": "Unsupported",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Security support until 2029-05; OpenSSL 1.1.1k + glibc 2.28 (static Go 1.27 binaries run cleanly)"
+      },
+      "summary": {
+        "en": "Supported Enterprise Linux 8 baseline (security support through May 2029) shipping glibc 2.28, OpenSSL 1.1.1k, and OpenSSH 8.0p1 without native NIST ML-KEM.",
+        "zh": "仍在安全维护期内（至 2029 年 5 月）的企业级 EL8 基线，默认搭载 glibc 2.28、OpenSSL 1.1.1k 与 OpenSSH 8.0p1，系统层不具备原生 NIST ML-KEM 能力。"
+      },
+      "gotcha": {
+        "en": "AlmaLinux 8 remains under security maintenance until May 2029, but its stock OpenSSL 1.1.1k and OpenSSH 8.0p1 do not implement FIPS 203 ML-KEM; glibc 2.28 also blocks dynamically linked modern scanners.",
+        "zh": "AlmaLinux 8 官方安全支持将持续至 2029 年 5 月，但默认 OpenSSL 1.1.1k 与 OpenSSH 8.0p1 均不支持 FIPS 203 ML-KEM，且 glibc 2.28 会导致依赖新版 glibc 的动态扫描工具无法启动。"
+      },
+      "upgradePath": {
+        "en": "Migrate long-lived workloads to AlmaLinux 10 (native OpenSSL 3.5), or terminate public TLS in front of EL8 using Caddy 2.10+ / Envoy / Cloudflare Edge while auditing locally with UpdateTLS's static Go 1.27 binary.",
+        "zh": "长期业务建议规划迁移至 AlmaLinux 10（原生 OpenSSL 3.5）；过渡期可在 EL8 前端通过 Caddy 2.10+ / Envoy / Cloudflare 边缘卸载公网后量子 TLS，并使用 UpdateTLS 静态 Go 1.27 探针做本地审计。"
+      },
+      "verifyCommand": "updatetls probe --target 127.0.0.1:443 --out ./almalinux8-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "1.1.1k",
+          "status": "unsupported",
+          "note": {
+            "en": "No native FIPS 203 ML-KEM or ML-DSA support",
+            "zh": "无原生 FIPS 203 ML-KEM 或 ML-DSA 支持"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "8.0p1",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical KEX only (no sntrup761 or mlkem768)",
+            "zh": "仅传统密钥交换（无 sntrup761 或 mlkem768）"
+          }
+        },
+        {
+          "target": "Go 1.27 Static CLI",
+          "version": "Independent",
+          "status": "default",
+          "note": {
+            "en": "CGO_ENABLED=0 binary runs cleanly on glibc 2.28",
+            "zh": "CGO_ENABLED=0 静态探针可在 glibc 2.28 无依赖运行"
+          }
+        }
+      ],
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "caddy"
+      },
+      "evidence": {
+        "source": "AlmaLinux 8 Lifecycle & Security Policy",
+        "url": "https://wiki.almalinux.org/release-notes/",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:almalinux:almalinux:8",
+        "repology": "almalinux_8"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "almalinux-10"
+        },
+        {
+          "type": "compares-with",
+          "target": "rocky-linux-8"
+        }
+      ],
+      "sources": [
+        "src-almalinux-8"
+      ]
+    },
+    {
+      "slug": "alpine-3-22",
+      "name": "Alpine Linux 3.22 (musl)",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/alpine-3-22/",
+      "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "3.22",
+      "defaultEnabledVersion": "3.22 (OpenSSL 3.5 + OpenSSH 10.0p1)",
+      "capabilities": {
+        "mlKemTls": "Default (OpenSSL 3.5 LTS)",
+        "mlDsaSig": "Supported (OpenSSL 3.5 LTS)",
+        "x509MlDsa": "Supported",
+        "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Main repo security support through 2027-05 (community until next release); first stable Alpine branch with native OpenSSL 3.5 LTS + OpenSSH 10.0p1"
+      },
+      "summary": {
+        "en": "First stable Alpine release shipping native OpenSSL 3.5 LTS and OpenSSH 10.0p1 by default (`main` repository security support through May 2027; `community` supported until next release).",
+        "zh": "首个默认内置 OpenSSL 3.5 LTS 与 OpenSSH 10.0p1 的 Alpine 稳定分支（`main` 仓库安全支持至 2027 年 5 月，`community` 仓库仅支持至下一稳定版），是容器镜像原生获得 ML-KEM 的最低基线。"
+      },
+      "gotcha": {
+        "en": "Upgrading a container base image from `alpine:3.21` (OpenSSL 3.3) to `alpine:3.22` (OpenSSL 3.5) enables native ML-KEM at the library layer, but explicit `ssl_ecdh_curve` directives in Nginx or older vendored libraries still prevent PQC negotiation.",
+        "zh": "容器基础镜像从 `alpine:3.21`（OpenSSL 3.3）升级到 `alpine:3.22`（OpenSSL 3.5）可在库层获得原生 ML-KEM，但如果 Nginx 显式限制了 `ssl_ecdh_curve` 或应用自带旧版静态 TLS 库，仍无法实际协商后量子密钥交换。"
+      },
+      "upgradePath": {
+        "en": "Upgrade container images pinned to `alpine:3.20`/`3.21` to at least `alpine:3.22` (or `alpine:3.24`), then verify live handshakes with `updatetls image-scan` and `updatetls probe`.",
+        "zh": "将仍锁定在 `alpine:3.20`/`3.21` 的容器基础镜像升级至 `alpine:3.22` 或 `alpine:3.24`，并通过 `updatetls image-scan` 与 `updatetls probe` 验证镜像层与真实握手。"
+      },
+      "verifyCommand": "cat /etc/alpine-release && openssl version && openssl list -kem-algorithms | grep -i ML-KEM",
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "3.5.x",
+          "status": "default",
+          "note": {
+            "en": "Native FIPS 203 ML-KEM & FIPS 204 ML-DSA in default provider",
+            "zh": "默认 Provider 原生支持 FIPS 203 ML-KEM 与 FIPS 204 ML-DSA"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "10.0p1+",
+          "status": "default",
+          "note": {
+            "en": "mlkem768x25519-sha256 preferred by default",
+            "zh": "默认优先协商 mlkem768x25519-sha256"
+          }
+        }
+      ],
+      "generatorPreset": {
+        "os": "alpine-3-24",
+        "service": "nginx"
+      },
+      "evidence": {
+        "source": "Alpine Linux 3.22 Release Notes (OpenSSL 3.5 & OpenSSH 10)",
+        "url": "https://alpinelinux.org/posts/Alpine-3.22.0-released.html",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:alpinelinux:alpine_linux:3.22",
+        "repology": "alpine_3_22"
+      },
+      "versionCommand": "cat /etc/alpine-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "alpine-3-24"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-alpine-3-22"
+      ]
+    },
+    {
+      "slug": "openeuler-24-03-lts",
+      "name": "openEuler 24.03 LTS",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/openeuler-24-03-lts/",
+      "status": "partial",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Via Tongsuo 8.5+ / Go 1.24+ / Rustls (stock OpenSSL 3.0.12 has no native ML-KEM)",
+      "defaultEnabledVersion": "Not default in stock OpenSSL 3.0.12",
+      "capabilities": {
+        "mlKemTls": "Via Tongsuo 8.5+ / Go 1.24+ / Rustls",
+        "mlDsaSig": "Via Tongsuo 8.5+ / openHiTLS / Go 1.27",
+        "x509MlDsa": "Via Tongsuo 8.5+ / Go 1.27",
+        "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "4-year LTS through 2028-05; GA/SP1–SP3 ship OpenSSL 3.0.12, while SP4 updates add OpenSSL 3.5 packages (verify provider & live handshake)"
+      },
+      "summary": {
+        "en": "Widely deployed 4-year enterprise LTS release of openEuler (supported through May 2028): GA/SP1–SP3 ship OpenSSL 3.0.12 (no native ML-KEM), while SP4 update repos introduce OpenSSL 3.5 packages alongside GM/T (Tongsuo/openHiTLS).",
+        "zh": "政企信创主力 4 年长周期版本（维护至 2028 年 5 月）：GA/SP1–SP3 默认 OpenSSL 3.0.12 不含原生 ML-KEM，SP4 更新仓库已引入 OpenSSL 3.5 软件包，同时具备完善的国密（Tongsuo / openHiTLS）生态。"
+      },
+      "gotcha": {
+        "en": "PQC readiness depends on service pack: openEuler 24.03 LTS GA and SP1–SP3 ship OpenSSL 3.0.12 (no native ML-KEM), whereas SP4 update repos include OpenSSL 3.5 packages—always verify active provider and crypto policy on the host, and separate GM/T compliance from PQC readiness.",
+        "zh": "openEuler 24.03 LTS 的后量子能力随服务包（SP）变化：GA 与 SP1–SP3 默认 OpenSSL 3.0.12 不含原生 ML-KEM，而 SP4 更新仓库已提供 OpenSSL 3.5 软件包，务必在主机上实测 Provider 与策略，并严格区分“国密合规”与“抗量子能力”。"
+      },
+      "upgradePath": {
+        "en": "Keep system OpenSSL intact, deploy Tongsuo 8.5+ or openHiTLS for GM/T + hybrid SM2-ML-KEM tracks, run Go 1.24+/Rustls binaries for international PQC, or evaluate next-gen openEuler releases with OpenSSL 3.5+.",
+        "zh": "保持系统库稳定，按需部署 Tongsuo 8.5+ 或 openHiTLS 实现国密与 SM2-ML-KEM 混合能力；国际标准后量子业务优先采用 Go 1.24+/Rustls 静态二进制或跟踪后续搭载 OpenSSL 3.5+ 的 LTS 版本。"
+      },
+      "verifyCommand": "cat /etc/os-release && openssl version && updatetls probe --out ./openeuler2403-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL (GA / SP1–SP3)",
+          "version": "3.0.12",
+          "status": "unsupported",
+          "note": {
+            "en": "No native FIPS 203 ML-KEM in GA–SP3 stock RPM",
+            "zh": "GA 至 SP3 默认 RPM 无原生 FIPS 203 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSL (24.03 LTS SP4)",
+          "version": "3.5.x (update repo)",
+          "status": "capable",
+          "note": {
+            "en": "OpenSSL 3.5 packages available in SP4 updates; verify live provider & policy",
+            "zh": "SP4 更新仓库已提供 OpenSSL 3.5 软件包；需实测 Provider 与策略生效情况"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "9.6p1+",
+          "status": "partial",
+          "note": {
+            "en": "Interim sntrup761 KEX; verify live KEXINIT",
+            "zh": "过渡态 sntrup761 KEX；需实测 KEXINIT"
+          }
+        },
+        {
+          "target": "Tongsuo 8.5 / Go 1.27",
+          "version": "Opt-in / Static",
+          "status": "default",
+          "note": {
+            "en": "Verified GM/T (TLCP 1.1 / RFC 8998) + ML-KEM tracks",
+            "zh": "支持国密（TLCP 1.1 / RFC 8998）与后量子双轨能力"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "openEuler 24.03 LTS Release Notes & Lifecycle",
+        "url": "https://www.openeuler.org/en/download/?version=openEuler%2024.03%20LTS",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:openeuler:openeuler:24.03",
+        "repology": "openeuler_24_03"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openeuler-25-03"
+        },
+        {
+          "type": "related",
+          "target": "tongsuo"
+        },
+        {
+          "type": "related",
+          "target": "openhitls"
+        },
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        }
+      ],
+      "sources": [
+        "src-openeuler-24-03-lts"
+      ]
+    },
+    {
+      "slug": "oracle-linux-8",
+      "name": "Oracle Linux 8 (EL8)",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/oracle-linux-8/",
+      "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
+      "minPqcVersion": "N/A (OpenSSL 1.1.1k)",
+      "defaultEnabledVersion": "Not supported",
+      "capabilities": {
+        "mlKemTls": "Unsupported",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Supported through 2029; OpenSSL 1.1.1k + glibc 2.28 (static Go 1.27 binaries run cleanly)"
+      },
+      "summary": {
+        "en": "Supported Enterprise Linux 8 baseline (Premier/Extended Support through 2029+) shipping OpenSSL 1.1.1k, OpenSSH 8.0p1, and glibc 2.28 without native NIST ML-KEM.",
+        "zh": "仍在企业支持周期内（至 2029 年）的 EL8 基线，用户态默认搭载 OpenSSL 1.1.1k、OpenSSH 8.0p1 与 glibc 2.28，不支持原生 NIST ML-KEM。"
+      },
+      "gotcha": {
+        "en": "Oracle Linux 8 remains supported through 2029, but stock OpenSSL 1.1.1k and OpenSSH 8.0p1 cannot negotiate FIPS 203 ML-KEM regardless of UEK kernel updates.",
+        "zh": "Oracle Linux 8 官方支持虽持续至 2029 年，但无论如何升级 UEK 内核，用户态默认 OpenSSL 1.1.1k 与 OpenSSH 8.0p1 均无法协商 FIPS 203 ML-KEM。"
+      },
+      "upgradePath": {
+        "en": "Plan migration to Oracle Linux 9 / EL10, or terminate external HTTPS at an edge proxy (Caddy 2.10+ / Envoy) while running UpdateTLS's static Go 1.27 probe locally on OL8 hosts.",
+        "zh": "规划向 Oracle Linux 9 或 EL10 迁移；过渡期通过边缘代理（Caddy 2.10+ / Envoy）终止公网后量子 TLS，并在 OL8 主机本地运行 UpdateTLS 静态 Go 1.27 探针做资产盘点。"
+      },
+      "verifyCommand": "updatetls probe --target 127.0.0.1:443 --out ./ol8-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "1.1.1k",
+          "status": "unsupported",
+          "note": {
+            "en": "No native FIPS 203 ML-KEM or ML-DSA support",
+            "zh": "无原生 FIPS 203 ML-KEM 或 ML-DSA 支持"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "8.0p1",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical SSH KEX only",
+            "zh": "仅传统 SSH 密钥交换"
+          }
+        },
+        {
+          "target": "Go 1.27 Static CLI",
+          "version": "Independent",
+          "status": "default",
+          "note": {
+            "en": "Runs without glibc upgrade on UEK/RHCK",
+            "zh": "无需升级 glibc 即可在 UEK/RHCK 独立运行"
+          }
+        }
+      ],
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "caddy"
+      },
+      "evidence": {
+        "source": "Oracle Linux 8 Lifetime Support Policy",
+        "url": "https://docs.oracle.com/en/operating-systems/oracle-linux/8/",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:oracle:linux:8",
+        "repology": "oracle_linux_8"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "oracle-linux-9"
+        },
+        {
+          "type": "compares-with",
+          "target": "rhel-8"
+        },
+        {
+          "type": "compares-with",
+          "target": "rocky-linux-8"
+        }
+      ],
+      "sources": [
+        "src-oracle-linux-8"
+      ]
+    },
+    {
+      "slug": "oracle-linux-9",
+      "name": "Oracle Linux 9 (EL9)",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/oracle-linux-9/",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "9.7 (OpenSSL 3.5 rebase)",
+      "defaultEnabledVersion": "Policy-gated by crypto-policies (9.7+)",
+      "capabilities": {
+        "mlKemTls": "Native in OL 9.7+ (OpenSSL 3.5, policy-gated)",
+        "mlDsaSig": "Native in OL 9.7+ (OpenSSL 3.5)",
+        "x509MlDsa": "Policy-gated (9.7+)",
+        "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "capable",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Supported through 2032; Oracle Linux 9.7+ rebases OpenSSL to 3.5 for ML-KEM/ML-DSA (9.0–9.6 on OpenSSL 3.0/3.2 lack native ML-KEM)"
+      },
+      "summary": {
+        "en": "Supported Enterprise Linux 9 distribution (Premier Support through 2032) where Oracle Linux 9.7+ introduces native ML-KEM/ML-DSA via OpenSSL 3.5 rebase under `crypto-policies` governance (9.0–9.6 on OpenSSL 3.0/3.2 lack native ML-KEM).",
+        "zh": "仍在支持周期内的企业级 Linux 9 发行版（Premier Support 至 2032 年），自 Oracle Linux 9.7 起通过 OpenSSL 3.5 rebase 原生引入 ML-KEM/ML-DSA 并受 `crypto-policies` 管控（9.0–9.6 的 OpenSSL 3.0/3.2 无原生 ML-KEM）。"
+      },
+      "gotcha": {
+        "en": "Oracle Linux 9.0–9.6 (OpenSSL 3.0/3.2) do not ship native ML-KEM; native ML-KEM and ML-DSA arrive with Oracle Linux 9.7's OpenSSL 3.5 rebase and remain governed by `update-crypto-policies` and daemon config.",
+        "zh": "Oracle Linux 9.0–9.6（OpenSSL 3.0/3.2）不具备原生 ML-KEM；原生 ML-KEM 与 ML-DSA 随 Oracle Linux 9.7 的 OpenSSL 3.5 rebase 引入，且实际生效受 `update-crypto-policies` 与应用配置控制。"
+      },
+      "upgradePath": {
+        "en": "Upgrade to Oracle Linux 9.7+ (OpenSSL 3.5), inspect `update-crypto-policies --show`, and verify live handshakes with `updatetls probe`, or plan greenfield services on EL10.",
+        "zh": "升级至 Oracle Linux 9.7+（OpenSSL 3.5），检查 `update-crypto-policies --show` 并用 `updatetls probe` 实测线上端口；新建后量子优先业务推荐考虑 EL10。"
+      },
+      "verifyCommand": "cat /etc/oracle-release && update-crypto-policies --show && openssl version && openssl list -kem-algorithms | grep -i ML-KEM",
+      "distroRows": [
+        {
+          "target": "OpenSSL (OL 9.7+)",
+          "version": "3.5.x (rebase)",
+          "status": "capable",
+          "note": {
+            "en": "Native FIPS 203 ML-KEM & ML-DSA; governed by /etc/crypto-policies",
+            "zh": "原生 FIPS 203 ML-KEM 与 ML-DSA；受 /etc/crypto-policies 控制"
+          }
+        },
+        {
+          "target": "OpenSSL (OL 9.0–9.6)",
+          "version": "3.0.7 / 3.2.2",
+          "status": "unsupported",
+          "note": {
+            "en": "Upgrade to OL 9.7+ for OpenSSL 3.5 ML-KEM",
+            "zh": "需升级至 OL 9.7+ 获取 OpenSSL 3.5 原生 ML-KEM"
+          }
+        },
+        {
+          "target": "Go 1.27 Static CLI",
+          "version": "Independent",
+          "status": "default",
+          "note": {
+            "en": "Runs identically on UEK & RHCK kernels",
+            "zh": "在 UEK 与 RHCK 内核上均可零依赖运行"
+          }
+        }
+      ],
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "nginx"
+      },
+      "evidence": {
+        "source": "Oracle Linux 9.7 Release Notes — Security & OpenSSL 3.5 PQC",
+        "url": "https://docs.oracle.com/en/operating-systems/oracle-linux/9/relnotes9.7/ol9-features-Security.html",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:oracle:linux:9",
+        "repology": "oracle_linux_9"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "compares-with",
+          "target": "rhel-9"
+        },
+        {
+          "type": "related",
+          "target": "oracle-linux-8"
+        }
+      ],
+      "sources": [
+        "src-oracle-linux-9"
+      ]
+    },
+    {
+      "slug": "rhel-8",
+      "name": "Red Hat Enterprise Linux 8 (RHEL 8)",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/rhel-8/",
+      "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
+      "minPqcVersion": "N/A (OpenSSL 1.1.1k)",
+      "defaultEnabledVersion": "Not supported",
+      "capabilities": {
+        "mlKemTls": "Unsupported",
+        "mlDsaSig": "Unsupported",
+        "x509MlDsa": "Unsupported",
+        "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Maintenance Support through 2029-05; OpenSSL 1.1.1k + glibc 2.28 (no native ML-KEM)"
+      },
+      "summary": {
+        "en": "Maintenance-support Enterprise Linux 8 baseline (through May 2029) shipping OpenSSL 1.1.1k, OpenSSH 8.0p1, and glibc 2.28 without native FIPS 203 ML-KEM.",
+        "zh": "处于维护支持期（至 2029 年 5 月）的企业级 Linux 8 基线，搭载 OpenSSL 1.1.1k、OpenSSH 8.0p1 与 glibc 2.28，不支持原生 FIPS 203 ML-KEM。"
+      },
+      "gotcha": {
+        "en": "RHEL 8 remains in Maintenance Support until May 2029, but `crypto-policies` and system OpenSSL 1.1.1k cannot enable NIST ML-KEM. Only self-contained Go 1.24+/Rustls apps or external reverse proxies can negotiate PQC on EL8 hosts.",
+        "zh": "RHEL 8 维护支持虽持续至 2029 年 5 月，但系统级 `crypto-policies` 与 OpenSSL 1.1.1k 无法启用 NIST ML-KEM；仅独立静态 Go 1.24+/Rustls 应用或前置边缘反代可提供 PQC。"
+      },
+      "upgradePath": {
+        "en": "Plan in-place Leapp or fresh migration to RHEL 10 (native OpenSSL 3.5), or terminate public HTTPS at an edge proxy while auditing EL8 hosts with UpdateTLS's static Go 1.27 binary.",
+        "zh": "建议规划向 RHEL 10（原生 OpenSSL 3.5）迁移；过渡期通过边缘代理终止公网 HTTPS，并用 UpdateTLS 静态 Go 1.27 探针对存量 EL8 节点做离线盘点。"
+      },
+      "verifyCommand": "update-crypto-policies --show && updatetls probe --target 127.0.0.1:443 --out ./rhel8-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL",
+          "version": "1.1.1k",
+          "status": "unsupported",
+          "note": {
+            "en": "No native FIPS 203 ML-KEM support",
+            "zh": "无原生 FIPS 203 ML-KEM 支持"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "8.0p1",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical SSH KEX only",
+            "zh": "仅传统 SSH 密钥交换"
+          }
+        },
+        {
+          "target": "Go 1.27 Static CLI",
+          "version": "Independent",
+          "status": "default",
+          "note": {
+            "en": "Runs without glibc upgrade on EL8",
+            "zh": "无需升级 glibc 即可在 EL8 独立运行"
+          }
+        }
+      ],
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "caddy"
+      },
+      "evidence": {
+        "source": "Red Hat Enterprise Linux 8 Life Cycle",
+        "url": "https://access.redhat.com/support/policy/updates/errata",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:redhat:enterprise_linux:8",
+        "repology": "centos_8"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "rhel-9"
+        },
+        {
+          "type": "related",
+          "target": "rhel-10"
+        },
+        {
+          "type": "compares-with",
+          "target": "rocky-linux-8"
+        }
+      ],
+      "sources": [
+        "src-rhel-8"
+      ]
+    },
+    {
+      "slug": "rhel-9",
+      "name": "Red Hat Enterprise Linux 9 (RHEL 9)",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/rhel-9/",
+      "status": "capable",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "9.7 (OpenSSL 3.5 rebase)",
+      "defaultEnabledVersion": "Policy-gated by crypto-policies (9.7+)",
+      "capabilities": {
+        "mlKemTls": "Native in RHEL 9.7+ (OpenSSL 3.5, policy-gated)",
+        "mlDsaSig": "Native in RHEL 9.7+ (OpenSSL 3.5)",
+        "x509MlDsa": "Policy-gated (9.7+)",
+        "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "capable",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Supported through 2032-05; RHEL 9.7+ rebases OpenSSL to 3.5 for ML-KEM/ML-DSA (9.0–9.6 on OpenSSL 3.0/3.2 lack native ML-KEM)"
+      },
+      "summary": {
+        "en": "Mainstream Enterprise Linux 9 stream (supported through May 2032) where RHEL 9.7+ rebases system OpenSSL to 3.5 for native ML-KEM/ML-DSA, gated by `update-crypto-policies` (9.0–9.6 on OpenSSL 3.0/3.2 lack native ML-KEM).",
+        "zh": "主流企业级 Linux 9 分支（支持至 2032 年 5 月），自 RHEL 9.7 起通过 OpenSSL 3.5 rebase 原生引入 ML-KEM/ML-DSA 并受 `update-crypto-policies` 管控（9.0–9.6 的 OpenSSL 3.0/3.2 无原生 ML-KEM）。"
+      },
+      "gotcha": {
+        "en": "RHEL 9.0–9.6 (OpenSSL 3.0/3.2) do not ship native FIPS 203 ML-KEM; ML-KEM and ML-DSA arrive with the OpenSSL 3.5 rebase in RHEL 9.7+, and active daemon negotiation still depends on `update-crypto-policies` and daemon config.",
+        "zh": "RHEL 9.0–9.6（OpenSSL 3.0/3.2）并不具备原生 FIPS 203 ML-KEM；原生 ML-KEM 与 ML-DSA 随 RHEL 9.7 的 OpenSSL 3.5 rebase 正式引入，且实际生效仍受 `update-crypto-policies` 与服务端配置制约。"
+      },
+      "upgradePath": {
+        "en": "Upgrade EL9 hosts to RHEL 9.7+ (OpenSSL 3.5), audit `update-crypto-policies --show`, and verify live handshakes with `updatetls probe`; deploy greenfield PQC-first workloads on RHEL 10.",
+        "zh": "将存量 EL9 升级至 RHEL 9.7+（OpenSSL 3.5），核查 `update-crypto-policies --show` 并用 `updatetls probe` 实测握手；新建后量子优先业务推荐直接采用 RHEL 10。"
+      },
+      "verifyCommand": "cat /etc/redhat-release && update-crypto-policies --show && openssl version && openssl list -kem-algorithms | grep -i ML-KEM",
+      "distroRows": [
+        {
+          "target": "OpenSSL (RHEL 9.7+)",
+          "version": "3.5.x (rebase)",
+          "status": "capable",
+          "note": {
+            "en": "Native FIPS 203 ML-KEM & ML-DSA; governed by crypto-policies",
+            "zh": "原生 FIPS 203 ML-KEM 与 ML-DSA；受 crypto-policies 策略管控"
+          }
+        },
+        {
+          "target": "OpenSSL (RHEL 9.0–9.6)",
+          "version": "3.0.7 / 3.2.2",
+          "status": "unsupported",
+          "note": {
+            "en": "Upgrade to RHEL 9.7+ for OpenSSL 3.5 ML-KEM",
+            "zh": "需升级至 RHEL 9.7+ 获取 OpenSSL 3.5 原生 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH (EL9)",
+          "version": "8.7p1 (downstream patches)",
+          "status": "partial",
+          "note": {
+            "en": "Verify live KEXINIT via updatetls probe",
+            "zh": "需用 updatetls probe 实测 KEXINIT 协商算法"
+          }
+        }
+      ],
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "nginx"
+      },
+      "evidence": {
+        "source": "RHEL 9.7 Release Notes (OpenSSL 3.5 Rebase & PQC)",
+        "url": "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/9.7_release_notes/overview",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:redhat:enterprise_linux:9",
+        "repology": "centos_9"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "rhel-10"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "compares-with",
+          "target": "rocky-linux-9"
+        },
+        {
+          "type": "compares-with",
+          "target": "almalinux-9"
+        }
+      ],
+      "sources": [
+        "src-rhel-9"
       ]
     }
   ]

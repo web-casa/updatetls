@@ -3,7 +3,7 @@ id: rocky-linux-8
 kind: distro
 status: published
 topic: distros
-title: Rocky Linux 8 / RHEL 8
+title: Rocky Linux 8 (EL8)
 description: 企业生产环境广泛服役的 EL8 基线，配备 glibc 2.28、内核 4.18 与 OpenSSL 1.1.1k，系统 crypto-policies 不支持 NIST ML-KEM。
 summary: 企业生产环境广泛服役的 EL8 基线，配备 glibc 2.28、内核 4.18 与 OpenSSL 1.1.1k，系统 crypto-policies 不支持 NIST ML-KEM。
 evidence: official

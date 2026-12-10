@@ -9,12 +9,71 @@ import { buildIndex } from './src/lib/wiki/content-index.mjs';
 const SITE = process.env.SITE_URL ?? 'https://updatetls.dev';
 const index = buildIndex();
 
+/**
+ * Multi-version family subgroups for topics that track multiple major releases.
+ * Keeps existing URLs untouched while collapsing dense flat lists into clean
+ * version-descending family folders (auto-expanded on the active doc by Starlight).
+ */
+const TOPIC_FAMILIES = {
+	distros: [
+		{ label: 'AlmaLinux', zh: 'AlmaLinux', ids: ['almalinux-10', 'almalinux-9', 'almalinux-8'] },
+		{ label: 'Rocky Linux', zh: 'Rocky Linux', ids: ['rocky-linux-10', 'rocky-linux-9', 'rocky-linux-8'] },
+		{ label: 'Red Hat Enterprise Linux', zh: 'Red Hat Enterprise Linux (RHEL)', ids: ['rhel-10', 'rhel-9', 'rhel-8'] },
+		{ label: 'Oracle Linux', zh: 'Oracle Linux', ids: ['oracle-linux-9', 'oracle-linux-8'] },
+		{ label: 'Debian', zh: 'Debian', ids: ['debian-13', 'debian-12', 'debian-11'] },
+		{ label: 'Ubuntu', zh: 'Ubuntu', ids: ['ubuntu-26-04', 'ubuntu-24-04', 'ubuntu-22-04', 'ubuntu-20-04'] },
+		{ label: 'Alpine Linux', zh: 'Alpine Linux', ids: ['alpine-3-24', 'alpine-3-22'] },
+		{ label: 'openEuler', zh: 'openEuler (欧拉)', ids: ['openeuler-25-03', 'openeuler-24-03-lts'] },
+	],
+	libraries: [
+		{ label: 'OpenSSL', zh: 'OpenSSL', ids: ['openssl-4-1', 'openssl-3-5'] },
+	],
+};
+
+function buildTopicSidebarItems(topicId) {
+	const topicEntries = index.entries
+		.filter((e) => e.locale === 'en' && e.topic === topicId && e.id && !e.noindex)
+		.sort((a, b) => a.title.localeCompare(b.title));
+	const byId = new Map(topicEntries.map((e) => [e.id, e]));
+	const families = TOPIC_FAMILIES[topicId];
+	if (!families) {
+		return [{ autogenerate: { directory: `docs/${topicId}` } }];
+	}
+
+	const grouped = new Set();
+	const items = [];
+
+	for (const fam of families) {
+		const present = fam.ids.filter((id) => byId.has(id));
+		if (present.length === 0) continue;
+		for (const id of present) grouped.add(id);
+		if (present.length === 1) {
+			items.push({ slug: `docs/${topicId}/${present[0]}` });
+		} else {
+			items.push({
+				label: fam.label,
+				translations: { 'zh-Hans': fam.zh },
+				collapsed: true,
+				items: present.map((id) => ({ slug: `docs/${topicId}/${id}` })),
+			});
+		}
+	}
+
+	// Automatically append any single-version or newly added entries so nothing is ever hidden.
+	for (const entry of topicEntries) {
+		if (!grouped.has(entry.id)) {
+			items.push({ slug: `docs/${topicId}/${entry.id}` });
+		}
+	}
+	return items;
+}
+
 const topicGroups = index.taxonomy
 	.filter((t) => index.entries.some((e) => e.topic === t.id && e.locale === 'en'))
 	.map((t) => ({
 		label: t.label.en,
 		translations: { 'zh-Hans': t.label.zh },
-		items: [{ autogenerate: { directory: `docs/${t.id}` } }],
+		items: buildTopicSidebarItems(t.id),
 	}));
 
 export default defineConfig({

@@ -246,4 +246,33 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     await expect(page.locator('.ax-drawer-close-btn')).toBeVisible();
     await page.locator('.ax-drawer-close-btn').click();
   });
+
+  test('Distro and OpenSSL sidebar subgroups collapse by default and auto-expand active family', async ({ page }) => {
+    await page.goto('/en/docs/distros/almalinux-8/', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toContainText('AlmaLinux 8 (EL8)');
+
+    // Active AlmaLinux family subgroup is auto-expanded; sibling Rocky Linux subgroup stays collapsed
+    const almaGroup = page.locator('.ax-sidebar details', { has: page.locator('> summary', { hasText: 'AlmaLinux' }) }).first();
+    await expect(almaGroup).toHaveAttribute('open', '');
+    await expect(almaGroup).toContainText('AlmaLinux 10 (EL10)');
+    await expect(almaGroup).toContainText('AlmaLinux 9 (EL9)');
+    await expect(almaGroup).toContainText('AlmaLinux 8 (EL8)');
+
+    const rockyGroup = page.locator('.ax-sidebar details', { has: page.locator('> summary', { hasText: 'Rocky Linux' }) }).first();
+    await expect(rockyGroup).not.toHaveAttribute('open', '');
+
+    // Oracle Linux 9 & openEuler 24.03 LTS & Alpine 3.22 docs render cleanly
+    await page.goto('/zh/docs/distros/oracle-linux-9/', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toContainText('Oracle Linux 9 (EL9)');
+
+    await page.goto('/zh/docs/distros/openeuler-24-03-lts/', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toContainText('openEuler 24.03 LTS');
+
+    // OpenSSL subgroup under Cryptographic Libraries collapses by default and expands on OpenSSL pages
+    await page.goto('/en/docs/libraries/openssl-3-5/', { waitUntil: 'networkidle' });
+    const opensslGroup = page.locator('.ax-sidebar details', { has: page.locator('> summary', { hasText: 'OpenSSL' }) }).first();
+    await expect(opensslGroup).toHaveAttribute('open', '');
+    await expect(opensslGroup).toContainText('OpenSSL 4.0 / 4.1');
+    await expect(opensslGroup).toContainText('OpenSSL 3.5 LTS');
+  });
 });

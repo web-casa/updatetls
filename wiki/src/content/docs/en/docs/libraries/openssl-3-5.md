@@ -122,11 +122,13 @@ versionRanges:
         - rocky-9
         - rocky-linux-9
         - almalinux-9
+        - oracle-linux-9
+        - ol-9
       state: possible_backport
       evidenceState: unknown
       algorithms: []
-      label: Possible EL9.6+ Backport (Verify crypto-policies & Live Handshake)
-      note: RHEL/Rocky/Alma 9.6+ may backport ML-KEM onto 3.2.2-6.el9_6+, but DEFAULT crypto-policies can still disable it. Verify with live probe.
+      label: EL9 3.2.x Package (Verify 9.7+ OpenSSL 3.5 Rebase, Backports & Live Handshake)
+      note: EL 9.6 ships OpenSSL 3.2.2 without native ML-KEM (RHEL/Oracle Linux 9.7 rebase to OpenSSL 3.5 adds native ML-KEM/ML-DSA, gated by crypto-policies). Treat 3.2.2–3.4.x on EL9 conservatively until verified via live probe.
     - id: openssl-below-35
       maxExclusive: 3.5.0
       state: unsupported

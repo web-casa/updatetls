@@ -3,7 +3,7 @@ id: rhel-10
 kind: distro
 status: published
 topic: distros
-title: RHEL 10 / AlmaLinux 10 / Rocky 10
+title: Red Hat Enterprise Linux 10 (RHEL 10)
 description: EL10 企业级发行版家族，集成 OpenSSL 3.5 与 OpenSSH 9.9+/10，并通过 `update-crypto-policies` 统一治理。
 summary: EL10 企业级发行版家族，集成 OpenSSL 3.5 与 OpenSSH 9.9+/10，并通过 `update-crypto-policies` 统一治理。
 evidence: official

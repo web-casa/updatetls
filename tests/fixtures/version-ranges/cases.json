@@ -60,6 +60,14 @@
       "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "possible_backport", "evidenceState": "unknown", "matchedRuleId": "openssl-el9-possible-backport", "parseConfidence": "upstream_extracted" }
     },
     {
+      "name": "openssl-ol9-backport-with-normalized-ol-distro",
+      "product": "openssl-libs",
+      "version": "3.2.2-6.el9_6",
+      "distro": "ol-9",
+      "ecosystem": "rpm",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "possible_backport", "evidenceState": "unknown", "matchedRuleId": "openssl-el9-possible-backport", "parseConfidence": "upstream_extracted" }
+    },
+    {
       "name": "openssl-322-without-distro-does-not-claim-backport",
       "product": "openssl-libs",
       "version": "3.2.2-6.el9_6",

@@ -261,3 +261,38 @@ sources:
     publisher: Mozilla Security Blog
     url: https://blog.mozilla.org/security/
     verifiedAt: 2026-12-09
+  src-almalinux-8:
+    title: AlmaLinux 8 Lifecycle & Security Policy
+    publisher: AlmaLinux OS Foundation
+    url: https://wiki.almalinux.org/release-notes/
+    verifiedAt: 2026-12-10
+  src-rhel-8:
+    title: Red Hat Enterprise Linux 8 Life Cycle
+    publisher: Red Hat Customer Portal
+    url: https://access.redhat.com/support/policy/updates/errata
+    verifiedAt: 2026-12-10
+  src-rhel-9:
+    title: RHEL 9.7 Release Notes (OpenSSL 3.5 Rebase & PQC)
+    publisher: Red Hat Documentation
+    url: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/9.7_release_notes/overview
+    verifiedAt: 2026-12-10
+  src-oracle-linux-9:
+    title: Oracle Linux 9.7 Release Notes — Security & OpenSSL 3.5 PQC
+    publisher: Oracle Linux Documentation
+    url: https://docs.oracle.com/en/operating-systems/oracle-linux/9/relnotes9.7/ol9-features-Security.html
+    verifiedAt: 2026-12-10
+  src-oracle-linux-8:
+    title: Oracle Linux 8 Lifetime Support Policy
+    publisher: Oracle Linux Documentation
+    url: https://docs.oracle.com/en/operating-systems/oracle-linux/8/
+    verifiedAt: 2026-12-10
+  src-openeuler-24-03-lts:
+    title: openEuler 24.03 LTS Release Notes & Lifecycle
+    publisher: openEuler Community
+    url: https://www.openeuler.org/en/download/?version=openEuler%2024.03%20LTS
+    verifiedAt: 2026-12-10
+  src-alpine-3-22:
+    title: Alpine Linux 3.22 Release Notes (OpenSSL 3.5 & OpenSSH 10)
+    publisher: Alpine Linux
+    url: https://alpinelinux.org/posts/Alpine-3.22.0-released.html
+    verifiedAt: 2026-12-10

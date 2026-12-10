@@ -3,7 +3,7 @@ id: rhel-10
 kind: distro
 status: published
 topic: distros
-title: RHEL 10 / AlmaLinux 10 / Rocky 10
+title: Red Hat Enterprise Linux 10 (RHEL 10)
 description: Enterprise Linux 10 generation integrating OpenSSL 3.5 and OpenSSH 9.9+/10 with centralized `update-crypto-policies` governance.
 summary: Enterprise Linux 10 generation integrating OpenSSL 3.5 and OpenSSH 9.9+/10 with centralized `update-crypto-policies` governance.
 evidence: official

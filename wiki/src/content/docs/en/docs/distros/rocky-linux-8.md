@@ -3,7 +3,7 @@ id: rocky-linux-8
 kind: distro
 status: published
 topic: distros
-title: Rocky Linux 8 / RHEL 8
+title: Rocky Linux 8 (EL8)
 description: Widely deployed enterprise EL8 baseline with glibc 2.28, kernel 4.18, and OpenSSL 1.1.1k. System crypto-policies do not support NIST ML-KEM.
 summary: Widely deployed enterprise EL8 baseline with glibc 2.28, kernel 4.18, and OpenSSL 1.1.1k. System crypto-policies do not support NIST ML-KEM.
 evidence: official
