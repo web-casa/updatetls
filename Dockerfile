@@ -12,6 +12,7 @@ RUN CGO_ENABLED=0 go test ./... && \
 
 # Stage 2: Build Astro SSR bundle + Starlight bilingual Wiki (includes monorepo data/ & local @fontsource fonts)
 FROM node:24-bookworm-slim AS web-builder
+ENV CI=true
 WORKDIR /src
 RUN corepack enable
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
