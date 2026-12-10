@@ -58,6 +58,9 @@ function statusBadge(st: string): string {
           <a href="/feeds/standards.json" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
             JSON Feed 1.1 ↗
           </a>
+          <a href={buildCanonicalPath(lang, 'guides/nist-ir-8547')} class="px-3 py-1.5 rounded-full bg-[#3CD600] text-[#111111] font-extrabold">
+            {lang === 'zh' ? 'NIST IR 8547 迁移实战指南 →' : 'NIST IR 8547 Playbook →'}
+          </a>
           <a href={buildCanonicalPath(lang, 'gm')} class="px-3 py-1.5 rounded-full bg-[#111111] text-[#A5FD02] font-bold">
             {lang === 'zh' ? '国密 TLCP / NGCC 专题 →' : 'GM/T & TLCP Hub →'}
           </a>

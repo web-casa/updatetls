@@ -43,7 +43,7 @@ const (
 )
 
 // EngineVersion is overridden at build time via ldflags for tagged releases.
-var EngineVersion = "2.7.0-dev"
+var EngineVersion = "2.8.0-dev"
 
 var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
@@ -146,14 +146,6 @@ func readKernelReleaseAt(hostRoot *os.Root) string {
 	b, err := readHostFile(hostRoot, "/proc/sys/kernel/osrelease")
 	if err != nil {
 		return "unknown"
-	}
-	return strings.TrimSpace(string(b))
-}
-
-func readCryptoPolicyAt(hostRoot *os.Root) string {
-	b, err := readHostFile(hostRoot, "/etc/crypto-policies/state/current")
-	if err != nil {
-		return ""
 	}
 	return strings.TrimSpace(string(b))
 }
@@ -313,25 +305,11 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		Findings:        []AuditFinding{},
 	}
 
-	// 0. RHEL/Fedora crypto-policies check (pure confined file read, zero exec)
-	if policy := readCryptoPolicyAt(hostRootHandle); policy != "" {
-		rep.Findings = append(rep.Findings, AuditFinding{
-			ID:             "system-crypto-policy",
-			Category:       "System Policy",
-			Name:           "System Crypto Policy",
-			Version:        policy,
-			EvidenceState:  "configured",
-			EvidenceKind:   "configured",
-			EvidenceLabel:  "Policy: " + policy,
-			Method:         "Read /etc/crypto-policies/state/current",
-			Source:         "/etc/crypto-policies/state/current",
-			Confidence:     "high",
-			Summary:        fmt.Sprintf("Host system-wide crypto policy is set to %s.", policy),
-			EvidenceDetail: "policy=" + policy,
-			Limitations:    "System crypto-policies apply primarily to dynamically linked system crypto libraries, not statically bundled Go/Rust/BoringSSL services.",
-			AlgorithmsFound: []string{},
-			Remediation:    "Verify whether active policy permits X25519MLKEM768 and ML-KEM groups on OpenSSL 3.5+ hosts.",
-		})
+	// 0. RHEL/Rocky/Alma/Fedora/SUSE crypto-policies & Ubuntu crypto-config backend inspection (pure confined file read, zero exec)
+	if pol := host.InspectSystemCryptoPolicy(hostRoot); pol != nil {
+		rep.Warnings = append(rep.Warnings, pol.Warnings...)
+		polFinding := buildSystemCryptoPolicyFinding(pol)
+		rep.Findings = append(rep.Findings, polFinding)
 	}
 
 	// 1. Bounded Linux /proc listener + process/maps/ELF discovery
@@ -366,22 +344,30 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 					key := fmt.Sprintf("deleted-lib-%s-%s-%s", owner.Comm, exeHash, libHash)
 					if !seenDeletedLib[key] {
 						seenDeletedLib[key] = true
+						verLabel := filepath.Base(lib.Path) + " (deleted)"
+						if lib.EmbeddedVersion != "" {
+							verLabel = fmt.Sprintf("%s %s (%s deleted)", lib.ForkFamily, lib.EmbeddedVersion, filepath.Base(lib.Path))
+						}
+						unitNote := ""
+						if owner.SystemdUnit != "" {
+							unitNote = fmt.Sprintf(" unit=%s", owner.SystemdUnit)
+						}
 						rep.Findings = append(rep.Findings, AuditFinding{
 							ID:              sanitizeID(key),
 							Category:        "Runtime Memory",
 							Name:            fmt.Sprintf("%s Unlinked %s", owner.Comm, lib.LibraryKind),
-							Version:         filepath.Base(lib.Path) + " (deleted)",
+							Version:         verLabel,
 							EvidenceState:   "unknown",
 							EvidenceKind:    "binary_capability",
 							EvidenceLabel:   "Mapped File Deleted on Disk (Restart Check)",
-							Method:          "Linux /proc/<pid>/maps inspection",
+							Method:          "Linux /proc/<pid>/maps & map_files inspection",
 							Source:          lib.Path,
 							Confidence:      "high",
-							Summary:         fmt.Sprintf("Process %s maps %s marked (deleted); the backing file was unlinked on disk (possible library upgrade while daemon remained running).", owner.Comm, lib.Path),
-							EvidenceDetail:  fmt.Sprintf("pid=%d comm=%s path=%s dev_inode=%s deleted=true", owner.PID, owner.Comm, lib.Path, lib.DeviceInode),
-							Limitations:     "Unlinked mapping does not prove which package version is active; verify service restart requirements and probe the listening socket live.",
+							Summary:         fmt.Sprintf("Process %s maps %s marked (deleted); the backing file was unlinked on disk (possible library upgrade while daemon remained running; mapped version=%s).", owner.Comm, lib.Path, verLabel),
+							EvidenceDetail:  fmt.Sprintf("pid=%d comm=%s%s path=%s dev_inode=%s deleted=true family=%s embeddedVersion=%s", owner.PID, owner.Comm, unitNote, lib.Path, lib.DeviceInode, lib.ForkFamily, lib.EmbeddedVersion),
+							Limitations:     "Unlinked mapping proves the process still holds an older file descriptor in memory; verify service restart requirements and probe the listening socket live.",
 							AlgorithmsFound: []string{},
-							Remediation:     "Check whether the daemon requires a planned graceful restart after an OpenSSL/TLS library update, then verify via --target.",
+							Remediation:     "Plan a graceful service reload/restart after an OpenSSL/TLS library upgrade, then verify via --target.",
 						})
 					}
 				}
@@ -391,11 +377,11 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 				key := fmt.Sprintf("proc-go-%s-%s", owner.Comm, exeHash)
 				if !seenGoProc[key] {
 					seenGoProc[key] = true
-					rep.Findings = append(rep.Findings, buildGoBinaryFinding(key, owner.Comm, owner.ExePath, owner.GoVersion, owner.PID))
+					rep.Findings = append(rep.Findings, buildGoBinaryFinding(key, owner.Comm, owner.ExePath, owner.GoVersion, owner.PID, owner.SystemdUnit))
 				}
 			}
-			// Attribute ELF CryptoHints (BoringSSL/AWS-LC/Rustls) & DT_NEEDED crypto libs (v2.6 P0/P1)
-			if len(owner.CryptoHints) > 0 || len(owner.DTNeeded) > 0 {
+			// Attribute ELF CryptoHints (BoringSSL/AWS-LC/Rustls), DT_NEEDED, & runtime mapped .so versions (v2.6-v2.8)
+			if len(owner.CryptoHints) > 0 || len(owner.DTNeeded) > 0 || len(owner.CryptoLibs) > 0 {
 				key := fmt.Sprintf("proc-elf-crypto-%s-%s", owner.Comm, exeHash)
 				if !seenELFProc[key] {
 					seenELFProc[key] = true
@@ -505,7 +491,78 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	return rep, nil
 }
 
-func buildGoBinaryFinding(id, comm, exePath, goVer string, pid int) AuditFinding {
+func buildSystemCryptoPolicyFinding(pol *host.SystemCryptoPolicyResult) AuditFinding {
+	algs := append([]string{}, pol.OpenSSLPQCGroups...)
+	for _, s := range pol.OpenSSLPQCSigAlgs {
+		algs = append(algs, s)
+	}
+	for _, k := range pol.SSHPQCKex {
+		algs = append(algs, k)
+	}
+	if algs == nil {
+		algs = []string{}
+	}
+
+	details := []string{
+		"framework=" + pol.Framework,
+		"policy=" + pol.ActivePolicy,
+		"opensslTlsState=" + pol.OpenSSLTLSState,
+	}
+	if len(pol.OpenSSLPQCGroups) > 0 {
+		details = append(details, "opensslPqcGroups="+strings.Join(pol.OpenSSLPQCGroups, ","))
+	}
+	if len(pol.SSHPQCKex) > 0 {
+		details = append(details, "sshPqcKex="+strings.Join(pol.SSHPQCKex, ","))
+	}
+
+	state := "configured"
+	label := "Policy: " + pol.ActivePolicy
+	summary := fmt.Sprintf("Host system-wide %s is set to %s (OpenSSL backend TLS groups unspecified; delegates to library default).", pol.Framework, pol.ActivePolicy)
+	remediation := "Verify whether active policy and dynamically linked libraries negotiate X25519MLKEM768 using --target."
+	activationStatus := "unknown"
+
+	switch pol.OpenSSLTLSState {
+	case "pqc_enabled":
+		state = "configured"
+		activationStatus = "enabled"
+		label = fmt.Sprintf("Policy Enables PQC TLS (%s)", pol.ActivePolicy)
+		summary = fmt.Sprintf("Host %s (%s) explicitly enables PQC TLS groups (%s) in opensslcnf.config.", pol.Framework, pol.ActivePolicy, strings.Join(pol.OpenSSLPQCGroups, ", "))
+		remediation = "Verify live service handshakes with --target to confirm services respect the system crypto policy."
+	case "classical_pinned":
+		state = "classical_only"
+		activationStatus = "disabled"
+		label = fmt.Sprintf("Policy Disables OpenSSL PQC (%s)", pol.ActivePolicy)
+		summary = fmt.Sprintf("Host %s is set to %s, and /etc/crypto-policies/back-ends/opensslcnf.config pins classical-only Groups (zero ML-KEM groups). Even if OpenSSL 3.5+ is installed (e.g. RHEL/Rocky 9 backports), dynamically linked services inherit classical-only defaults unless overridden.", pol.Framework, pol.ActivePolicy)
+		remediation = "On RHEL/Rocky/AlmaLinux 9 with OpenSSL 3.5+, test enabling the PQ subpolicy (`update-crypto-policies --set DEFAULT:PQ`) or configure explicit ML-KEM groups per service, then verify with --target."
+	}
+
+	f := AuditFinding{
+		ID:              "system-crypto-policy",
+		Category:        "System Policy",
+		Name:            "System Crypto Policy",
+		Version:         pol.ActivePolicy,
+		EvidenceState:   state,
+		EvidenceKind:    "configured",
+		EvidenceLabel:   label,
+		Method:          "Confined file inspection of " + pol.SourcePath + " and back-ends/*.config",
+		Source:          pol.SourcePath,
+		Confidence:      "high",
+		Summary:         summary,
+		EvidenceDetail:  strings.Join(details, " · "),
+		Limitations:     "System crypto policies apply primarily to dynamically linked system crypto libraries, not statically bundled Go/Rust/BoringSSL services.",
+		AlgorithmsFound: algs,
+		Remediation:     remediation,
+	}
+	em := report.DeriveEvidenceModel(&f)
+	em.Asset.Type = "system_policy"
+	em.Asset.Product = pol.Framework
+	em.Asset.Runtime = pol.ActivePolicy
+	em.Activation.Status = activationStatus
+	f.EvidenceModel = em
+	return f
+}
+
+func buildGoBinaryFinding(id, comm, exePath, goVer string, pid int, systemdUnit string) AuditFinding {
 	state := "unknown"
 	label := "Go Binary (Version Unparsed)"
 	summary := fmt.Sprintf("Listening binary %s includes Go buildinfo (%s).", comm, goVer)
@@ -529,6 +586,10 @@ func buildGoBinaryFinding(id, comm, exePath, goVer string, pid int) AuditFinding
 			}
 		}
 	}
+	detail := fmt.Sprintf("exe=%s build=%s pid=%d", exePath, goVer, pid)
+	if systemdUnit != "" {
+		detail += " unit=" + systemdUnit
+	}
 	f := AuditFinding{
 		ID:              sanitizeID(id),
 		Category:        "Listening Binary",
@@ -541,7 +602,7 @@ func buildGoBinaryFinding(id, comm, exePath, goVer string, pid int) AuditFinding
 		Source:          exePath,
 		Confidence:      "high",
 		Summary:         summary,
-		EvidenceDetail:  fmt.Sprintf("exe=%s build=%s pid=%d", exePath, goVer, pid),
+		EvidenceDetail:  detail,
 		Limitations:     "Embedded Go buildinfo proves compiler toolchain version only — NOT that the app serves TLS, uses stdlib crypto/tls, or has not disabled ML-KEM.",
 		AlgorithmsFound: algs,
 		Remediation:     "Confirm live negotiation against the listening address using --target.",
@@ -550,6 +611,9 @@ func buildGoBinaryFinding(id, comm, exePath, goVer string, pid int) AuditFinding
 	em.Asset.Type = "process"
 	em.Asset.Product = comm
 	em.Asset.Runtime = goVer
+	if systemdUnit != "" {
+		em.Asset.ServiceID = systemdUnit
+	}
 	em.Capability.Status = capStatus
 	em.Capability.Scope = "toolchain"
 	em.Activation.Status = "unknown"
@@ -561,11 +625,39 @@ func buildGoBinaryFinding(id, comm, exePath, goVer string, pid int) AuditFinding
 
 func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 	details := []string{fmt.Sprintf("pid=%d", owner.PID)}
+	if owner.SystemdUnit != "" {
+		details = append(details, "unit="+owner.SystemdUnit)
+	}
 	if len(owner.DTNeeded) > 0 {
 		details = append(details, "dt_needed="+strings.Join(owner.DTNeeded, ","))
 	}
 	if len(owner.CryptoHints) > 0 {
 		details = append(details, "hints="+strings.Join(owner.CryptoHints, "; "))
+	}
+
+	var mappedSummaries []string
+	mappedCapable := false
+	mappedPrePQC := ""
+	for _, lib := range owner.CryptoLibs {
+		if lib.EmbeddedVersion != "" {
+			tag := fmt.Sprintf("%s %s", lib.ForkFamily, lib.EmbeddedVersion)
+			if lib.Deleted {
+				tag += " (deleted)"
+			}
+			mappedSummaries = append(mappedSummaries, tag)
+			if (lib.ForkFamily == "openssl" && semverAtLeast(lib.EmbeddedVersion, 3, 5, 0)) ||
+				(lib.ForkFamily == "gnutls" && semverAtLeast(lib.EmbeddedVersion, 3, 8, 10)) ||
+				(lib.ForkFamily == "nss" && semverAtLeast(lib.EmbeddedVersion, 3, 112, 0)) {
+				mappedCapable = true
+			} else if lib.ForkFamily == "openssl" && mappedPrePQC == "" {
+				mappedPrePQC = tag
+			}
+		} else if lib.ForkFamily != "" {
+			mappedSummaries = append(mappedSummaries, lib.ForkFamily+" ("+filepath.Base(lib.Path)+")")
+		}
+	}
+	if len(mappedSummaries) > 0 {
+		details = append(details, "mapped="+strings.Join(mappedSummaries, ","))
 	}
 
 	state := "unknown"
@@ -575,11 +667,20 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 	joinedHints := strings.ToLower(strings.Join(owner.CryptoHints, " "))
 
 	switch {
+	case mappedCapable:
+		state = "capable"
+		capStatus = "supported"
+		label = "Runtime Mapped PQC-Capable Library (Activation Unknown)"
+		algs = []string{"X25519MLKEM768"}
 	case strings.Contains(joinedHints, "aws-lc-with-mlkem") || strings.Contains(joinedHints, "boringssl-with-mlkem") || strings.Contains(joinedHints, "rustls-aws-lc-rs"):
 		state = "capable"
 		capStatus = "inferred"
 		label = "Inferred Bundled PQC Crypto (Static ELF Markers)"
 		algs = []string{"X25519MLKEM768"}
+	case mappedPrePQC != "":
+		state = "unknown"
+		capStatus = "inferred"
+		label = fmt.Sprintf("Runtime Mapped %s (< 3.5 Native ML-KEM · Verify Live)", mappedPrePQC)
 	case strings.Contains(joinedHints, "rustls-ring"):
 		// Conservative: ring lacks ML-KEM, but static markers cannot exclude hybrid provider/external TLS termination
 		state = "unknown"
@@ -591,26 +692,30 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 		label = "Bundled BoringSSL Detected (Version Unverified)"
 	}
 
+	verParts := append(append(append([]string{}, mappedSummaries...), owner.DTNeeded...), owner.CryptoHints...)
 	f := AuditFinding{
 		ID:              sanitizeID(id),
 		Category:        "Listening Binary",
 		Name:            fmt.Sprintf("ELF Crypto Attribution (%s)", owner.Comm),
-		Version:         strings.Join(append(append([]string{}, owner.DTNeeded...), owner.CryptoHints...), " | "),
+		Version:         strings.Join(verParts, " | "),
 		EvidenceState:   state,
 		EvidenceKind:    "binary_capability",
 		EvidenceLabel:   label,
-		Method:          "ELF DT_NEEDED & conservative .rodata multi-marker inspection",
+		Method:          "ELF DT_NEEDED, /proc/<pid>/maps embedded library version & .rodata marker inspection",
 		Source:          owner.ExePath,
 		Confidence:      "medium",
-		Summary:         fmt.Sprintf("Listening process %s links/bundles cryptographic stack metadata (%s). Static markers are inferred capability hints, not runtime negotiation proof.", owner.Comm, strings.Join(details, " ")),
+		Summary:         fmt.Sprintf("Listening process %s links/maps cryptographic stack metadata (%s). Library capability does not prove runtime activation or system policy allowance.", owner.Comm, strings.Join(details, " ")),
 		EvidenceDetail:  strings.Join(details, " "),
-		Limitations:     "Static ELF DT_NEEDED and .rodata markers cannot prove whether ML-KEM is enabled at runtime or which version of an independent library is active.",
+		Limitations:     "ELF and mapped library versions cannot prove whether ML-KEM is enabled in service config or permitted by system crypto-policies.",
 		AlgorithmsFound: algs,
 		Remediation:     "Verify actual listening port handshake with `updatetls probe --target`.",
 	}
 	em := report.DeriveEvidenceModel(&f)
 	em.Asset.Type = "process"
 	em.Asset.Product = owner.Comm
+	if owner.SystemdUnit != "" {
+		em.Asset.ServiceID = owner.SystemdUnit
+	}
 	em.Capability.Status = capStatus
 	em.Capability.Scope = "library"
 	em.Activation.Status = "unknown"
@@ -618,6 +723,40 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 	em.PolicyResult = "unknown"
 	f.EvidenceModel = em
 	return f
+}
+
+func semverAtLeast(v string, wantMaj, wantMin, wantPatch int) bool {
+	clean := strings.TrimLeft(strings.TrimSpace(v), "v")
+	parts := strings.Split(clean, ".")
+	parseNum := func(s string) int {
+		digits := ""
+		for _, r := range s {
+			if r >= '0' && r <= '9' {
+				digits += string(r)
+			} else {
+				break
+			}
+		}
+		n, _ := strconv.Atoi(digits)
+		return n
+	}
+	var maj, min, pat int
+	if len(parts) > 0 {
+		maj = parseNum(parts[0])
+	}
+	if len(parts) > 1 {
+		min = parseNum(parts[1])
+	}
+	if len(parts) > 2 {
+		pat = parseNum(parts[2])
+	}
+	if maj != wantMaj {
+		return maj > wantMaj
+	}
+	if min != wantMin {
+		return min > wantMin
+	}
+	return pat >= wantPatch
 }
 
 func inspectInstalledCryptoPackages(rep *HostAuditReport, hostRoot string, noExec bool) {

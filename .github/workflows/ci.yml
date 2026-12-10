@@ -148,7 +148,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/validate-data.mjs && pnpm check && pnpm build
+      - run: node scripts/validate-data.mjs && pnpm test:unit && pnpm check && pnpm build
 
   docker-build-smoke:
     name: Full Docker Image Build & Fail-Closed Health Smoke
@@ -195,6 +195,32 @@ jobs:
             -v /var/lib/dpkg:/host/var/lib/dpkg:ro \
             updatetls-probe:ci probe --host-root /host --policy nist-ir-8547 --redact --out "" --json | grep -q '"evaluatedPolicy": "nist-ir-8547"'
           echo "PASS: minimal FROM scratch probe image & --host-root verified!"
+
+      - name: Build minimal FROM scratch scanner worker & verify Bearer auth + /healthz
+        run: |
+          docker build -f Dockerfile.scanner --build-arg VERSION="ci-${GITHUB_SHA::7}" -t updatetls-scanner:ci .
+          docker run -d --name updatetls-scanner-smoke -p 127.0.0.1:18081:8081 \
+            -e SCANNER_INTERNAL_TOKEN="ci-smoke-test-token-0123456789abcdef" \
+            updatetls-scanner:ci
+          trap 'docker logs updatetls-scanner-smoke || true; docker rm -f updatetls-scanner-smoke || true' EXIT
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:18081/healthz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18081/healthz | grep -q '"status":"ok"'
+          UNAUTH=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"host":"example.com"}' http://127.0.0.1:18081/internal/scan)
+          if [ "$UNAUTH" != "401" ]; then
+            echo "FAIL: expected 401 without Bearer token, got $UNAUTH" >&2
+            exit 1
+          fi
+          SSRF=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Authorization: Bearer ci-smoke-test-token-0123456789abcdef" -H "Content-Type: application/json" -d '{"host":"127.0.0.1"}' http://127.0.0.1:18081/internal/scan)
+          if [ "$SSRF" != "400" ]; then
+            echo "FAIL: expected 400 for SSRF IP on scanner worker, got $SSRF" >&2
+            exit 1
+          fi
+          echo "PASS: isolated scanner worker image, /healthz, 401 auth gate & SSRF block verified!"
 
   playwright-e2e:
     name: Playwright Workbench & Bilingual E2E

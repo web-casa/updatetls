@@ -543,6 +543,39 @@ func TestSARIF210AndExplicitPolicyEvaluator(t *testing.T) {
 		t.Fatalf("structured chrome2027Status=affected must be non_compliant under chrome-2027, got %+v", repNoPol.Findings[1].EvidenceModel)
 	}
 
+	// v2.8.0 P0-1 & Codex P1-3: Reserve non_compliant strictly for affected_all_paths;
+	// keep unverified observed_p256_ca, mixed affected_partial_paths, and constrained_verified as unknown.
+	c27Cases := []struct {
+		status string
+		want   string
+	}{
+		{"affected_all_paths", "non_compliant"},
+		{"affected_partial_paths", "unknown"},
+		{"observed_p256_ca", "unknown"},
+		{"not_affected_verified", "compliant"},
+		{"constrained_verified", "unknown"},
+		{"unknown", "unknown"},
+	}
+	c27Rep := &HostAuditReport{Schema: AuditSchemaVersion, ProbeVersion: "v2.8.0", Hostname: "h-c27", RedactionMode: "none"}
+	for _, tc := range c27Cases {
+		c27Rep.Findings = append(c27Rep.Findings, AuditFinding{
+			ID:               "c27-" + tc.status,
+			Category:         "Live Endpoint (TLS)",
+			Name:             tc.status,
+			EvidenceState:    "observed_live",
+			EvidenceKind:     "negotiated",
+			Chrome2027Status: tc.status,
+		})
+	}
+	if err := ApplyPolicy(c27Rep, "chrome-2027"); err != nil {
+		t.Fatal(err)
+	}
+	for idx, tc := range c27Cases {
+		if got := c27Rep.Findings[idx].EvidenceModel.PolicyResult; got != tc.want {
+			t.Fatalf("chrome-2027 status %q: got policyResult=%q, want %q", tc.status, got, tc.want)
+		}
+	}
+
 	// P2-5: NamespaceNote must be redacted in full mode
 	ApplyRedaction(repNoPol, "full", nil)
 	if strings.Contains(repNoPol.NamespaceNote, "alice") {

@@ -4,11 +4,11 @@ import { normalizeSiteBase } from '../i18n/config';
 
 export const GET: APIRoute = async ({ site, url }) => {
   const base = normalizeSiteBase(site, url.origin);
-  const staticPaths = ['', 'chrome-2027', 'chrome-2027/leaf-vs-ca', 'chrome-2027/check-chain', 'matrix', 'generator', 'audit', 'project', 'browser', 'gm', 'fleet', 'roadmap'];
+  const staticPaths = ['', 'chrome-2027', 'chrome-2027/leaf-vs-ca', 'chrome-2027/check-chain', 'guides/nist-ir-8547', 'matrix', 'generator', 'audit', 'project', 'browser', 'gm', 'fleet', 'roadmap'];
   const entries = [
     ...staticPaths.map((p) => ({
       loc: p ? `${base}/zh/${p}/` : `${base}/zh/`,
-      lastmod: '2026-12-09',
+      lastmod: '2026-12-10',
     })),
     ...MATRIX_ITEMS.map((item) => ({
       loc: `${base}/zh/matrix/${item.slug}/`,

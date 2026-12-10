@@ -1,0 +1,80 @@
+# Production egress-isolated deployment for UpdateTLS Web + Public Scanner Worker.
+#
+# Required environment variables before running `docker compose -f docker-compose.prod.yml up -d`:
+#   SCANNER_INTERNAL_TOKEN   (>= 32 random chars shared only between web & scanner over scanner_internal)
+#   TURNSTILE_SITE_KEY       (Cloudflare Turnstile public site key)
+#   TURNSTILE_SECRET_KEY     (Cloudflare Turnstile server secret key)
+#   TURNSTILE_EXPECTED_HOSTNAME (Exact public hostname configured in Cloudflare Turnstile, e.g. updatetls.com)
+#   TRUSTED_PROXY_IPS        (Optional comma-separated reverse proxy IPs for client IP extraction)
+#
+# Security boundary:
+#   - `web` handles HTTP ingress, Turnstile verification, and IP/target rate limits, and forwards
+#     `/api/scan` strictly over the `scanner_internal` bridge (`internal: true`, no direct internet).
+#   - `scanner` runs FROM scratch as UID 65532 with read_only rootfs, cap_drop ALL, zero secrets/DBs,
+#     and outbound internet egress ONLY on `scanner_egress` (apply host nftables/firewall rules to
+#     block RFC1918/metadata routes from `scanner_egress` at the infrastructure layer as defense-in-depth).
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: v2.8.0
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:4321:4321"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4321"
+      ENABLE_PUBLIC_SCANNER: "true"
+      SCANNER_REMOTE_URL: "http://scanner:8081"
+      SCANNER_INTERNAL_TOKEN: "${SCANNER_INTERNAL_TOKEN:?set SCANNER_INTERNAL_TOKEN (>=32 chars)}"
+      TURNSTILE_SITE_KEY: "${TURNSTILE_SITE_KEY:?set TURNSTILE_SITE_KEY}"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:?set TURNSTILE_SECRET_KEY}"
+      TURNSTILE_EXPECTED_HOSTNAME: "${TURNSTILE_EXPECTED_HOSTNAME:?set TURNSTILE_EXPECTED_HOSTNAME}"
+      TRUSTED_PROXY_IPS: "${TRUSTED_PROXY_IPS:-}"
+    depends_on:
+      - scanner
+    networks:
+      - web_public
+      - scanner_internal
+
+  scanner:
+    build:
+      context: .
+      dockerfile: Dockerfile.scanner
+      args:
+        VERSION: v2.8.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 256m
+    environment:
+      SCANNER_INTERNAL_TOKEN: "${SCANNER_INTERNAL_TOKEN:?set SCANNER_INTERNAL_TOKEN (>=32 chars)}"
+    networks:
+      - scanner_internal
+      - scanner_egress
+
+networks:
+  web_public:
+    driver: bridge
+  scanner_internal:
+    driver: bridge
+    internal: true
+  scanner_egress:
+    driver: bridge

@@ -277,7 +277,7 @@ func TestChromeRootsEmbeddedConstraintsAndCount(t *testing.T) {
 
 func TestGoAndELFFindingsHonestyAndStableIDs(t *testing.T) {
 	// Go < 1.24 MUST NOT blindly claim classical_only (third-party libs may exist)
-	fOld := buildGoBinaryFinding("proc-go-app-"+stableShortHash("/usr/local/bin/app"), "app", "/usr/local/bin/app", "go1.22.5", 4242)
+	fOld := buildGoBinaryFinding("proc-go-app-"+stableShortHash("/usr/local/bin/app"), "app", "/usr/local/bin/app", "go1.22.5", 4242, "app.service")
 	if fOld.EvidenceState != "unknown" || fOld.EvidenceModel == nil || fOld.EvidenceModel.Capability.Scope != "toolchain" {
 		t.Fatalf("Go < 1.24 must be conservative unknown/toolchain, got: %+v", fOld)
 	}

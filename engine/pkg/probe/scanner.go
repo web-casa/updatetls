@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
@@ -15,6 +16,7 @@ import (
 	"net/netip"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/updatetls/updatetls/engine/pkg/probe/chromeroots"
@@ -122,19 +124,24 @@ type ScanObservation struct {
 	AllResolvedIP []string `json:"allResolvedIps"`
 
 	TLS struct {
-		Version              string   `json:"version"`
-		CipherSuite          string   `json:"cipherSuite"`
-		NegotiatedGroup      string   `json:"negotiatedGroup"`
-		IsHybridMLKEM        bool     `json:"isHybridMlKem"`
-		IsPureMLKEM          bool     `json:"isPureMlKem"`
-		PureMLKEMSupported   bool     `json:"pureMlKemSupported"`
-		PureMLKEMGroup       string   `json:"pureMlKemGroup,omitempty"`
-		ALPN                 string   `json:"alpn"`
-		ChainVerifiedSystem  bool     `json:"chainVerifiedSystem"`
-		VerifyError          string   `json:"verifyError,omitempty"`
-		HandshakeMs          int64    `json:"handshakeMs"`
-		ClassicalHandshakeMs int64    `json:"classicalHandshakeMs,omitempty"`
-		GroupsOffered        []string `json:"groupsOffered"`
+		Version                 string   `json:"version"`
+		CipherSuite             string   `json:"cipherSuite"`
+		NegotiatedGroup         string   `json:"negotiatedGroup"`
+		IsHybridMLKEM           bool     `json:"isHybridMlKem"`
+		IsPureMLKEM             bool     `json:"isPureMlKem"`
+		PureMLKEMSupported      bool     `json:"pureMlKemSupported"`
+		PureMLKEMGroup          string   `json:"pureMlKemGroup,omitempty"`
+		HybridFallbackObserved  bool     `json:"hybridFallbackObserved,omitempty"`
+		HybridFailureKind       string   `json:"hybridFailureKind,omitempty"` // "transport_drop" | "tls_alert" | "handshake_error"
+		HybridFailureError      string   `json:"hybridFailureError,omitempty"`
+		PQCMiddleboxIntolerance bool     `json:"pqcMiddleboxIntolerance,omitempty"`
+		PQCMiddleboxDetail      string   `json:"pqcMiddleboxDetail,omitempty"`
+		ALPN                    string   `json:"alpn"`
+		ChainVerifiedSystem     bool     `json:"chainVerifiedSystem"`
+		VerifyError             string   `json:"verifyError,omitempty"`
+		HandshakeMs             int64    `json:"handshakeMs"`
+		ClassicalHandshakeMs    int64    `json:"classicalHandshakeMs,omitempty"`
+		GroupsOffered           []string `json:"groupsOffered"`
 	} `json:"tls"`
 
 	Dimensions ScanDimensions `json:"dimensions"`
@@ -211,6 +218,38 @@ func curveName(c tls.CurveID) (name string, isHybridPQC bool) {
 	return n, hyb
 }
 
+func isServerAuthEKUCert(cert *x509.Certificate) bool {
+	if cert == nil {
+		return false
+	}
+	// Matches ZLint util.IsServerAuthCert: a CA without an EKU extension is unrestricted for serverAuth.
+	if len(cert.ExtKeyUsage) == 0 && len(cert.UnknownExtKeyUsage) == 0 {
+		return true
+	}
+	for _, eku := range cert.ExtKeyUsage {
+		if eku == x509.ExtKeyUsageServerAuth || eku == x509.ExtKeyUsageAny {
+			return true
+		}
+	}
+	return false
+}
+
+// IsChrome2027AffectedCACert evaluates a single X.509 certificate against Chrome's March 15, 2027
+// ECDSA P-256 CA distrust rule (aligned with ZLint e_ca_ecdsa_p256_key_not_allowed):
+// applies to CA certificates (IsCA=true) with an ECDSA P-256 public key that are valid for TLS serverAuth
+// (including CAs with no EKU extension), regardless of issuance date. Excludes leaf certs and S/MIME-only CAs.
+func IsChrome2027AffectedCACert(cert *x509.Certificate) bool {
+	if cert == nil || !cert.IsCA || !isServerAuthEKUCert(cert) {
+		return false
+	}
+	pk, ok := cert.PublicKey.(*ecdsa.PublicKey)
+	if !ok || pk == nil || pk.Curve == nil {
+		return false
+	}
+	curveStr := pk.Curve.Params().Name
+	return strings.EqualFold(curveStr, "P-256") || strings.EqualFold(curveStr, "prime256v1") || strings.EqualFold(curveStr, "secp256r1")
+}
+
 func inspectCertNode(cert *x509.Certificate, depth int) (CertAnalysis, bool) {
 	pkAlg := cert.PublicKeyAlgorithm.String()
 	keyDetail := pkAlg
@@ -227,6 +266,11 @@ func inspectCertNode(cert *x509.Certificate, depth int) (CertAnalysis, bool) {
 		keyDetail = fmt.Sprintf("RSA %d-bit", pk.N.BitLen())
 	case ed25519.PublicKey:
 		keyDetail = "Ed25519"
+	case *mldsa.PublicKey:
+		if pk != nil {
+			keyDetail = pk.Parameters().String()
+			pkAlg = keyDetail
+		}
 	default:
 		keyDetail = pkAlg
 	}
@@ -243,8 +287,8 @@ func inspectCertNode(cert *x509.Certificate, depth int) (CertAnalysis, bool) {
 	}
 
 	isLeafP256 := depth == 0 && isP256Key
-	// Chrome's March 15, 2027 distrust specifically targets CA keys (IsCA == true), not leaf keys.
-	isAffectedCA := depth >= 1 && cert.IsCA && isP256Key
+	// Chrome's March 15, 2027 distrust specifically targets serverAuth-capable CA keys (IsCA == true), not leaf or S/MIME-only keys.
+	isAffectedCA := depth >= 1 && IsChrome2027AffectedCACert(cert)
 
 	return CertAnalysis{
 		Depth:               depth,
@@ -602,6 +646,28 @@ func probePinnedHTTPHeaders(ctx context.Context, pinnedIP netip.Addr, host strin
 	return true, "", cdn, serverHeader, signals, hsts, h3
 }
 
+// classifyHybridHandshakeFailure distinguishes transport-level drops (EOF/reset/timeout)
+// from explicit TLS negotiation alerts so we never assert a middlebox cause on a TLS alert (Codex P2-4).
+func classifyHybridHandshakeFailure(err error, wireMetrics HandshakeTapMetrics) (kind string, allowClassicalFallback bool) {
+	if err == nil {
+		return "", false
+	}
+	if isTLSGroupRejectionError(err) {
+		return "tls_alert", true
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) {
+		return "transport_drop", true
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return "transport_drop", true
+	}
+	if wireMetrics.ClientHelloRecordBytes > 0 {
+		return "handshake_error", true
+	}
+	return "", false
+}
+
 // ScanPublicHost executes a single-resolution pinned-IP TLS 1.3 PQC + classical baseline observation.
 func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, error) {
 	host, port, protoKind, err := SanitizePublicTarget(rawHost)
@@ -614,6 +680,10 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 		return nil, err
 	}
 
+	return scanPinnedPublicHost(ctx, host, port, protoKind, pinnedIP, allResolved)
+}
+
+func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind string, pinnedIP netip.Addr, allResolved []string) (*ScanObservation, error) {
 	pqcCurves := []tls.CurveID{
 		tls.X25519MLKEM768,
 		tls.SecP256r1MLKEM768,
@@ -626,9 +696,45 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 		tls.CurveP256,
 	}
 
-	pqcState, pqcWire, pqcMs, verified, verifyErr, err := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, pqcCurves)
-	if err != nil {
-		return nil, err
+	pqcState, pqcWire, pqcMs, verified, verifyErr, pqcErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, pqcCurves)
+	hybridFallback := false
+	hybridFailKind := ""
+	hybridFailErr := ""
+	fallbackDetail := ""
+	var fallbackClsState tls.ConnectionState
+	var fallbackClsWire HandshakeTapMetrics
+	var fallbackClsMs int64
+
+	if pqcErr != nil {
+		kind, shouldFallback := classifyHybridHandshakeFailure(pqcErr, pqcWire)
+		if !shouldFallback {
+			return nil, pqcErr
+		}
+		clsState, clsWire, clsMs, clsVerified, clsVerifyErr, clsErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, classicalCurves)
+		if clsErr != nil {
+			return nil, pqcErr
+		}
+		hybridFallback = true
+		hybridFailKind = kind
+		hybridFailErr = pqcErr.Error()
+		pqcState = clsState
+		pqcMs = clsMs
+		verified = clsVerified
+		verifyErr = clsVerifyErr
+		fallbackClsState = clsState
+		fallbackClsWire = clsWire
+		fallbackClsMs = clsMs
+		if kind == "transport_drop" {
+			fallbackDetail = fmt.Sprintf(
+				"Hybrid ML-KEM ClientHello (%d bytes) encountered a transport drop (%v), whereas a classical ClientHello (%d bytes) succeeded on %s. Inconclusive from one probe: may reflect middlebox/DPI ClientHello fragmentation intolerance or a transient network/server reset.",
+				pqcWire.ClientHelloRecordBytes, pqcErr, clsWire.ClientHelloRecordBytes, pinnedIP.String(),
+			)
+		} else {
+			fallbackDetail = fmt.Sprintf(
+				"Hybrid ML-KEM ClientHello (%d bytes) failed with %s (%v), while a classical ClientHello (%d bytes) succeeded on %s. Outcome is inconclusive without multi-attempt packet capture.",
+				pqcWire.ClientHelloRecordBytes, kind, pqcErr, clsWire.ClientHelloRecordBytes, pinnedIP.String(),
+			)
+		}
 	}
 
 	offeredNames := make([]string, 0, len(pqcCurves))
@@ -654,8 +760,14 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 	obs.TLS.Version = tlsVersionName(pqcState.Version)
 	obs.TLS.CipherSuite = tls.CipherSuiteName(pqcState.CipherSuite)
 	obs.TLS.NegotiatedGroup = grpName
-	obs.TLS.IsHybridMLKEM = isHybrid
-	obs.TLS.IsPureMLKEM = isPure
+	obs.TLS.IsHybridMLKEM = !hybridFallback && isHybrid
+	obs.TLS.IsPureMLKEM = !hybridFallback && isPure
+	obs.TLS.HybridFallbackObserved = hybridFallback
+	obs.TLS.HybridFailureKind = hybridFailKind
+	obs.TLS.HybridFailureError = hybridFailErr
+	// Only flag possible middlebox intolerance on transport drops (never on explicit TLS alerts).
+	obs.TLS.PQCMiddleboxIntolerance = hybridFallback && hybridFailKind == "transport_drop"
+	obs.TLS.PQCMiddleboxDetail = fallbackDetail
 	obs.TLS.ALPN = pqcState.NegotiatedProtocol
 	obs.TLS.ChainVerifiedSystem = verified
 	obs.TLS.VerifyError = verifyErr
@@ -665,19 +777,31 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 	// Dimension 1 & 2: Default KEX + Hybrid PQC
 	obs.Dimensions.DefaultKex.Group = grpName
 	switch {
-	case isHybrid:
+	case obs.TLS.IsHybridMLKEM:
 		obs.Dimensions.DefaultKex.Tier = "hybrid_pqc"
 		obs.Dimensions.HybridPQC.Supported = true
 		obs.Dimensions.HybridPQC.Group = grpName
-	case isPure:
+	case obs.TLS.IsPureMLKEM:
 		obs.Dimensions.DefaultKex.Tier = "pure_pqc"
 	default:
 		obs.Dimensions.DefaultKex.Tier = "classical"
 	}
 
-	// Probe 2: Classical comparison against the SAME pinned IP (never silently drop failure)
+	// Probe 2: Classical comparison against the SAME pinned IP (reuse fallback result if already executed)
 	var classicalNote string
-	if clsState, clsWire, clsMs, _, _, clsErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, classicalCurves); clsErr == nil {
+	if hybridFallback {
+		clsGrp, _, _ := curveInfo(fallbackClsState.CurveID)
+		obs.TLS.ClassicalHandshakeMs = fallbackClsMs
+		obs.HandshakeWire.Classical = &fallbackClsWire
+		obs.Dimensions.ClassicalFallback.Supported = true
+		obs.Dimensions.ClassicalFallback.Group = clsGrp
+		obs.Dimensions.ClassicalFallback.Detail = fmt.Sprintf("Classical fallback succeeded with %s (%s) in %dms after hybrid ML-KEM attempt failed (%s)", clsGrp, tlsVersionName(fallbackClsState.Version), fallbackClsMs, hybridFailKind)
+		if pqcWire.ClientHelloRecordBytes > 0 && fallbackClsWire.ClientHelloRecordBytes > 0 {
+			delta := pqcWire.ClientHelloRecordBytes - fallbackClsWire.ClientHelloRecordBytes
+			obs.HandshakeWire.ClientHelloDeltaBytes = &delta
+		}
+		classicalNote = fallbackDetail
+	} else if clsState, clsWire, clsMs, _, _, clsErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, classicalCurves); clsErr == nil {
 		clsGrp, _, _ := curveInfo(clsState.CurveID)
 		obs.TLS.ClassicalHandshakeMs = clsMs
 		obs.HandshakeWire.Classical = &clsWire
@@ -694,8 +818,8 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 		classicalNote = fmt.Sprintf("Classical comparison handshake was not completed (%v); ClientHello delta bytes omitted.", clsErr)
 	}
 
-	// Probe 3: Pure-PQ MLKEM1024 (Go 1.27 CurveID=514) bounded check against the SAME pinned IP
-	// Distinguish explicit TLS group rejection (not_supported) from timeouts/network errors (probe_failed) (Codex P2-1).
+	// Probe 3: Independent Pure-PQ MLKEM1024 (Go 1.27 CurveID=514) bounded check against the SAME pinned IP
+	// Always execute independently (even if hybrid fallback occurred — Codex P2-4).
 	pureCtx, pureCancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	pureState, _, pureMs, _, _, pureErr := dialPinnedTLS(pureCtx, pinnedIP, host, port, protoKind, []tls.CurveID{tls.MLKEM1024})
 	pureCancel()
@@ -723,6 +847,12 @@ func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, erro
 
 	// Honest wire-level ClientHello & HRR observation (no guessing)
 	switch {
+	case hybridFallback && hybridFailKind == "transport_drop":
+		obs.HandshakeWire.MTURiskLevel = "elevated"
+		obs.HandshakeWire.Observation = fallbackDetail
+	case hybridFallback:
+		obs.HandshakeWire.MTURiskLevel = "watch"
+		obs.HandshakeWire.Observation = fallbackDetail
 	case pqcWire.ParseIncomplete || pqcWire.ClientHelloRecordBytes == 0:
 		obs.HandshakeWire.MTURiskLevel = "unknown"
 		obs.HandshakeWire.Observation = "Exact ClientHello/ServerHello wire frames could not be completely parsed."

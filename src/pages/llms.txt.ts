@@ -15,6 +15,8 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [Chrome 2027 P-256 CA Compatibility Checker (EN)](${base}/en/chrome-2027/): Verified trust-path check against embedded Chrome Root Store v45 (95 roots, anchor-constraint aware) for Chrome’s planned March 15, 2027 ECDSA P-256 CA distrust.`,
     `- [Guide: P-256 Leaf vs CA Keys (EN)](${base}/en/chrome-2027/leaf-vs-ca/): Why Chrome 164+ blocks ECDSA P-256 CA keys separately from subscriber leaf keys.`,
     `- [Guide: Audit Your Chain via CLI (EN)](${base}/en/chrome-2027/check-chain/): Hands-on OpenSSL, UpdateTLS CLI & ZLint commands for verifying Chrome 2027 chains.`,
+    `- [Guide: NIST IR 8547 Migration Playbook (EN)](${base}/en/guides/nist-ir-8547/): Oct 2026 NIST IR 8547 deadlines (2030/2035), ML-KEM-768 deployment, RHEL/Rocky 9 crypto-policies pitfalls & CLI policy verification.`,
+    `- [Guide: NIST IR 8547 后量子迁移实战指南 (ZH)](${base}/zh/guides/nist-ir-8547/): 详解 NIST IR 8547 终稿时间表、ML-KEM-768 升级、Linux crypto-policies 实测避坑与离线合规审计。`,
     `- [Chrome 2027 证书兼容检测 (ZH)](${base}/zh/chrome-2027/): 基于内置 Chrome Root Store v45 真实构建 VerifiedChains，排查 2027-03-15 ECDSA P-256 CA 停信影响。`,
     `- [PQC Compatibility Matrix (EN)](${base}/en/matrix/): Linux distro packaging facts for Debian 11–13, Rocky Linux 8–10, Ubuntu 20.04–26.04, OpenSSL 3.5, Go 1.27, Nginx, Caddy & OpenSSH.`,
     `- [Safe Upgrade Config Recipes](${base}/en/generator/): Tested config diffs, syntax pre-flight checks, and rollback commands.`,

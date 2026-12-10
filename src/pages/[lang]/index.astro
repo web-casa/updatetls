@@ -584,8 +584,13 @@ const jsonLd = {
       }
       const dimHyb = document.getElementById('dim-hybrid-pqc');
       if (dimHyb) {
-        dimHyb.textContent = dims.hybridPqc?.supported ? (dims.hybridPqc.group || 'Supported') : 'Not Negotiated';
-        dimHyb.className = dims.hybridPqc?.supported ? 'font-bold text-[#1D8C00] mt-1 truncate' : 'font-bold text-[#5E5E5E] mt-1 truncate';
+        if (d.tls?.pqcMiddleboxIntolerance) {
+          dimHyb.textContent = 'Middlebox Dropped (Fallback)';
+          dimHyb.className = 'font-bold text-[#C81E1E] mt-1 truncate';
+        } else {
+          dimHyb.textContent = dims.hybridPqc?.supported ? (dims.hybridPqc.group || 'Supported') : 'Not Negotiated';
+          dimHyb.className = dims.hybridPqc?.supported ? 'font-bold text-[#1D8C00] mt-1 truncate' : 'font-bold text-[#5E5E5E] mt-1 truncate';
+        }
       }
       const dimPure = document.getElementById('dim-pure-pqc');
       if (dimPure) {

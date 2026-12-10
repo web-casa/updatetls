@@ -2,24 +2,53 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
 const (
-	MaxProcScanPIDs     = 2048
-	MaxProcScanFDs      = 65536
-	MaxProcScanDuration = 2 * time.Second
-	MaxMapsLines        = 16384
-	MaxNetLines         = 65536
+	MaxProcScanPIDs         = 2048
+	MaxProcScanFDs          = 65536
+	MaxProcScanDuration     = 2 * time.Second
+	MaxMapsLines            = 16384
+	MaxNetLines             = 65536
+	MaxLibVersionBytes      = 16 * 1024 * 1024 // 16MB cap per mapped .so
+	MaxTotalLibVersionBytes = 64 * 1024 * 1024 // 64MB total cap across entire discovery pass
+	MaxUniqueLibScans       = 16               // Max distinct mapped libraries scanned per pass
+)
+
+type libScanBudget struct {
+	deadline       time.Time
+	remainingBytes int64
+	remainingLibs  int
+	exhausted      bool
+}
+
+type libVersionCacheEntry struct {
+	family  string
+	version string
+}
+
+var (
+	cgroupUnitRe  = regexp.MustCompile(`/([^/\s]+\.(?:service|scope))$`)
+	opensslVerRe  = regexp.MustCompile(`OpenSSL (\d+\.\d+\.\d+[a-z]?)(?:-\w+)? +\d{1,2} \w{3} \d{4}`)
+	libresslVerRe = regexp.MustCompile(`LibreSSL (\d+\.\d+\.\d+)`)
+	awslcVerRe    = regexp.MustCompile(`AWS-LC (\d+\.\d+\.\d+)`)
+	gnutlsVerRe   = regexp.MustCompile(`GnuTLS (\d+\.\d+\.\d+)`)
+	nssVerRe      = regexp.MustCompile(`Version: NSS (\d+\.\d+(?:\.\d+)?)`)
+	wolfsslVerRe  = regexp.MustCompile(`wolfSSL (\d+\.\d+\.\d+)`)
 )
 
 // DiscoverListenersAndProcesses enumerates TCP/TCP6 LISTEN sockets in the current network namespace
@@ -55,14 +84,24 @@ func DiscoverListenersAndProcesses(procRoot string) *DiscoveryResult {
 		res.Warnings = append(res.Warnings, scanWarn)
 	}
 
-	// Inspect each matched PID once (deduplicated)
+	// Inspect each matched PID once (deduplicated) under a shared time/byte/library budget (Codex P2-6)
 	pidCache := make(map[int]ProcessOwner)
+	libCache := make(map[string]libVersionCacheEntry)
+	budget := &libScanBudget{
+		deadline:       time.Now().Add(MaxProcScanDuration),
+		remainingBytes: MaxTotalLibVersionBytes,
+		remainingLibs:  MaxUniqueLibScans,
+	}
 	for _, pids := range inodeToPIDs {
 		for _, pid := range pids {
 			if _, ok := pidCache[pid]; !ok {
-				pidCache[pid] = inspectPID(procRoot, pid)
+				pidCache[pid] = inspectPID(procRoot, pid, libCache, budget)
 			}
 		}
+	}
+	if budget.exhausted {
+		res.BudgetExhausted = true
+		res.Warnings = append(res.Warnings, "mapped library embedded-version inspection reached safety budget (time/bytes/count); remaining mapped libraries left with unknown embedded version")
 	}
 
 	for i := range listeners {
@@ -297,13 +336,20 @@ func readPIDStartTime(procRoot string, pid int) string {
 	return ""
 }
 
-func inspectPID(procRoot string, pid int) ProcessOwner {
+func inspectPID(procRoot string, pid int, libCache map[string]libVersionCacheEntry, budget *libScanBudget) ProcessOwner {
 	owner := ProcessOwner{PID: pid}
 	pidDir := filepath.Join(procRoot, strconv.Itoa(pid))
 	startBefore := readPIDStartTime(procRoot, pid)
 
 	if commBytes, err := os.ReadFile(filepath.Join(pidDir, "comm")); err == nil {
 		owner.Comm = strings.TrimSpace(string(commBytes))
+	}
+
+	if cgBytes, err := os.ReadFile(filepath.Join(pidDir, "cgroup")); err == nil {
+		if len(cgBytes) > 64*1024 {
+			cgBytes = cgBytes[:64*1024]
+		}
+		owner.SystemdUnit = ParseCgroupSystemdUnit(string(cgBytes))
 	}
 
 	exeLinkPath := filepath.Join(pidDir, "exe")
@@ -318,9 +364,10 @@ func inspectPID(procRoot string, pid int) ProcessOwner {
 		owner.InspectError = "permission denied reading /proc/<pid>/exe"
 	}
 
-	// Parse /proc/<pid>/maps with dev:inode deduplication
+	// Parse /proc/<pid>/maps with dev:inode deduplication and bounded embedded version extraction
 	libs, mapsErr := ParseProcMapsCryptoLibs(filepath.Join(pidDir, "maps"))
 	if mapsErr == nil {
+		enrichMappedCryptoLibs(pidDir, libs, libCache, budget)
 		owner.CryptoLibs = libs
 	} else if owner.InspectError == "" && os.IsPermission(mapsErr) {
 		owner.InspectError = "permission denied reading /proc/<pid>/maps"
@@ -419,4 +466,266 @@ func classifyCryptoLib(base string) string {
 	default:
 		return ""
 	}
+}
+
+// ParseCgroupSystemdUnit extracts the systemd unit (e.g. nginx.service) from /proc/<pid>/cgroup text.
+func ParseCgroupSystemdUnit(text string) string {
+	for _, rawLine := range strings.Split(text, "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" {
+			continue
+		}
+		parts := strings.SplitN(line, ":", 3)
+		if len(parts) != 3 {
+			continue
+		}
+		if m := cgroupUnitRe.FindStringSubmatch(parts[2]); len(m) == 2 {
+			return m[1]
+		}
+	}
+	return ""
+}
+
+func enrichMappedCryptoLibs(pidDir string, libs []MappedCryptoLib, cache map[string]libVersionCacheEntry, budget *libScanBudget) {
+	for i := range libs {
+		lib := &libs[i]
+		cacheKey := lib.DeviceInode + "|" + lib.LibraryKind
+		if lib.Deleted {
+			cacheKey += "|del|" + pidDir
+		}
+		if cache != nil && lib.DeviceInode != "" && lib.DeviceInode != "00:00:0" {
+			if hit, ok := cache[cacheKey]; ok {
+				lib.ForkFamily = hit.family
+				lib.EmbeddedVersion = hit.version
+				continue
+			}
+		}
+
+		if budget != nil {
+			if budget.remainingLibs <= 0 || budget.remainingBytes <= 0 || time.Now().After(budget.deadline) {
+				budget.exhausted = true
+				return
+			}
+		}
+
+		f := openVerifiedMappedLibrary(pidDir, *lib)
+		if f == nil {
+			continue
+		}
+		perLibLimit := int64(MaxLibVersionBytes)
+		if budget != nil {
+			budget.remainingLibs--
+			if budget.remainingBytes < perLibLimit {
+				perLibLimit = budget.remainingBytes
+			}
+		}
+		fam, ver, bytesRead := extractEmbeddedLibVersionBounded(f, lib.LibraryKind, perLibLimit, budget)
+		_ = f.Close()
+		if budget != nil {
+			budget.remainingBytes -= bytesRead
+			if budget.remainingBytes < 0 {
+				budget.remainingBytes = 0
+			}
+		}
+		lib.ForkFamily = fam
+		lib.EmbeddedVersion = ver
+		if cache != nil && lib.DeviceInode != "" && lib.DeviceInode != "00:00:0" && (fam != "" || ver != "") {
+			cache[cacheKey] = libVersionCacheEntry{family: fam, version: ver}
+		}
+	}
+}
+
+func linuxMajor(dev uint64) uint32 {
+	return uint32(((dev >> 8) & 0xfff) | ((dev >> 32) &^ 0xfff))
+}
+
+func linuxMinor(dev uint64) uint32 {
+	return uint32((dev & 0xff) | ((dev >> 12) &^ 0xff))
+}
+
+func parseMapsDeviceInode(devIno string) (uint32, uint32, uint64, bool) {
+	// Format from ParseProcMapsCryptoLibs: "<hexMaj>:<hexMin>:<decInode>"
+	parts := strings.Split(devIno, ":")
+	if len(parts) != 3 {
+		return 0, 0, 0, false
+	}
+	maj, err1 := strconv.ParseUint(parts[0], 16, 32)
+	min, err2 := strconv.ParseUint(parts[1], 16, 32)
+	ino, err3 := strconv.ParseUint(parts[2], 10, 64)
+	if err1 != nil || err2 != nil || err3 != nil || ino == 0 {
+		return 0, 0, 0, false
+	}
+	return uint32(maj), uint32(min), ino, true
+}
+
+func statMatchesDeviceInode(st os.FileInfo, expectedDevIno string) bool {
+	if st == nil || !st.Mode().IsRegular() {
+		return false
+	}
+	wantMaj, wantMin, wantIno, ok := parseMapsDeviceInode(expectedDevIno)
+	if !ok {
+		return false
+	}
+	sys, ok := st.Sys().(*syscall.Stat_t)
+	if !ok || sys == nil {
+		return false
+	}
+	return linuxMajor(uint64(sys.Dev)) == wantMaj && linuxMinor(uint64(sys.Dev)) == wantMin && sys.Ino == wantIno
+}
+
+func openNonBlockRegularMatching(candidatePath, expectedDevIno string) *os.File {
+	// O_NONBLOCK ensures hostile FIFOs or device nodes under /proc/<pid>/root can never block open() (Codex P2-6).
+	f, err := os.OpenFile(candidatePath, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil
+	}
+	st, stErr := f.Stat()
+	if stErr != nil || !statMatchesDeviceInode(st, expectedDevIno) {
+		_ = f.Close()
+		return nil
+	}
+	return f
+}
+
+// openVerifiedMappedLibrary opens the exact mapped backing file for a /proc/<pid>/maps entry,
+// preferring /proc/<pid>/map_files/ (exact kernel mapping) and otherwise verifying via fstat
+// that /proc/<pid>/root/<path> matches the exact device:inode from maps (Codex P2-5).
+func openVerifiedMappedLibrary(pidDir string, lib MappedCryptoLib) *os.File {
+	// 1. Prefer /proc/<pid>/map_files/ (kernel-pinned mapping even across upgrades/unlinks)
+	mfDir := filepath.Join(pidDir, "map_files")
+	if entries, err := os.ReadDir(mfDir); err == nil {
+		limit := len(entries)
+		if limit > 256 {
+			limit = 256
+		}
+		want := lib.Path
+		if lib.Deleted {
+			want = lib.Path + " (deleted)"
+		}
+		for _, e := range entries[:limit] {
+			p := filepath.Join(mfDir, e.Name())
+			if tgt, rErr := os.Readlink(p); rErr == nil && tgt == want {
+				if f := openNonBlockRegularMatching(p, lib.DeviceInode); f != nil {
+					return f
+				}
+			}
+		}
+	}
+
+	// 2. Fallback for non-deleted files when map_files is unavailable: open /proc/<pid>/root/<path>
+	//    strictly non-blocking and accept ONLY if fstat device:inode matches maps exactly.
+	if !lib.Deleted {
+		cand := filepath.Join(pidDir, "root", strings.TrimPrefix(filepath.Clean(lib.Path), "/"))
+		if f := openNonBlockRegularMatching(cand, lib.DeviceInode); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+// ExtractEmbeddedLibVersion streams up to MaxLibVersionBytes from a mapped shared library
+// and extracts its exact embedded library family & version string (OpenSSL, AWS-LC, BoringSSL,
+// LibreSSL, GnuTLS, NSS, wolfSSL) using chunked overlap scanning.
+func ExtractEmbeddedLibVersion(r io.Reader, libKind string) (string, string) {
+	fam, ver, _ := extractEmbeddedLibVersionBounded(r, libKind, MaxLibVersionBytes, nil)
+	return fam, ver
+}
+
+func extractEmbeddedLibVersionBounded(r io.Reader, libKind string, maxBytes int64, budget *libScanBudget) (string, string, int64) {
+	if r == nil || maxBytes <= 0 {
+		return "", "", 0
+	}
+	const chunkSize = 256 * 1024
+	const overlap = 128
+	buf := make([]byte, chunkSize+overlap)
+	var prevLen int
+	var totalRead int64
+
+	var forkFamily string
+	var version string
+
+	for totalRead < maxBytes {
+		if budget != nil && time.Now().After(budget.deadline) {
+			budget.exhausted = true
+			break
+		}
+		toRead := chunkSize
+		if rem := maxBytes - totalRead; rem < int64(toRead) {
+			toRead = int(rem)
+		}
+		n, err := r.Read(buf[prevLen : prevLen+toRead])
+		if n > 0 {
+			totalRead += int64(n)
+			window := buf[:prevLen+n]
+
+			switch libKind {
+			case "libssl", "libcrypto":
+				if forkFamily == "" {
+					switch {
+					case bytes.Contains(window, []byte("AWS-LC")):
+						forkFamily = "aws-lc"
+					case bytes.Contains(window, []byte("BoringSSL")):
+						forkFamily = "boringssl"
+					case bytes.Contains(window, []byte("LibreSSL ")):
+						forkFamily = "libressl"
+					}
+				}
+				if version == "" {
+					if m := awslcVerRe.FindSubmatch(window); len(m) == 2 {
+						forkFamily = "aws-lc"
+						version = string(m[1])
+					} else if m := libresslVerRe.FindSubmatch(window); len(m) == 2 {
+						forkFamily = "libressl"
+						version = string(m[1])
+					} else if m := opensslVerRe.FindSubmatch(window); len(m) == 2 {
+						if forkFamily == "" {
+							forkFamily = "openssl"
+						}
+						version = string(m[1])
+					}
+				}
+			case "libgnutls":
+				forkFamily = "gnutls"
+				if version == "" {
+					if m := gnutlsVerRe.FindSubmatch(window); len(m) == 2 {
+						version = string(m[1])
+					}
+				}
+			case "libnss":
+				forkFamily = "nss"
+				if version == "" {
+					if m := nssVerRe.FindSubmatch(window); len(m) == 2 {
+						version = string(m[1])
+					}
+				}
+			case "libwolfssl":
+				forkFamily = "wolfssl"
+				if version == "" {
+					if m := wolfsslVerRe.FindSubmatch(window); len(m) == 2 {
+						version = string(m[1])
+					}
+				}
+			}
+
+			if version != "" && forkFamily != "" {
+				return forkFamily, version, totalRead
+			}
+
+			if len(window) >= overlap {
+				copy(buf[:overlap], window[len(window)-overlap:])
+				prevLen = overlap
+			} else {
+				copy(buf[:len(window)], window)
+				prevLen = len(window)
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+
+	if forkFamily == "" && (libKind == "libssl" || libKind == "libcrypto") {
+		forkFamily = "openssl"
+	}
+	return forkFamily, version, totalRead
 }

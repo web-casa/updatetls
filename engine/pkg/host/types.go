@@ -2,16 +2,19 @@ package host
 
 // MappedCryptoLib represents a deduplicated crypto shared library mapped in a process's address space.
 type MappedCryptoLib struct {
-	Path        string `json:"path"`
-	DeviceInode string `json:"deviceInode"`
-	Deleted     bool   `json:"deleted"`
-	LibraryKind string `json:"libraryKind"` // "libssl" | "libcrypto" | "libgnutls" | "libnss" | "libwolfssl"
+	Path            string `json:"path"`
+	DeviceInode     string `json:"deviceInode"`
+	Deleted         bool   `json:"deleted"`
+	LibraryKind     string `json:"libraryKind"`               // "libssl" | "libcrypto" | "libgnutls" | "libnss" | "libwolfssl"
+	ForkFamily      string `json:"forkFamily,omitempty"`      // "openssl" | "aws-lc" | "boringssl" | "libressl" | "gnutls" | "nss" | "wolfssl"
+	EmbeddedVersion string `json:"embeddedVersion,omitempty"` // Parsed directly from mapped .so bytes (e.g. "3.5.9")
 }
 
 // ProcessOwner describes a Linux process associated with a listening socket inode.
 type ProcessOwner struct {
 	PID          int               `json:"pid"`
 	Comm         string            `json:"comm"`
+	SystemdUnit  string            `json:"systemdUnit,omitempty"`
 	ExePath      string            `json:"exePath,omitempty"`
 	ExeDeleted   bool              `json:"exeDeleted,omitempty"`
 	CryptoLibs   []MappedCryptoLib `json:"cryptoLibs,omitempty"`

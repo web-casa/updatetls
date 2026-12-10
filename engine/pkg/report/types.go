@@ -86,7 +86,7 @@ type AuditFinding struct {
 	Source           string                `json:"source"`
 	Endpoint         string                `json:"endpoint,omitempty"`
 	CertVerifyStatus string                `json:"certVerifyStatus,omitempty"` // "verified" | "unverified" | "not_attempted"
-	Chrome2027Status string                `json:"chrome2027Status,omitempty"` // "affected" | "not_affected" | "unknown" (structured Chrome Root Store v45 verdict)
+	Chrome2027Status string                `json:"chrome2027Status,omitempty"` // "affected_all_paths" | "affected_partial_paths" | "observed_p256_ca" | "not_affected_verified" | "constrained_verified" | "unknown"
 	Confidence       string                `json:"confidence"`                 // "high" | "medium" | "low"
 	Summary          string                `json:"summary"`
 	EvidenceDetail   string                `json:"evidenceDetail"`

@@ -1,0 +1,26 @@
+# Minimal ~13.5 MB isolated public TLS/HTTP3 scanner worker (FROM scratch + CA bundle, non-root 65532:65532)
+# Designed to run in a dedicated egress-isolated container/VPC behind updatetls-web:
+#   SCANNER_INTERNAL_TOKEN=<32-byte-secret> docker compose -f docker-compose.prod.yml up -d
+
+FROM golang:1.27.5-alpine AS builder
+RUN apk add --no-cache ca-certificates
+WORKDIR /src/engine
+COPY engine/go.mod engine/go.sum ./
+RUN go mod download
+COPY engine/ ./
+ARG VERSION=v2.8.0
+ARG COMMIT=docker
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X github.com/updatetls/updatetls/engine/pkg/probe.EngineVersion=${VERSION}" \
+    -o /out/updatetls ./cmd/updatetls
+
+FROM scratch
+LABEL org.opencontainers.image.title="updatetls-scanner" \
+      org.opencontainers.image.description="Egress-isolated public PQC TLS & HTTP/3 QUIC scanner worker (Bearer auth, SSRF-hardened)" \
+      org.opencontainers.image.source="https://github.com/web-casa/updatetls" \
+      org.opencontainers.image.licenses="MIT"
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /out/updatetls /updatetls
+USER 65532:65532
+EXPOSE 8081
+ENTRYPOINT ["/updatetls", "serve-scanner", "--listen", "0.0.0.0:8081", "--max-concurrent", "8", "--timeout", "12"]

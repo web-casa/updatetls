@@ -1,0 +1,139 @@
+---
+import AxnixLayout from '../../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../../i18n/config';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return Astro.redirect('/en/guides/nist-ir-8547/', 301);
+
+const copy =
+  lang === 'zh'
+    ? {
+        title: 'NIST IR 8547 后量子密码迁移指南（2026 终稿）：ML-KEM-768、时间表与 Linux 实操验证',
+        desc: '详解 2026 年 10 月 27 日发布的 NIST IR 8547 终稿迁移时间表（2030 弃用 / 2035 禁用），对比 FIPS 203 ML-KEM-768、CNSA 2.0 与 Linux crypto-policies 实测避坑，提供 UpdateTLS CLI 离线合规审计命令。',
+        pill: 'NIST IR 8547 Final · 2026-10-27',
+        h1: 'NIST IR 8547 终稿迁移实战：从密码资产发现到 ML-KEM-768 实测验证',
+        sub: 'NIST 于 2026 年 10 月 27 日正式发布 IR 8547《Transition to Post-Quantum Cryptography Standards》，明确了所有量子脆弱公钥算法（≥112-bit 经典强度，含 RSA-2048/3072/4096 与 ECDSA/ECDH P-256/P-384/P-521）在 2030 年后弃用、2035 年后全面禁用的迁移路线（部分联邦或国安系统适用更早的 CNSA 2.0 期限）。本指南将标准要求拆解为可直接在 Linux 与 CI 中落地的检测、升级与验证闭环。',
+      }
+    : {
+        title: 'NIST IR 8547 Post-Quantum Migration Guide (2026 Final): ML-KEM-768, Deadlines & Linux Verification',
+        desc: 'Practical engineering guide to NIST IR 8547 (published October 27, 2026): 2030 deprecation vs 2035 disallowance deadlines, ML-KEM-768 / ML-DSA adoption, RHEL/Rocky 9 crypto-policies pitfalls, and automated CLI verification.',
+        pill: 'NIST IR 8547 Final · October 27, 2026',
+        h1: 'NIST IR 8547 Migration Playbook: From Cryptographic Discovery to Verified ML-KEM-768',
+        sub: 'Published on October 27, 2026, NIST IR 8547 establishes the federal transition timeline away from quantum-vulnerable public-key algorithms across all approved classical strengths (≥112-bit, including RSA-2048/3072/4096 and ECDSA/ECDH P-256/P-384/P-521): deprecated after 2030 and disallowed after 2035 (earlier deadlines such as NSA CNSA 2.0 may apply to national security systems).',
+      };
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: copy.title,
+  description: copy.desc,
+  datePublished: '2026-12-10',
+  dateModified: '2026-12-10',
+  author: { '@type': 'Organization', name: 'UpdateTLS' },
+};
+---
+
+<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="guides/nist-ir-8547" activeNav="roadmap" jsonLd={jsonLd}>
+  <article class="max-w-4xl mx-auto px-4 sm:px-8 pt-12 space-y-8">
+    <div>
+      <a href={buildCanonicalPath(lang, 'roadmap')} class="font-mono text-xs font-bold text-[#1D8C00] hover:underline">
+        ← {lang === 'zh' ? '返回全球后量子标准时间轴' : 'Back to Standards & PQC Timeline'}
+      </a>
+      <div class="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 font-mono text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+        <span>{copy.pill}</span>
+      </div>
+      <h1 class="mt-4 text-3xl sm:text-4xl font-extrabold tracking-tight text-[#141414]">{copy.h1}</h1>
+      <p class="mt-3 text-sm sm:text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+    </div>
+
+    <!-- Timeline Table -->
+    <div class="ax-card rounded-[24px] p-6 overflow-x-auto">
+      <h2 class="text-lg font-extrabold text-[#141414] mb-4">
+        {lang === 'zh' ? 'NIST IR 8547 核心算法与时间节点' : 'NIST IR 8547 Key Deadlines & Target Algorithms'}
+      </h2>
+      <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <thead>
+          <tr class="border-b border-black/10 font-mono text-[11px] text-[#787878]">
+            <th class="py-2 pr-4">{lang === 'zh' ? '阶段 / 日期' : 'Milestone'}</th>
+            <th class="py-2 pr-4">{lang === 'zh' ? '受影响算法' : 'Affected Algorithms'}</th>
+            <th class="py-2">{lang === 'zh' ? '工程落地动作' : 'Engineering Action'}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-black/6">
+          <tr>
+            <td class="py-3 pr-4 font-bold text-[#141414]">2026–2028</td>
+            <td class="py-3 pr-4 text-[#4A4A4A]">
+              {lang === 'zh' ? '全量密码资产盘点（TLS、SSH、容器镜像、源码依赖）' : 'Cryptographic discovery across TLS, SSH, containers & codebases'}
+            </td>
+            <td class="py-3 text-[#4A4A4A]">
+              {lang === 'zh'
+                ? '生成 CycloneDX 1.7 CBOM，优先启用混合密钥交换 X25519MLKEM768 防御“先窃取、后解密”（HNDL）。'
+                : 'Generate CycloneDX 1.7 CBOMs and deploy hybrid X25519MLKEM768 key exchange to mitigate Harvest-Now-Decrypt-Later (HNDL).'}
+            </td>
+          </tr>
+          <tr>
+            <td class="py-3 pr-4 font-bold text-[#B45309]">{lang === 'zh' ? '2030 年后（弃用）' : 'After 2030 (Deprecated)'}</td>
+            <td class="py-3 pr-4 text-[#B45309] font-semibold">
+              {lang === 'zh'
+                ? '所有已批准经典强度（≥112-bit）的量子脆弱公钥算法：如 RSA-2048 (~112-bit)、RSA-3072/4096、ECDSA/ECDH P-256 (~128-bit)、P-384/P-521、DH-2048+'
+                : 'Quantum-vulnerable public-key algorithms at all approved classical strengths (≥112-bit): e.g. RSA-2048 (~112-bit), RSA-3072/4096, ECDSA/ECDH P-256 (~128-bit), P-384/P-521, DH-2048+'}
+            </td>
+            <td class="py-3 text-[#4A4A4A]">
+              {lang === 'zh'
+                ? '不应误以为 RSA-3072 或 P-384 可延后至 2035 才开始迁移；全面转向 FIPS 203 (ML-KEM-768/1024) 与 FIPS 204 (ML-DSA-65/87)，并留意 CNSA 2.0 等更早联邦期限。'
+                : 'Do not defer RSA-3072 or P-384 until 2035; transition broadly to FIPS 203 (ML-KEM-768/1024) and FIPS 204 (ML-DSA-65/87), noting earlier agency deadlines (e.g. CNSA 2.0).'}
+            </td>
+          </tr>
+          <tr>
+            <td class="py-3 pr-4 font-bold text-[#C81E1E]">{lang === 'zh' ? '2035 年底（禁用）' : 'After 2035 (Disallowed)'}</td>
+            <td class="py-3 pr-4 text-[#C81E1E] font-semibold">
+              {lang === 'zh' ? '所有量子脆弱公钥密码（含 RSA-3072/4096、P-384、X25519 单用）' : 'All quantum-vulnerable public-key crypto (including RSA-3072+, P-384, classical X25519 standalone)'}
+            </td>
+            <td class="py-3 text-[#4A4A4A]">
+              {lang === 'zh'
+                ? '全面迁移至 NIST PQC 标准族（ML-KEM / ML-DSA / SLH-DSA）；对称加密保持 AES-256、哈希保持 SHA-384/512。'
+                : 'Complete transition to NIST PQC standards (ML-KEM / ML-DSA / SLH-DSA); retain AES-256 and SHA-384/512.'}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Real Linux Pitfall (Measured on Rocky 9) -->
+    <div class="ax-card rounded-[24px] p-6 space-y-3 text-sm text-[#4A4A4A] leading-relaxed">
+      <h2 class="text-lg font-extrabold text-[#141414]">
+        {lang === 'zh' ? 'Linux 运维最高频实测坑：有 OpenSSL 3.5 不等于已启用 ML-KEM-768' : 'Critical Linux Pitfall: OpenSSL 3.5 Installed Does Not Mean ML-KEM-768 Is Active'}
+      </h2>
+      <p>
+        {lang === 'zh'
+          ? '我们在真实 Rocky Linux 9 测试节点上验证过：即使系统通过发行版回移升级了 OpenSSL 3.5.9 且 `openssl list -tls-groups` 包含 `X25519MLKEM768`，`/etc/crypto-policies/back-ends/opensslcnf.config` 在默认 `DEFAULT` 策略下仍将 `Groups` 钉死为纯经典曲线，导致动态链接的 Nginx/PostgreSQL 默认不会协商任何后量子算法。'
+          : 'In our live Rocky Linux 9 lab validation, even when OpenSSL 3.5.9 is installed and `openssl list -tls-groups` lists `X25519MLKEM768`, `/etc/crypto-policies/back-ends/opensslcnf.config` under the `DEFAULT` policy explicitly pins classical-only `Groups`, silently disabling ML-KEM across dynamically linked TLS services.'}
+      </p>
+      <div class="p-4 rounded-2xl bg-[#141414] text-[#A5FD02] font-mono text-xs overflow-x-auto space-y-2">
+        <div># 1. Offline Linux host audit with NIST IR 8547 policy &amp; SARIF 2.1.0 + CycloneDX 1.7 CBOM</div>
+        <div>updatetls probe --policy nist-ir-8547 --target https://127.0.0.1:443?sni=example.com --out ./audit-out --redact</div>
+        <div class="pt-2"># 2. Read-only container host audit (checks crypto-policies back-ends &amp; /proc mapped .so versions)</div>
+        <div>docker run --rm --pid=host --network=none -v /proc:/host/proc:ro -v /etc:/host/etc:ro -v /usr/share/crypto-policies:/host/usr/share/crypto-policies:ro updatetls-probe probe --host-root /host --policy nist-ir-8547 --json</div>
+      </div>
+      <p class="text-xs text-[#5E5E5E]">
+        {lang === 'zh'
+          ? '注意：UpdateTLS 对 `--policy nist-ir-8547` 采用严格证据口径——仅当实时握手（`evidenceKind=negotiated`）明确观测到 ML-KEM-768/1024 时才标记 `compliant`；仅靠软件包版本或 SSH KEXINIT 广告保持 `unknown`，绝不虚报合规。若需满足 NSA CNSA 2.0，请改用 `--policy cnsa-2.0`（强制 ML-KEM-1024）。'
+          : 'Evidence rigor: UpdateTLS `--policy nist-ir-8547` marks a finding `compliant` ONLY when a live completed negotiation (`evidenceKind=negotiated`) observes ML-KEM-768 or ML-KEM-1024. Package versions and unauthenticated SSH KEXINIT advertisements remain `unknown`. For NSA CNSA 2.0 (ML-KEM-1024 mandatory), use `--policy cnsa-2.0`.'}
+      </p>
+    </div>
+
+    <!-- Action Links -->
+    <div class="flex flex-wrap gap-3">
+      <a href={buildCanonicalPath(lang, 'generator')} class="px-5 py-2.5 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white text-xs font-extrabold transition-colors">
+        {lang === 'zh' ? '获取 Lab 实测验证的 ML-KEM 配置配方 →' : 'Generate Lab-Verified ML-KEM Config Recipes →'}
+      </a>
+      <a href={buildCanonicalPath(lang, 'audit')} class="px-5 py-2.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/15 text-xs font-bold transition-colors">
+        {lang === 'zh' ? '打开零上传离线审计与 Trivy/CBOMkit 工作台 →' : 'Open Zero-Upload Audit & Trivy/CBOMkit Workbench →'}
+      </a>
+      <a href={buildCanonicalPath(lang, 'chrome-2027')} class="px-5 py-2.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/15 text-xs font-bold transition-colors">
+        {lang === 'zh' ? '排查 2027-03-15 Chrome P-256 CA 停信 →' : 'Check Chrome March 2027 P-256 CA Risk →'}
+      </a>
+    </div>
+  </article>
+</AxnixLayout>

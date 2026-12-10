@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/signal"
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/updatetls/updatetls/engine/pkg/container"
@@ -298,6 +300,35 @@ func main() {
 			os.Exit(2)
 		}
 
+	case "serve-scanner":
+		fs := flag.NewFlagSet("serve-scanner", flag.ContinueOnError)
+		listen := fs.String("listen", "127.0.0.1:8081", "Internal listen address for isolated scan worker")
+		maxConc := fs.Int("max-concurrent", 8, "Maximum concurrent public TLS/QUIC scans (1-32)")
+		timeoutSec := fs.Int("timeout", 12, "Per-scan timeout in seconds (2-30)")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		token := strings.TrimSpace(os.Getenv("SCANNER_INTERNAL_TOKEN"))
+		if len(token) < 16 {
+			fmt.Fprintln(os.Stderr, "serve-scanner failed: set SCANNER_INTERNAL_TOKEN env var (>=16 chars)")
+			os.Exit(2)
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		fmt.Fprintf(os.Stderr, "updatetls serve-scanner listening on %s (max-concurrent=%d, timeout=%ds)\n", *listen, *maxConc, *timeoutSec)
+		if err := probe.RunScannerServer(ctx, probe.ScannerServerConfig{
+			ListenAddr:    *listen,
+			AuthToken:     token,
+			MaxConcurrent: *maxConc,
+			ScanTimeout:   time.Duration(*timeoutSec) * time.Second,
+		}); err != nil {
+			fmt.Fprintf(os.Stderr, "serve-scanner error: %v\n", err)
+			os.Exit(1)
+		}
+
 	case "mcp":
 		srv := mcp.NewServer(version)
 		if err := srv.ServeStdio(os.Stdin, os.Stdout); err != nil {
@@ -313,10 +344,11 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|tlcp-probe|image-scan|fleet-summary|mcp|version> [flags]")
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|image-scan|fleet-summary|mcp|version> [flags]")
 	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC discovery & bounded loopback protocol observation")
 	fmt.Fprintln(os.Stderr, "  diff           Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
 	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS + UDP HTTP/3 QUIC observation")
+	fmt.Fprintln(os.Stderr, "  serve-scanner  Run isolated Bearer-authenticated HTTP worker for egress-separated public scanning")
 	fmt.Fprintln(os.Stderr, "  tlcp-probe     GB/T 38636 TLCP 1.1 wire probe (or full CGO/Tongsuo NTLS when built with -tags tongsuo)")
 	fmt.Fprintln(os.Stderr, "  image-scan     Air-gapped Docker/OCI container image tar crypto & OpenSSL/Go binary scanner")
 	fmt.Fprintln(os.Stderr, "  fleet-summary  Aggregate a directory of offline report.json files into JSON, Markdown, or CSV")

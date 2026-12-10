@@ -76,12 +76,17 @@ func evaluateFindingPolicy(f *AuditFinding, policy string) string {
 		return "unknown"
 
 	case "chrome-2027":
-		// Strictly evaluate from structured Chrome Root Store v45 trust-path analysis (never free-text prose — Codex P1-2).
+		// Strictly evaluate from structured Chrome Root Store v45 trust-path analysis (never free-text prose).
+		// Reserve definitive "non_compliant" for affected_all_paths (every verified Chrome path relies on a P-256 CA).
+		// Keep affected_partial_paths (unaffected alternate path exists), observed_p256_ca (unverified/private CA),
+		// and constrained_verified (requires CT/SCT evaluation) as "unknown" while preserving exact Chrome2027Status.
 		switch strings.ToLower(strings.TrimSpace(f.Chrome2027Status)) {
-		case "not_affected":
+		case "not_affected_verified", "not_affected":
 			return "compliant"
-		case "affected":
+		case "affected_all_paths", "affected":
 			return "non_compliant"
+		case "affected_partial_paths", "affected_some_paths", "observed_p256_ca", "constrained_verified", "unknown", "":
+			return "unknown"
 		default:
 			return "unknown"
 		}
