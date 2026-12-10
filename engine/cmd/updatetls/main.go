@@ -19,6 +19,7 @@ import (
 	"github.com/updatetls/updatetls/engine/pkg/container"
 	"github.com/updatetls/updatetls/engine/pkg/mcp"
 	"github.com/updatetls/updatetls/engine/pkg/probe"
+	"github.com/updatetls/updatetls/engine/pkg/recipe"
 	"github.com/updatetls/updatetls/engine/pkg/report"
 	"github.com/updatetls/updatetls/engine/pkg/tlcp"
 	"github.com/updatetls/updatetls/engine/pkg/wire"
@@ -489,6 +490,128 @@ func main() {
 			os.Exit(1)
 		}
 
+	case "recipe":
+		fs := flag.NewFlagSet("recipe", flag.ContinueOnError)
+		osID := fs.String("os", "", "OS profile ID (e.g. debian-13, ubuntu-2604, almalinux-8, alpine-3-24)")
+		svcID := fs.String("service", "", "Service ID (nginx, caddy, traefik, envoy, apache-httpd, haproxy, postgresql, openssh, openlitespeed)")
+		polID := fs.String("policy", "pqc-preferred", "Policy ID (pqc-preferred, pqc-required, modern, compatible)")
+		topoID := fs.String("topology", "direct", "Topology ID (direct, cloudflare, aws-alb)")
+		lang := fs.String("lang", "en", "Output language (en or zh)")
+		jsonOut := fs.Bool("json", false, "Emit canonical machine-readable JSON")
+		listAll := fs.Bool("list", false, "List all supported OS profiles, services, policies, and topologies")
+		dumpAll := fs.Bool("dump-all", false, "Dump canonical JSON map of all 4,104 combinations (for cross-language parity verification)")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		if *listAll {
+			polDoc, tmplDoc, _, err := recipe.CatalogData()
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "recipe list error: %v\n", err)
+				os.Exit(1)
+			}
+			osIDs := make([]string, len(polDoc.OSProfiles))
+			for i, o := range polDoc.OSProfiles {
+				osIDs[i] = o.ID
+			}
+			svcIDs := make([]string, len(tmplDoc.Services))
+			for i, s := range tmplDoc.Services {
+				svcIDs[i] = s.ID
+			}
+			polIDs := make([]string, len(polDoc.Policies))
+			for i, p := range polDoc.Policies {
+				polIDs[i] = p.ID
+			}
+			topoIDs := make([]string, len(tmplDoc.Topologies))
+			for i, t := range tmplDoc.Topologies {
+				topoIDs[i] = t.ID
+			}
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetEscapeHTML(false)
+			enc.SetIndent("", "  ")
+			_ = enc.Encode(map[string]any{
+				"rulesVersion":    polDoc.RulesVersion,
+				"templateVersion": tmplDoc.Version,
+				"osProfiles":      osIDs,
+				"services":        svcIDs,
+				"policies":        polIDs,
+				"topologies":      topoIDs,
+			})
+			return
+		}
+		if *dumpAll {
+			polDoc, tmplDoc, _, err := recipe.CatalogData()
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "recipe dump-all error: %v\n", err)
+				os.Exit(1)
+			}
+			all := make(map[string]*recipe.Result, len(polDoc.OSProfiles)*len(tmplDoc.Services)*len(polDoc.Policies)*len(tmplDoc.Topologies)*2)
+			for _, o := range polDoc.OSProfiles {
+				for _, s := range tmplDoc.Services {
+					for _, p := range polDoc.Policies {
+						for _, t := range tmplDoc.Topologies {
+							for _, l := range []string{"en", "zh"} {
+								res, err := recipe.RenderStrict(recipe.Request{
+									OS: o.ID, Service: s.ID, Policy: p.ID, Topology: t.ID, Lang: l,
+								})
+								if err != nil {
+									fmt.Fprintf(os.Stderr, "dump-all render failed (%s|%s|%s|%s|%s): %v\n", o.ID, s.ID, p.ID, t.ID, l, err)
+									os.Exit(1)
+								}
+								key := o.ID + "|" + s.ID + "|" + p.ID + "|" + t.ID + "|" + l
+								all[key] = res
+							}
+						}
+					}
+				}
+			}
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetEscapeHTML(false)
+			_ = enc.Encode(all)
+			return
+		}
+		res, err := recipe.RenderStrict(recipe.Request{
+			OS:       *osID,
+			Service:  *svcID,
+			Policy:   *polID,
+			Topology: *topoID,
+			Lang:     *lang,
+		})
+		if err != nil {
+			code := "render_error"
+			if ve, ok := recipe.IsValidationError(err); ok {
+				code = ve.Code
+			}
+			b, _ := json.Marshal(map[string]string{"code": code, "error": err.Error()})
+			fmt.Fprintln(os.Stderr, string(b))
+			os.Exit(2)
+		}
+		if *jsonOut {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetEscapeHTML(false)
+			enc.SetIndent("", "  ")
+			_ = enc.Encode(res)
+			return
+		}
+		fmt.Printf("[%s] %s\n", strings.ToUpper(res.Verdict), res.VerdictTitle)
+		fmt.Printf("Target: %s | %s | %s | %s (rules=%s, cap=%s)\n\n", res.OS, res.Service, res.Policy, res.Topology, res.RulesVersion, res.ServiceCapability)
+		fmt.Printf("%s\n", res.VerdictSummary)
+		if res.CrashWarning != "" {
+			fmt.Printf("\nWARNING: %s\n", res.CrashWarning)
+		}
+		fmt.Printf("\nConfig Path: %s\n", res.ConfigPath)
+		if res.Artifact != nil {
+			fmt.Printf("Artifact (%s, %s):\n---\n%s---\n", res.Artifact.Format, res.ArtifactHash, res.Artifact.Content)
+		} else {
+			fmt.Println("Artifact: NONE (policy blocked)")
+		}
+		fmt.Printf("\nPreflight:\n%s\n\nVerify:\n%s\n", res.PreflightCmd, res.VerifyCmd)
+		if res.RollbackCmd != "" {
+			fmt.Printf("\nRollback:\n%s\n", res.RollbackCmd)
+		}
+
 	case "mcp":
 		srv := mcp.NewServer(version)
 		if err := srv.ServeStdio(os.Stdin, os.Stdout); err != nil {
@@ -504,7 +627,7 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|image-scan|import-cbom|fleet-summary|check-version|mcp|version> [flags]")
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|image-scan|import-cbom|fleet-summary|check-version|recipe|mcp|version> [flags]")
 	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC discovery & bounded loopback protocol observation (TLS/SSH/PG/MySQL/SMTP/IMAP/Redis/TLCP/GM-TLS13)")
 	fmt.Fprintln(os.Stderr, "  diff           Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
 	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS + UDP HTTP/3 QUIC + RFC 6962 SCT observation")
@@ -514,6 +637,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "  import-cbom    Import & unify external Trivy/CBOMkit CycloneDX 1.6/1.7 CBOMs (with optional --base report merge & SARIF)")
 	fmt.Fprintln(os.Stderr, "  fleet-summary  Aggregate a directory of offline report.json files into JSON, Markdown, or CSV")
 	fmt.Fprintln(os.Stderr, "  check-version  Evaluate a product/package version against embedded machine-readable versionRanges")
+	fmt.Fprintln(os.Stderr, "  recipe         Render canonical PQC configuration artifact, diff, preflight, verify & rollback commands")
 	fmt.Fprintln(os.Stderr, "  mcp            Run strictly read-only MCP JSON-RPC 2.0 server over stdio")
 	fmt.Fprintln(os.Stderr, "  version        Print engine version and build mode")
 }

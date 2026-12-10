@@ -1,0 +1,978 @@
+{
+  "schema": "updatetls.recipe-templates.v1",
+  "version": "2026-12-10.1",
+  "topologies": [
+    {
+      "id": "direct",
+      "label": {
+        "en": "Direct Public Origin (No CDN)",
+        "zh": "公网源站直连（无 CDN）"
+      },
+      "note": {
+        "en": "Direct origin traffic: Clients connect straight to your server. Unless enforcing \"PQC Required\" on controlled internal listeners, keep classical fallback (X25519/P-384) after X25519MLKEM768 so legacy bots and MTU-1500 middleboxes degrade cleanly.",
+        "zh": "公网直连源站：客户端直接与服务器握手。除非在受控内网启用“强制 PQC”，否则务必在 X25519MLKEM768 之后保留经典曲线回退（X25519/P-384），避免老旧客户端或 MTU-1500 中间箱握手失败。"
+      }
+    },
+    {
+      "id": "cloudflare",
+      "label": {
+        "en": "Behind Cloudflare CDN (Edge + Origin)",
+        "zh": "Cloudflare CDN 代理（边缘 + 源站）"
+      },
+      "note": {
+        "en": "Cloudflare Edge-to-Origin Split: Cloudflare negotiates X25519MLKEM768 at the edge, which can hide a non-PQC origin from public scans. Set SSL/TLS mode to \"Full (Strict)\" and audit your origin directly with `updatetls probe`.",
+        "zh": "Cloudflare 边缘与源站分离：边缘节点会默认协商 X25519MLKEM768，从而在公网扫描中掩盖未升级的源站。请将 SSL/TLS 模式设为“完全（严格）”，并在源站本机用 `updatetls probe` 实测回源链路。"
+      }
+    },
+    {
+      "id": "aws-alb",
+      "label": {
+        "en": "Behind AWS ALB / CloudFront",
+        "zh": "AWS ALB / CloudFront 后端"
+      },
+      "note": {
+        "en": "AWS ALB / CloudFront: Select a post-quantum ALB listener policy (ELBSecurityPolicy-TLS13-1-2-PQ-2025+) AND configure backend origin TLS if NIST IR 8547 end-to-end VPC encryption is required.",
+        "zh": "AWS ALB / CloudFront：请选择支持后量子的 ALB 监听器策略（ELBSecurityPolicy-TLS13-1-2-PQ-2025+），若需满足 NIST IR 8547 端到端加密要求，还需同步配置 VPC 后端源站 TLS。"
+      }
+    }
+  ],
+  "serviceTopologyNotes": {
+    "ssh": {
+      "en": "SSH does not traverse HTTP CDNs. OpenSSH evaluates KexAlgorithms with first-match-wins: placing this drop-in at 00-pqc-mlkem.conf ensures it overrides later CIS/Ansible drop-ins.",
+      "zh": "SSH 不经过常规 HTTP CDN。OpenSSH 对 KexAlgorithms 遵循首次匹配生效原则（first-match-wins），因此需将配置放在 00-pqc-mlkem.conf 以优先于后续 99-*.conf 基线文件。"
+    },
+    "database": {
+      "en": "Database TLS is east-west traffic. Verify both server AND client drivers (libpq / Go pgx / JDBC) support ML-KEM, and test both SSLRequest STARTTLS and PostgreSQL 17+ direct ALPN modes.",
+      "zh": "数据库 TLS 属于东西向流量。升级后请同时验证服务端与客户端驱动（libpq / Go pgx / JDBC）的 ML-KEM 能力，并同时测试 SSLRequest STARTTLS 与 PostgreSQL 17+ Direct ALPN 两种连接模式。"
+    }
+  },
+  "services": [
+    {
+      "id": "nginx",
+      "label": {
+        "en": "Nginx (HTTPS)",
+        "zh": "Nginx (HTTPS)"
+      },
+      "wikiSlug": "nginx",
+      "tlsStack": "system-openssl",
+      "capabilityKey": "openssl",
+      "supportsStrictPqc": true,
+      "topologyMode": "http",
+      "variants": {
+        "native": {
+          "actionable": true,
+          "verdict": "safe-config-only",
+          "verdictTitle": {
+            "en": "Native Nginx + OpenSSL {{os.openssl}} PQC Ready on {{os.label}} ({{policy.badge}})",
+            "zh": "{{os.label}} 原生 Nginx + OpenSSL {{os.openssl}} 后量子就绪（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "{{os.label}} links Nginx against OpenSSL {{os.openssl}}. Deploying the drop-in below enables {{policy.badge}} cleanly; apply at http {} or default_server scope to avoid multi-vhost SSL_CTX curve split-brain.",
+            "zh": "{{os.label}} 下的 Nginx 直接链接 OpenSSL {{os.openssl}}。部署下方配置片段即可按 {{policy.badge}} 策略生效；建议作用于 http {} 或 default_server，避免同端口多虚拟主机出现曲线分裂。"
+          },
+          "configPath": "{{os.nginxConfigPath}}",
+          "artifact": {
+            "filename": "pqc-tls.conf",
+            "placement": "{{os.nginxConfigPath}}",
+            "format": "nginx-dropin",
+            "content": "ssl_protocols {{policy.nginxProtocols}};\nssl_ecdh_curve {{policy.openssl35Groups}};\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Policy: {{policy.badge}} (include in http {} or default_server)" },
+            { "type": "del", "text": "ssl_ecdh_curve X25519:prime256v1;" },
+            { "type": "add", "text": "ssl_protocols {{policy.nginxProtocols}};" },
+            { "type": "add", "text": "ssl_ecdh_curve {{policy.openssl35Groups}};" }
+          ],
+          "strictCdnNoteOverride": {
+            "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Classical-only clients, bots, and TLS 1.2 health checks will FAIL handshake with this strict curve list. Use strictly on controlled internal listeners.",
+            "zh": "警告（强制混合 ML-KEM）：启用后一切纯经典客户端、旧爬虫与 TLS 1.2 探活都将握手失败，仅限客户端全部验证过的受控内网监听端口使用。"
+          },
+          "preflightCmd": "if [ -e {{os.nginxConfigPath}} ]; then sudo cp -a {{os.nginxConfigPath}} {{os.nginxConfigPath}}.ut-orig; else sudo rm -f {{os.nginxConfigPath}}.ut-orig; fi\nnginx -V 2>&1 | grep -i openssl\nopenssl list -kem-algorithms | grep -i ML-KEM",
+          "verifyCmd": "sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-nginx-after",
+          "rollbackCmd": "if [ -e {{os.nginxConfigPath}}.ut-orig ]; then sudo cp -a {{os.nginxConfigPath}}.ut-orig {{os.nginxConfigPath}}; else sudo rm -f {{os.nginxConfigPath}}; fi && sudo nginx -t && sudo systemctl reload nginx"
+        },
+        "non_native_strict_blocked": {
+          "actionable": false,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Policy Blocked: Nginx on {{os.label}} (OpenSSL {{os.openssl}}) Cannot Guarantee \"PQC Required\"",
+            "zh": "策略阻断：{{os.label}} 上的 Nginx（OpenSSL {{os.openssl}}）无法保障“强制 PQC”"
+          },
+          "verdictSummary": {
+            "en": "Host OpenSSL {{os.openssl}} on {{os.label}} is not confirmed PQC-native. No actionable Nginx snippet is emitted under \"PQC Required\" so you cannot accidentally deploy a classical listener believing hybrid ML-KEM is enforced.",
+            "zh": "{{os.label}} 默认 OpenSSL（{{os.openssl}}）未确认原生支持 ML-KEM。在“强制 PQC”策略下不输出任何经典降级配置，避免误以为已强制后量子加密。"
+          },
+          "crashWarning": {
+            "en": "Upgrade to an OpenSSL 3.5+ host (Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10) or front Nginx with Traefik v3.6+ / Envoy v1.36+ to enforce \"PQC Required\".",
+            "zh": "请升级至 OpenSSL 3.5+ 发行版（Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10），或在前端改用 Traefik v3.6+ / Envoy v1.36+ 终结“强制 PQC”流量。"
+          },
+          "configPath": "{{os.nginxConfigPath}}",
+          "artifact": null,
+          "configDiff": [
+            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on {{os.label}} stock OpenSSL ({{os.openssl}})." },
+            { "type": "ctx", "text": "# Upgrade OS to OpenSSL 3.5+ or select a non-strict policy above." }
+          ],
+          "preflightCmd": "nginx -V 2>&1 | grep -i openssl\nopenssl version",
+          "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-nginx",
+          "rollbackCmd": ""
+        },
+        "non_native_crash_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Crash Guard: {{os.label}} Stock Nginx Links OpenSSL {{os.openssl}}",
+            "zh": "防崩保护：{{os.label}} 默认 Nginx 链接 OpenSSL {{os.openssl}}（无 ML-KEM）"
+          },
+          "verdictSummary": {
+            "en": "Writing \"ssl_ecdh_curve X25519MLKEM768;\" on {{os.label}} (OpenSSL {{os.openssl}}) immediately fails \"nginx -t\" (unknown curve name). Keep classical TLS 1.3 clean below and front with Caddy/Traefik/Envoy or upgrade OS.",
+            "zh": "在 {{os.label}}（OpenSSL {{os.openssl}}）写入 X25519MLKEM768 会导致 `nginx -t` 直接报错崩溃。下方仅提供安全的经典 TLS 1.3 准备配置，建议前端改用 Caddy/Traefik/Envoy 或升级操作系统。"
+          },
+          "crashWarning": {
+            "en": "DO NOT put X25519MLKEM768 in nginx.conf on {{os.label}} (OpenSSL {{os.openssl}}). Confirmed by Docker Lab negative crash guard on Debian 12.",
+            "zh": "切勿在 {{os.label}}（OpenSSL {{os.openssl}}）的 nginx.conf 中写入 X25519MLKEM768，已在 Docker Lab 负面防崩测试中实证必然导致配置校验失败。"
+          },
+          "configPath": "{{os.nginxConfigPath}}",
+          "artifact": {
+            "filename": "pqc-tls.conf",
+            "placement": "{{os.nginxConfigPath}}",
+            "format": "nginx-dropin",
+            "content": "ssl_protocols {{policy.nginxProtocols}};\nssl_ecdh_curve {{policy.openssl30Groups}};\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Safe classical TLS preparation on OpenSSL {{os.openssl}} ({{policy.badge}})" },
+            { "type": "del", "text": "ssl_protocols TLSv1.2;" },
+            { "type": "add", "text": "ssl_protocols {{policy.nginxProtocols}};" },
+            { "type": "add", "text": "ssl_ecdh_curve {{policy.openssl30Groups}};" }
+          ],
+          "preflightCmd": "if [ -e {{os.nginxConfigPath}} ]; then sudo cp -a {{os.nginxConfigPath}} {{os.nginxConfigPath}}.ut-orig; else sudo rm -f {{os.nginxConfigPath}}.ut-orig; fi\nnginx -V 2>&1 | grep -i openssl\nopenssl version",
+          "verifyCmd": "sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-nginx",
+          "rollbackCmd": "if [ -e {{os.nginxConfigPath}}.ut-orig ]; then sudo cp -a {{os.nginxConfigPath}}.ut-orig {{os.nginxConfigPath}}; else sudo rm -f {{os.nginxConfigPath}}; fi && sudo nginx -t && sudo systemctl reload nginx"
+        },
+        "unknown_prereq_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Preflight Required: {{os.label}} OpenSSL Depends on Minor Release / Policy",
+            "zh": "需先实测前置条件：{{os.label}} OpenSSL 能力取决于小版本与系统策略"
+          },
+          "verdictSummary": {
+            "en": "{{os.label}} spans OpenSSL {{os.openssl}}. Emitting classical-safe Nginx settings by default until `updatetls probe` confirms OpenSSL 3.5+ AND an active crypto-policy allowing ML-KEM on your host.",
+            "zh": "{{os.label}} 跨越不同 OpenSSL 版本（{{os.openssl}}）且受 crypto-policies 约束。默认仅输出安全兼容配置，请先运行 `updatetls probe` 确认宿主机 OpenSSL 3.5+ 与策略放行后再切至 ML-KEM。"
+          },
+          "crashWarning": {
+            "en": "Do NOT add X25519MLKEM768 until `openssl list -kem-algorithms | grep -i ML-KEM` succeeds on this exact host (EL 9.0–9.6 / openEuler 24.03 GA–SP3 lack native ML-KEM).",
+            "zh": "在目标机实测 `openssl list -kem-algorithms | grep -i ML-KEM` 有输出之前，切勿写入 X25519MLKEM768（例如 EL 9.0–9.6 与 openEuler 24.03 GA–SP3 均无原生 ML-KEM）。"
+          },
+          "configPath": "{{os.nginxConfigPath}}",
+          "artifact": {
+            "filename": "pqc-tls.conf",
+            "placement": "{{os.nginxConfigPath}}",
+            "format": "nginx-dropin",
+            "content": "ssl_protocols {{policy.nginxProtocols}};\nssl_ecdh_curve {{policy.openssl30Groups}};\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Conservative classical-safe baseline until host OpenSSL 3.5+ is confirmed" },
+            { "type": "del", "text": "ssl_protocols TLSv1.2;" },
+            { "type": "add", "text": "ssl_protocols {{policy.nginxProtocols}};" },
+            { "type": "add", "text": "ssl_ecdh_curve {{policy.openssl30Groups}};" }
+          ],
+          "preflightCmd": "if [ -e {{os.nginxConfigPath}} ]; then sudo cp -a {{os.nginxConfigPath}} {{os.nginxConfigPath}}.ut-orig; else sudo rm -f {{os.nginxConfigPath}}.ut-orig; fi\nopenssl version\nopenssl list -kem-algorithms 2>/dev/null | grep -i ML-KEM || echo \"NO_NATIVE_MLKEM\"\ncommand -v update-crypto-policies >/dev/null && update-crypto-policies --show || true",
+          "verifyCmd": "sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-nginx",
+          "rollbackCmd": "if [ -e {{os.nginxConfigPath}}.ut-orig ]; then sudo cp -a {{os.nginxConfigPath}}.ut-orig {{os.nginxConfigPath}}; else sudo rm -f {{os.nginxConfigPath}}; fi && sudo nginx -t && sudo systemctl reload nginx"
+        }
+      }
+    },
+    {
+      "id": "caddy",
+      "label": {
+        "en": "Caddy 2.10+ (Go 1.24+)",
+        "zh": "Caddy 2.10+（Go 1.24+ 原生）"
+      },
+      "wikiSlug": "caddy",
+      "tlsStack": "go-stdlib",
+      "capabilityKey": "standalone",
+      "supportsStrictPqc": false,
+      "topologyMode": "http",
+      "variants": {
+        "standalone": {
+          "actionable": true,
+          "verdict": "safe-config-only",
+          "verdictTitle": {
+            "en": "Zero-OS-Upgrade PQC Ready on {{os.label}} (Go 1.24+ Caddy)",
+            "zh": "免升级操作系统实现后量子就绪：{{os.label}} + Caddy（Go 1.24+）"
+          },
+          "verdictSummary": {
+            "en": "Caddy ignores {{os.label}}'s system OpenSSL ({{os.openssl}}) and uses Go's native crypto/tls. Ensure no legacy `curves` block pins classical-only curves so Go automatically prefers X25519MLKEM768.",
+            "zh": "Caddy 完全不依赖 {{os.label}} 的系统 OpenSSL（{{os.openssl}}），直接使用 Go 原生 crypto/tls。移除任何固定经典曲线的 `curves` 指令即可自动优先协商 X25519MLKEM768。"
+          },
+          "configPath": "/etc/caddy/pqc-tls.caddy",
+          "artifact": {
+            "filename": "pqc-tls.caddy",
+            "placement": "/etc/caddy/pqc-tls.caddy",
+            "format": "caddy-tls-snippet",
+            "content": "protocols {{policy.caddyProtocols}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "example.com {" },
+            { "type": "ctx", "text": "    tls {" },
+            { "type": "del", "text": "        curves x25519 secp384r1   # Legacy pinning strips X25519MLKEM768!" },
+            { "type": "add", "text": "        protocols {{policy.caddyProtocols}}  # Policy: {{policy.badge}} (Go auto-prefers X25519MLKEM768)" },
+            { "type": "ctx", "text": "    }" },
+            { "type": "ctx", "text": "}" }
+          ],
+          "preflightCmd": "if [ -e /etc/caddy/pqc-tls.caddy ]; then sudo cp -a /etc/caddy/pqc-tls.caddy /etc/caddy/pqc-tls.caddy.ut-orig; else sudo rm -f /etc/caddy/pqc-tls.caddy.ut-orig; fi\ncaddy version\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-caddy-pre",
+          "verifyCmd": "caddy validate --config /etc/caddy/Caddyfile\nsudo systemctl reload caddy\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-caddy-post",
+          "rollbackCmd": "if [ -e /etc/caddy/pqc-tls.caddy.ut-orig ]; then sudo cp -a /etc/caddy/pqc-tls.caddy.ut-orig /etc/caddy/pqc-tls.caddy; else sudo rm -f /etc/caddy/pqc-tls.caddy; fi && caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy"
+        },
+        "strict_unsupported": {
+          "actionable": false,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Policy Unsupported: Caddy Caddyfile Cannot Enforce Strict ML-KEM-Only",
+            "zh": "策略不支持：Caddyfile 无法强制拒绝纯经典 X25519 客户端"
+          },
+          "verdictSummary": {
+            "en": "Caddy 2.10+ (Go 1.24+) prefers X25519MLKEM768 by default, but Caddyfile's `tls { curves ... }` directive does not accept ML-KEM group names to reject classical TLS 1.3 clients.",
+            "zh": "Caddy 2.10+ 默认优先协商 X25519MLKEM768，但 Caddyfile 的 `tls { curves ... }` 不支持单独限定 ML-KEM 组，因此无法拒绝纯经典 X25519 握手。"
+          },
+          "crashWarning": {
+            "en": "DO NOT deploy Caddy under a \"PQC Required\" mandate expecting classical clients to be rejected. Switch to \"PQC Preferred\" / \"Modern\", or terminate strict internal listeners with Traefik v3.6+, Envoy v1.36+, Nginx, or HAProxy on OpenSSL 3.5+.",
+            "zh": "请勿在“强制 PQC”合规场景中依赖 Caddy 拒绝经典客户端。可切换为“PQC 优先 / 现代模式”，或改用 Traefik v3.6+、Envoy v1.36+、OpenSSL 3.5+ 下的 Nginx / HAProxy。"
+          },
+          "configPath": "/etc/caddy/Caddyfile",
+          "artifact": null,
+          "configDiff": [
+            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced via Caddyfile alone." },
+            { "type": "ctx", "text": "# Switch to \"PQC Preferred\" / \"Modern\", or use Traefik v3.6+ / Envoy / Nginx (OpenSSL 3.5+)." }
+          ],
+          "preflightCmd": "caddy version\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-caddy-pre",
+          "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-caddy-verify",
+          "rollbackCmd": ""
+        }
+      }
+    },
+    {
+      "id": "traefik",
+      "label": {
+        "en": "Traefik v3.6+ (Go 1.26+)",
+        "zh": "Traefik v3.6+（Go 1.26+ 原生）"
+      },
+      "wikiSlug": "traefik",
+      "tlsStack": "go-stdlib",
+      "capabilityKey": "standalone",
+      "supportsStrictPqc": true,
+      "topologyMode": "http",
+      "variants": {
+        "standalone": {
+          "actionable": true,
+          "verdict": "safe-config-only",
+          "verdictTitle": {
+            "en": "Zero-OS-Upgrade PQC Ready on {{os.label}} (Traefik v3.6+ Dynamic TLS)",
+            "zh": "免升级操作系统后量子就绪：{{os.label}} + Traefik v3.6+（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "Traefik v3.6+ (compiled with Go 1.26+) ignores {{os.label}}'s system OpenSSL ({{os.openssl}}) and natively supports explicit `curvePreferences` with `X25519MLKEM768` across all 4 policies, including strict hybrid ML-KEM enforcement. Note: ensure routers use the `default` TLS option.",
+            "zh": "Traefik v3.6+（基于 Go 1.26+ 编译）完全独立于 {{os.label}} 的系统 OpenSSL（{{os.openssl}}），并在动态配置中原生支持通过 `curvePreferences` 显式声明 `X25519MLKEM768`（含“强制 PQC”拒绝纯经典握手）。请确保相关 Router 绑定 `default` TLS Option。"
+          },
+          "configPath": "/etc/traefik/dynamic/pqc-tls.yml",
+          "artifact": {
+            "filename": "pqc-tls.yml",
+            "placement": "/etc/traefik/dynamic/pqc-tls.yml",
+            "format": "traefik-dynamic-yaml",
+            "content": "tls:\n  options:\n    default:\n      minVersion: {{policy.traefikMinVersion}}\n      curvePreferences: {{policy.traefikCurvesFlow}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "tls:" },
+            { "type": "ctx", "text": "  options:" },
+            { "type": "ctx", "text": "    default:" },
+            { "type": "del", "text": "      curvePreferences: [\"X25519\", \"CurveP384\"]   # Strips X25519MLKEM768!" },
+            { "type": "add", "text": "      minVersion: {{policy.traefikMinVersion}}" },
+            { "type": "add", "text": "      curvePreferences: {{policy.traefikCurvesFlow}}" }
+          ],
+          "strictCdnNoteOverride": {
+            "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Explicit hybrid-only curvePreferences rejects TLS 1.2 and classical-only X25519 clients on all routers bound to the default TLS option. Note Go ignores curve list order and prioritizes hybrid ML-KEM when offered.",
+            "zh": "警告（强制混合 ML-KEM）：仅配置混合 ML-KEM 曲线后，绑定 default TLS Option 的所有路由将拒绝 TLS 1.2 与纯经典 X25519 客户端。注意 Go 会自动优先混合组而忽略列表中同级别曲线顺序。"
+          },
+          "preflightCmd": "traefik version\nif [ -e /etc/traefik/dynamic/pqc-tls.yml ]; then cp -a /etc/traefik/dynamic/pqc-tls.yml /etc/traefik/dynamic/pqc-tls.yml.ut-orig; else rm -f /etc/traefik/dynamic/pqc-tls.yml.ut-orig; fi",
+          "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-traefik-after",
+          "rollbackCmd": "if [ -e /etc/traefik/dynamic/pqc-tls.yml.ut-orig ]; then cp -a /etc/traefik/dynamic/pqc-tls.yml.ut-orig /etc/traefik/dynamic/pqc-tls.yml; else rm -f /etc/traefik/dynamic/pqc-tls.yml; fi"
+        }
+      }
+    },
+    {
+      "id": "envoy",
+      "label": {
+        "en": "Envoy v1.36+ (BoringSSL)",
+        "zh": "Envoy v1.36+（BoringSSL）"
+      },
+      "wikiSlug": "envoy",
+      "tlsStack": "bundled-boringssl",
+      "capabilityKey": "standalone",
+      "supportsStrictPqc": true,
+      "topologyMode": "http",
+      "variants": {
+        "standalone": {
+          "actionable": true,
+          "verdict": "safe-config-only",
+          "verdictTitle": {
+            "en": "Bundled BoringSSL PQC Ready on {{os.label}} (Envoy v1.36+ · {{policy.badge}})",
+            "zh": "内置 BoringSSL 后量子就绪：{{os.label}} + Envoy v1.36+（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "Envoy statically bundles BoringSSL, independent of {{os.label}}'s system OpenSSL ({{os.openssl}}). Configuring `common_tls_context.tls_params.ecdh_curves` enables `X25519MLKEM768` and supports strict hybrid ML-KEM enforcement. Beware Istio/control-plane overrides that inject classical-only `ecdh_curves`.",
+            "zh": "Envoy 静态内置 BoringSSL，不依赖 {{os.label}} 系统 OpenSSL（{{os.openssl}}）。通过 `common_tls_context.tls_params.ecdh_curves` 即可启用 `X25519MLKEM768` 并支持严格混合 PQC 强制策略；注意排查 Istio/控制面是否注入了纯经典曲线覆盖。"
+          },
+          "configPath": "/etc/envoy/envoy.yaml (common_tls_context.tls_params)",
+          "artifact": {
+            "filename": "envoy-tls-params.yaml",
+            "placement": "/etc/envoy/envoy.yaml#common_tls_context.tls_params",
+            "format": "envoy-tls-params-yaml",
+            "content": "tls_minimum_protocol_version: {{policy.envoyMinVersion}}\ntls_maximum_protocol_version: TLSv1_3\necdh_curves: {{policy.envoyCurvesFlow}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "common_tls_context:" },
+            { "type": "ctx", "text": "  tls_params:" },
+            { "type": "del", "text": "    ecdh_curves: [\"X25519\", \"P-256\"]   # Blocks BoringSSL ML-KEM!" },
+            { "type": "add", "text": "    tls_minimum_protocol_version: {{policy.envoyMinVersion}}" },
+            { "type": "add", "text": "    tls_maximum_protocol_version: TLSv1_3" },
+            { "type": "add", "text": "    ecdh_curves: {{policy.envoyCurvesFlow}}" }
+          ],
+          "strictCdnNoteOverride": {
+            "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Setting `ecdh_curves: [\"X25519MLKEM768\"]` with `TLSv1_3` causes BoringSSL to reject TLS 1.2 and classical-only X25519 handshakes. Use only on controlled mesh/internal listeners.",
+            "zh": "警告（强制混合 ML-KEM）：仅配置 `ecdh_curves: [\"X25519MLKEM768\"]` 且最低 TLSv1_3 时，BoringSSL 会拒绝所有 TLS 1.2 与纯经典 X25519 握手，仅限受控服务网格或内网监听使用。"
+          },
+          "preflightCmd": "envoy --version\ncp -a /etc/envoy/envoy.yaml /etc/envoy/envoy.yaml.ut-orig",
+          "verifyCmd": "envoy --mode validate -c /etc/envoy/envoy.yaml\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-envoy-after",
+          "rollbackCmd": "cp -a /etc/envoy/envoy.yaml.ut-orig /etc/envoy/envoy.yaml && envoy --mode validate -c /etc/envoy/envoy.yaml"
+        }
+      }
+    },
+    {
+      "id": "apache-httpd",
+      "label": {
+        "en": "Apache HTTPD (mod_ssl)",
+        "zh": "Apache HTTPD (mod_ssl)"
+      },
+      "wikiSlug": "apache-httpd",
+      "tlsStack": "system-openssl",
+      "capabilityKey": "openssl",
+      "supportsStrictPqc": true,
+      "topologyMode": "http",
+      "variants": {
+        "native": {
+          "actionable": true,
+          "verdict": "safe-config-only",
+          "verdictTitle": {
+            "en": "Native Apache mod_ssl PQC Ready on {{os.label}} ({{policy.badge}})",
+            "zh": "{{os.label}} 原生 Apache mod_ssl 后量子就绪（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "{{os.label}} links Apache mod_ssl against OpenSSL {{os.openssl}}. Including the drop-in below sets SSLProtocol and SSLOpenSSLConfCmd Groups for {{policy.badge}} cleanly.",
+            "zh": "{{os.label}} 下的 Apache mod_ssl 链接 OpenSSL {{os.openssl}}。引入下方配置片段即可按 {{policy.badge}} 策略生效 SSLProtocol 与 SSLOpenSSLConfCmd Groups。"
+          },
+          "configPath": "{{os.apacheConfigPath}}",
+          "artifact": {
+            "filename": "pqc-ssl.conf",
+            "placement": "{{os.apacheConfigPath}}",
+            "format": "apache-dropin",
+            "content": "SSLProtocol {{policy.apacheProtocols}}\nSSLOpenSSLConfCmd Groups {{policy.openssl35Groups}}\n"
+          },
+          "configDiff": [
+            { "type": "del", "text": "SSLProtocol -all +TLSv1.2" },
+            { "type": "del", "text": "SSLOpenSSLConfCmd Curves X25519:prime256v1" },
+            { "type": "add", "text": "SSLProtocol {{policy.apacheProtocols}}" },
+            { "type": "add", "text": "SSLOpenSSLConfCmd Groups {{policy.openssl35Groups}}" }
+          ],
+          "strictCdnNoteOverride": {
+            "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Rejects TLS 1.2 and classical-only X25519 clients. Use strictly on controlled internal Apache listeners.",
+            "zh": "警告（强制混合 ML-KEM）：将拒绝所有 TLS 1.2 与纯经典 X25519 客户端，仅限受控内网 Apache 监听使用。"
+          },
+          "preflightCmd": "if [ -e {{os.apacheConfigPath}} ]; then sudo cp -a {{os.apacheConfigPath}} {{os.apacheConfigPath}}.ut-orig; else sudo rm -f {{os.apacheConfigPath}}.ut-orig; fi\n{{os.apacheBin}} -V | head -n 4\nopenssl list -kem-algorithms | grep -i ML-KEM",
+          "verifyCmd": "sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-apache",
+          "rollbackCmd": "if [ -e {{os.apacheConfigPath}}.ut-orig ]; then sudo cp -a {{os.apacheConfigPath}}.ut-orig {{os.apacheConfigPath}}; else sudo rm -f {{os.apacheConfigPath}}; fi && sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}"
+        },
+        "non_native_strict_blocked": {
+          "actionable": false,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Policy Blocked: Apache on {{os.label}} (OpenSSL {{os.openssl}}) Cannot Enforce \"PQC Required\"",
+            "zh": "策略阻断：{{os.label}} 上的 Apache（OpenSSL {{os.openssl}}）无法强制 PQC"
+          },
+          "verdictSummary": {
+            "en": "OpenSSL {{os.openssl}} on {{os.label}} is not confirmed ML-KEM-capable. No actionable Apache config is emitted under \"PQC Required\".",
+            "zh": "{{os.label}} 上的 OpenSSL {{os.openssl}} 未确认支持 ML-KEM，在“强制 PQC”策略下不输出任何经典降级配置。"
+          },
+          "crashWarning": {
+            "en": "Upgrade to an OpenSSL 3.5+ distro (Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10) or front Apache with Traefik v3.6+ / Envoy v1.36+.",
+            "zh": "请升级至 OpenSSL 3.5+ 发行版，或在 Apache 前置 Traefik v3.6+ / Envoy v1.36+ 终结强制 PQC 流量。"
+          },
+          "configPath": "{{os.apacheConfigPath}}",
+          "artifact": null,
+          "configDiff": [
+            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on OpenSSL {{os.openssl}}." },
+            { "type": "ctx", "text": "# Upgrade OS to OpenSSL 3.5+ or select a non-strict policy above." }
+          ],
+          "preflightCmd": "{{os.apacheBin}} -V | head -n 4\nopenssl version",
+          "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-apache",
+          "rollbackCmd": ""
+        },
+        "non_native_crash_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Crash Guard: Apache mod_ssl on {{os.label}} Links OpenSSL {{os.openssl}}",
+            "zh": "防崩保护：{{os.label}} 的 Apache mod_ssl 链接 OpenSSL {{os.openssl}}"
+          },
+          "verdictSummary": {
+            "en": "Setting \"SSLOpenSSLConfCmd Groups X25519MLKEM768\" on {{os.label}} (OpenSSL {{os.openssl}}) passes \"{{os.apacheBin}} -t\" syntactically but CRASHES Apache on startup/reload with AH02407! Prepare classical TLS 1.3 below or front Apache with Caddy/Traefik/Envoy.",
+            "zh": "在 {{os.label}}（OpenSSL {{os.openssl}}）写入 `SSLOpenSSLConfCmd Groups X25519MLKEM768` 时，`{{os.apacheBin}} -t` 甚至可能误报 Syntax OK，但实际启动/重载会直接触发 AH02407 崩溃！下方仅提供安全的经典 TLS 1.3 配置。"
+          },
+          "crashWarning": {
+            "en": "Confirmed by Docker Lab on Debian 12 (httpd:2.4-bookworm): `httpd -t` returns Syntax OK, then actual startup immediately fails with AH02407 on OpenSSL 3.0!",
+            "zh": "已在 Docker Lab 实证（Debian 12 httpd:2.4-bookworm）：`httpd -t` 无法拦截，实际启动阶段才触发 OpenSSL 3.0 的 AH02407 致命错误！"
+          },
+          "configPath": "{{os.apacheConfigPath}}",
+          "artifact": {
+            "filename": "pqc-ssl.conf",
+            "placement": "{{os.apacheConfigPath}}",
+            "format": "apache-dropin",
+            "content": "SSLProtocol {{policy.apacheProtocols}}\nSSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}\n"
+          },
+          "configDiff": [
+            { "type": "del", "text": "SSLProtocol -all +TLSv1.2   # Disables TLS 1.3 completely!" },
+            { "type": "add", "text": "SSLProtocol {{policy.apacheProtocols}}" },
+            { "type": "add", "text": "SSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}" }
+          ],
+          "preflightCmd": "if [ -e {{os.apacheConfigPath}} ]; then sudo cp -a {{os.apacheConfigPath}} {{os.apacheConfigPath}}.ut-orig; else sudo rm -f {{os.apacheConfigPath}}.ut-orig; fi\n{{os.apacheBin}} -V | head -n 4\nopenssl version",
+          "verifyCmd": "sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-apache",
+          "rollbackCmd": "if [ -e {{os.apacheConfigPath}}.ut-orig ]; then sudo cp -a {{os.apacheConfigPath}}.ut-orig {{os.apacheConfigPath}}; else sudo rm -f {{os.apacheConfigPath}}; fi && sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}"
+        },
+        "unknown_prereq_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Preflight Required: Apache on {{os.label}} Depends on Host OpenSSL & Policy",
+            "zh": "需先实测前置条件：{{os.label}} 的 Apache 取决于宿主机 OpenSSL 与策略"
+          },
+          "verdictSummary": {
+            "en": "{{os.label}} spans OpenSSL {{os.openssl}}. Emitting classical-safe mod_ssl directives until live preflight confirms OpenSSL 3.5+ and active crypto-policies.",
+            "zh": "{{os.label}} 跨越不同 OpenSSL 版本（{{os.openssl}}），默认输出安全兼容的 mod_ssl 配置，待实测确认 OpenSSL 3.5+ 与系统策略放行后再启用 ML-KEM。"
+          },
+          "crashWarning": {
+            "en": "Verify `openssl list -kem-algorithms | grep -i ML-KEM` and `{{os.apacheBin}} -t` before configuring `SSLOpenSSLConfCmd Groups X25519MLKEM768`.",
+            "zh": "配置 `SSLOpenSSLConfCmd Groups X25519MLKEM768` 前，务必先在本机确认 `openssl list -kem-algorithms` 支持 ML-KEM 并通过 `{{os.apacheBin}} -t`。"
+          },
+          "configPath": "{{os.apacheConfigPath}}",
+          "artifact": {
+            "filename": "pqc-ssl.conf",
+            "placement": "{{os.apacheConfigPath}}",
+            "format": "apache-dropin",
+            "content": "SSLProtocol {{policy.apacheProtocols}}\nSSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Conservative classical-safe baseline until host OpenSSL 3.5+ is confirmed" },
+            { "type": "add", "text": "SSLProtocol {{policy.apacheProtocols}}" },
+            { "type": "add", "text": "SSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}" }
+          ],
+          "preflightCmd": "if [ -e {{os.apacheConfigPath}} ]; then sudo cp -a {{os.apacheConfigPath}} {{os.apacheConfigPath}}.ut-orig; else sudo rm -f {{os.apacheConfigPath}}.ut-orig; fi\n{{os.apacheBin}} -V | head -n 4\nopenssl version\nopenssl list -kem-algorithms 2>/dev/null | grep -i ML-KEM || echo \"NO_NATIVE_MLKEM\"",
+          "verifyCmd": "sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-apache",
+          "rollbackCmd": "if [ -e {{os.apacheConfigPath}}.ut-orig ]; then sudo cp -a {{os.apacheConfigPath}}.ut-orig {{os.apacheConfigPath}}; else sudo rm -f {{os.apacheConfigPath}}; fi && sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}"
+        }
+      }
+    },
+    {
+      "id": "haproxy",
+      "label": {
+        "en": "HAProxy 3.x",
+        "zh": "HAProxy 3.x"
+      },
+      "wikiSlug": "haproxy",
+      "tlsStack": "system-openssl",
+      "capabilityKey": "openssl",
+      "supportsStrictPqc": true,
+      "topologyMode": "http",
+      "variants": {
+        "native": {
+          "actionable": true,
+          "verdict": "safe-config-only",
+          "verdictTitle": {
+            "en": "Native HAProxy ML-KEM Ready on {{os.label}} ({{policy.badge}})",
+            "zh": "{{os.label}} 原生 HAProxy 后量子就绪（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "HAProxy linked against OpenSSL {{os.openssl}} on {{os.label}} supports X25519MLKEM768 via `ssl-default-bind-curves` in a dedicated global drop-in.",
+            "zh": "{{os.label}} 上链接 OpenSSL {{os.openssl}} 的 HAProxy 可通过独立 global 片段中的 `ssl-default-bind-curves` 直接启用 X25519MLKEM768。"
+          },
+          "configPath": "/etc/haproxy/conf.d/00-pqc-tls.cfg",
+          "artifact": {
+            "filename": "00-pqc-tls.cfg",
+            "placement": "/etc/haproxy/conf.d/00-pqc-tls.cfg",
+            "format": "haproxy-global-dropin",
+            "content": "global\n  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets\n  ssl-default-bind-curves {{policy.openssl35Groups}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "global" },
+            { "type": "del", "text": "  ssl-default-bind-curves X25519:prime256v1" },
+            { "type": "add", "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets" },
+            { "type": "add", "text": "  ssl-default-bind-curves {{policy.openssl35Groups}}" }
+          ],
+          "strictCdnNoteOverride": {
+            "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Rejects TLS 1.2 and classical-only X25519 handshakes on every bind listener inheriting global defaults.",
+            "zh": "警告（强制混合 ML-KEM）：所有继承全局默认设置的 bind 监听器都将拒绝 TLS 1.2 与纯经典 X25519 握手，仅限受控内网使用。"
+          },
+          "preflightCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; fi\nhaproxy -vv | grep -iE \"SSL library|OpenSSL|AWS-LC\"",
+          "verifyCmd": "sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-haproxy",
+          "rollbackCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig /etc/haproxy/conf.d/00-pqc-tls.cfg && sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg && sudo haproxy -c -f /etc/haproxy/haproxy.cfg; fi && sudo systemctl reload haproxy"
+        },
+        "non_native_strict_blocked": {
+          "actionable": false,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Policy Blocked: HAProxy on {{os.label}} (OpenSSL {{os.openssl}}) Cannot Enforce \"PQC Required\"",
+            "zh": "策略阻断：{{os.label}} 上的 HAProxy（OpenSSL {{os.openssl}}）无法强制 PQC"
+          },
+          "verdictSummary": {
+            "en": "OpenSSL {{os.openssl}} on {{os.label}} is not confirmed ML-KEM-capable. No classical fallback config is emitted under \"PQC Required\".",
+            "zh": "{{os.label}} 上的 OpenSSL {{os.openssl}} 未确认支持 ML-KEM，在“强制 PQC”策略下不输出任何经典降级配置。"
+          },
+          "crashWarning": {
+            "en": "Upgrade to an OpenSSL 3.5+ host (or an AWS-LC HAProxy build) to enforce \"PQC Required\", or select \"PQC Preferred\" / \"Modern\".",
+            "zh": "请升级至 OpenSSL 3.5+ 宿主机（或 AWS-LC 构建版 HAProxy）再启用“强制 PQC”，或切换至非严格策略。"
+          },
+          "configPath": "/etc/haproxy/conf.d/00-pqc-tls.cfg",
+          "artifact": null,
+          "configDiff": [
+            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on OpenSSL {{os.openssl}}." },
+            { "type": "ctx", "text": "# Upgrade HAProxy/OpenSSL to 3.5+ or choose a non-strict policy above." }
+          ],
+          "preflightCmd": "haproxy -vv | grep -iE \"SSL library|OpenSSL|AWS-LC\"",
+          "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-haproxy",
+          "rollbackCmd": ""
+        },
+        "non_native_crash_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Crash Guard: HAProxy on {{os.label}} Links OpenSSL {{os.openssl}}",
+            "zh": "防崩保护：{{os.label}} 的 HAProxy 链接 OpenSSL {{os.openssl}}"
+          },
+          "verdictSummary": {
+            "en": "HAProxy linked against OpenSSL {{os.openssl}} fails `haproxy -c` if `ssl-default-bind-curves` contains X25519MLKEM768. Use the safe classical baseline below until upgrading to OpenSSL 3.5+ or AWS-LC.",
+            "zh": "链接 OpenSSL {{os.openssl}} 的 HAProxy 在 `ssl-default-bind-curves` 中写入 X25519MLKEM768 会导致 `haproxy -c` 直接失败。下方仅提供安全的经典配置基线。"
+          },
+          "crashWarning": {
+            "en": "Confirmed by Docker Lab negative crash guard (haproxy:2.8-bookworm): DO NOT pass X25519MLKEM768 until `haproxy -vv` reports OpenSSL 3.5+ or AWS-LC.",
+            "zh": "已在 Docker Lab 负面测试实证（haproxy:2.8-bookworm）：在 `haproxy -vv` 显示 OpenSSL 3.5+ 或 AWS-LC 前切勿写入 X25519MLKEM768。"
+          },
+          "configPath": "/etc/haproxy/conf.d/00-pqc-tls.cfg",
+          "artifact": {
+            "filename": "00-pqc-tls.cfg",
+            "placement": "/etc/haproxy/conf.d/00-pqc-tls.cfg",
+            "format": "haproxy-global-dropin",
+            "content": "global\n  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets\n  ssl-default-bind-curves {{policy.openssl30Groups}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "global" },
+            { "type": "add", "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets" },
+            { "type": "add", "text": "  ssl-default-bind-curves {{policy.openssl30Groups}}" }
+          ],
+          "preflightCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; fi\nhaproxy -vv | grep -iE \"SSL library|OpenSSL|AWS-LC\"",
+          "verifyCmd": "sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-haproxy",
+          "rollbackCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig /etc/haproxy/conf.d/00-pqc-tls.cfg && sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg && sudo haproxy -c -f /etc/haproxy/haproxy.cfg; fi && sudo systemctl reload haproxy"
+        },
+        "unknown_prereq_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Preflight Required: HAProxy on {{os.label}} Depends on Host OpenSSL & Policy",
+            "zh": "需先实测前置条件：{{os.label}} 的 HAProxy 取决于宿主机 OpenSSL"
+          },
+          "verdictSummary": {
+            "en": "{{os.label}} spans OpenSSL {{os.openssl}}. Emitting classical-safe HAProxy defaults until `haproxy -vv` confirms OpenSSL 3.5+ or AWS-LC.",
+            "zh": "{{os.label}} 跨越不同 OpenSSL 版本（{{os.openssl}}），在 `haproxy -vv` 实测确认 OpenSSL 3.5+ 或 AWS-LC 前默认输出安全经典基线。"
+          },
+          "crashWarning": {
+            "en": "Run `haproxy -vv | grep -iE \"SSL library|OpenSSL\"` and `haproxy -c` before adding X25519MLKEM768.",
+            "zh": "添加 X25519MLKEM768 前务必先核验 `haproxy -vv` 运行库版本并执行 `haproxy -c`。"
+          },
+          "configPath": "/etc/haproxy/conf.d/00-pqc-tls.cfg",
+          "artifact": {
+            "filename": "00-pqc-tls.cfg",
+            "placement": "/etc/haproxy/conf.d/00-pqc-tls.cfg",
+            "format": "haproxy-global-dropin",
+            "content": "global\n  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets\n  ssl-default-bind-curves {{policy.openssl30Groups}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "global" },
+            { "type": "add", "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets" },
+            { "type": "add", "text": "  ssl-default-bind-curves {{policy.openssl30Groups}}" }
+          ],
+          "preflightCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; fi\nhaproxy -vv | grep -iE \"SSL library|OpenSSL|AWS-LC\"",
+          "verifyCmd": "sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy",
+          "rollbackCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig /etc/haproxy/conf.d/00-pqc-tls.cfg && sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg && sudo haproxy -c -f /etc/haproxy/haproxy.cfg; fi && sudo systemctl reload haproxy"
+        }
+      }
+    },
+    {
+      "id": "postgresql",
+      "label": {
+        "en": "PostgreSQL 18+ (TLS)",
+        "zh": "PostgreSQL 18+ (TLS)"
+      },
+      "wikiSlug": "postgresql",
+      "tlsStack": "system-openssl",
+      "capabilityKey": "postgresql",
+      "supportsStrictPqc": true,
+      "topologyMode": "database",
+      "variants": {
+        "native": {
+          "actionable": true,
+          "verdict": "safe-config-only",
+          "verdictTitle": {
+            "en": "PostgreSQL 18+ Native ssl_groups Ready on {{os.label}} ({{policy.badge}})",
+            "zh": "{{os.label}} 原生 PostgreSQL 18+ `ssl_groups` 就绪（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "{{os.label}} ships PostgreSQL 18+ on OpenSSL {{os.openssl}}. Because PG 18 defaults `ssl_groups` to classical X25519:prime256v1, deploying this conf.d drop-in enables X25519MLKEM768 on both SSLRequest STARTTLS and direct ALPN.",
+            "zh": "{{os.label}} 原生搭载 PostgreSQL 18+ 与 OpenSSL {{os.openssl}}。由于 PG 18 默认 `ssl_groups` 仍为经典曲线，部署此 conf.d 片段即可在 SSLRequest STARTTLS 与 Direct ALPN 双模式下启用 X25519MLKEM768。"
+          },
+          "configPath": "{{os.pgConfigPath}}",
+          "artifact": {
+            "filename": "pqc-tls.conf",
+            "placement": "{{os.pgConfigPath}}",
+            "format": "postgresql-conf-dropin",
+            "content": "ssl = on\nssl_min_protocol_version = '{{policy.pgMinProtocol}}'\nssl_groups = '{{policy.pg18Groups}}'\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# PostgreSQL 18+ conf.d drop-in ({{policy.badge}}; requires include_dir = 'conf.d')" },
+            { "type": "ctx", "text": "ssl = on" },
+            { "type": "del", "text": "ssl_groups = 'X25519:prime256v1'" },
+            { "type": "add", "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'" },
+            { "type": "add", "text": "ssl_groups = '{{policy.pg18Groups}}'" }
+          ],
+          "strictCdnNoteOverride": {
+            "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Older libpq/JDBC/pgx drivers without TLS 1.3 + ML-KEM support will FAIL database TLS handshakes. Verify every application driver before deploying.",
+            "zh": "警告（强制混合 ML-KEM）：不支持 TLS 1.3 + ML-KEM 的旧版 libpq / JDBC / pgx 驱动将全部连库失败，部署前务必核验全部业务驱动版本。"
+          },
+          "preflightCmd": "if [ -e {{os.pgConfigPath}} ]; then sudo cp -a {{os.pgConfigPath}} {{os.pgConfigPath}}.ut-orig; else sudo rm -f {{os.pgConfigPath}}.ut-orig; fi\npsql --version\nsudo -u postgres psql -tAc \"SHOW ssl_groups;\"\nopenssl list -kem-algorithms | grep -i ML-KEM",
+          "verifyCmd": "sudo -u postgres psql -c \"SELECT pg_reload_conf();\"\nupdatetls probe --target \"postgres://127.0.0.1:5432?mode=sslrequest\" --target \"postgres://127.0.0.1:5432?mode=direct\" --out /tmp/ut-pg18",
+          "rollbackCmd": "if [ -e {{os.pgConfigPath}}.ut-orig ]; then sudo cp -a {{os.pgConfigPath}}.ut-orig {{os.pgConfigPath}}; else sudo rm -f {{os.pgConfigPath}}; fi && sudo -u postgres psql -c \"SELECT pg_reload_conf();\""
+        },
+        "non_native_strict_blocked": {
+          "actionable": false,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Policy Blocked: Stock PostgreSQL on {{os.label}} Cannot Enforce \"PQC Required\"",
+            "zh": "策略阻断：{{os.label}} 默认 PostgreSQL 无法强制 PQC"
+          },
+          "verdictSummary": {
+            "en": "Stock PostgreSQL on {{os.label}} is below PostgreSQL 18 (lacks `ssl_groups`; PG 17 locks `ssl_ecdh_curve` via OBJ_sn2nid) or lacks OpenSSL 3.5+. No classical fallback config is emitted under \"PQC Required\".",
+            "zh": "{{os.label}} 默认仓库的 PostgreSQL 低于 18（无 `ssl_groups`，PG 17 的 `ssl_ecdh_curve` 锁死传统椭圆曲线）或缺少 OpenSSL 3.5+。“强制 PQC”策略下拒绝输出降级配置。"
+          },
+          "crashWarning": {
+            "en": "Install PostgreSQL 18+ on an OpenSSL 3.5+ host (e.g., Ubuntu 26.04, Arch, Alpine 3.24+, or Debian 13 + PGDG PG 18) before applying `ssl_groups`.",
+            "zh": "请先在 OpenSSL 3.5+ 宿主机安装 PostgreSQL 18+（如 Ubuntu 26.04、Arch、Alpine 3.24+ 或 Debian 13 + PGDG PG 18）后再配置 `ssl_groups`。"
+          },
+          "configPath": "{{os.pgConfigPath}}",
+          "artifact": null,
+          "configDiff": [
+            { "type": "ctx", "text": "# POLICY BLOCKED: Stock PostgreSQL on {{os.label}} lacks PG 18 ssl_groups or OpenSSL 3.5+." },
+            { "type": "ctx", "text": "# Upgrade to PostgreSQL 18+ on OpenSSL 3.5+ before enforcing PQC Required." }
+          ],
+          "preflightCmd": "psql --version\nopenssl version",
+          "verifyCmd": "updatetls probe --target \"postgres://127.0.0.1:5432?mode=sslrequest\" --out /tmp/ut-pg",
+          "rollbackCmd": ""
+        },
+        "non_native_crash_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Crash Guard: Stock PostgreSQL on {{os.label}} Lacks PG 18 `ssl_groups` or OpenSSL 3.5+",
+            "zh": "防崩保护：{{os.label}} 默认 PostgreSQL 缺少 PG 18 `ssl_groups` 或 OpenSSL 3.5+"
+          },
+          "verdictSummary": {
+            "en": "Writing `ssl_groups = 'X25519MLKEM768'` on PostgreSQL < 18 causes PostgreSQL startup/reload failure (`unrecognized configuration parameter \"ssl_groups\"`), even on Debian 13 where OpenSSL is 3.5! Prepare TLS cleanly below until upgrading to PG 18+.",
+            "zh": "在 PostgreSQL < 18 中写入 `ssl_groups` 会直接触发 `unrecognized configuration parameter \"ssl_groups\"` 导致启动/重载失败（即使 Debian 13 的 OpenSSL 为 3.5，其默认仓库仍为 PG 17！）。下方仅提供安全 TLS 基线。"
+          },
+          "crashWarning": {
+            "en": "DO NOT set `ssl_groups` on PostgreSQL <= 17 (confirmed by Docker Lab negative crash guard on postgres:17-bookworm). {{os.pgVersionNote}}",
+            "zh": "切勿在 PostgreSQL <= 17 中配置 `ssl_groups`（已在 Docker Lab postgres:17-bookworm 负面测试中实证必然报错）。{{os.pgVersionNote}}"
+          },
+          "configPath": "{{os.pgConfigPath}}",
+          "artifact": {
+            "filename": "pqc-tls.conf",
+            "placement": "{{os.pgConfigPath}}",
+            "format": "postgresql-conf-dropin",
+            "content": "ssl = on\nssl_min_protocol_version = '{{policy.pgMinProtocol}}'\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Safe preparation on stock PG < 18 / OpenSSL {{os.openssl}} (no ssl_groups yet)" },
+            { "type": "ctx", "text": "ssl = on" },
+            { "type": "add", "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'" },
+            { "type": "ctx", "text": "# After upgrading to PG 18+ & OpenSSL 3.5+, add: ssl_groups = '{{policy.pg18Groups}}'" }
+          ],
+          "preflightCmd": "if [ -e {{os.pgConfigPath}} ]; then sudo cp -a {{os.pgConfigPath}} {{os.pgConfigPath}}.ut-orig; else sudo rm -f {{os.pgConfigPath}}.ut-orig; fi\npsql --version\nopenssl version",
+          "verifyCmd": "sudo -u postgres psql -c \"SELECT pg_reload_conf();\"\nupdatetls probe --target \"postgres://127.0.0.1:5432?mode=sslrequest\" --out /tmp/ut-pg",
+          "rollbackCmd": "if [ -e {{os.pgConfigPath}}.ut-orig ]; then sudo cp -a {{os.pgConfigPath}}.ut-orig {{os.pgConfigPath}}; else sudo rm -f {{os.pgConfigPath}}; fi && sudo -u postgres psql -c \"SELECT pg_reload_conf();\""
+        },
+        "unknown_prereq_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Preflight Required: Verify PostgreSQL >= 18 & OpenSSL >= 3.5 on {{os.label}}",
+            "zh": "需先实测前置条件：核验 {{os.label}} 的 PostgreSQL 18+ 与 OpenSSL 3.5+"
+          },
+          "verdictSummary": {
+            "en": "Confirm both PostgreSQL >= 18 and OpenSSL >= 3.5 before adding `ssl_groups`. Emitting safe protocol-only configuration by default.",
+            "zh": "写入 `ssl_groups` 前必须同时确认 PostgreSQL >= 18 与 OpenSSL >= 3.5，默认仅输出安全的最低协议版本配置。"
+          },
+          "configPath": "{{os.pgConfigPath}}",
+          "artifact": {
+            "filename": "pqc-tls.conf",
+            "placement": "{{os.pgConfigPath}}",
+            "format": "postgresql-conf-dropin",
+            "content": "ssl = on\nssl_min_protocol_version = '{{policy.pgMinProtocol}}'\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "ssl = on" },
+            { "type": "add", "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'" }
+          ],
+          "preflightCmd": "if [ -e {{os.pgConfigPath}} ]; then sudo cp -a {{os.pgConfigPath}} {{os.pgConfigPath}}.ut-orig; else sudo rm -f {{os.pgConfigPath}}.ut-orig; fi\npsql --version\nopenssl version",
+          "verifyCmd": "sudo -u postgres psql -c \"SELECT pg_reload_conf();\"",
+          "rollbackCmd": "if [ -e {{os.pgConfigPath}}.ut-orig ]; then sudo cp -a {{os.pgConfigPath}}.ut-orig {{os.pgConfigPath}}; else sudo rm -f {{os.pgConfigPath}}; fi && sudo -u postgres psql -c \"SELECT pg_reload_conf();\""
+        }
+      }
+    },
+    {
+      "id": "openssh",
+      "label": {
+        "en": "OpenSSH Server (sshd)",
+        "zh": "OpenSSH 服务端 (sshd)"
+      },
+      "wikiSlug": "openssh",
+      "tlsStack": "system-openssl",
+      "capabilityKey": "openssh",
+      "supportsStrictPqc": true,
+      "topologyMode": "ssh",
+      "variants": {
+        "native": {
+          "actionable": true,
+          "verdict": "safe-config-only",
+          "verdictTitle": {
+            "en": "Native OpenSSH ML-KEM-768 Ready on {{os.label}} ({{policy.badge}})",
+            "zh": "{{os.label}} 原生 OpenSSH ML-KEM-768 就绪（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "{{os.label}} ships OpenSSH 9.9+/10.x with native `mlkem768x25519-sha256`. Placing the override at `00-pqc-mlkem.conf` guarantees first-match-wins precedence over later CIS/Ansible drop-ins.",
+            "zh": "{{os.label}} 搭载原生支持 `mlkem768x25519-sha256` 的 OpenSSH 9.9+/10.x。写入 `00-pqc-mlkem.conf` 可凭借首次匹配优先原则覆盖后续安全基线片段。"
+          },
+          "configPath": "{{os.sshConfigPath}}",
+          "artifact": {
+            "filename": "00-pqc-mlkem.conf",
+            "placement": "{{os.sshConfigPath}}",
+            "format": "sshd-dropin",
+            "content": "KexAlgorithms {{policy.sshKexModern}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Policy: {{policy.badge}} (OpenSSH first-match-wins: 00-*.conf wins over 99-*.conf)" },
+            { "type": "del", "text": "KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256" },
+            { "type": "add", "text": "KexAlgorithms {{policy.sshKexModern}}" }
+          ],
+          "strictCdnNoteOverride": {
+            "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Clients running OpenSSH < 9.9 (e.g., Debian 12 / Ubuntu 24.04 laptops) will be REJECTED (`no matching key exchange method found`). Always keep out-of-band console access and test via an isolated sshd port first!",
+            "zh": "警告（强制混合 ML-KEM）：OpenSSH < 9.9 的旧客户端（如 Debian 12 / Ubuntu 24.04 终端）将被直接拒绝连接。操作前务必保留带外控制台并先在独立测试端口验证！"
+          },
+          "preflightCmd": "if [ -e {{os.sshConfigPath}} ]; then sudo cp -a {{os.sshConfigPath}} {{os.sshConfigPath}}.ut-orig; else sudo rm -f {{os.sshConfigPath}}.ut-orig; fi\nssh -Q kex | grep mlkem\nsudo sshd -T | grep -i \"^kexalgorithms\"",
+          "verifyCmd": "sudo sshd -t && sudo systemctl reload {{os.sshService}}\nssh -vv -o BatchMode=yes -o KexAlgorithms=mlkem768x25519-sha256 127.0.0.1 2>&1 | grep -i \"kex: algorithm\"",
+          "rollbackCmd": "if [ -e {{os.sshConfigPath}}.ut-orig ]; then sudo cp -a {{os.sshConfigPath}}.ut-orig {{os.sshConfigPath}}; else sudo rm -f {{os.sshConfigPath}}; fi && sudo sshd -t && sudo systemctl reload {{os.sshService}}"
+        },
+        "interim_sntrup": {
+          "actionable": true,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Interim Post-Quantum SSH (sntrup761) on {{os.label}} ({{policy.badge}})",
+            "zh": "{{os.label}} OpenSSH 过渡态后量子密钥交换（sntrup761 · {{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "Stock OpenSSH (9.0–9.8) on {{os.label}} lacks NIST `mlkem768x25519-sha256`, but natively supports interim hybrid `sntrup761x25519-sha512@openssh.com`. Deploying the drop-in below protects SSH traffic today until upgrading to OpenSSH 9.9+/10.x.",
+            "zh": "{{os.label}} 默认 OpenSSH（9.0–9.8）尚不含 NIST `mlkem768x25519-sha256`，但原生支持过渡态混合算法 `sntrup761x25519-sha512@openssh.com`。部署此片段可立即防御“先窃听后解密”，待升级 OpenSSH 9.9+/10.x 后切换至标准 ML-KEM。"
+          },
+          "crashWarning": {
+            "en": "DO NOT write `mlkem768x25519-sha256` on {{os.label}} stock OpenSSH (fails `sshd -t`). Verify `ssh -Q kex | grep sntrup` and `sudo sshd -t` before reloading {{os.sshService}}.",
+            "zh": "切勿在 {{os.label}} 默认 OpenSSH 上写入 `mlkem768x25519-sha256`（会导致 `sshd -t` 报错）。重载前请核验 `ssh -Q kex | grep sntrup` 与 `sudo sshd -t`。"
+          },
+          "configPath": "{{os.sshConfigPath}}",
+          "artifact": {
+            "filename": "00-pqc-mlkem.conf",
+            "placement": "{{os.sshConfigPath}}",
+            "format": "sshd-dropin",
+            "content": "KexAlgorithms {{policy.sshKexInterim}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Verified interim hybrid PQC KEX for OpenSSH 9.0–9.8 (00-*.conf takes precedence)" },
+            { "type": "del", "text": "KexAlgorithms curve25519-sha256,diffie-hellman-group16-sha512" },
+            { "type": "add", "text": "KexAlgorithms {{policy.sshKexInterim}}" }
+          ],
+          "preflightCmd": "if [ -e {{os.sshConfigPath}} ]; then sudo cp -a {{os.sshConfigPath}} {{os.sshConfigPath}}.ut-orig; else sudo rm -f {{os.sshConfigPath}}.ut-orig; fi\nssh -V\nssh -Q kex | grep -E \"mlkem|sntrup\"\nsudo sshd -T | grep -i \"^kexalgorithms\"",
+          "verifyCmd": "sudo sshd -t && sudo systemctl reload {{os.sshService}}\nssh -vv -o BatchMode=yes -o KexAlgorithms=sntrup761x25519-sha512@openssh.com 127.0.0.1 2>&1 | grep -i \"kex: algorithm\"",
+          "rollbackCmd": "if [ -e {{os.sshConfigPath}}.ut-orig ]; then sudo cp -a {{os.sshConfigPath}}.ut-orig {{os.sshConfigPath}}; else sudo rm -f {{os.sshConfigPath}}; fi && sudo sshd -t && sudo systemctl reload {{os.sshService}}"
+        },
+        "non_native_strict_blocked": {
+          "actionable": false,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Policy Blocked: {{os.label}} OpenSSH Cannot Guarantee \"PQC Required\"",
+            "zh": "策略阻断：{{os.label}} 的 OpenSSH 无法保障“强制 PQC”"
+          },
+          "verdictSummary": {
+            "en": "Stock OpenSSH on {{os.label}} does not support guaranteed `mlkem768x25519-sha256` enforcement. No sshd_config drop-in is emitted under \"PQC Required\".",
+            "zh": "{{os.label}} 默认 OpenSSH 不支持强制 `mlkem768x25519-sha256`，在“强制 PQC”策略下不输出任何经典 KEX 配置。"
+          },
+          "crashWarning": {
+            "en": "Upgrade to OpenSSH 9.9+/10.x (Debian 13 / Ubuntu 26.04 / Fedora 44 / RHEL 10 / Alpine 3.22+) before enforcing `mlkem768x25519-sha256`.",
+            "zh": "请先升级至 OpenSSH 9.9+/10.x 发行版后再启用强制 ML-KEM SSH 策略，或切换为非严格策略查看过渡方案。"
+          },
+          "configPath": "{{os.sshConfigPath}}",
+          "artifact": null,
+          "configDiff": [
+            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on {{os.label}} stock OpenSSH." },
+            { "type": "ctx", "text": "# Upgrade OS/OpenSSH to >= 9.9 or select a non-strict policy above." }
+          ],
+          "preflightCmd": "ssh -V\nssh -Q kex | grep -E \"mlkem|sntrup\"",
+          "verifyCmd": "updatetls probe --target \"ssh://127.0.0.1:22\" --out /tmp/ut-ssh-verify",
+          "rollbackCmd": ""
+        },
+        "non_native_crash_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Crash Guard: {{os.label}} OpenSSH (< 9.0) Lacks Both ML-KEM and sntrup761",
+            "zh": "防崩保护：{{os.label}} 默认 OpenSSH (< 9.0) 不支持 ML-KEM 与 sntrup761"
+          },
+          "verdictSummary": {
+            "en": "Stock OpenSSH (< 9.0) on {{os.label}} rejects BOTH `mlkem768x25519-sha256` AND `sntrup761x25519-sha512@openssh.com` during `sshd -t`! Emitting a safe modern classical Curve25519 baseline below until you upgrade to OpenSSH 9.9+/10.x.",
+            "zh": "{{os.label}} 默认 OpenSSH (< 9.0) 写入 `mlkem768x25519-sha256` 或 `sntrup761` 均会导致 `sshd -t` 直接失败甚至无法启动 SSH！下方仅输出安全的经典 Curve25519 基线，请升级至 OpenSSH 9.9+/10.x 发行版后再启用后量子 KEX。"
+          },
+          "crashWarning": {
+            "en": "DO NOT write `mlkem768x25519-sha256` or `sntrup761` on {{os.label}} stock OpenSSH (< 9.0)! Always run `sudo sshd -t` and retain out-of-band console access before reloading {{os.sshService}}.",
+            "zh": "切勿在 {{os.label}} 默认 OpenSSH (< 9.0) 中写入 `mlkem768x25519-sha256` 或 `sntrup761`！重载 {{os.sshService}} 前务必运行 `sudo sshd -t` 并保留带外控制台。"
+          },
+          "configPath": "{{os.sshConfigPath}}",
+          "artifact": {
+            "filename": "00-pqc-mlkem.conf",
+            "placement": "{{os.sshConfigPath}}",
+            "format": "sshd-dropin",
+            "content": "KexAlgorithms {{policy.sshKexClassical}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Safe classical baseline for OpenSSH < 9.0 (no ML-KEM or sntrup761 supported)" },
+            { "type": "add", "text": "KexAlgorithms {{policy.sshKexClassical}}" }
+          ],
+          "preflightCmd": "if [ -e {{os.sshConfigPath}} ]; then sudo cp -a {{os.sshConfigPath}} {{os.sshConfigPath}}.ut-orig; else sudo rm -f {{os.sshConfigPath}}.ut-orig; fi\nssh -V\nssh -Q kex | grep -E \"mlkem|sntrup\" || echo \"NO_PQC_KEX\"\nsudo sshd -T | grep -i \"^kexalgorithms\"",
+          "verifyCmd": "sudo sshd -t && sudo systemctl reload {{os.sshService}}\nupdatetls probe --target \"ssh://127.0.0.1:22\" --out /tmp/ut-ssh-verify",
+          "rollbackCmd": "if [ -e {{os.sshConfigPath}}.ut-orig ]; then sudo cp -a {{os.sshConfigPath}}.ut-orig {{os.sshConfigPath}}; else sudo rm -f {{os.sshConfigPath}}; fi && sudo sshd -t && sudo systemctl reload {{os.sshService}}"
+        },
+        "unknown_prereq_guard": {
+          "actionable": true,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Preflight Required: {{os.label}} OpenSSH Depends on Minor Release & Crypto Policy",
+            "zh": "需先实测前置条件：{{os.label}} OpenSSH 取决于小版本与系统加密策略"
+          },
+          "verdictSummary": {
+            "en": "On {{os.label}}, system `crypto-policies` and minor releases determine whether `sntrup761` or `mlkem768` is available. Emitting a universally safe classical Curve25519 baseline until `ssh -Q kex` and `sudo sshd -T` confirm PQC KEX support on your host.",
+            "zh": "在 {{os.label}} 上，小版本与 `crypto-policies` 决定了实际可用的后量子 KEX。在宿主机通过 `ssh -Q kex` 与 `sudo sshd -T` 实测确认前，默认仅输出绝对安全的经典 Curve25519 基线。"
+          },
+          "crashWarning": {
+            "en": "Always test with `sudo sshd -t` and retain console access before reloading {{os.sshService}}.",
+            "zh": "重载 {{os.sshService}} 前务必执行 `sudo sshd -t` 并保留带外控制台访问。"
+          },
+          "configPath": "{{os.sshConfigPath}}",
+          "artifact": {
+            "filename": "00-pqc-mlkem.conf",
+            "placement": "{{os.sshConfigPath}}",
+            "format": "sshd-dropin",
+            "content": "KexAlgorithms {{policy.sshKexClassical}}\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "# Conservative classical-safe KEX until host `ssh -Q kex` confirms mlkem768 or sntrup761" },
+            { "type": "add", "text": "KexAlgorithms {{policy.sshKexClassical}}" }
+          ],
+          "preflightCmd": "if [ -e {{os.sshConfigPath}} ]; then sudo cp -a {{os.sshConfigPath}} {{os.sshConfigPath}}.ut-orig; else sudo rm -f {{os.sshConfigPath}}.ut-orig; fi\nssh -V\nssh -Q kex | grep -E \"mlkem|sntrup\" || echo \"NO_PQC_KEX\"\nsudo sshd -T | grep -i \"^kexalgorithms\"\ncommand -v update-crypto-policies >/dev/null && update-crypto-policies --show || true",
+          "verifyCmd": "sudo sshd -t && sudo systemctl reload {{os.sshService}}\nupdatetls probe --target \"ssh://127.0.0.1:22\" --out /tmp/ut-ssh-verify",
+          "rollbackCmd": "if [ -e {{os.sshConfigPath}}.ut-orig ]; then sudo cp -a {{os.sshConfigPath}}.ut-orig {{os.sshConfigPath}}; else sudo rm -f {{os.sshConfigPath}}; fi && sudo sshd -t && sudo systemctl reload {{os.sshService}}"
+        }
+      }
+    },
+    {
+      "id": "openlitespeed",
+      "label": {
+        "en": "OpenLiteSpeed (BoringSSL)",
+        "zh": "OpenLiteSpeed（内置 BoringSSL）"
+      },
+      "wikiSlug": "openlitespeed",
+      "tlsStack": "bundled-boringssl",
+      "capabilityKey": "standalone",
+      "supportsStrictPqc": false,
+      "topologyMode": "http",
+      "variants": {
+        "standalone": {
+          "actionable": true,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Bundled BoringSSL Stack on {{os.label}} (OpenLiteSpeed 1.8.4+)",
+            "zh": "内置 BoringSSL 栈：{{os.label}} + OpenLiteSpeed 1.8.4+"
+          },
+          "verdictSummary": {
+            "en": "OpenLiteSpeed ignores {{os.label}}'s system OpenSSL ({{os.openssl}}) because it statically bundles BoringSSL. Upgrade OLS to >= 1.8.4 and ensure TLS 1.3 (bit 16) is enabled in listener `sslProtocol`.",
+            "zh": "OpenLiteSpeed 静态内置 BoringSSL，不依赖 {{os.label}} 系统 OpenSSL（{{os.openssl}}）。升级至 1.8.4+ 并确保监听器 `sslProtocol` 开启 TLS 1.3（第 16 位）即可协商 X25519MLKEM768。"
+          },
+          "configPath": "/usr/local/lsws/conf/httpd_config.conf",
+          "artifact": {
+            "filename": "ols-ssl-listener.conf",
+            "placement": "/usr/local/lsws/conf/httpd_config.conf#listener.SSL",
+            "format": "ols-listener-snippet",
+            "content": "sslProtocol             {{policy.olsSslProtocol}}\nenableQuic              1\n"
+          },
+          "configDiff": [
+            { "type": "ctx", "text": "listener SSL {" },
+            { "type": "ctx", "text": "  address                 *:443" },
+            { "type": "ctx", "text": "  secure                  1" },
+            { "type": "del", "text": "  sslProtocol             8    # TLS 1.2 only (no TLS 1.3 / no ML-KEM)" },
+            { "type": "add", "text": "  sslProtocol             {{policy.olsSslProtocol}}   # Policy: {{policy.badge}}" },
+            { "type": "add", "text": "  enableQuic              1    # Optional HTTP/3 QUIC with BoringSSL PQC" },
+            { "type": "ctx", "text": "}" }
+          ],
+          "preflightCmd": "sudo cp -a /usr/local/lsws/conf/httpd_config.conf /usr/local/lsws/conf/httpd_config.conf.ut-orig\n/usr/local/lsws/bin/openlitespeed -v\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-ols-pre",
+          "verifyCmd": "sudo /usr/local/lsws/bin/lswsctrl restart\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-ols-post",
+          "rollbackCmd": "sudo cp -a /usr/local/lsws/conf/httpd_config.conf.ut-orig /usr/local/lsws/conf/httpd_config.conf && sudo /usr/local/lsws/bin/lswsctrl restart"
+        },
+        "strict_unsupported": {
+          "actionable": false,
+          "verdict": "crash-risk-upgrade-needed",
+          "verdictTitle": {
+            "en": "Policy Unsupported: OpenLiteSpeed Does Not Expose ML-KEM-Only Enforcement",
+            "zh": "策略不支持：OpenLiteSpeed 无法单独限制仅允许 ML-KEM 曲线"
+          },
+          "verdictSummary": {
+            "en": "OpenLiteSpeed 1.8.4+ supports X25519MLKEM768 opportunistically via BoringSSL, but its listener `sslProtocol` bitmask does not reject classical TLS 1.3 X25519 clients.",
+            "zh": "OpenLiteSpeed 1.8.4+ 通过 BoringSSL 支持机会性 X25519MLKEM768，但监听器的 `sslProtocol` 位掩码无法拒绝纯经典 TLS 1.3 X25519 客户端。"
+          },
+          "crashWarning": {
+            "en": "DO NOT rely on OpenLiteSpeed listener flags to enforce \"PQC Required\". Switch to \"PQC Preferred\" / \"Modern\" or terminate strict internal listeners with Envoy v1.36+, Traefik v3.6+, Nginx, or HAProxy on OpenSSL 3.5+.",
+            "zh": "切勿依赖 OpenLiteSpeed 执行“强制 PQC”。请切换为“PQC 优先 / 现代模式”，或改用 Envoy v1.36+、Traefik v3.6+ 或 OpenSSL 3.5+ 下的 Nginx / HAProxy。"
+          },
+          "configPath": "/usr/local/lsws/conf/httpd_config.conf",
+          "artifact": null,
+          "configDiff": [
+            { "type": "ctx", "text": "# POLICY BLOCKED: OpenLiteSpeed cannot reject classical TLS 1.3 X25519 clients." },
+            { "type": "ctx", "text": "# Switch policy to \"PQC Preferred\" or use Envoy / Traefik / OpenSSL 3.5+ Nginx." }
+          ],
+          "preflightCmd": "/usr/local/lsws/bin/openlitespeed -v\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-ols-pre",
+          "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-ols-verify",
+          "rollbackCmd": ""
+        }
+      }
+    }
+  ]
+}

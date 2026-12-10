@@ -1,18 +1,234 @@
 {
   "schema": "updatetls.lab-verified.v1",
-  "generatedAt": "2026-12-10T01:15:22Z",
-  "gitCommit": "3392708",
+  "generatedAt": "2026-12-10T09:21:22Z",
+  "gitCommit": "bf80239",
   "entries": [
     {
-      "key": "alpine-3-24|caddy|pqc-preferred",
+      "key": "alpine-3-24|apache-httpd|modern",
       "os": "alpine-3-24",
-      "service": "caddy",
+      "service": "apache-httpd",
+      "policy": "modern",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:f54c7c8d360b4e1ca2abf2479af8534bc3eebe5ccc950e0467fa82f30f138488",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "httpd:2.4-alpine",
+      "imageId": "sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "imageDigest": "sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "repoDigest": "httpd@sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "Server version: Apache/2.4.72 (Unix)",
+      "opensslVersion": "libssl3-3.5.10-r0 aarch64 {openssl} (Apache-2.0) [installed]",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact artifact mounted (httpd:2.4-alpine): verified httpd -t, modern policy assertions, and real httpd -k graceful rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|apache-httpd|pqc-preferred",
+      "os": "alpine-3-24",
+      "service": "apache-httpd",
       "policy": "pqc-preferred",
       "outcome": "verified_pass",
       "scope": "container_image",
       "runner": "testcontainers-go",
+      "artifactHash": "sha256:913faf3c2fcb27260e2555ef481f865de5612ea01c6c35647b8fe263e314debb",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "httpd:2.4-alpine",
+      "imageId": "sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "imageDigest": "sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "repoDigest": "httpd@sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "Server version: Apache/2.4.72 (Unix)",
+      "opensslVersion": "libssl3-3.5.10-r0 aarch64 {openssl} (Apache-2.0) [installed]",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Accepted": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact artifact mounted (httpd:2.4-alpine): verified httpd -t, pqc-preferred policy assertions, and real httpd -k graceful rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|apache-httpd|pqc-required",
+      "os": "alpine-3-24",
+      "service": "apache-httpd",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:3a19fc885b637a39d0935cc5d44df0d1172481705b1efa3d196f366611101ff0",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "httpd:2.4-alpine",
+      "imageId": "sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "imageDigest": "sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "repoDigest": "httpd@sha256:a974601d1fc8ff8bb5e4e0dd5533b059d87ff42888ec95706638710958f61f8e",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "Server version: Apache/2.4.72 (Unix)",
+      "opensslVersion": "libssl3-3.5.10-r0 aarch64 {openssl} (Apache-2.0) [installed]",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "classicalRejected": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "not_applicable",
+          "method": "strict-hybrid-policy"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls13-x25519-only"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact artifact mounted (httpd:2.4-alpine): verified httpd -t, pqc-required policy assertions, and real httpd -k graceful rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|caddy|compatible",
+      "os": "alpine-3-24",
+      "service": "caddy",
+      "policy": "compatible",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:b367b2ce2e9c396ccd915bfea94b985a80e484521f72ccbff781bac580659965",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
       "imageRef": "caddy:2.10-alpine",
+      "imageId": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
       "imageDigest": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "repoDigest": "caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "testedPlatform": "linux/arm64",
       "softwareVersion": "v2.10.2 h1:g/gTYjGMD0dec+UgMw8SnfmJ3I9+M2TdvoRL/Ovu6U8=",
       "opensslVersion": "Go stdlib crypto/tls (independent of OS OpenSSL)",
       "negotiatedGroup": "X25519MLKEM768",
@@ -21,11 +237,473 @@
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
+        "tls12Accepted": true,
         "rollbackVerified": true
       },
-      "notes": "Container image test (caddy:2.10-alpine): verified caddy validate, Go native X25519MLKEM768 negotiation, X25519 fallback, and real caddy reload rollback.",
-      "testedAt": "2026-12-10T01:15:22Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact artifact imported (caddy:2.10-alpine): verified caddy validate, compatible TLS 1.2/PQC rules, and real caddy reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|caddy|modern",
+      "os": "alpine-3-24",
+      "service": "caddy",
+      "policy": "modern",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:f568addffc854623092ad7b13d48860a6679a1bc484d9cbcf9081e212ca2a06c",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "caddy:2.10-alpine",
+      "imageId": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "imageDigest": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "repoDigest": "caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "v2.10.2 h1:g/gTYjGMD0dec+UgMw8SnfmJ3I9+M2TdvoRL/Ovu6U8=",
+      "opensslVersion": "Go stdlib crypto/tls (independent of OS OpenSSL)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact artifact imported (caddy:2.10-alpine): verified caddy validate, modern TLS 1.2/PQC rules, and real caddy reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|caddy|pqc-preferred",
+      "os": "alpine-3-24",
+      "service": "caddy",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:b367b2ce2e9c396ccd915bfea94b985a80e484521f72ccbff781bac580659965",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "caddy:2.10-alpine",
+      "imageId": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "imageDigest": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "repoDigest": "caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "v2.10.2 h1:g/gTYjGMD0dec+UgMw8SnfmJ3I9+M2TdvoRL/Ovu6U8=",
+      "opensslVersion": "Go stdlib crypto/tls (independent of OS OpenSSL)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Accepted": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact artifact imported (caddy:2.10-alpine): verified caddy validate, pqc-preferred TLS 1.2/PQC rules, and real caddy reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|envoy|modern",
+      "os": "alpine-3-24",
+      "service": "envoy",
+      "policy": "modern",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:48a391fe0b8316118cdb03d2c57b3c86c1b506084ca864f4c4760804b1c50d71",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "envoyproxy/envoy:v1.36-latest",
+      "imageId": "sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "imageDigest": "sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "repoDigest": "envoyproxy/envoy@sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "envoy  version: eb0a95ba450a3e29a9a8e75f672e2c294493eea2/1.36.13/Clean/RELEASE/BoringSSL",
+      "opensslVersion": "BoringSSL (statically bundled in Envoy)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Rejected": true,
+        "rollbackVerified": false
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "not_run",
+          "method": "static-container-config"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact tls_params artifact embedded (envoyproxy/envoy:v1.36-latest): verified envoy --mode validate and live BoringSSL modern policy assertions (static YAML reload rollback not run).",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|envoy|pqc-preferred",
+      "os": "alpine-3-24",
+      "service": "envoy",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:682ee092d04834a0ff75472e0dd37007cbfd97ea1dfb8a32512ec455dbe710e7",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "envoyproxy/envoy:v1.36-latest",
+      "imageId": "sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "imageDigest": "sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "repoDigest": "envoyproxy/envoy@sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "envoy  version: eb0a95ba450a3e29a9a8e75f672e2c294493eea2/1.36.13/Clean/RELEASE/BoringSSL",
+      "opensslVersion": "BoringSSL (statically bundled in Envoy)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Accepted": true,
+        "rollbackVerified": false
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "not_run",
+          "method": "static-container-config"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact tls_params artifact embedded (envoyproxy/envoy:v1.36-latest): verified envoy --mode validate and live BoringSSL pqc-preferred policy assertions (static YAML reload rollback not run).",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|envoy|pqc-required",
+      "os": "alpine-3-24",
+      "service": "envoy",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:b1306348a378a516c1b1b63428970b4be559813396972bc1b92b9dcdcbcb62dc",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "envoyproxy/envoy:v1.36-latest",
+      "imageId": "sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "imageDigest": "sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "repoDigest": "envoyproxy/envoy@sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "envoy  version: eb0a95ba450a3e29a9a8e75f672e2c294493eea2/1.36.13/Clean/RELEASE/BoringSSL",
+      "opensslVersion": "BoringSSL (statically bundled in Envoy)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "classicalRejected": true,
+        "tls12Rejected": true,
+        "rollbackVerified": false
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "not_applicable",
+          "method": "strict-hybrid-policy"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls13-x25519-only"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "not_run",
+          "method": "static-container-config"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact tls_params artifact embedded (envoyproxy/envoy:v1.36-latest): verified envoy --mode validate and live BoringSSL pqc-required policy assertions (static YAML reload rollback not run).",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|haproxy|modern",
+      "os": "alpine-3-24",
+      "service": "haproxy",
+      "policy": "modern",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:32b25c2f3350de1e990ea9c3e96e22a2af978c4d470fb4894c35a6da2b3fa4a7",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "haproxy:3.2-alpine",
+      "imageId": "sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+      "imageDigest": "sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+      "repoDigest": "haproxy@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "HAProxy version 3.2.28-4a1fa39 2026/11/26 - https://haproxy.org/",
+      "opensslVersion": "Running on SSL library version : OpenSSL 3.5.10 1 Dec 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact artifact mounted (haproxy:3.2-alpine): verified haproxy -c, modern policy assertions, and real SIGUSR2 master-worker rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
     },
     {
       "key": "alpine-3-24|haproxy|pqc-preferred",
@@ -35,21 +713,278 @@
       "outcome": "verified_pass",
       "scope": "container_image",
       "runner": "testcontainers-go",
+      "artifactHash": "sha256:9be8aa4e82a1c3772967e2eb9f35605ddc38074ab28aa1a3e2460d3b571ef201",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
       "imageRef": "haproxy:3.2-alpine",
+      "imageId": "sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
       "imageDigest": "sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+      "repoDigest": "haproxy@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+      "testedPlatform": "linux/arm64",
       "softwareVersion": "HAProxy version 3.2.28-4a1fa39 2026/11/26 - https://haproxy.org/",
-      "opensslVersion": "unknown",
+      "opensslVersion": "Running on SSL library version : OpenSSL 3.5.10 1 Dec 2026",
       "negotiatedGroup": "X25519MLKEM768",
       "checks": {
         "syntaxCheck": true,
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
-        "rollbackVerified": false
+        "tls12Accepted": true,
+        "rollbackVerified": true
       },
-      "notes": "Container image test (haproxy:3.2-alpine): verified haproxy -c syntax check, live X25519MLKEM768 handshake, and classical X25519 fallback.",
-      "testedAt": "2026-12-10T01:15:22Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact artifact mounted (haproxy:3.2-alpine): verified haproxy -c, pqc-preferred policy assertions, and real SIGUSR2 master-worker rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|haproxy|pqc-required",
+      "os": "alpine-3-24",
+      "service": "haproxy",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:da573243ea8f9139fa6b278d8d43b3407a73e1838d03d4a795b6c1bce0c82eaf",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "haproxy:3.2-alpine",
+      "imageId": "sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+      "imageDigest": "sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+      "repoDigest": "haproxy@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "HAProxy version 3.2.28-4a1fa39 2026/11/26 - https://haproxy.org/",
+      "opensslVersion": "Running on SSL library version : OpenSSL 3.5.10 1 Dec 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "classicalRejected": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "not_applicable",
+          "method": "strict-hybrid-policy"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls13-x25519-only"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact artifact mounted (haproxy:3.2-alpine): verified haproxy -c, pqc-required policy assertions, and real SIGUSR2 master-worker rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|nginx|compatible",
+      "os": "alpine-3-24",
+      "service": "nginx",
+      "policy": "compatible",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:771750b349085c31cf30d3fd730b1895e33a35f337b788a72864ef0f423d1101",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "nginx:1.28-alpine",
+      "imageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "imageDigest": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "repoDigest": "nginx@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "nginx version: nginx/1.28.3",
+      "opensslVersion": "built with OpenSSL 3.5.5 27 Jan 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Accepted": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact drop-in artifact mounted (nginx:1.28-alpine): verified nginx -t, compatible TLS 1.2/PQC rules, and real nginx -s reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|nginx|modern",
+      "os": "alpine-3-24",
+      "service": "nginx",
+      "policy": "modern",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:05b5cb5d215fa2d948d1436b58f632a0a63f0387129c992b59fe68c45a36fafa",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "nginx:1.28-alpine",
+      "imageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "imageDigest": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "repoDigest": "nginx@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "nginx version: nginx/1.28.3",
+      "opensslVersion": "built with OpenSSL 3.5.5 27 Jan 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact drop-in artifact mounted (nginx:1.28-alpine): verified nginx -t, modern TLS 1.2/PQC rules, and real nginx -s reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
     },
     {
       "key": "alpine-3-24|nginx|pqc-preferred",
@@ -59,8 +994,13 @@
       "outcome": "verified_pass",
       "scope": "container_image",
       "runner": "testcontainers-go",
+      "artifactHash": "sha256:6c2c04101af8f8c2ee0cd023d4d0ea4c665aa7be6ba40cb0d909cbbcafe60e5b",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
       "imageRef": "nginx:1.28-alpine",
+      "imageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
       "imageDigest": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "repoDigest": "nginx@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "testedPlatform": "linux/arm64",
       "softwareVersion": "nginx version: nginx/1.28.3",
       "opensslVersion": "built with OpenSSL 3.5.5 27 Jan 2026",
       "negotiatedGroup": "X25519MLKEM768",
@@ -69,11 +1009,52 @@
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
+        "tls12Accepted": true,
         "rollbackVerified": true
       },
-      "notes": "Container image test (nginx:1.28-alpine): verified nginx -t, Go 1.27.5 X25519MLKEM768 negotiation, X25519 fallback, and real config rollback reload.",
-      "testedAt": "2026-12-10T01:15:22Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact drop-in artifact mounted (nginx:1.28-alpine): verified nginx -t, pqc-preferred TLS 1.2/PQC rules, and real nginx -s reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
     },
     {
       "key": "alpine-3-24|nginx|pqc-required",
@@ -83,8 +1064,13 @@
       "outcome": "verified_pass",
       "scope": "container_image",
       "runner": "testcontainers-go",
+      "artifactHash": "sha256:bde4d3ef5fd88c44c46303e7485f1492e594956a9362440b75610422cdb45dd7",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
       "imageRef": "nginx:1.28-alpine",
+      "imageId": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
       "imageDigest": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "repoDigest": "nginx@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
+      "testedPlatform": "linux/arm64",
       "softwareVersion": "nginx version: nginx/1.28.3",
       "opensslVersion": "built with OpenSSL 3.5.5 27 Jan 2026",
       "negotiatedGroup": "X25519MLKEM768",
@@ -94,11 +1080,265 @@
         "pqcHandshake": true,
         "classicalFallback": false,
         "classicalRejected": true,
+        "tls12Rejected": true,
         "rollbackVerified": true
       },
-      "notes": "Container image test (nginx:1.28-alpine): verified strict X25519MLKEM768-only rejects X25519-only clients and rolls back cleanly.",
-      "testedAt": "2026-12-10T01:15:22Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "classicalFallback": {
+          "status": "not_applicable",
+          "method": "strict-hybrid-policy"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls13-x25519-only"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact drop-in artifact mounted (nginx:1.28-alpine): verified nginx -t, pqc-required TLS 1.2/PQC rules, and real nginx -s reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|openssh|pqc-preferred",
+      "os": "alpine-3-24",
+      "service": "openssh",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:e04382cf60f48a34b7e9316d3a9d2dfdcd68d152fe029f7cf8a1a5b9fa175a82",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "alpine:3.24",
+      "imageId": "sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+      "imageDigest": "sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+      "repoDigest": "alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "OpenSSH_10.3p1, OpenSSL 3.5.9 29 Sep 2026",
+      "opensslVersion": "libssl3-3.5.9-r0 aarch64 {openssl} (Apache-2.0) [installed]",
+      "negotiatedGroup": "mlkem768x25519-sha256",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "curve25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "sshd-loopback-2222"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        }
+      },
+      "notes": "Exact sshd_config.d drop-in mounted (alpine:3.24): verified sshd -t, real ssh -vv pinned-hostkey KEX negotiation (pqc-preferred), and real SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|openssh|pqc-required",
+      "os": "alpine-3-24",
+      "service": "openssh",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:3b8fd4a683734b1067eaf2336ffdce9e38f24b116ec24b63f031648943ad6468",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "alpine:3.24",
+      "imageId": "sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+      "imageDigest": "sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+      "repoDigest": "alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "OpenSSH_10.3p1, OpenSSL 3.5.9 29 Sep 2026",
+      "opensslVersion": "libssl3-3.5.9-r0 aarch64 {openssl} (Apache-2.0) [installed]",
+      "negotiatedGroup": "mlkem768x25519-sha256",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "classicalRejected": true,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "no matching key exchange method found",
+          "method": "ssh-vv-classical-only"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "sshd-loopback-2222"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        }
+      },
+      "notes": "Exact sshd_config.d drop-in mounted (alpine:3.24): verified sshd -t, real ssh -vv pinned-hostkey KEX negotiation (pqc-required), and real SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|postgresql|modern",
+      "os": "alpine-3-24",
+      "service": "postgresql",
+      "policy": "modern",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:5bbb130ad1b412273498fbbfda29fe1d50a2604a8e73c9a18c803a89970825d9",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "postgres:18-alpine",
+      "imageId": "sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
+      "imageDigest": "sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
+      "repoDigest": "postgres@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "postgres (PostgreSQL) 18.7",
+      "opensslVersion": "libssl3-3.5.10-r0 aarch64 {openssl} (Apache-2.0) [installed]",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768 (STARTTLS + Direct ALPN)",
+          "method": "go-postgres-tls"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact conf.d artifact mounted (postgres:18-alpine): verified STARTTLS + Direct ALPN X25519MLKEM768, modern TLS 1.2/classical rules, and real pg_reload_conf() rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
     },
     {
       "key": "alpine-3-24|postgresql|pqc-preferred",
@@ -108,21 +1348,693 @@
       "outcome": "verified_pass",
       "scope": "container_image",
       "runner": "testcontainers-go",
+      "artifactHash": "sha256:de4339925e780727c240cc0ae8f2922bd62412889f59e711c6cf40eb4e0a84aa",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
       "imageRef": "postgres:18-alpine",
+      "imageId": "sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
       "imageDigest": "sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
+      "repoDigest": "postgres@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
+      "testedPlatform": "linux/arm64",
       "softwareVersion": "postgres (PostgreSQL) 18.7",
-      "opensslVersion": "OpenSSL 3.5+ (libssl linked in image)",
+      "opensslVersion": "libssl3-3.5.10-r0 aarch64 {openssl} (Apache-2.0) [installed]",
       "negotiatedGroup": "X25519MLKEM768",
       "checks": {
         "syntaxCheck": true,
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
+        "tls12Accepted": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768 (STARTTLS + Direct ALPN)",
+          "method": "go-postgres-tls"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact conf.d artifact mounted (postgres:18-alpine): verified STARTTLS + Direct ALPN X25519MLKEM768, pqc-preferred TLS 1.2/classical rules, and real pg_reload_conf() rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|postgresql|pqc-required",
+      "os": "alpine-3-24",
+      "service": "postgresql",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:f97d0aa0a2cf338fdfea516d0005f4e11b15b830cf93b04034c1b4e417bc666a",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "postgres:18-alpine",
+      "imageId": "sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
+      "imageDigest": "sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
+      "repoDigest": "postgres@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "postgres (PostgreSQL) 18.7",
+      "opensslVersion": "libssl3-3.5.10-r0 aarch64 {openssl} (Apache-2.0) [installed]",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "classicalRejected": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "not_applicable",
+          "method": "strict-hybrid-policy"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls13-x25519-only"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768 (STARTTLS + Direct ALPN)",
+          "method": "go-postgres-tls"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact conf.d artifact mounted (postgres:18-alpine): verified STARTTLS + Direct ALPN X25519MLKEM768, pqc-required TLS 1.2/classical rules, and real pg_reload_conf() rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|traefik|modern",
+      "os": "alpine-3-24",
+      "service": "traefik",
+      "policy": "modern",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:1d848219092a11ed948a07463dc5630e0cd07eb1b6f47c4a789d31d12a517ac1",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "traefik:v3.6",
+      "imageId": "sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "imageDigest": "sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "repoDigest": "traefik@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "Traefik 3.6.25",
+      "opensslVersion": "Go stdlib crypto/tls (go1.26.5)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact dynamic YAML artifact mounted (traefik:v3.6): verified modern curvePreferences + TLS 1.2 assertions and live file-provider rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|traefik|pqc-preferred",
+      "os": "alpine-3-24",
+      "service": "traefik",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:97cba79ba3c8a64d754359967101dbd27817c1cf262a7bee8712ee18587a51d1",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "traefik:v3.6",
+      "imageId": "sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "imageDigest": "sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "repoDigest": "traefik@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "Traefik 3.6.25",
+      "opensslVersion": "Go stdlib crypto/tls (go1.26.5)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Accepted": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact dynamic YAML artifact mounted (traefik:v3.6): verified pqc-preferred curvePreferences + TLS 1.2 assertions and live file-provider rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "alpine-3-24|traefik|pqc-required",
+      "os": "alpine-3-24",
+      "service": "traefik",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:2246ee9833afe2cbc4a6c147e3aee0df3e75adcb28ace0053887ba16d2d539bb",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "traefik:v3.6",
+      "imageId": "sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "imageDigest": "sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "repoDigest": "traefik@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "Traefik 3.6.25",
+      "opensslVersion": "Go stdlib crypto/tls (go1.26.5)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "classicalRejected": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "not_applicable",
+          "method": "strict-hybrid-policy"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls13-x25519-only"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact dynamic YAML artifact mounted (traefik:v3.6): verified pqc-required curvePreferences + TLS 1.2 assertions and live file-provider rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "arch-linux|openssh|pqc-preferred",
+      "os": "arch-linux",
+      "service": "openssh",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:e04382cf60f48a34b7e9316d3a9d2dfdcd68d152fe029f7cf8a1a5b9fa175a82",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_10.6p2, OpenSSL 4.1.1 1 Dec 2026",
+      "opensslVersion": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)",
+      "negotiatedGroup": "mlkem768x25519-sha256",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "curve25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (arch-linux): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:20:31Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "arch-linux|openssh|pqc-required",
+      "os": "arch-linux",
+      "service": "openssh",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:3b8fd4a683734b1067eaf2336ffdce9e38f24b116ec24b63f031648943ad6468",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_10.6p2, OpenSSL 4.1.1 1 Dec 2026",
+      "opensslVersion": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)",
+      "negotiatedGroup": "mlkem768x25519-sha256",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true,
+        "classicalRejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "no matching key exchange method found",
+          "method": "ssh-vv-classical-only"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (arch-linux): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:20:33Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "arch-linux|postgresql|pqc-preferred",
+      "os": "arch-linux",
+      "service": "postgresql",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:de4339925e780727c240cc0ae8f2922bd62412889f59e711c6cf40eb4e0a84aa",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "PostgreSQL 18.7 on x86_64-pc-linux-gnu",
+      "opensslVersion": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "rollbackVerified": true,
+        "tls12Accepted": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "pg_reload_conf"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "systemd-postgresql"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768 (STARTTLS + Direct ALPN)",
+          "method": "updatetls-probe-live"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "openssl-starttls-postgres"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "openssl-starttls-postgres-tls12"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "flock-exact-autoconf-restore-pg_reload_conf"
+        }
+      },
+      "notes": "OVH-PVE live systemd PG 18 test (arch-linux): exact rendered ssl_groups artifact appended non-destructively, verified with live ML-KEM STARTTLS/Direct ALPN + X25519 + TLS 1.2 probes and restored cleanly.",
+      "testedAt": "2026-12-10T09:20:37Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "arch-linux|postgresql|pqc-required",
+      "os": "arch-linux",
+      "service": "postgresql",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:f97d0aa0a2cf338fdfea516d0005f4e11b15b830cf93b04034c1b4e417bc666a",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "PostgreSQL 18.7 on x86_64-pc-linux-gnu",
+      "opensslVersion": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "rollbackVerified": true,
+        "classicalRejected": true,
+        "tls12Rejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "pg_reload_conf"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "systemd-postgresql"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768 (STARTTLS + Direct ALPN)",
+          "method": "updatetls-probe-live"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "openssl-starttls-postgres"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "openssl-starttls-postgres-tls12"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "flock-exact-autoconf-restore-pg_reload_conf"
+        }
+      },
+      "notes": "OVH-PVE live systemd PG 18 test (arch-linux): exact rendered ssl_groups artifact appended non-destructively, verified with live ML-KEM STARTTLS/Direct ALPN + X25519 + TLS 1.2 probes and restored cleanly.",
+      "testedAt": "2026-12-10T09:20:38Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "debian-12|apache-httpd|pqc-preferred",
+      "os": "debian-12",
+      "service": "apache-httpd",
+      "policy": "pqc-preferred",
+      "outcome": "verified_crash_guard",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:d7b8c58b6b0ea3a1540d60043b8e728f938985c4b7bc815e4763b226ede1ecbb",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "httpd:2.4-bookworm",
+      "imageId": "sha256:fbc12199ccad031d8047e9c789d65aceee2d14f99ba90664cd3a3996867a5582",
+      "imageDigest": "sha256:fbc12199ccad031d8047e9c789d65aceee2d14f99ba90664cd3a3996867a5582",
+      "repoDigest": "httpd@sha256:fbc12199ccad031d8047e9c789d65aceee2d14f99ba90664cd3a3996867a5582",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "Server version: Apache/2.4.65 (Unix)",
+      "opensslVersion": "OpenSSL 3.0.16 11 Feb 2025 (Library: OpenSSL 3.0.16 11 Feb 2025)",
+      "checks": {
+        "syntaxCheck": false,
+        "serviceStart": false,
+        "pqcHandshake": false,
+        "classicalFallback": false,
         "rollbackVerified": false
       },
-      "notes": "Container image test (postgres:18-alpine): verified PostgreSQL 18 ssl_groups='X25519MLKEM768:X25519:prime256v1' via STARTTLS SSLRequest handshake + classical fallback.",
-      "testedAt": "2026-12-10T01:15:22Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "observed": "control passed; ML-KEM rejected with AH02407",
+          "method": "control-then-inject"
+        }
+      },
+      "controlCheck": {
+        "controlPassed": true,
+        "expectedDiagnostic": "AH02407 / SSLOpenSSLConfCmd Groups",
+        "observedDiagnostic": "[Thu Dec 10 09:16:33.106352 2026] [ssl:emerg] [pid 109:tid 109] AH02407: \"SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519\" failed for lab.updatetls.test:443"
+      },
+      "notes": "Controlled crash guard (httpd:2.4-bookworm): safe classical artifact passes httpd -t; injecting X25519MLKEM768 triggers AH02407 on OpenSSL 3.0.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "debian-12|haproxy|pqc-preferred",
+      "os": "debian-12",
+      "service": "haproxy",
+      "policy": "pqc-preferred",
+      "outcome": "verified_crash_guard",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:89e08da0679cda4134d9e16ba184e9885a2dd321fb60252b42e76313f69a7bb7",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "haproxy:2.8-bookworm",
+      "imageId": "sha256:76eaf6ffeebf5ef726281e49dfaa367ffab0f2e381f441ce72f83cbf080f5e1a",
+      "imageDigest": "sha256:76eaf6ffeebf5ef726281e49dfaa367ffab0f2e381f441ce72f83cbf080f5e1a",
+      "repoDigest": "haproxy@sha256:76eaf6ffeebf5ef726281e49dfaa367ffab0f2e381f441ce72f83cbf080f5e1a",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "HAProxy version 2.8.15-a9aef56 2025/04/22 - https://haproxy.org/",
+      "opensslVersion": "Running on OpenSSL version : OpenSSL 3.0.16 11 Feb 2025",
+      "checks": {
+        "syntaxCheck": false,
+        "serviceStart": false,
+        "pqcHandshake": false,
+        "classicalFallback": false,
+        "rollbackVerified": false
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "observed": "control passed; ML-KEM rejected",
+          "method": "control-then-inject"
+        }
+      },
+      "controlCheck": {
+        "controlPassed": true,
+        "expectedDiagnostic": "unable to set TLS 1.3 curves / X25519MLKEM768",
+        "observedDiagnostic": "[ALERT]    (14) : config : Proxy 'https_in': unable to set SSL curves list to 'X25519MLKEM768:X25519' for bind '*:8443' at [/usr/local/etc/haproxy/base.cfg:8]."
+      },
+      "notes": "Controlled crash guard (haproxy:2.8-bookworm): safe classical artifact passes haproxy -c; injecting X25519MLKEM768 fails on OpenSSL 3.0.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
     },
     {
       "key": "debian-12|nginx|pqc-preferred",
@@ -132,8 +2044,13 @@
       "outcome": "verified_crash_guard",
       "scope": "container_image",
       "runner": "testcontainers-go",
+      "artifactHash": "sha256:d9d8d72091938762eeb39338f86fb53f5434d2b9654021c68157f824c9be7632",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
       "imageRef": "nginx:1.28-bookworm",
+      "imageId": "sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609",
       "imageDigest": "sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609",
+      "repoDigest": "nginx@sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609",
+      "testedPlatform": "linux/arm64",
       "softwareVersion": "nginx version: nginx/1.28.0",
       "opensslVersion": "built with OpenSSL 3.0.15 3 Sep 2024 (running with OpenSSL 3.0.17 1 Jul 2025)",
       "checks": {
@@ -143,9 +2060,22 @@
         "classicalFallback": false,
         "rollbackVerified": false
       },
-      "notes": "Container image test (nginx:1.28-bookworm): confirmed negative crash guard — Debian 12 stock OpenSSL 3.0 Nginx fails `nginx -t` if X25519MLKEM768 is configured.",
-      "testedAt": "2026-12-10T01:15:22Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "observed": "control passed; ML-KEM rejected",
+          "method": "control-then-inject"
+        }
+      },
+      "controlCheck": {
+        "controlPassed": true,
+        "expectedDiagnostic": "unknown curve / X25519MLKEM768",
+        "observedDiagnostic": "2026/12/10 09:16:33 [emerg] 13#13: SSL_CTX_set1_curves_list(\"X25519MLKEM768:X25519\") failed (SSL: error:0A080106:SSL routines::passed invalid argument:group 'X25519MLKEM768' cannot be set)"
+      },
+      "notes": "Controlled crash guard (nginx:1.28-bookworm): safe classical artifact passes nginx -t; injecting X25519MLKEM768 fails with expected OpenSSL 3.0 curve error.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
     },
     {
       "key": "debian-12|openssh|pqc-preferred",
@@ -155,19 +2085,374 @@
       "outcome": "verified_pass",
       "scope": "distro_systemd",
       "runner": "ovh-pve-systemd",
-      "softwareVersion": "OpenSSH_9.2p1 Debian-2+deb12u10",
-      "opensslVersion": "OpenSSL 3.0.22 25 Aug 2026",
+      "artifactHash": "sha256:29486c98531fbbeb93fc25ace5e9bb7fad7a60326d2aa236c6fddf30ddce48b2",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_9.2p1 Debian-2+deb12u10, OpenSSL 3.0.22 25 Aug 2026",
+      "opensslVersion": "OpenSSL 3.0.22 25 Aug 2026 (Library: OpenSSL 3.0.22 25 Aug 2026)",
       "negotiatedGroup": "sntrup761x25519-sha512@openssh.com",
       "checks": {
         "syntaxCheck": true,
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "sntrup761x25519-sha512@openssh.com",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: sntrup761x25519-sha512@openssh.com",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "curve25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (debian-12): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv sntrup761x25519-sha512@openssh.com KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:18:51Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "debian-12|postgresql|pqc-preferred",
+      "os": "debian-12",
+      "service": "postgresql",
+      "policy": "pqc-preferred",
+      "outcome": "verified_crash_guard",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:1cc2b5719b960267e056ebe2a83a7d3d2b622e5456223161d6214eb9dc3b1f5b",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "postgres:17-bookworm",
+      "imageId": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+      "imageDigest": "sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+      "repoDigest": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "postgres (PostgreSQL) 17.12 (Debian 17.12-1.pgdg12+1)",
+      "opensslVersion": "OpenSSL 3.0.22 25 Aug 2026 (Library: OpenSSL 3.0.22 25 Aug 2026)",
+      "checks": {
+        "syntaxCheck": false,
+        "serviceStart": false,
+        "pqcHandshake": false,
+        "classicalFallback": false,
         "rollbackVerified": false
       },
-      "notes": "Verified on live OVH PVE Debian 12 (CT 251) systemd: stock OpenSSH 9.2 advertises interim sntrup761x25519-sha512 (not NIST ML-KEM-768).",
-      "testedAt": "2026-12-10T01:03:23Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "observed": "control passed; ssl_groups rejected on PG 17",
+          "method": "control-then-inject"
+        }
+      },
+      "controlCheck": {
+        "controlPassed": true,
+        "expectedDiagnostic": "unrecognized configuration parameter \"ssl_groups\"",
+        "observedDiagnostic": "2026-12-10 09:16:33.542 GMT [45] FATAL:  unrecognized configuration parameter \"ssl_groups\""
+      },
+      "notes": "Controlled crash guard (postgres:17-bookworm): PG 17 accepts ssl_min_protocol_version control; injecting ssl_groups fails with unrecognized configuration parameter.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "debian-13|nginx|pqc-preferred",
+      "os": "debian-13",
+      "service": "nginx",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:6c2c04101af8f8c2ee0cd023d4d0ea4c665aa7be6ba40cb0d909cbbcafe60e5b",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "nginx version: nginx/1.26.3",
+      "opensslVersion": "built with OpenSSL 3.5.10 1 Dec 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "rollbackVerified": true,
+        "tls12Accepted": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "nginx -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "systemd-reload-nginx"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "updatetls-probe-live"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "openssl-s_client-tls13"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "openssl-s_client-tls12"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "flock-transactional-restore-systemd-reload"
+        }
+      },
+      "notes": "OVH-PVE live systemd test (debian-13): exact rendered Nginx drop-in mounted under flock transaction, verified with live ML-KEM + X25519 + TLS 1.2 probes and restored cleanly.",
+      "testedAt": "2026-12-10T09:19:06Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "debian-13|nginx|pqc-preferred",
+      "os": "debian-13",
+      "service": "nginx",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:6c2c04101af8f8c2ee0cd023d4d0ea4c665aa7be6ba40cb0d909cbbcafe60e5b",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "nginx:1.28-trixie",
+      "imageId": "sha256:146adea4768b83c607d0bdfa4188464e3da6e0a3ad4475db1d1d8f64f27c29cc",
+      "imageDigest": "sha256:146adea4768b83c607d0bdfa4188464e3da6e0a3ad4475db1d1d8f64f27c29cc",
+      "repoDigest": "nginx@sha256:146adea4768b83c607d0bdfa4188464e3da6e0a3ad4475db1d1d8f64f27c29cc",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "nginx version: nginx/1.28.3",
+      "opensslVersion": "built with OpenSSL 3.5.5 27 Jan 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "tls12Accepted": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "go-tls13-x25519"
+        },
+        "classicalRejected": {
+          "status": "not_applicable",
+          "method": "fallback-allowed"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "go-tls12-probe"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        }
+      },
+      "notes": "Exact drop-in artifact mounted (nginx:1.28-trixie): verified nginx -t, pqc-preferred TLS 1.2/PQC rules, and real nginx -s reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
+    },
+    {
+      "key": "debian-13|nginx|pqc-required",
+      "os": "debian-13",
+      "service": "nginx",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:bde4d3ef5fd88c44c46303e7485f1492e594956a9362440b75610422cdb45dd7",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "nginx version: nginx/1.26.3",
+      "opensslVersion": "built with OpenSSL 3.5.10 1 Dec 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "rollbackVerified": true,
+        "classicalRejected": true,
+        "tls12Rejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "nginx -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "systemd-reload-nginx"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "updatetls-probe-live"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "openssl-s_client-tls13"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "openssl-s_client-tls12"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "flock-transactional-restore-systemd-reload"
+        }
+      },
+      "notes": "OVH-PVE live systemd test (debian-13): exact rendered Nginx drop-in mounted under flock transaction, verified with live ML-KEM + X25519 + TLS 1.2 probes and restored cleanly.",
+      "testedAt": "2026-12-10T09:19:07Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "debian-13|nginx|pqc-required",
+      "os": "debian-13",
+      "service": "nginx",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "container_image",
+      "runner": "testcontainers-go",
+      "artifactHash": "sha256:bde4d3ef5fd88c44c46303e7485f1492e594956a9362440b75610422cdb45dd7",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "imageRef": "nginx:1.28-trixie",
+      "imageId": "sha256:146adea4768b83c607d0bdfa4188464e3da6e0a3ad4475db1d1d8f64f27c29cc",
+      "imageDigest": "sha256:146adea4768b83c607d0bdfa4188464e3da6e0a3ad4475db1d1d8f64f27c29cc",
+      "repoDigest": "nginx@sha256:146adea4768b83c607d0bdfa4188464e3da6e0a3ad4475db1d1d8f64f27c29cc",
+      "testedPlatform": "linux/arm64",
+      "softwareVersion": "nginx version: nginx/1.28.3",
+      "opensslVersion": "built with OpenSSL 3.5.5 27 Jan 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "classicalRejected": true,
+        "tls12Rejected": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "classicalFallback": {
+          "status": "not_applicable",
+          "method": "strict-hybrid-policy"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls13-x25519-only"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "go-tls13-mlkem"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "config-restore-reload"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "tcp-listener-ready"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "daemon-config-check"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "go-tls12-probe"
+        }
+      },
+      "notes": "Exact drop-in artifact mounted (nginx:1.28-trixie): verified nginx -t, pqc-required TLS 1.2/PQC rules, and real nginx -s reload rollback.",
+      "testedAt": "2026-12-10T09:16:28Z",
+      "gitCommit": "bf80239",
+      "artifactMatches": false
     },
     {
       "key": "debian-13|openssh|pqc-preferred",
@@ -177,19 +2462,130 @@
       "outcome": "verified_pass",
       "scope": "distro_systemd",
       "runner": "ovh-pve-systemd",
-      "softwareVersion": "OpenSSH_10.0p2 Debian-7+deb13u4",
-      "opensslVersion": "OpenSSL 3.5.10 1 Dec 2026",
+      "artifactHash": "sha256:e04382cf60f48a34b7e9316d3a9d2dfdcd68d152fe029f7cf8a1a5b9fa175a82",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.10 1 Dec 2026",
+      "opensslVersion": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
       "negotiatedGroup": "mlkem768x25519-sha256",
       "checks": {
         "syntaxCheck": true,
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
-        "rollbackVerified": false
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
       },
-      "notes": "Verified on live OVH PVE Debian 13 (CT 252) systemd sshd with updatetls v2.7.0 --policy nist-ir-8547 (SARIF 2.1.0 generated).",
-      "testedAt": "2026-12-10T01:03:23Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "curve25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (debian-13): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:19:02Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "debian-13|openssh|pqc-required",
+      "os": "debian-13",
+      "service": "openssh",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:3b8fd4a683734b1067eaf2336ffdce9e38f24b116ec24b63f031648943ad6468",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_10.0p2 Debian-7+deb13u4, OpenSSL 3.5.10 1 Dec 2026",
+      "opensslVersion": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+      "negotiatedGroup": "mlkem768x25519-sha256",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true,
+        "classicalRejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "no matching key exchange method found",
+          "method": "ssh-vv-classical-only"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (debian-13): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:19:03Z",
+      "gitCommit": "bf80239"
     },
     {
       "key": "fedora-44|openssh|pqc-preferred",
@@ -199,19 +2595,130 @@
       "outcome": "verified_pass",
       "scope": "distro_systemd",
       "runner": "ovh-pve-systemd",
-      "softwareVersion": "OpenSSH_10.2p1",
-      "opensslVersion": "OpenSSL 3.5.9 29 Sep 2026 (crypto-policies=DEFAULT)",
+      "artifactHash": "sha256:e04382cf60f48a34b7e9316d3a9d2dfdcd68d152fe029f7cf8a1a5b9fa175a82",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_10.2p1, OpenSSL 3.5.9 29 Sep 2026",
+      "opensslVersion": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026) (crypto-policies=DEFAULT)",
       "negotiatedGroup": "mlkem768x25519-sha256",
       "checks": {
         "syntaxCheck": true,
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
-        "rollbackVerified": false
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
       },
-      "notes": "Verified on live OVH PVE Fedora 44 (CT 258) systemd + crypto-policies=DEFAULT with updatetls v2.7.0 --policy nist-ir-8547.",
-      "testedAt": "2026-12-10T01:03:23Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "curve25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (fedora-44): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:20:04Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "fedora-44|openssh|pqc-required",
+      "os": "fedora-44",
+      "service": "openssh",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:3b8fd4a683734b1067eaf2336ffdce9e38f24b116ec24b63f031648943ad6468",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_10.2p1, OpenSSL 3.5.9 29 Sep 2026",
+      "opensslVersion": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026) (crypto-policies=DEFAULT)",
+      "negotiatedGroup": "mlkem768x25519-sha256",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true,
+        "classicalRejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "no matching key exchange method found",
+          "method": "ssh-vv-classical-only"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (fedora-44): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:20:06Z",
+      "gitCommit": "bf80239"
     },
     {
       "key": "rhel-10|openssh|pqc-preferred",
@@ -221,19 +2728,325 @@
       "outcome": "verified_pass",
       "scope": "distro_systemd",
       "runner": "ovh-pve-systemd",
-      "softwareVersion": "OpenSSH_9.9p1",
-      "opensslVersion": "OpenSSL 3.5.9 29 Sep 2026 (crypto-policies=DEFAULT)",
+      "artifactHash": "sha256:e04382cf60f48a34b7e9316d3a9d2dfdcd68d152fe029f7cf8a1a5b9fa175a82",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_9.9p1, OpenSSL 3.5.9 29 Sep 2026",
+      "opensslVersion": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)",
       "negotiatedGroup": "mlkem768x25519-sha256",
       "checks": {
         "syntaxCheck": true,
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
-        "rollbackVerified": false
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
       },
-      "notes": "Verified on live OVH PVE Rocky Linux 10.0 (CT 254) systemd + crypto-policies=DEFAULT with updatetls v2.7.0 --policy nist-ir-8547.",
-      "testedAt": "2026-12-10T01:03:23Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "curve25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (rhel-10): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:19:19Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "rhel-10|openssh|pqc-required",
+      "os": "rhel-10",
+      "service": "openssh",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:3b8fd4a683734b1067eaf2336ffdce9e38f24b116ec24b63f031648943ad6468",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_9.9p1, OpenSSL 3.5.9 29 Sep 2026",
+      "opensslVersion": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)",
+      "negotiatedGroup": "mlkem768x25519-sha256",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true,
+        "classicalRejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "no matching key exchange method found",
+          "method": "ssh-vv-classical-only"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (rhel-10): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:19:20Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "ubuntu-2404|openssh|pqc-preferred",
+      "os": "ubuntu-2404",
+      "service": "openssh",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:29486c98531fbbeb93fc25ace5e9bb7fad7a60326d2aa236c6fddf30ddce48b2",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024",
+      "opensslVersion": "OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)",
+      "negotiatedGroup": "sntrup761x25519-sha512@openssh.com",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "sntrup761x25519-sha512@openssh.com",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: sntrup761x25519-sha512@openssh.com",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "curve25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (ubuntu-2404): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv sntrup761x25519-sha512@openssh.com KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:19:33Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "ubuntu-2604|nginx|pqc-preferred",
+      "os": "ubuntu-2604",
+      "service": "nginx",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:6c2c04101af8f8c2ee0cd023d4d0ea4c665aa7be6ba40cb0d909cbbcafe60e5b",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "nginx version: nginx/1.28.3 (Ubuntu)",
+      "opensslVersion": "built with OpenSSL 3.5.5 27 Jan 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "rollbackVerified": true,
+        "tls12Accepted": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "nginx -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "systemd-reload-nginx"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "updatetls-probe-live"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "openssl-s_client-tls13"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "openssl-s_client-tls12"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "flock-transactional-restore-systemd-reload"
+        }
+      },
+      "notes": "OVH-PVE live systemd test (ubuntu-2604): exact rendered Nginx drop-in mounted under flock transaction, verified with live ML-KEM + X25519 + TLS 1.2 probes and restored cleanly.",
+      "testedAt": "2026-12-10T09:19:49Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "ubuntu-2604|nginx|pqc-required",
+      "os": "ubuntu-2604",
+      "service": "nginx",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:bde4d3ef5fd88c44c46303e7485f1492e594956a9362440b75610422cdb45dd7",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "nginx version: nginx/1.28.3 (Ubuntu)",
+      "opensslVersion": "built with OpenSSL 3.5.5 27 Jan 2026",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "rollbackVerified": true,
+        "classicalRejected": true,
+        "tls12Rejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "nginx -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "systemd-reload-nginx"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768",
+          "method": "updatetls-probe-live"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "openssl-s_client-tls13"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "openssl-s_client-tls12"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "flock-transactional-restore-systemd-reload"
+        }
+      },
+      "notes": "OVH-PVE live systemd test (ubuntu-2604): exact rendered Nginx drop-in mounted under flock transaction, verified with live ML-KEM + X25519 + TLS 1.2 probes and restored cleanly.",
+      "testedAt": "2026-12-10T09:19:50Z",
+      "gitCommit": "bf80239"
     },
     {
       "key": "ubuntu-2604|openssh|pqc-preferred",
@@ -243,19 +3056,259 @@
       "outcome": "verified_pass",
       "scope": "distro_systemd",
       "runner": "ovh-pve-systemd",
-      "softwareVersion": "OpenSSH_10.2p1 Ubuntu-2ubuntu3.8",
-      "opensslVersion": "OpenSSL 3.5.5 27 Jan 2026",
+      "artifactHash": "sha256:e04382cf60f48a34b7e9316d3a9d2dfdcd68d152fe029f7cf8a1a5b9fa175a82",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_10.2p1 Ubuntu-2ubuntu3.8, OpenSSL 3.5.5 27 Jan 2026",
+      "opensslVersion": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
       "negotiatedGroup": "mlkem768x25519-sha256",
       "checks": {
         "syntaxCheck": true,
         "serviceStart": true,
         "pqcHandshake": true,
         "classicalFallback": true,
-        "rollbackVerified": false
+        "sshKexNegotiated": true,
+        "rollbackVerified": true
       },
-      "notes": "Verified on live OVH PVE Ubuntu 26.04 LTS (CT 257) systemd with 3 live observed endpoints and updatetls v2.7.0 --policy nist-ir-8547.",
-      "testedAt": "2026-12-10T01:03:23Z",
-      "gitCommit": "3392708"
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "curve25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (ubuntu-2604): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:19:45Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "ubuntu-2604|openssh|pqc-required",
+      "os": "ubuntu-2604",
+      "service": "openssh",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:3b8fd4a683734b1067eaf2336ffdce9e38f24b116ec24b63f031648943ad6468",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "OpenSSH_10.2p1 Ubuntu-2ubuntu3.8, OpenSSL 3.5.5 27 Jan 2026",
+      "opensslVersion": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+      "negotiatedGroup": "mlkem768x25519-sha256",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "sshKexNegotiated": true,
+        "rollbackVerified": true,
+        "classicalRejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "sshd -t"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "isolated-loopback-sshd-22222"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "sshKexNegotiated": {
+          "status": "pass",
+          "observed": "kex: algorithm: mlkem768x25519-sha256",
+          "method": "ssh-vv-pinned-hostkey"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "no matching key exchange method found",
+          "method": "ssh-vv-classical-only"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable",
+          "method": "ssh-protocol"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "dropin-restore-sighup"
+        }
+      },
+      "notes": "OVH-PVE live distro test (ubuntu-2604): isolated loopback sshd with distro crypto-policies + exact rendered drop-in verified real ssh -vv mlkem768x25519-sha256 KEX negotiation and SIGHUP rollback.",
+      "testedAt": "2026-12-10T09:19:46Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "ubuntu-2604|postgresql|pqc-preferred",
+      "os": "ubuntu-2604",
+      "service": "postgresql",
+      "policy": "pqc-preferred",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:de4339925e780727c240cc0ae8f2922bd62412889f59e711c6cf40eb4e0a84aa",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "PostgreSQL 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu",
+      "opensslVersion": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": true,
+        "rollbackVerified": true,
+        "tls12Accepted": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "pg_reload_conf"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "systemd-postgresql"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768 (STARTTLS + Direct ALPN)",
+          "method": "updatetls-probe-live"
+        },
+        "classicalFallback": {
+          "status": "pass",
+          "observed": "X25519",
+          "method": "openssl-starttls-postgres"
+        },
+        "classicalRejected": {
+          "status": "not_applicable"
+        },
+        "tls12Accepted": {
+          "status": "pass",
+          "observed": "TLSv1.2",
+          "method": "openssl-starttls-postgres-tls12"
+        },
+        "tls12Rejected": {
+          "status": "not_applicable"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "flock-exact-autoconf-restore-pg_reload_conf"
+        }
+      },
+      "notes": "OVH-PVE live systemd PG 18 test (ubuntu-2604): exact rendered ssl_groups artifact appended non-destructively, verified with live ML-KEM STARTTLS/Direct ALPN + X25519 + TLS 1.2 probes and restored cleanly.",
+      "testedAt": "2026-12-10T09:19:52Z",
+      "gitCommit": "bf80239"
+    },
+    {
+      "key": "ubuntu-2604|postgresql|pqc-required",
+      "os": "ubuntu-2604",
+      "service": "postgresql",
+      "policy": "pqc-required",
+      "outcome": "verified_pass",
+      "scope": "distro_systemd",
+      "runner": "ovh-pve-systemd",
+      "artifactHash": "sha256:f97d0aa0a2cf338fdfea516d0005f4e11b15b830cf93b04034c1b4e417bc666a",
+      "rulesVersion": "updatetls.rules.2026-12-10.1",
+      "testedPlatform": "linux/amd64",
+      "softwareVersion": "PostgreSQL 18.7 (Ubuntu 18.7-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu",
+      "opensslVersion": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)",
+      "negotiatedGroup": "X25519MLKEM768",
+      "checks": {
+        "syntaxCheck": true,
+        "serviceStart": true,
+        "pqcHandshake": true,
+        "classicalFallback": false,
+        "rollbackVerified": true,
+        "classicalRejected": true,
+        "tls12Rejected": true
+      },
+      "checkResults": {
+        "syntaxCheck": {
+          "status": "pass",
+          "method": "pg_reload_conf"
+        },
+        "serviceStart": {
+          "status": "pass",
+          "method": "systemd-postgresql"
+        },
+        "pqcHandshake": {
+          "status": "pass",
+          "observed": "X25519MLKEM768 (STARTTLS + Direct ALPN)",
+          "method": "updatetls-probe-live"
+        },
+        "classicalFallback": {
+          "status": "not_applicable"
+        },
+        "classicalRejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "openssl-starttls-postgres"
+        },
+        "tls12Accepted": {
+          "status": "not_applicable"
+        },
+        "tls12Rejected": {
+          "status": "pass",
+          "observed": "tls-alert",
+          "method": "openssl-starttls-postgres-tls12"
+        },
+        "sshKexNegotiated": {
+          "status": "not_applicable"
+        },
+        "rollbackVerified": {
+          "status": "pass",
+          "method": "flock-exact-autoconf-restore-pg_reload_conf"
+        }
+      },
+      "notes": "OVH-PVE live systemd PG 18 test (ubuntu-2604): exact rendered ssl_groups artifact appended non-destructively, verified with live ML-KEM STARTTLS/Direct ALPN + X25519 + TLS 1.2 probes and restored cleanly.",
+      "testedAt": "2026-12-10T09:19:53Z",
+      "gitCommit": "bf80239"
     }
   ]
 }

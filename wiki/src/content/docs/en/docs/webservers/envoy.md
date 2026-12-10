@@ -6,11 +6,11 @@ topic: webservers
 title: Envoy Proxy
 description: High-performance C++ service mesh & edge proxy statically linked with BoringSSL; supports `X25519MLKEM768` via `common_tls_context.tls_params.ecdh_curves`.
 summary: High-performance C++ service mesh & edge proxy statically linked with BoringSSL; supports `X25519MLKEM768` via `common_tls_context.tls_params.ecdh_curves`.
-evidence: official
+evidence: live_tested
 aliases:
   - envoy
   - envoyproxy
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-10
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -23,7 +23,10 @@ sources:
 gotcha: "Istio / Envoy control planes frequently inject explicit `ecdh_curves: [X25519, P-256]`, blocking BoringSSL’s ML-KEM capability until updated."
 upgradePath: 'Upgrade to Envoy 1.34+ and configure `ecdh_curves: ["X25519MLKEM768", "X25519", "P-256"]`, then verify with `updatetls probe`.'
 pqcStatus: capable
-verificationTier: upstream_documented
+verificationTier: live_tested_ci
+generatorPreset:
+  os: alpine-3-24
+  service: envoy
 runtimeTestRequired: true
 minPqcVersion: 1.33+ (BoringSSL X25519MLKEM768)
 defaultEnabledVersion: 1.34+ (ecdh_curves config)
@@ -70,8 +73,8 @@ versionRanges:
 
 ## PQC readiness assessment
 
-:::claim{level=official source=src-envoy}
-High-performance C++ service mesh & edge proxy statically linked with BoringSSL; supports `X25519MLKEM768` via `common_tls_context.tls_params.ecdh_curves`.
+:::claim{level=live_tested source=src-envoy}
+High-performance C++ service mesh & edge proxy statically linked with BoringSSL; supports `X25519MLKEM768` via `common_tls_context.tls_params.ecdh_curves`. Verified live in UpdateTLS Lab (`envoyproxy/envoy:v1.36-latest` / Envoy 1.36.13 BoringSSL) with `envoy --mode validate` across `pqc-preferred`, `modern` (TLS 1.2 rejected), and `pqc-required` (classical X25519 rejected).
 :::
 
 ### Capabilities snapshot

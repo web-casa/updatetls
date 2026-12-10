@@ -10,12 +10,16 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 execFileSync(process.execPath, [path.join(root, 'scripts/build-kb.mjs'), '--check'], { stdio: 'inherit' });
 const matrix = JSON.parse(fs.readFileSync(path.join(root, 'data/pqc-matrix.json'), 'utf8'));
 const policies = JSON.parse(fs.readFileSync(path.join(root, 'data/tls-policies.json'), 'utf8'));
+const recipeTemplates = JSON.parse(fs.readFileSync(path.join(root, 'data/recipe-templates.json'), 'utf8'));
 
 const validCats = new Set(['distro', 'library', 'webserver', 'ssh-proxy', 'runtime-db', 'edge-client']);
 const validStatuses = new Set(['default', 'capable', 'partial', 'unsupported']);
 const validTiers = new Set(['live_tested_ovh_pve', 'live_tested_ci', 'upstream_documented']);
+const validCapStates = new Set(['supported', 'interim', 'unsupported', 'unknown']);
+const validCheckStatuses = new Set(['pass', 'fail', 'not_run', 'not_applicable']);
 const validOsIds = new Set(policies.osProfiles.map((o) => o.id));
-const validServices = new Set(['nginx', 'caddy', 'apache-httpd', 'openssh', 'postgresql', 'haproxy', 'openlitespeed']);
+const validServices = new Set(recipeTemplates.services.map((s) => s.id));
+const validPolicyIds = new Set(policies.policies.map((p) => p.id));
 
 if (!Array.isArray(matrix.items) || matrix.items.length < 40) {
   throw new Error(`Expected >= 40 matrix items, got ${matrix.items?.length}`);
@@ -52,11 +56,108 @@ for (const item of matrix.items) {
   }
 }
 
+// Validate data/tls-policies.json contract
 if (!Array.isArray(policies.policies) || policies.policies.length !== 4) {
   throw new Error(`Expected 4 TLSRef-style policies, got ${policies.policies?.length}`);
 }
-if (!Array.isArray(policies.osProfiles) || policies.osProfiles.length < 10) {
-  throw new Error(`Expected >= 10 OS profiles, got ${policies.osProfiles?.length}`);
+for (const p of policies.policies) {
+  for (const field of [
+    'id', 'badge', 'nginxProtocols', 'apacheProtocols', 'haproxyMinVer',
+    'caddyProtocols', 'olsSslProtocol', 'pgMinProtocol', 'traefikMinVersion',
+    'envoyMinVersion', 'openssl35Groups', 'openssl30Groups', 'sshKexModern',
+    'sshKexInterim', 'sshKexClassical', 'pg18Groups',
+  ]) {
+    if (typeof p[field] !== 'string' || !p[field]) {
+      throw new Error(`Policy ${p.id} missing required string field ${field}`);
+    }
+  }
+  if (!Array.isArray(p.traefikCurves) || p.traefikCurves.length === 0) {
+    throw new Error(`Policy ${p.id} missing traefikCurves`);
+  }
+  if (!Array.isArray(p.envoyCurves) || p.envoyCurves.length === 0) {
+    throw new Error(`Policy ${p.id} missing envoyCurves`);
+  }
+}
+
+if (!Array.isArray(policies.osProfiles) || policies.osProfiles.length < 19) {
+  throw new Error(`Expected >= 19 OS profiles, got ${policies.osProfiles?.length}`);
+}
+const seenOs = new Set();
+for (const o of policies.osProfiles) {
+  if (!o.id || seenOs.has(o.id)) throw new Error(`Invalid or duplicate OS profile: ${o.id}`);
+  seenOs.add(o.id);
+  if (!o.family || !o.wikiSlug || !slugs.has(o.wikiSlug)) {
+    throw new Error(`OS profile ${o.id} has invalid/missing wikiSlug: ${o.wikiSlug}`);
+  }
+  if (!o.capabilities || !validCapStates.has(o.capabilities.openssl) || !validCapStates.has(o.capabilities.openssh) || !validCapStates.has(o.capabilities.postgresql)) {
+    throw new Error(`OS profile ${o.id} missing valid per-service capabilities map`);
+  }
+  if (o.pqcNative !== (o.capabilities.openssl === 'supported')) {
+    throw new Error(`OS profile ${o.id} pqcNative must equal (capabilities.openssl === 'supported')`);
+  }
+  for (const reqField of ['sshService', 'sshConfigPath', 'nginxConfigPath', 'apacheConfigPath', 'apacheBin', 'apacheService', 'pgConfigPath']) {
+    if (!o[reqField]) throw new Error(`OS profile ${o.id} missing ${reqField}`);
+  }
+}
+
+// Validate data/recipe-templates.json contract & allowlisted placeholders
+if (recipeTemplates.schema !== 'updatetls.recipe-templates.v1') {
+  throw new Error(`Unexpected recipe-templates schema: ${recipeTemplates.schema}`);
+}
+if (!Array.isArray(recipeTemplates.services) || recipeTemplates.services.length < 9) {
+  throw new Error(`Expected >= 9 declarative services, got ${recipeTemplates.services?.length}`);
+}
+const allowedPlaceholders = new Set([
+  'os.id', 'os.label', 'os.openssl', 'os.sshService', 'os.sshConfigPath',
+  'os.nginxConfigPath', 'os.apacheConfigPath', 'os.apacheBin', 'os.apacheService',
+  'os.pgConfigPath', 'os.pgVersionNote',
+  'policy.id', 'policy.badge', 'policy.nginxProtocols', 'policy.apacheProtocols',
+  'policy.haproxyMinVer', 'policy.caddyProtocols', 'policy.olsSslProtocol',
+  'policy.pgMinProtocol', 'policy.traefikMinVersion', 'policy.traefikCurvesFlow',
+  'policy.envoyMinVersion', 'policy.envoyCurvesFlow', 'policy.openssl35Groups',
+  'policy.openssl30Groups', 'policy.sshKexModern', 'policy.sshKexInterim', 'policy.sshKexClassical', 'policy.pg18Groups',
+]);
+function checkPlaceholders(str, ctxLabel) {
+  if (typeof str !== 'string') return;
+  for (const m of str.matchAll(/\{\{([^}]+)\}\}/g)) {
+    if (!allowedPlaceholders.has(m[1])) {
+      throw new Error(`Disallowed placeholder {{${m[1]}}} in ${ctxLabel}`);
+    }
+  }
+}
+const seenSvc = new Set();
+for (const svc of recipeTemplates.services) {
+  if (!svc.id || seenSvc.has(svc.id)) throw new Error(`Invalid or duplicate service: ${svc.id}`);
+  seenSvc.add(svc.id);
+  if (!svc.label?.en || !svc.label?.zh) throw new Error(`Service ${svc.id} missing bilingual label`);
+  if (!slugs.has(svc.wikiSlug)) throw new Error(`Service ${svc.id} wikiSlug ${svc.wikiSlug} not in matrix`);
+  const reqVariants = svc.capabilityKey === 'standalone'
+    ? (svc.supportsStrictPqc ? ['standalone'] : ['standalone', 'strict_unsupported'])
+    : ['native', 'non_native_strict_blocked', 'non_native_crash_guard', 'unknown_prereq_guard'];
+  for (const vk of reqVariants) {
+    const v = svc.variants?.[vk];
+    if (!v) throw new Error(`Service ${svc.id} missing required variant ${vk}`);
+    if (v.actionable) {
+      if (!v.artifact?.filename || !v.artifact?.placement || !v.artifact?.format || !v.artifact?.content) {
+        throw new Error(`Actionable variant ${svc.id}.${vk} missing complete deployable artifact`);
+      }
+      checkPlaceholders(v.artifact.placement, `${svc.id}.${vk}.artifact.placement`);
+      checkPlaceholders(v.artifact.content, `${svc.id}.${vk}.artifact.content`);
+    } else if (v.artifact !== null) {
+      throw new Error(`Blocked variant ${svc.id}.${vk} must have artifact: null`);
+    }
+    checkPlaceholders(v.verdictTitle?.en, `${svc.id}.${vk}.verdictTitle.en`);
+    checkPlaceholders(v.verdictTitle?.zh, `${svc.id}.${vk}.verdictTitle.zh`);
+    checkPlaceholders(v.verdictSummary?.en, `${svc.id}.${vk}.verdictSummary.en`);
+    checkPlaceholders(v.verdictSummary?.zh, `${svc.id}.${vk}.verdictSummary.zh`);
+    checkPlaceholders(v.crashWarning?.en, `${svc.id}.${vk}.crashWarning.en`);
+    checkPlaceholders(v.crashWarning?.zh, `${svc.id}.${vk}.crashWarning.zh`);
+    checkPlaceholders(v.configPath, `${svc.id}.${vk}.configPath`);
+    checkPlaceholders(v.preflightCmd, `${svc.id}.${vk}.preflightCmd`);
+    checkPlaceholders(v.verifyCmd, `${svc.id}.${vk}.verifyCmd`);
+    checkPlaceholders(v.rollbackCmd, `${svc.id}.${vk}.rollbackCmd`);
+    for (const dl of v.configDiff ?? []) checkPlaceholders(dl.text, `${svc.id}.${vk}.configDiff`);
+  }
 }
 
 const standards = JSON.parse(fs.readFileSync(path.join(root, 'data/standards.json'), 'utf8'));
@@ -78,16 +179,25 @@ const verified = JSON.parse(fs.readFileSync(path.join(root, 'data/verified-recip
 if (verified.schema !== 'updatetls.lab-verified.v1' || !Array.isArray(verified.entries)) {
   throw new Error('Invalid data/verified-recipes.json schema');
 }
-const validPolicyIds = new Set(policies.policies.map((p) => p.id));
 for (const e of verified.entries) {
   if (!validOsIds.has(e.os)) throw new Error(`verified-recipes entry ${e.key} references unknown OS profile: ${e.os}`);
   if (!validServices.has(e.service)) throw new Error(`verified-recipes entry ${e.key} references unknown service: ${e.service}`);
   if (!validPolicyIds.has(e.policy)) throw new Error(`verified-recipes entry ${e.key} references unknown policy: ${e.policy}`);
   if (e.key !== `${e.os}|${e.service}|${e.policy}`) throw new Error(`verified-recipes key mismatch: ${e.key}`);
+  if (e.artifactHash && !/^sha256:[0-9a-f]{64}$/.test(e.artifactHash)) {
+    throw new Error(`verified-recipes entry ${e.key} has invalid artifactHash: ${e.artifactHash}`);
+  }
+  if (e.checkResults) {
+    for (const [ck, cv] of Object.entries(e.checkResults)) {
+      if (!validCheckStatuses.has(cv?.status)) {
+        throw new Error(`verified-recipes entry ${e.key} has invalid checkResults.${ck}.status: ${cv?.status}`);
+      }
+    }
+  }
 }
 
 // Enforce byte-identical parity between root data/*.json and shared Go catalog embedded copies
-for (const file of ['pqc-matrix.json', 'tls-policies.json', 'standards.json', 'verified-recipes.json']) {
+for (const file of ['pqc-matrix.json', 'tls-policies.json', 'recipe-templates.json', 'standards.json', 'verified-recipes.json']) {
   const srcBytes = fs.readFileSync(path.join(root, 'data', file));
   const embBytes = fs.readFileSync(path.join(root, 'engine/pkg/catalog/data', file));
   if (!srcBytes.equals(embBytes)) {
@@ -96,5 +206,5 @@ for (const file of ['pqc-matrix.json', 'tls-policies.json', 'standards.json', 'v
 }
 
 console.log(
-  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve' || i.verificationTier === 'live_tested_ci').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${standards.standards.length} standards, ${verified.entries.length} Lab-verified recipes, CQRP v${cqrp.version} (${cqrp.operators.length} operators) — Go catalog embed parity verified.`
+  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve' || i.verificationTier === 'live_tested_ci').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${recipeTemplates.services.length} declarative services, ${standards.standards.length} standards, ${verified.entries.length} Lab-verified recipes, CQRP v${cqrp.version} (${cqrp.operators.length} operators) — Go catalog embed parity verified.`
 );

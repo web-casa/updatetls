@@ -275,4 +275,55 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     await expect(opensslGroup).toContainText('OpenSSL 4.0 / 4.1');
     await expect(opensslGroup).toContainText('OpenSSL 3.5 LTS');
   });
+
+  test('Declarative Generator renders 9 services (Traefik/Envoy), bilingual ZH copy, multi-entry Lab evidence & canonical artifact', async ({ page }) => {
+    await page.goto('/zh/generator/', { waitUntil: 'networkidle' });
+    // Default Debian 13 + Nginx now has BOTH container_image and distro_systemd verified entries!
+    await expect(page.locator('#gen-verdict-title')).toContainText('原生 Nginx');
+    await expect(page.locator('#gen-artifact-hash')).toContainText('sha256:');
+    await expect(page.locator('#gen-lab-extra')).toBeVisible();
+
+    // Switch to Alpine 3.24 + Traefik + pqc-required -> verified Lab pass with exact dynamic YAML artifact
+    await page.locator('[data-os-opt="alpine-3-24"]').click();
+    await page.locator('[data-svc-opt="traefik"]').click();
+    await page.locator('[data-pol-opt="pqc-required"]').click();
+    await expect(page.locator('#gen-artifact-content')).toContainText('minVersion: VersionTLS13');
+    await expect(page.locator('#gen-artifact-content')).toContainText('X25519MLKEM768');
+    await expect(page.locator('#gen-lab-pill')).toContainText('CONTAINER IMAGE LAB VERIFIED');
+
+    // Switch to Envoy -> verified BoringSSL tls_params artifact
+    await page.locator('[data-svc-opt="envoy"]').click();
+    await expect(page.locator('#gen-artifact-content')).toContainText('ecdh_curves: ["X25519MLKEM768"]');
+    await expect(page.locator('#gen-lab-pill')).toContainText('CONTAINER IMAGE LAB VERIFIED');
+
+    // Switch to Debian 13 + PostgreSQL + pqc-required -> per-service capability model blocks stock PG 17!
+    await page.locator('[data-os-opt="debian-13"]').click();
+    await page.locator('[data-svc-opt="postgresql"]').click();
+    await expect(page.locator('#gen-artifact-hash')).toContainText('策略已阻断');
+  });
+
+  test('/api/v1/recipe enforces strict parameter validation and returns canonical artifact + Lab evidence', async ({ request }) => {
+    const ok = await request.get('/api/v1/recipe?os=alpine-3-24&service=traefik&policy=pqc-required&lang=zh');
+    expect(ok.status()).toBe(200);
+    const body = await ok.json();
+    expect(body.actionable).toBe(true);
+    expect(body.artifactHash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(body.labVerified.length).toBeGreaterThanOrEqual(1);
+    expect(body.labVerified[0].artifactMatches).toBe(true);
+
+    // Unknown OS -> 400 fail-closed
+    const badOs = await request.get('/api/v1/recipe?os=windows-95&service=nginx');
+    expect(badOs.status()).toBe(400);
+    expect((await badOs.json()).code).toBe('unknown_os');
+
+    // Duplicate param -> 400 fail-closed
+    const dup = await request.get('/api/v1/recipe?os=debian-13&os=ubuntu-2604&service=nginx');
+    expect(dup.status()).toBe(400);
+    expect((await dup.json()).code).toBe('duplicate_param');
+
+    // Unknown param -> 400 fail-closed
+    const unk = await request.get('/api/v1/recipe?os=debian-13&service=nginx&foo=bar');
+    expect(unk.status()).toBe(400);
+    expect((await unk.json()).code).toBe('unknown_param');
+  });
 });

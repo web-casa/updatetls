@@ -135,10 +135,15 @@ jobs:
             '
 
   web-astro:
-    name: Astro 7 Typecheck & SSR Build
+    name: Astro 7 Typecheck, 4,104-Case Go-TS Parity & SSR Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: engine/go.mod
 
       - uses: pnpm/action-setup@v4
 
@@ -147,8 +152,15 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      - name: Build Go CLI for exhaustive Go <-> TS recipe parity
+        working-directory: engine
+        run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../bin/updatetls ./cmd/updatetls
+
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/validate-data.mjs && pnpm test:unit && pnpm check && pnpm build
+      - name: Validate schemas, run exhaustive 4,104-case Go <-> TS parity, typecheck & build
+        env:
+          REQUIRE_GO_PARITY: '1'
+        run: node scripts/validate-data.mjs && pnpm test:unit && pnpm check && pnpm build
 
   docker-build-smoke:
     name: Full Docker Image Build & Fail-Closed Health Smoke
@@ -243,7 +255,7 @@ jobs:
       - run: node scripts/validate-data.mjs && pnpm build && pnpm test:e2e
 
   updatetls-lab:
-    name: UpdateTLS Lab (testcontainers-go Live Recipe Matrix)
+    name: UpdateTLS Lab (30-Recipe Parallel Container Matrix + -race)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -251,8 +263,12 @@ jobs:
         with:
           go-version: '1.27.5'
           cache-dependency-path: lab/go.mod
-      - name: Run containerized PQC recipe verification suite
+      - name: Run containerized PQC recipe verification suite with race detector
         working-directory: lab
         env:
           RUN_UPDATETLS_LAB: '1'
-        run: go test -v -count=1 -timeout 6m ./...
+          LAB_OUTPUT_JSON: '/tmp/lab-ci-verified.json'
+        run: |
+          go test -race -v -count=1 -timeout 10m ./...
+          test -s /tmp/lab-ci-verified.json
+          python3 -c 'import json; d = json.load(open("/tmp/lab-ci-verified.json")); count = len(d["entries"]); assert count >= 30, count; print(f"PASS: CI Lab generated {count} verified container entries")'

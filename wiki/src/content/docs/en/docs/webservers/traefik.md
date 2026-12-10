@@ -6,10 +6,10 @@ topic: webservers
 title: Traefik Proxy
 description: Cloud-native Go reverse proxy & Kubernetes Ingress controller; inherits Go `crypto/tls` hybrid ML-KEM automatically when compiled with Go 1.24+.
 summary: Cloud-native Go reverse proxy & Kubernetes Ingress controller; inherits Go `crypto/tls` hybrid ML-KEM automatically when compiled with Go 1.24+.
-evidence: official
+evidence: live_tested
 aliases:
   - traefik
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-10
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -19,10 +19,13 @@ relations:
     target: debian-13
 sources:
   - src-traefik
-gotcha: Explicit `tls.options.curvePreferences` in Traefik dynamic config (e.g. `CurveP384`, `X25519`) overrides Go’s default and silently strips `X25519MLKEM768`.
-upgradePath: Upgrade to Traefik v3.4+ (verify Go build version via `updatetls probe` `debug/buildinfo`) and remove classical-only `curvePreferences`.
+gotcha: "Explicit `tls.options.curvePreferences` in Traefik dynamic config overrides Go's default and strips `X25519MLKEM768` if omitted. Live Lab finding (Traefik v3.6.25 / Go 1.26.5): `curvePreferences` accepts `X25519MLKEM768` (including strict PQC-only enforcement), while passing `SecP256r1MLKEM768` throws `invalid CurveID in curvePreferences` and breaks router TLS!"
+upgradePath: Upgrade to Traefik v3.6+ (live-verified in UpdateTLS Lab across `pqc-preferred`, `modern`, and `pqc-required` with dynamic hot-reload rollback) and keep `X25519MLKEM768` in `curvePreferences`.
 pqcStatus: default
-verificationTier: upstream_documented
+verificationTier: live_tested_ci
+generatorPreset:
+  os: alpine-3-24
+  service: traefik
 runtimeTestRequired: true
 minPqcVersion: v3.3+ (compiled with Go 1.24+)
 defaultEnabledVersion: v3.4+ (Go 1.24–1.27 default X25519MLKEM768)
@@ -68,8 +71,8 @@ versionRanges:
 
 ## PQC readiness assessment
 
-:::claim{level=official source=src-traefik}
-Cloud-native Go reverse proxy & Kubernetes Ingress controller; inherits Go `crypto/tls` hybrid ML-KEM automatically when compiled with Go 1.24+.
+:::claim{level=live_tested source=src-traefik}
+Cloud-native Go reverse proxy & Kubernetes Ingress controller; inherits Go `crypto/tls` hybrid ML-KEM automatically when compiled with Go 1.24+. Verified live in UpdateTLS Lab (`traefik:v3.6` / v3.6.25 on Go 1.26.5) across `pqc-preferred`, `modern` (TLS 1.2 rejected), and `pqc-required` (classical X25519 rejected via explicit `curvePreferences: ["X25519MLKEM768"]`) with live file-provider rollback.
 :::
 
 ### Capabilities snapshot

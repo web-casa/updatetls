@@ -23,6 +23,9 @@ var StandardsJSON []byte
 //go:embed data/verified-recipes.json
 var VerifiedRecipesJSON []byte
 
+//go:embed data/recipe-templates.json
+var RecipeTemplatesJSON []byte
+
 type PackageRule struct {
 	Packages          []string `json:"packages"`
 	PQCMinMajor       int      `json:"pqcMinMajor"`

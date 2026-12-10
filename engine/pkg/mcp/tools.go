@@ -14,6 +14,7 @@ import (
 	"github.com/updatetls/updatetls/engine/pkg/catalog"
 	"github.com/updatetls/updatetls/engine/pkg/container"
 	"github.com/updatetls/updatetls/engine/pkg/probe"
+	"github.com/updatetls/updatetls/engine/pkg/recipe"
 	"github.com/updatetls/updatetls/engine/pkg/report"
 )
 
@@ -115,7 +116,7 @@ func toolDefinitions() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "get_pqc_matrix",
-			"description": "Search UpdateTLS embedded PQC compatibility knowledge base (52 OS distros, crypto libraries, servers, browsers, and GM/T stacks). Read-only.",
+			"description": "Search UpdateTLS embedded PQC compatibility knowledge base (59 OS distros, crypto libraries, servers, browsers, and GM/T stacks). Read-only.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -215,6 +216,21 @@ func toolDefinitions() []map[string]any {
 					"version":   map[string]any{"type": "string", "description": "Version string (e.g. 3.5.5, 3.2.2-6.el9_6, 1:10.0p1-5, go1.27.5, 0.23.27, 8.5.0)"},
 					"distro":    map[string]any{"type": "string", "description": "Optional OS distro identifier for backport evaluation (e.g. rocky-9, rhel-9, debian-13)"},
 					"ecosystem": map[string]any{"type": "string", "description": "Optional package ecosystem (dpkg, rpm, apk, cargo, gomod, npm, pypi)"},
+				},
+			},
+		},
+		{
+			"name":        "get_config_recipe",
+			"description": "Render a canonical, Lab-verified declarative PQC configuration artifact, unified diff, preflight, verification, and rollback commands across 19 Linux OS profiles, 9 services (nginx, caddy, traefik, envoy, apache-httpd, haproxy, postgresql, openssh, openlitespeed), and 4 policies. Strictly read-only.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"os", "service"},
+				"properties": map[string]any{
+					"os":       map[string]any{"type": "string", "description": "OS profile ID (e.g. debian-13, ubuntu-2604, rhel-10, almalinux-8, oracle-linux-9, alpine-3-24)"},
+					"service":  map[string]any{"type": "string", "description": "Service ID: nginx, caddy, traefik, envoy, apache-httpd, haproxy, postgresql, openssh, or openlitespeed"},
+					"policy":   map[string]any{"type": "string", "description": "Policy ID: pqc-preferred (default), pqc-required, modern, or compatible"},
+					"topology": map[string]any{"type": "string", "description": "Topology ID: direct (default), cloudflare, or aws-alb"},
+					"lang":     map[string]any{"type": "string", "description": "Output language: en (default) or zh"},
 				},
 			},
 		},
@@ -468,6 +484,32 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			Distro:    args.Distro,
 			Ecosystem: args.Ecosystem,
 		}), false
+
+	case "get_config_recipe":
+		var args struct {
+			OS       string `json:"os"`
+			Service  string `json:"service"`
+			Policy   string `json:"policy"`
+			Topology string `json:"topology"`
+			Lang     string `json:"lang"`
+		}
+		if err := decodeToolArgs(rawArgs, &args); err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		if len(args.OS) > 64 || len(args.Service) > 64 || len(args.Policy) > 64 || len(args.Topology) > 64 || len(args.Lang) > 8 {
+			return map[string]string{"error": "argument exceeds length limit"}, true
+		}
+		res, err := recipe.RenderStrict(recipe.Request{
+			OS:       args.OS,
+			Service:  args.Service,
+			Policy:   args.Policy,
+			Topology: args.Topology,
+			Lang:     args.Lang,
+		})
+		if err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		return res, false
 
 	default:
 		return map[string]string{"error": "unknown tool: " + name}, true

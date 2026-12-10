@@ -6,12 +6,12 @@ topic: webservers
 title: Envoy Proxy
 description: 高性能 C++ 服务网格与边缘代理，静态链接 BoringSSL；可通过 `common_tls_context.tls_params.ecdh_curves` 启用 `X25519MLKEM768`。
 summary: 高性能 C++ 服务网格与边缘代理，静态链接 BoringSSL；可通过 `common_tls_context.tls_params.ecdh_curves` 启用 `X25519MLKEM768`。
-evidence: official
+evidence: live_tested
 aliases:
   - envoy
   - envoyproxy
-lastReviewed: 2026-12-09
-translatedFrom: 2026-12-09
+lastReviewed: 2026-12-10
+translatedFrom: 2026-12-10
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -24,7 +24,7 @@ sources:
 gotcha: "Istio / Envoy 控制面常默认注入 `ecdh_curves: [X25519, P-256]`，需在控制面模板中显式加入 `X25519MLKEM768`。"
 upgradePath: 升级至 Envoy 1.34+ 并在 `ecdh_curves` 首位加入 `X25519MLKEM768`，随后通过实时握手验证。
 pqcStatus: capable
-verificationTier: upstream_documented
+verificationTier: live_tested_ci
 minPqcVersion: 1.33+ (BoringSSL X25519MLKEM768)
 defaultEnabledVersion: 1.34+ (ecdh_curves config)
 verifyCommand: envoy --version && updatetls probe --target "https://127.0.0.1:443?sni=example.com"
@@ -33,8 +33,8 @@ productFamily: envoy
 
 ## 后量子就绪度评估
 
-:::claim{level=official source=src-envoy}
-高性能 C++ 服务网格与边缘代理，静态链接 BoringSSL；可通过 `common_tls_context.tls_params.ecdh_curves` 启用 `X25519MLKEM768`。
+:::claim{level=live_tested source=src-envoy}
+高性能 C++ 服务网格与边缘代理，静态链接 BoringSSL；可通过 `common_tls_context.tls_params.ecdh_curves` 启用 `X25519MLKEM768`。已在 UpdateTLS Lab（`envoyproxy/envoy:v1.36-latest` / Envoy 1.36.13 BoringSSL）通过 `envoy --mode validate` 及 `pqc-preferred`、`modern`（拒 TLS 1.2）与 `pqc-required`（拒纯经典 X25519）实测。
 :::
 
 ### 能力矩阵速览

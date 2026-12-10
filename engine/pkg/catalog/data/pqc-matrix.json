@@ -4060,7 +4060,7 @@
       "topic": "webservers",
       "docPath": "/docs/webservers/traefik/",
       "status": "default",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ci",
       "runtimeTestRequired": true,
       "minPqcVersion": "v3.3+ (compiled with Go 1.24+)",
       "defaultEnabledVersion": "v3.4+ (Go 1.24–1.27 default X25519MLKEM768)",
@@ -4075,12 +4075,12 @@
         "zh": "云原生 Go 反向代理与 K8s Ingress 控制器；使用 Go 1.24+ 编译的版本自动继承 `crypto/tls` 混合 ML-KEM 能力，不依赖宿主机 OpenSSL。"
       },
       "gotcha": {
-        "en": "Explicit `tls.options.curvePreferences` in Traefik dynamic config (e.g. `CurveP384`, `X25519`) overrides Go’s default and silently strips `X25519MLKEM768`.",
-        "zh": "在 Traefik 动态配置中显式设置 `curvePreferences`（如仅列 `X25519`/`CurveP384`）会覆盖 Go 默认值并静默移除 `X25519MLKEM768`。"
+        "en": "Explicit `tls.options.curvePreferences` in Traefik dynamic config overrides Go's default and strips `X25519MLKEM768` if omitted. Live Lab finding (Traefik v3.6.25 / Go 1.26.5): `curvePreferences` accepts `X25519MLKEM768` (including strict PQC-only enforcement), while passing `SecP256r1MLKEM768` throws `invalid CurveID in curvePreferences` and breaks router TLS!",
+        "zh": "在 Traefik 动态配置中显式设置 `curvePreferences` 会覆盖 Go 默认值。UpdateTLS Lab 实测发现（Traefik v3.6.25 / Go 1.26.5）：`curvePreferences` 原生支持 `X25519MLKEM768`（含强制 PQC 拒绝经典曲线），但写入 `SecP256r1MLKEM768` 会报 `invalid CurveID` 导致路由 TLS 构建失败！"
       },
       "upgradePath": {
-        "en": "Upgrade to Traefik v3.4+ (verify Go build version via `updatetls probe` `debug/buildinfo`) and remove classical-only `curvePreferences`.",
-        "zh": "升级至 Traefik v3.4+（可用 `updatetls probe` 核验 Go 构建版本）并移除仅含经典曲线的 `curvePreferences`。"
+        "en": "Upgrade to Traefik v3.6+ (live-verified in UpdateTLS Lab across `pqc-preferred`, `modern`, and `pqc-required` with dynamic hot-reload rollback) and keep `X25519MLKEM768` in `curvePreferences`.",
+        "zh": "升级至 Traefik v3.6+（已在 UpdateTLS Lab 实测通过 `pqc-preferred`、`modern` 与 `pqc-required` 及动态配置热回滚）并在 `curvePreferences` 中使用 `X25519MLKEM768`。"
       },
       "verifyCommand": "traefik version && updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
       "distroRows": [
@@ -4094,11 +4094,15 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "alpine-3-24",
+        "service": "traefik"
+      },
       "evidence": {
         "source": "Traefik Releases",
         "url": "https://github.com/traefik/traefik/releases",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-10",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {
@@ -4157,7 +4161,7 @@
       "topic": "webservers",
       "docPath": "/docs/webservers/envoy/",
       "status": "capable",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ci",
       "runtimeTestRequired": true,
       "minPqcVersion": "1.33+ (BoringSSL X25519MLKEM768)",
       "defaultEnabledVersion": "1.34+ (ecdh_curves config)",
@@ -4191,11 +4195,15 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "alpine-3-24",
+        "service": "envoy"
+      },
       "evidence": {
         "source": "Envoy TLS Docs",
         "url": "https://www.envoyproxy.io/docs/envoy/latest/",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-10",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {

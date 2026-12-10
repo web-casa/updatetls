@@ -1,8 +1,8 @@
 {
   "schema": "updatetls.tls-policies.v1",
-  "rulesVersion": "updatetls.rules.2026-12-09.2",
+  "rulesVersion": "updatetls.rules.2026-12-10.1",
   "inspiredBy": "TLSRef (configurator.tlsref.org / tlsref/data)",
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-10",
   "policies": [
     {
       "id": "pqc-preferred",
@@ -18,37 +18,65 @@
       "nginxProtocols": "TLSv1.2 TLSv1.3",
       "apacheProtocols": "all -SSLv3 -TLSv1 -TLSv1.1",
       "haproxyMinVer": "TLSv1.2",
-      "openssl35Groups": "X25519MLKEM768:SecP256r1MLKEM768/X25519:secp384r1",
+      "caddyProtocols": "tls1.2 tls1.3",
+      "olsSslProtocol": "24",
+      "pgMinProtocol": "TLSv1.2",
+      "traefikMinVersion": "VersionTLS12",
+      "traefikCurves": [
+        "X25519MLKEM768",
+        "X25519",
+        "CurveP384"
+      ],
+      "envoyMinVersion": "TLSv1_2",
+      "envoyCurves": [
+        "X25519MLKEM768",
+        "X25519",
+        "P-256"
+      ],
+      "openssl35Groups": "X25519MLKEM768:SecP256r1MLKEM768:X25519:secp384r1",
       "openssl30Groups": "X25519:secp384r1:prime256v1",
       "sshKexModern": "mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256",
       "sshKexInterim": "sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org",
-      "pg18Groups": "X25519MLKEM768/X25519:prime256v1",
+      "sshKexClassical": "curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512",
+      "pg18Groups": "X25519MLKEM768:X25519:secp384r1:prime256v1",
       "summary": {
-        "en": "Negotiates hybrid X25519MLKEM768 first for Chrome/Firefox/Go/OpenSSL 3.5+ clients while keeping clean classical fallback (X25519/P-384 & TLS 1.2) for legacy bots and MTU-constrained middleboxes.",
-        "zh": "优先为现代浏览器/Go/OpenSSL 3.5+ 客户端协商混合 X25519MLKEM768，同时保留经典曲线（X25519/P-384）与 TLS 1.2 平滑回退，兼顾兼容性与防窃听。"
+        "en": "Negotiates hybrid X25519MLKEM768 first for modern TLS 1.3 clients while keeping clean classical fallback (X25519/P-384 and TLS 1.2) across all TLS services for legacy clients and MTU-constrained middleboxes.",
+        "zh": "优先为现代 TLS 1.3 客户端协商混合 X25519MLKEM768，同时在全部 TLS 服务中保留经典曲线（X25519/P-384）与 TLS 1.2 平滑回退，兼顾兼容性与防窃听。"
       }
     },
     {
       "id": "pqc-required",
       "label": {
-        "en": "PQC Required (Controlled / Internal)",
-        "zh": "强制 PQC（受控/内网）"
+        "en": "PQC Required (Hybrid ML-KEM Only)",
+        "zh": "强制 PQC（仅混合 ML-KEM）"
       },
-      "badge": "STRICT PQ",
+      "badge": "STRICT HYBRID PQ",
       "tlsVersions": [
         "TLSv1.3"
       ],
       "nginxProtocols": "TLSv1.3",
       "apacheProtocols": "-all +TLSv1.3",
       "haproxyMinVer": "TLSv1.3",
+      "caddyProtocols": "tls1.3",
+      "olsSslProtocol": "16",
+      "pgMinProtocol": "TLSv1.3",
+      "traefikMinVersion": "VersionTLS13",
+      "traefikCurves": [
+        "X25519MLKEM768"
+      ],
+      "envoyMinVersion": "TLSv1_3",
+      "envoyCurves": [
+        "X25519MLKEM768"
+      ],
       "openssl35Groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024",
       "openssl30Groups": "UNSUPPORTED_ON_OPENSSL_3_0",
       "sshKexModern": "mlkem768x25519-sha256",
       "sshKexInterim": "UNSUPPORTED_ON_OLD_SSH",
+      "sshKexClassical": "UNSUPPORTED_ON_OLD_SSH",
       "pg18Groups": "X25519MLKEM768:SecP256r1MLKEM768",
       "summary": {
-        "en": "Enforces TLS 1.3 and hybrid ML-KEM groups ONLY (rejects classical-only handshakes). Use strictly on controlled east-west services, internal APIs, or bastions where every client is verified PQC-capable.",
-        "zh": "仅允许 TLS 1.3 与混合 ML-KEM 曲线（拒绝一切纯经典握手）。仅适用于客户端已全部升级并实测支持 PQC 的内网、东西向微服务或受控堡垒机。"
+        "en": "Enforces TLS 1.3 and hybrid ML-KEM key exchange groups ONLY (rejects TLS 1.2 and classical-only X25519/ECDHE handshakes; distinct from pure MLKEM1024). Use strictly on controlled east-west services, internal APIs, or bastions where every client is verified PQC-capable.",
+        "zh": "仅允许 TLS 1.3 与混合 ML-KEM 密钥交换组（同时拒绝 TLS 1.2 与纯经典 X25519/ECDHE 握手；与纯 MLKEM1024 策略独立区分）。仅适用于客户端已全部实测支持 PQC 的内网、东西向服务或受控堡垒机。"
       }
     },
     {
@@ -64,14 +92,29 @@
       "nginxProtocols": "TLSv1.3",
       "apacheProtocols": "-all +TLSv1.3",
       "haproxyMinVer": "TLSv1.3",
-      "openssl35Groups": "X25519MLKEM768/X25519:secp384r1",
+      "caddyProtocols": "tls1.3",
+      "olsSslProtocol": "16",
+      "pgMinProtocol": "TLSv1.3",
+      "traefikMinVersion": "VersionTLS13",
+      "traefikCurves": [
+        "X25519MLKEM768",
+        "X25519",
+        "CurveP384"
+      ],
+      "envoyMinVersion": "TLSv1_3",
+      "envoyCurves": [
+        "X25519MLKEM768",
+        "X25519"
+      ],
+      "openssl35Groups": "X25519MLKEM768:X25519:secp384r1",
       "openssl30Groups": "X25519:secp384r1",
       "sshKexModern": "mlkem768x25519-sha256,curve25519-sha256",
       "sshKexInterim": "sntrup761x25519-sha512@openssh.com,curve25519-sha256",
-      "pg18Groups": "X25519MLKEM768/X25519",
+      "sshKexClassical": "curve25519-sha256,diffie-hellman-group16-sha512",
+      "pg18Groups": "X25519MLKEM768:X25519",
       "summary": {
-        "en": "Drops TLS 1.2 completely (aligned with TLSRef Modern tier), offering X25519MLKEM768 first on OpenSSL 3.5+ with X25519 fallback for TLS 1.3 clients.",
-        "zh": "彻底关闭 TLS 1.2（对齐 TLSRef Modern 档位），在 OpenSSL 3.5+ 上优先 X25519MLKEM768 并保留 TLS 1.3 X25519 回退。"
+        "en": "Drops TLS 1.2 completely (aligned with TLSRef Modern tier), offering X25519MLKEM768 first on PQC-capable stacks while keeping TLS 1.3 X25519 fallback.",
+        "zh": "彻底关闭 TLS 1.2（对齐 TLSRef Modern 档位），在具备后量子能力的栈上优先协商 X25519MLKEM768，同时保留 TLS 1.3 X25519 回退。"
       }
     },
     {
@@ -88,14 +131,32 @@
       "nginxProtocols": "TLSv1.2 TLSv1.3",
       "apacheProtocols": "all -SSLv3 -TLSv1 -TLSv1.1",
       "haproxyMinVer": "TLSv1.2",
-      "openssl35Groups": "X25519MLKEM768/X25519:prime256v1:secp384r1",
+      "caddyProtocols": "tls1.2 tls1.3",
+      "olsSslProtocol": "24",
+      "pgMinProtocol": "TLSv1.2",
+      "traefikMinVersion": "VersionTLS12",
+      "traefikCurves": [
+        "X25519MLKEM768",
+        "X25519",
+        "CurveP256",
+        "CurveP384"
+      ],
+      "envoyMinVersion": "TLSv1_2",
+      "envoyCurves": [
+        "X25519MLKEM768",
+        "X25519",
+        "P-256",
+        "P-384"
+      ],
+      "openssl35Groups": "X25519MLKEM768:X25519:prime256v1:secp384r1",
       "openssl30Groups": "X25519:prime256v1:secp384r1",
       "sshKexModern": "mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256,diffie-hellman-group16-sha512",
       "sshKexInterim": "sntrup761x25519-sha512@openssh.com,curve25519-sha256,diffie-hellman-group16-sha512",
-      "pg18Groups": "X25519MLKEM768/X25519:prime256v1",
+      "sshKexClassical": "curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512",
+      "pg18Groups": "X25519MLKEM768:X25519:secp384r1:prime256v1",
       "summary": {
-        "en": "Broadest compatibility for older Java/Android/IoT clients (retains P-256 ECDHE & TLS 1.2) while still negotiating X25519MLKEM768 opportunistically on OpenSSL 3.5+.",
-        "zh": "面向老旧客户端的最大兼容档位（保留 TLS 1.2 与 P-256 ECDHE），同时在 OpenSSL 3.5+ 上为现代客户端机会性协商 X25519MLKEM768。"
+        "en": "Broadest compatibility for older Java/Android/IoT clients (retains P-256 ECDHE & TLS 1.2) while still negotiating X25519MLKEM768 opportunistically on PQC-capable TLS 1.3 stacks.",
+        "zh": "面向老旧客户端的最大兼容档位（保留 TLS 1.2 与 P-256 ECDHE），同时在支持后量子的 TLS 1.3 栈上为现代客户端机会性协商 X25519MLKEM768。"
       }
     }
   ],
@@ -103,145 +164,439 @@
     {
       "id": "debian-13",
       "label": "Debian 13 (Trixie)",
+      "family": "Debian",
+      "wikiSlug": "debian-13",
       "openssl": "3.5.10",
       "pqcNative": true,
+      "capabilities": {
+        "openssl": "supported",
+        "openssh": "supported",
+        "postgresql": "unsupported"
+      },
       "sshService": "ssh",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
       "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/apache2/mods-available/ssl.conf",
-      "pgConfigPath": "/etc/postgresql/18/main/postgresql.conf",
-      "pgVersionNote": "Stock Debian 13 ships PG 17.12 (OBJ_sn2nid locks P-256); install PGDG PG 18+ for native ssl_groups.",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 252 · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh"
-    },
-    {
-      "id": "ubuntu-2604",
-      "label": "Ubuntu 26.04 LTS",
-      "openssl": "3.5.5",
-      "pqcNative": true,
-      "sshService": "ssh",
-      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/apache2/mods-available/ssl.conf",
-      "pgConfigPath": "/etc/postgresql/18/main/postgresql.conf",
-      "pgVersionNote": "Live-verified PG 18.7 negotiates X25519MLKEM768 on BOTH sslrequest & direct ALPN after setting ssl_groups.",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 257 · PG 18.7 + 3 ML-KEM Curves · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh"
-    },
-    {
-      "id": "fedora-44",
-      "label": "Fedora Linux 44",
-      "openssl": "3.5.9",
-      "pqcNative": true,
-      "sshService": "sshd",
-      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/httpd/conf.d/ssl.conf",
-      "pgConfigPath": "/var/lib/pgsql/data/postgresql.conf",
-      "pgVersionNote": "Uses /var/lib/pgsql/data/postgresql.conf; keep crypto-policies at DEFAULT or FUTURE (not LEGACY).",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 258 · crypto-policies + Caddy · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh"
-    },
-    {
-      "id": "rhel-10",
-      "label": "RHEL 10 / Rocky 10 / Alma 10",
-      "openssl": "3.5.x",
-      "pqcNative": true,
-      "sshService": "sshd",
-      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/httpd/conf.d/ssl.conf",
-      "pgConfigPath": "/var/lib/pgsql/data/postgresql.conf",
-      "pgVersionNote": "EL10 DEFAULT crypto-policy enables ML-KEM on OpenSSL 3.5 & OpenSSH 9.9+; verify with update-crypto-policies --show.",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 254 Rocky 10 · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh"
-    },
-    {
-      "id": "opensuse-16",
-      "label": "openSUSE Leap 16.0",
-      "openssl": "3.5.0",
-      "pqcNative": true,
-      "sshService": "sshd",
-      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/apache2/vhosts.d/pqc-ssl.conf",
-      "pgConfigPath": "/var/lib/pgsql/data/postgresql.conf",
-      "pgVersionNote": "Verified SUSE trap: DEFAULT crypto-policy keeps stock Nginx/sshd classical despite OpenSSL 3.5.0; sshd uses usr-merge /usr/etc/ssh + /etc/ssh/sshd_config.d/.",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 259 · Usr-Merge SSH & Policy Trap · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh"
-    },
-    {
-      "id": "arch-linux",
-      "label": "Arch Linux (Rolling · OpenSSL 4.1)",
-      "openssl": "4.1.1",
-      "pqcNative": true,
-      "sshService": "sshd",
-      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/httpd/conf/extra/httpd-ssl.conf",
-      "pgConfigPath": "/var/lib/postgres/data/postgresql.conf",
-      "pgVersionNote": "Arch ships OpenSSL 4.1.1 (libcrypto.so.4), OpenSSH 10.6p2, and PG 18.7 in /var/lib/postgres/data (set ssl_groups explicitly).",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 260 · OpenSSL 4.1.1 + PG 18.7 · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh"
-    },
-    {
-      "id": "ubuntu-2404",
-      "label": "Ubuntu 24.04 LTS (Stock)",
-      "openssl": "3.0.13",
-      "pqcNative": false,
-      "sshService": "ssh",
-      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/apache2/mods-available/ssl.conf",
-      "pgConfigPath": "/etc/postgresql/16/main/postgresql.conf",
-      "pgVersionNote": "Stock OpenSSL 3.0.13 lacks FIPS 203 ML-KEM; front HTTPS with Caddy 2.10+ (Go 1.24+) or plan upgrade to 26.04 LTS.",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 256 · Apache2 + HAProxy + SSH · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh"
+      "apacheConfigPath": "/etc/apache2/conf-enabled/pqc-ssl.conf",
+      "apacheBin": "apache2ctl",
+      "apacheService": "apache2",
+      "pgConfigPath": "/etc/postgresql/17/main/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Stock Debian 13 ships OpenSSL 3.5 + OpenSSH 10.0, but default PostgreSQL is 17 (OBJ_sn2nid locks ssl_ecdh_curve to P-256); install PGDG PostgreSQL 18+ for native ssl_groups.",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 252 · 2026-12-10)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_lab_systemd.sh"
     },
     {
       "id": "debian-12",
       "label": "Debian 12 (Bookworm)",
+      "family": "Debian",
+      "wikiSlug": "debian-12",
       "openssl": "3.0.15",
       "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "interim",
+        "postgresql": "unsupported"
+      },
       "sshService": "ssh",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
       "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/apache2/mods-available/ssl.conf",
-      "pgConfigPath": "/etc/postgresql/15/main/postgresql.conf",
-      "pgVersionNote": "Stock OpenSSL 3.0.15 + PG 15 + OpenSSH 9.2p1 (sntrup761 only); use Caddy 2.10+ or migrate to Debian 13.",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 251 · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh"
+      "apacheConfigPath": "/etc/apache2/conf-enabled/pqc-ssl.conf",
+      "apacheBin": "apache2ctl",
+      "apacheService": "apache2",
+      "pgConfigPath": "/etc/postgresql/15/main/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Stock OpenSSL 3.0.15 + PG 15 + OpenSSH 9.2p1 (interim sntrup761 only); use Caddy/Traefik/Envoy for zero-OS-upgrade PQC or migrate to Debian 13.",
+      "evidenceBadge": "OVH-PVE + Docker Lab Crash Guard Verified",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/lab/lab_test.go"
+    },
+    {
+      "id": "debian-11",
+      "label": "Debian 11 (Bullseye LTS)",
+      "family": "Debian",
+      "wikiSlug": "debian-11",
+      "openssl": "1.1.1w",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "unsupported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "ssh",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/apache2/conf-enabled/pqc-ssl.conf",
+      "apacheBin": "apache2ctl",
+      "apacheService": "apache2",
+      "pgConfigPath": "/etc/postgresql/13/main/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Legacy OpenSSL 1.1.1w + OpenSSH 8.4 (no sntrup761/ML-KEM); front with standalone Caddy/Traefik/Envoy or upgrade OS.",
+      "evidenceBadge": "Air-Gapped CI Smoke Verified (debian:11)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/.github/workflows/ci.yml"
+    },
+    {
+      "id": "ubuntu-2604",
+      "label": "Ubuntu 26.04 LTS",
+      "family": "Ubuntu",
+      "wikiSlug": "ubuntu-26-04",
+      "openssl": "3.5.5",
+      "pqcNative": true,
+      "capabilities": {
+        "openssl": "supported",
+        "openssh": "supported",
+        "postgresql": "supported"
+      },
+      "sshService": "ssh",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/apache2/conf-enabled/pqc-ssl.conf",
+      "apacheBin": "apache2ctl",
+      "apacheService": "apache2",
+      "pgConfigPath": "/etc/postgresql/18/main/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Live-verified PG 18.7 negotiates X25519MLKEM768 on BOTH sslrequest and direct ALPN after configuring ssl_groups.",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 257 · PG 18.7 + OpenSSH 10.2)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_lab_systemd.sh"
+    },
+    {
+      "id": "ubuntu-2404",
+      "label": "Ubuntu 24.04 LTS (Noble)",
+      "family": "Ubuntu",
+      "wikiSlug": "ubuntu-24-04",
+      "openssl": "3.0.13",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "interim",
+        "postgresql": "unsupported"
+      },
+      "sshService": "ssh",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/apache2/conf-enabled/pqc-ssl.conf",
+      "apacheBin": "apache2ctl",
+      "apacheService": "apache2",
+      "pgConfigPath": "/etc/postgresql/16/main/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Stock OpenSSL 3.0.13 lacks FIPS 203 ML-KEM; front HTTPS with Caddy/Traefik/Envoy or upgrade to Ubuntu 26.04 LTS.",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 256 · Apache2 + HAProxy + SSH)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_lab_systemd.sh"
+    },
+    {
+      "id": "ubuntu-2204",
+      "label": "Ubuntu 22.04 LTS (Jammy)",
+      "family": "Ubuntu",
+      "wikiSlug": "ubuntu-22-04",
+      "openssl": "3.0.2",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "unsupported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "ssh",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/apache2/conf-enabled/pqc-ssl.conf",
+      "apacheBin": "apache2ctl",
+      "apacheService": "apache2",
+      "pgConfigPath": "/etc/postgresql/14/main/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Stock OpenSSL 3.0.2 + OpenSSH 8.9p1 lack native FIPS 203 ML-KEM; front edge traffic with standalone Go/BoringSSL proxy or upgrade to 26.04 LTS.",
+      "evidenceBadge": "Upstream Documented Baseline (Ubuntu 22.04 LTS)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/ubuntu-22-04/"
+    },
+    {
+      "id": "rhel-10",
+      "label": "RHEL 10 / Rocky 10 / Alma 10",
+      "family": "Enterprise Linux (RHEL / Rocky / Alma / Oracle)",
+      "wikiSlug": "rhel-10",
+      "openssl": "3.5.x",
+      "pqcNative": true,
+      "capabilities": {
+        "openssl": "supported",
+        "openssh": "supported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "EL10 DEFAULT crypto-policy enables ML-KEM on OpenSSL 3.5 & OpenSSH 9.9+, while stock PostgreSQL is < 18 (install PGDG PG 18+ for ssl_groups).",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 254 Rocky 10)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_lab_systemd.sh"
     },
     {
       "id": "rhel-9",
       "label": "RHEL 9 / Rocky 9 / Alma 9",
-      "openssl": "3.5.9 (policy-gated) / 3.2.2",
+      "family": "Enterprise Linux (RHEL / Rocky / Alma / Oracle)",
+      "wikiSlug": "rhel-9",
+      "openssl": "3.0.7–3.2.2 (9.0–9.6) / 3.5 rebase (9.7+)",
       "pqcNative": false,
+      "capabilities": {
+        "openssl": "unknown",
+        "openssh": "unknown",
+        "postgresql": "unsupported"
+      },
       "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
       "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/httpd/conf.d/ssl.conf",
-      "pgConfigPath": "/var/lib/pgsql/data/postgresql.conf",
-      "pgVersionNote": "Late-2026 EL9 backports OpenSSL 3.5.9, but DEFAULT crypto-policy still restricts live sshd/daemons; audit with updatetls probe before forcing ML-KEM.",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 253 Rocky 9 · 2026-12-09)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh"
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "EL 9.0–9.6 ship OpenSSL 3.0.7/3.2.2 (no native ML-KEM); EL 9.7 rebases to OpenSSL 3.5 gated by crypto-policies. Always run `updatetls probe` and `update-crypto-policies --show` before applying ML-KEM directives.",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 253 Rocky 9 · Policy-Gated)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_lab_systemd.sh"
+    },
+    {
+      "id": "rhel-8",
+      "label": "Red Hat Enterprise Linux 8 (EL8)",
+      "family": "Enterprise Linux (RHEL / Rocky / Alma / Oracle)",
+      "wikiSlug": "rhel-8",
+      "openssl": "1.1.1k",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "unsupported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "RHEL 8 ships OpenSSL 1.1.1k & OpenSSH 8.0p1 (no native ML-KEM); front with Caddy/Traefik/Envoy or migrate to EL10.",
+      "evidenceBadge": "Upstream Documented + EL8 Air-Gapped Probe Verified",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/rhel-8/"
+    },
+    {
+      "id": "almalinux-8",
+      "label": "AlmaLinux 8 / Rocky Linux 8 (EL8)",
+      "family": "Enterprise Linux (RHEL / Rocky / Alma / Oracle)",
+      "wikiSlug": "almalinux-8",
+      "openssl": "1.1.1k",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "unsupported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "EL8 ships OpenSSL 1.1.1k & OpenSSH 8.0p1 (no ML-KEM/sntrup761); use standalone Go/BoringSSL terminator or migrate to EL10.",
+      "evidenceBadge": "Air-Gapped CI Smoke Verified (rockylinux:8)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/.github/workflows/ci.yml"
+    },
+    {
+      "id": "oracle-linux-9",
+      "label": "Oracle Linux 9 (EL9)",
+      "family": "Enterprise Linux (RHEL / Rocky / Alma / Oracle)",
+      "wikiSlug": "oracle-linux-9",
+      "openssl": "3.0.7–3.2.2 (9.0–9.6) / 3.5 rebase (9.7+)",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unknown",
+        "openssh": "unknown",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Oracle Linux 9.7 rebases OpenSSL to 3.5 (policy-gated via crypto-policies); 9.0–9.6 lack native ML-KEM. Verify host OpenSSL & policy live before applying ML-KEM directives.",
+      "evidenceBadge": "Upstream Documented (Oracle Linux 9.7 Release Notes)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/oracle-linux-9/"
+    },
+    {
+      "id": "oracle-linux-8",
+      "label": "Oracle Linux 8 (EL8)",
+      "family": "Enterprise Linux (RHEL / Rocky / Alma / Oracle)",
+      "wikiSlug": "oracle-linux-8",
+      "openssl": "1.1.1k",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "unsupported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Oracle Linux 8 ships OpenSSL 1.1.1k & OpenSSH 8.0p1 without native ML-KEM; front HTTPS with Caddy/Traefik/Envoy or upgrade to OL 9.7+/10.",
+      "evidenceBadge": "Upstream Documented (Oracle Linux 8)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/oracle-linux-8/"
+    },
+    {
+      "id": "fedora-44",
+      "label": "Fedora Linux 44",
+      "family": "Fedora & SUSE & Arch",
+      "wikiSlug": "fedora-44",
+      "openssl": "3.5.9",
+      "pqcNative": true,
+      "capabilities": {
+        "openssl": "supported",
+        "openssh": "supported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Keep crypto-policies at DEFAULT or FUTURE (not LEGACY); verify PostgreSQL major version >= 18 before setting ssl_groups.",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 258 · crypto-policies + Caddy)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_lab_systemd.sh"
+    },
+    {
+      "id": "opensuse-16",
+      "label": "openSUSE Leap 16.0",
+      "family": "Fedora & SUSE & Arch",
+      "wikiSlug": "opensuse-leap-16",
+      "openssl": "3.5.0",
+      "pqcNative": true,
+      "capabilities": {
+        "openssl": "supported",
+        "openssh": "supported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/apache2/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "apache2",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Verified SUSE caveat: DEFAULT crypto-policy can keep stock daemons classical despite OpenSSL 3.5.0; sshd uses usr-merge /usr/etc/ssh overridden by /etc/ssh/sshd_config.d/00-pqc-mlkem.conf.",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 259 · Usr-Merge SSH & Policy Caveat)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_lab_systemd.sh"
+    },
+    {
+      "id": "arch-linux",
+      "label": "Arch Linux (Rolling · OpenSSL 4.1)",
+      "family": "Fedora & SUSE & Arch",
+      "wikiSlug": "arch-linux",
+      "openssl": "4.1.1",
+      "pqcNative": true,
+      "capabilities": {
+        "openssl": "supported",
+        "openssh": "supported",
+        "postgresql": "supported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf/extra/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/postgres/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Arch ships OpenSSL 4.1.1 (libcrypto.so.4), OpenSSH 10.6p2, and PG 18.7 in /var/lib/postgres/data (set ssl_groups explicitly).",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 260 · OpenSSL 4.1.1 + PG 18.7)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_lab_systemd.sh"
+    },
+    {
+      "id": "alpine-3-24",
+      "label": "Alpine Linux 3.24+ (musl)",
+      "family": "Alpine & Containers",
+      "wikiSlug": "alpine-3-24",
+      "openssl": "3.5.x",
+      "pqcNative": true,
+      "capabilities": {
+        "openssl": "supported",
+        "openssh": "supported",
+        "postgresql": "supported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/usr/local/apache2/conf/extra/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "apache2",
+      "pgConfigPath": "/var/lib/postgresql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Alpine 3.24+/3.25 container bases ship OpenSSL 3.5+, OpenSSH 10.3p1, and PG 18+ natively; directly verified in UpdateTLS Lab.",
+      "evidenceBadge": "UpdateTLS Lab (testcontainers-go · Alpine OpenSSL 3.5+)",
+      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/lab/lab_test.go"
+    },
+    {
+      "id": "alpine-3-22",
+      "label": "Alpine Linux 3.22 (musl)",
+      "family": "Alpine & Containers",
+      "wikiSlug": "alpine-3-22",
+      "openssl": "3.5.x",
+      "pqcNative": true,
+      "capabilities": {
+        "openssl": "supported",
+        "openssh": "supported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/apache2/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "apache2",
+      "pgConfigPath": "/var/lib/postgresql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Alpine 3.22 ships OpenSSL 3.5 + OpenSSH 10.0 (main repo supported through May 2027); stock PostgreSQL is 17 (use postgres:18-alpine for ssl_groups).",
+      "evidenceBadge": "Upstream Documented (Alpine 3.22 main repo)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/alpine-3-22/"
     },
     {
       "id": "openeuler-2503",
       "label": "openEuler 25.03",
+      "family": "openEuler",
+      "wikiSlug": "openeuler-25-03",
       "openssl": "3.0.12",
       "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "interim",
+        "postgresql": "unsupported"
+      },
       "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
       "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
-      "apacheConfigPath": "/etc/httpd/conf.d/ssl.conf",
-      "pgConfigPath": "/var/lib/pgsql/data/postgresql.conf",
-      "pgVersionNote": "Stock OpenSSL 3.0.12 (Nginx classical, OpenSSH 9.6 sntrup761); use Caddy 2.10+ for public PQC or Tongsuo/openHiTLS for GM/T.",
-      "evidenceBadge": "OVH-PVE Live Verified (CT 261 openEuler 25.03 · 2026-12-09)",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Stock OpenSSL 3.0.12 (Nginx classical, OpenSSH 9.6 interim sntrup761); use Caddy/Traefik/Envoy for public PQC or Tongsuo/openHiTLS for GM/T.",
+      "evidenceBadge": "OVH-PVE Live Verified (CT 261 openEuler 25.03)",
       "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh"
     },
     {
-      "id": "alpine-3-24",
-      "label": "Alpine Linux 3.21+ / 3.24 (musl)",
-      "openssl": "3.5.x",
-      "pqcNative": true,
+      "id": "openeuler-2403-lts",
+      "label": "openEuler 24.03 LTS",
+      "family": "openEuler",
+      "wikiSlug": "openeuler-24-03-lts",
+      "openssl": "3.0.12 (GA–SP3) / 3.5.x (SP4 updates)",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unknown",
+        "openssh": "interim",
+        "postgresql": "unsupported"
+      },
       "sshService": "sshd",
-      "nginxConfigPath": "/etc/nginx/http.d/default.conf",
-      "apacheConfigPath": "/etc/apache2/conf.d/ssl.conf",
-      "pgConfigPath": "/var/lib/postgresql/data/postgresql.conf",
-      "pgVersionNote": "Alpine 3.21+/3.24 ships OpenSSL 3.5+ natively; container recipes (nginx:1.28-alpine, caddy:2.10-alpine, haproxy:3.2-alpine, postgres:18-alpine) are directly verified in UpdateTLS Lab.",
-      "evidenceBadge": "UpdateTLS Lab (testcontainers-go · Alpine OpenSSL 3.5+)",
-      "evidenceUrl": "https://github.com/web-casa/updatetls/blob/main/lab/lab_test.go"
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "GA/SP1–SP3 ship OpenSSL 3.0.12 (no native ML-KEM) while SP4 update repos add OpenSSL 3.5 packages; verify host OpenSSL live or deploy Tongsuo 8.5+ / Go 1.24+.",
+      "evidenceBadge": "Upstream Documented (openEuler 24.03 LTS)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/openeuler-24-03-lts/"
     }
   ]
 }
