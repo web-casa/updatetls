@@ -108,12 +108,14 @@ func main() {
 		sni := fs.String("sni", "", "Legacy single-target SNI (use ?sni= in --target URL for multiple targets)")
 		allowNonLoopback := fs.Bool("allow-non-loopback", false, "Explicitly permit probing non-loopback addresses")
 		gmCAFile := fs.String("gm-ca-file", "", "Optional PEM CA bundle for tlcp:// and gm-tls13:// targets (loaded into memory, path never emitted)")
+		gmSignCert := fs.String("gm-sign-cert", "", "Optional local TLCP SM2 signing certificate PEM for pure-Go static inspection")
+		gmEncCert := fs.String("gm-enc-cert", "", "Optional local TLCP SM2 encryption certificate PEM for pure-Go static inspection")
 		noExec := fs.Bool("no-exec", false, "Disable external read-only helper commands (openssl/ssh)")
 		redactHost := fs.Bool("redact-host", false, "Redact OS hostname only")
 		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects, user paths)")
 		hostSalt := fs.String("host-salt", "", "Optional org/local salt for deterministic anonymous assetIdentity.assetId (or env UPDATETLS_HOST_SALT)")
 		hostRoot := fs.String("host-root", "", "Optional read-only mounted host filesystem root (e.g. /host for container/DaemonSet auditing; implies --no-exec)")
-		policy := fs.String("policy", "", "Optional explicit policy evaluation (nist-ir-8547 | cnsa-2.0 | chrome-2027); omitted keeps policyResult=unknown")
+		policy := fs.String("policy", "", "Optional explicit policy evaluation (nist-ir-8547 | cnsa-2.0 | chrome-2027 | gmt-tlcp | gmt-pqc-dual); omitted keeps policyResult=unknown")
 		pgDir := fs.String("postgres-dir", "", "Optional explicit PostgreSQL config directory containing postgresql.conf")
 		cbomSpec := fs.String("cbom-spec", "1.7", "CycloneDX CBOM spec version (1.7 default, or 1.6 for legacy compatibility)")
 		timeoutSec := fs.Int("timeout", 0, "Optional global timeout in seconds for active --target probes (0 = auto-scaled)")
@@ -140,6 +142,8 @@ func main() {
 			TargetSNI:        *sni,
 			AllowNonLoopback: *allowNonLoopback,
 			GMCAFile:         *gmCAFile,
+			GMSignCertFile:   *gmSignCert,
+			GMEncCertFile:    *gmEncCert,
 			NoExec:           *noExec,
 			RedactHost:       *redactHost,
 			RedactFull:       *redactFull,
@@ -612,6 +616,61 @@ func main() {
 			fmt.Printf("\nRollback:\n%s\n", res.RollbackCmd)
 		}
 
+	case "gm-cert":
+		fs := flag.NewFlagSet("gm-cert", flag.ContinueOnError)
+		signCert := fs.String("sign-cert", "", "Path to TLCP 1.1 SM2 signing certificate PEM")
+		encCert := fs.String("enc-cert", "", "Path to TLCP 1.1 SM2 encryption certificate PEM")
+		singleCert := fs.String("cert", "", "Path to single SM2 / RFC 8998 certificate PEM")
+		caFile := fs.String("ca-file", "", "Optional CA bundle PEM (checks Issuer/Subject DN name match only, NOT cryptographic signature)")
+		jsonOut := fs.Bool("json", false, "Print full JSON output")
+		strict := fs.Bool("strict", false, "Exit non-zero if structure, role separation, or optional CA DN match fails")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		var (
+			res *tlcp.DualCertCheckResult
+			err error
+		)
+		if strings.TrimSpace(*singleCert) != "" {
+			if strings.TrimSpace(*signCert) != "" || strings.TrimSpace(*encCert) != "" {
+				fmt.Fprintln(os.Stderr, `{"error":"cannot combine --cert with --sign-cert/--enc-cert"}`)
+				os.Exit(2)
+			}
+			res, err = tlcp.CheckSingleCertFile(*singleCert, *caFile)
+		} else if strings.TrimSpace(*signCert) != "" && strings.TrimSpace(*encCert) != "" {
+			res, err = tlcp.CheckDualCertFiles(*signCert, *encCert, *caFile)
+		} else {
+			fmt.Fprintln(os.Stderr, `{"error":"provide either (--sign-cert AND --enc-cert) for TLCP dual-cert check, or --cert for single SM2 check"}`)
+			os.Exit(2)
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "gm-cert failed: %v\n", err)
+			os.Exit(2)
+		}
+		if *jsonOut {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetEscapeHTML(false)
+			enc.SetIndent("", "  ")
+			_ = enc.Encode(res)
+		} else {
+			fmt.Printf("Profile: %s\n", res.Profile)
+			fmt.Printf("StructureValid=%v  RoleCompatible=%v  ChainNameMatch=%s  CryptographicallyVerified=%v\n",
+				res.StructureValid, res.RoleCompatible, res.ChainNameMatch, res.CryptographicallyVerified)
+			fmt.Printf("Summary: %s\n", res.Summary)
+			for _, iss := range res.Issues {
+				fmt.Printf("  [ISSUE] %s\n", iss)
+			}
+			for _, w := range res.Warnings {
+				fmt.Printf("  [WARN]  %s\n", w)
+			}
+		}
+		if *strict && (!res.StructureValid || !res.RoleCompatible || (strings.TrimSpace(*caFile) != "" && res.ChainNameMatch != "matched")) {
+			os.Exit(1)
+		}
+
 	case "mcp":
 		srv := mcp.NewServer(version)
 		if err := srv.ServeStdio(os.Stdin, os.Stdout); err != nil {
@@ -627,17 +686,18 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|image-scan|import-cbom|fleet-summary|check-version|recipe|mcp|version> [flags]")
-	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC discovery & bounded loopback protocol observation (TLS/SSH/PG/MySQL/SMTP/IMAP/Redis/TLCP/GM-TLS13)")
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|gm-cert|image-scan|import-cbom|fleet-summary|check-version|recipe|mcp|version> [flags]")
+	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC/GM discovery & bounded loopback protocol observation (TLS/SSH/PG/MySQL/SMTP/IMAP/Redis/TLCP/GM-TLS13)")
 	fmt.Fprintln(os.Stderr, "  diff           Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
 	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS + UDP HTTP/3 QUIC + RFC 6962 SCT observation")
 	fmt.Fprintln(os.Stderr, "  serve-scanner  Run isolated Bearer-authenticated HTTP worker for egress-separated public scanning")
 	fmt.Fprintln(os.Stderr, "  tlcp-probe     GB/T 38636 TLCP 1.1 / RFC 8998 / curveSM2MLKEM768 probe (pure-Go wire or CGO/Tongsuo 8.5.0)")
+	fmt.Fprintln(os.Stderr, "  gm-cert        Pure-Go fail-closed ASN.1 SM2 dual-certificate & KeyUsage static inspector (GB/T 38636 / RFC 8998)")
 	fmt.Fprintln(os.Stderr, "  image-scan     Air-gapped Docker/OCI container image tar crypto & OpenSSL/Go binary scanner")
 	fmt.Fprintln(os.Stderr, "  import-cbom    Import & unify external Trivy/CBOMkit CycloneDX 1.6/1.7 CBOMs (with optional --base report merge & SARIF)")
 	fmt.Fprintln(os.Stderr, "  fleet-summary  Aggregate a directory of offline report.json files into JSON, Markdown, or CSV")
 	fmt.Fprintln(os.Stderr, "  check-version  Evaluate a product/package version against embedded machine-readable versionRanges")
-	fmt.Fprintln(os.Stderr, "  recipe         Render canonical PQC configuration artifact, diff, preflight, verify & rollback commands")
+	fmt.Fprintln(os.Stderr, "  recipe         Render canonical PQC & GM/T configuration artifact, diff, preflight, verify & rollback commands")
 	fmt.Fprintln(os.Stderr, "  mcp            Run strictly read-only MCP JSON-RPC 2.0 server over stdio")
 	fmt.Fprintln(os.Stderr, "  version        Print engine version and build mode")
 }

@@ -201,10 +201,42 @@ func RenderMarkdown(r *HostAuditReport) string {
 	if r.NamespaceNote != "" {
 		fmt.Fprintf(&md, "- **Namespace Scope:** %s\n", r.NamespaceNote)
 	}
-	md.WriteString("\n| Component | Category | Kind | Result | Method | Summary |\n|---|---|---|---|---|---|\n")
+	md.WriteString("\n| ID | Component | Category | Kind | Result | Method | Summary |\n|---|---|---|---|---|---|---|\n")
 	for _, f := range r.Findings {
-		fmt.Fprintf(&md, "| **%s** | %s | `%s` | `%s` | `%s` | %s |\n",
-			escMD(f.Name), escMD(f.Category), escMD(f.EvidenceKind), escMD(f.EvidenceLabel), escMD(f.Method), escMD(f.Summary))
+		fmt.Fprintf(&md, "| `%s` | **%s** | %s | `%s` | `%s` | `%s` | %s |\n",
+			escMD(f.ID), escMD(f.Name), escMD(f.Category), escMD(f.EvidenceKind), escMD(f.EvidenceLabel), escMD(f.Method), escMD(f.Summary))
+	}
+	if r.MiPing != nil {
+		fmt.Fprintf(&md, "\n## GB/T 39786 & GM/T 0115 MiPing Technical Self-Check (%s)\n\n", escMD(r.MiPing.Standard))
+		fmt.Fprintf(&md, "> %s\n\n", escMD(r.MiPing.Disclaimer))
+		md.WriteString("| Control | Layer | Status | Evidence IDs | Summary |\n|---|---|---|---|---|\n")
+		for _, c := range r.MiPing.Controls {
+			evIDs := "-"
+			if len(c.EvidenceIDs) > 0 {
+				evIDs = "`" + strings.Join(c.EvidenceIDs, "`, `") + "`"
+			}
+			fmt.Fprintf(&md, "| `%s` %s | %s | `%s` | %s | %s |\n",
+				escMD(c.ControlID), escMD(c.Title), escMD(c.Layer), escMD(c.Status), evIDs, escMD(c.Summary))
+		}
+	}
+	if r.Xinchuang != nil {
+		md.WriteString("\n## Xinchuang Host & Hardware Metadata (Read-Only)\n\n")
+		if r.Xinchuang.CPUVendor != "" || r.Xinchuang.CPUModel != "" {
+			fmt.Fprintf(&md, "- **CPU Candidate:** %s (%s)\n", escMD(r.Xinchuang.CPUVendor), escMD(r.Xinchuang.CPUModel))
+		}
+		if r.Xinchuang.GMKernelStatus != "" {
+			fmt.Fprintf(&md, "- **Kernel GM/T Crypto (`/proc/crypto`):** `%s` (SM3=%d, SM4=%d, SM2=%d, ZUC=%d)\n",
+				escMD(r.Xinchuang.GMKernelStatus), len(r.Xinchuang.SM3Drivers), len(r.Xinchuang.SM4Drivers), len(r.Xinchuang.SM2Drivers), len(r.Xinchuang.ZUCDrivers))
+		}
+		if len(r.Xinchuang.PKCS11Modules) > 0 {
+			fmt.Fprintf(&md, "- **PKCS#11 Modules (read-only):** `%s`\n", escMD(strings.Join(r.Xinchuang.PKCS11Modules, ", ")))
+		}
+		if len(r.Xinchuang.SDFMiddleware) > 0 {
+			fmt.Fprintf(&md, "- **SDF/SKF Middleware Presence:** `%s`\n", escMD(strings.Join(r.Xinchuang.SDFMiddleware, ", ")))
+		}
+		if len(r.Xinchuang.PCIAccelerators) > 0 {
+			fmt.Fprintf(&md, "- **PCIe Crypto Accelerators (read-only):** `%s`\n", escMD(strings.Join(r.Xinchuang.PCIAccelerators, ", ")))
+		}
 	}
 	if len(r.Warnings) > 0 {
 		md.WriteString("\n## Warnings & Incomplete Observations\n\n")
@@ -224,8 +256,8 @@ func RenderSelfContainedHTML(r *HostAuditReport) string {
 	var rows strings.Builder
 	for _, f := range r.Findings {
 		fmt.Fprintf(&rows,
-			`<div class="card"><div class="head"><div><span class="cat">%s · %s</span><h3>%s</h3><div class="mono">%s</div></div><span class="pill %s">%s</span></div><p>%s</p><div class="meta"><strong>Method:</strong> <code>%s</code> (%s)<br/><strong>Evidence:</strong> <code>%s</code><br/><strong>Limitations:</strong> %s<br/><strong>Next step:</strong> %s</div></div>`,
-			html.EscapeString(f.Category), html.EscapeString(f.EvidenceKind),
+			`<div class="card" id="finding-%s"><div class="head"><div><span class="cat">%s · %s · %s</span><h3>%s</h3><div class="mono">%s</div></div><span class="pill %s">%s</span></div><p>%s</p><div class="meta"><strong>Method:</strong> <code>%s</code> (%s)<br/><strong>Evidence:</strong> <code>%s</code><br/><strong>Limitations:</strong> %s<br/><strong>Next step:</strong> %s</div></div>`,
+			html.EscapeString(f.ID), html.EscapeString(f.ID), html.EscapeString(f.Category), html.EscapeString(f.EvidenceKind),
 			html.EscapeString(f.Name), html.EscapeString(f.Version),
 			html.EscapeString(f.EvidenceState), html.EscapeString(f.EvidenceLabel),
 			html.EscapeString(f.Summary),
@@ -233,6 +265,20 @@ func RenderSelfContainedHTML(r *HostAuditReport) string {
 			html.EscapeString(f.EvidenceDetail),
 			html.EscapeString(f.Limitations), html.EscapeString(f.Remediation),
 		)
+	}
+	if r.MiPing != nil {
+		rows.WriteString(`<div class="card"><div class="cat">GB/T 39786-2021 &amp; GM/T 0115-2021 · MIPING TECHNICAL SELF-CHECK</div><h3>密评辅助自查映射（非正式测评报告）</h3>`)
+		fmt.Fprintf(&rows, `<p class="meta">%s</p>`, html.EscapeString(r.MiPing.Disclaimer))
+		for _, c := range r.MiPing.Controls {
+			evNote := ""
+			if len(c.EvidenceIDs) > 0 {
+				evNote = fmt.Sprintf("<br/><strong>Evidence IDs:</strong> <code>%s</code>", html.EscapeString(strings.Join(c.EvidenceIDs, ", ")))
+			}
+			fmt.Fprintf(&rows, `<div class="meta" style="margin-top:8px"><strong>%s · %s</strong> (%s) — <code>%s</code><br/>%s%s</div>`,
+				html.EscapeString(c.ControlID), html.EscapeString(c.Title), html.EscapeString(c.Layer),
+				html.EscapeString(c.Status), html.EscapeString(c.Summary), evNote)
+		}
+		rows.WriteString(`</div>`)
 	}
 	var warnHTML strings.Builder
 	if len(r.Warnings) > 0 {

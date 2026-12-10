@@ -78,10 +78,22 @@
             "content": "ssl_protocols {{policy.nginxProtocols}};\nssl_ecdh_curve {{policy.openssl35Groups}};\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Policy: {{policy.badge}} (include in http {} or default_server)" },
-            { "type": "del", "text": "ssl_ecdh_curve X25519:prime256v1;" },
-            { "type": "add", "text": "ssl_protocols {{policy.nginxProtocols}};" },
-            { "type": "add", "text": "ssl_ecdh_curve {{policy.openssl35Groups}};" }
+            {
+              "type": "ctx",
+              "text": "# Policy: {{policy.badge}} (include in http {} or default_server)"
+            },
+            {
+              "type": "del",
+              "text": "ssl_ecdh_curve X25519:prime256v1;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_protocols {{policy.nginxProtocols}};"
+            },
+            {
+              "type": "add",
+              "text": "ssl_ecdh_curve {{policy.openssl35Groups}};"
+            }
           ],
           "strictCdnNoteOverride": {
             "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Classical-only clients, bots, and TLS 1.2 health checks will FAIL handshake with this strict curve list. Use strictly on controlled internal listeners.",
@@ -109,8 +121,14 @@
           "configPath": "{{os.nginxConfigPath}}",
           "artifact": null,
           "configDiff": [
-            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on {{os.label}} stock OpenSSL ({{os.openssl}})." },
-            { "type": "ctx", "text": "# Upgrade OS to OpenSSL 3.5+ or select a non-strict policy above." }
+            {
+              "type": "ctx",
+              "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on {{os.label}} stock OpenSSL ({{os.openssl}})."
+            },
+            {
+              "type": "ctx",
+              "text": "# Upgrade OS to OpenSSL 3.5+ or select a non-strict policy above."
+            }
           ],
           "preflightCmd": "nginx -V 2>&1 | grep -i openssl\nopenssl version",
           "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-nginx",
@@ -139,10 +157,22 @@
             "content": "ssl_protocols {{policy.nginxProtocols}};\nssl_ecdh_curve {{policy.openssl30Groups}};\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Safe classical TLS preparation on OpenSSL {{os.openssl}} ({{policy.badge}})" },
-            { "type": "del", "text": "ssl_protocols TLSv1.2;" },
-            { "type": "add", "text": "ssl_protocols {{policy.nginxProtocols}};" },
-            { "type": "add", "text": "ssl_ecdh_curve {{policy.openssl30Groups}};" }
+            {
+              "type": "ctx",
+              "text": "# Safe classical TLS preparation on OpenSSL {{os.openssl}} ({{policy.badge}})"
+            },
+            {
+              "type": "del",
+              "text": "ssl_protocols TLSv1.2;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_protocols {{policy.nginxProtocols}};"
+            },
+            {
+              "type": "add",
+              "text": "ssl_ecdh_curve {{policy.openssl30Groups}};"
+            }
           ],
           "preflightCmd": "if [ -e {{os.nginxConfigPath}} ]; then sudo cp -a {{os.nginxConfigPath}} {{os.nginxConfigPath}}.ut-orig; else sudo rm -f {{os.nginxConfigPath}}.ut-orig; fi\nnginx -V 2>&1 | grep -i openssl\nopenssl version",
           "verifyCmd": "sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-nginx",
@@ -171,14 +201,61 @@
             "content": "ssl_protocols {{policy.nginxProtocols}};\nssl_ecdh_curve {{policy.openssl30Groups}};\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Conservative classical-safe baseline until host OpenSSL 3.5+ is confirmed" },
-            { "type": "del", "text": "ssl_protocols TLSv1.2;" },
-            { "type": "add", "text": "ssl_protocols {{policy.nginxProtocols}};" },
-            { "type": "add", "text": "ssl_ecdh_curve {{policy.openssl30Groups}};" }
+            {
+              "type": "ctx",
+              "text": "# Conservative classical-safe baseline until host OpenSSL 3.5+ is confirmed"
+            },
+            {
+              "type": "del",
+              "text": "ssl_protocols TLSv1.2;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_protocols {{policy.nginxProtocols}};"
+            },
+            {
+              "type": "add",
+              "text": "ssl_ecdh_curve {{policy.openssl30Groups}};"
+            }
           ],
           "preflightCmd": "if [ -e {{os.nginxConfigPath}} ]; then sudo cp -a {{os.nginxConfigPath}} {{os.nginxConfigPath}}.ut-orig; else sudo rm -f {{os.nginxConfigPath}}.ut-orig; fi\nopenssl version\nopenssl list -kem-algorithms 2>/dev/null | grep -i ML-KEM || echo \"NO_NATIVE_MLKEM\"\ncommand -v update-crypto-policies >/dev/null && update-crypto-policies --show || true",
           "verifyCmd": "sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-nginx",
           "rollbackCmd": "if [ -e {{os.nginxConfigPath}}.ut-orig ]; then sudo cp -a {{os.nginxConfigPath}}.ut-orig {{os.nginxConfigPath}}; else sudo rm -f {{os.nginxConfigPath}}; fi && sudo nginx -t && sudo systemctl reload nginx"
+        },
+        "gm_gateway_required": {
+          "actionable": false,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dedicated GM/T Gateway Required: Upstream Nginx (HTTPS) Does Not Implement {{policy.badge}}",
+            "zh": "需前置国密网关：上游 Nginx (HTTPS) 不原生支持 {{policy.badge}}"
+          },
+          "verdictSummary": {
+            "en": "Standard upstream Nginx (HTTPS) on {{os.label}} does not implement GB/T 38636 TLCP 1.1 or RFC 8998 ShangMi cipher suites. UpdateTLS refuses to emit synthetic directives that would break startup. Switch the service selector to \"Tongsuo 8.5 / Tengine GM Gateway\" (or use HAProxy L4 TCP SNI passthrough) for compliant GM/T termination.",
+            "zh": "{{os.label}} 上的标准上游 Nginx (HTTPS) 不具备原生 GB/T 38636 TLCP 1.1 或 RFC 8998 商密协议支持。UpdateTLS 拒绝输出会导致服务崩溃的虚假指令；请将服务切换为「Tongsuo 8.5 / Tengine 国密网关」或采用「HAProxy 四层 SNI 双轨分流」。"
+          },
+          "crashWarning": {
+            "en": "Do NOT inject NTLS or SM4 cipher directives into stock upstream Nginx (HTTPS) binaries — they will fail configuration test or startup.",
+            "zh": "切勿向标准上游 Nginx (HTTPS) 写入 NTLS 或 SM4 商密套件指令，否则配置语法校验或服务启动必然报错。"
+          },
+          "configPath": "Switch to service: tongsuo-gateway (or haproxy L4 SNI passthrough)",
+          "artifact": null,
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# UPSTREAM SERVICE DOES NOT IMPLEMENT {{policy.badge}} NATIVELY"
+            },
+            {
+              "type": "ctx",
+              "text": "# Recommended: run `updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}`"
+            },
+            {
+              "type": "ctx",
+              "text": "# Or dual-track L4 SNI passthrough: `updatetls recipe --os {{os.id}} --service haproxy --policy {{policy.id}}`"
+            }
+          ],
+          "preflightCmd": "updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}",
+          "verifyCmd": "updatetls probe --policy gmt-tlcp --out /tmp/ut-gm-audit --redact",
+          "rollbackCmd": ""
         }
       }
     },
@@ -213,12 +290,30 @@
             "content": "protocols {{policy.caddyProtocols}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "example.com {" },
-            { "type": "ctx", "text": "    tls {" },
-            { "type": "del", "text": "        curves x25519 secp384r1   # Legacy pinning strips X25519MLKEM768!" },
-            { "type": "add", "text": "        protocols {{policy.caddyProtocols}}  # Policy: {{policy.badge}} (Go auto-prefers X25519MLKEM768)" },
-            { "type": "ctx", "text": "    }" },
-            { "type": "ctx", "text": "}" }
+            {
+              "type": "ctx",
+              "text": "example.com {"
+            },
+            {
+              "type": "ctx",
+              "text": "    tls {"
+            },
+            {
+              "type": "del",
+              "text": "        curves x25519 secp384r1   # Legacy pinning strips X25519MLKEM768!"
+            },
+            {
+              "type": "add",
+              "text": "        protocols {{policy.caddyProtocols}}  # Policy: {{policy.badge}} (Go auto-prefers X25519MLKEM768)"
+            },
+            {
+              "type": "ctx",
+              "text": "    }"
+            },
+            {
+              "type": "ctx",
+              "text": "}"
+            }
           ],
           "preflightCmd": "if [ -e /etc/caddy/pqc-tls.caddy ]; then sudo cp -a /etc/caddy/pqc-tls.caddy /etc/caddy/pqc-tls.caddy.ut-orig; else sudo rm -f /etc/caddy/pqc-tls.caddy.ut-orig; fi\ncaddy version\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-caddy-pre",
           "verifyCmd": "caddy validate --config /etc/caddy/Caddyfile\nsudo systemctl reload caddy\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-caddy-post",
@@ -242,11 +337,52 @@
           "configPath": "/etc/caddy/Caddyfile",
           "artifact": null,
           "configDiff": [
-            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced via Caddyfile alone." },
-            { "type": "ctx", "text": "# Switch to \"PQC Preferred\" / \"Modern\", or use Traefik v3.6+ / Envoy / Nginx (OpenSSL 3.5+)." }
+            {
+              "type": "ctx",
+              "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced via Caddyfile alone."
+            },
+            {
+              "type": "ctx",
+              "text": "# Switch to \"PQC Preferred\" / \"Modern\", or use Traefik v3.6+ / Envoy / Nginx (OpenSSL 3.5+)."
+            }
           ],
           "preflightCmd": "caddy version\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-caddy-pre",
           "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-caddy-verify",
+          "rollbackCmd": ""
+        },
+        "gm_gateway_required": {
+          "actionable": false,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dedicated GM/T Gateway Required: Upstream Caddy 2.10+ (Go 1.24+) Does Not Implement {{policy.badge}}",
+            "zh": "需前置国密网关：上游 Caddy 2.10+（Go 1.24+ 原生） 不原生支持 {{policy.badge}}"
+          },
+          "verdictSummary": {
+            "en": "Standard upstream Caddy 2.10+ (Go 1.24+) on {{os.label}} does not implement GB/T 38636 TLCP 1.1 or RFC 8998 ShangMi cipher suites. UpdateTLS refuses to emit synthetic directives that would break startup. Switch the service selector to \"Tongsuo 8.5 / Tengine GM Gateway\" (or use HAProxy L4 TCP SNI passthrough) for compliant GM/T termination.",
+            "zh": "{{os.label}} 上的标准上游 Caddy 2.10+（Go 1.24+ 原生） 不具备原生 GB/T 38636 TLCP 1.1 或 RFC 8998 商密协议支持。UpdateTLS 拒绝输出会导致服务崩溃的虚假指令；请将服务切换为「Tongsuo 8.5 / Tengine 国密网关」或采用「HAProxy 四层 SNI 双轨分流」。"
+          },
+          "crashWarning": {
+            "en": "Do NOT inject NTLS or SM4 cipher directives into stock upstream Caddy 2.10+ (Go 1.24+) binaries — they will fail configuration test or startup.",
+            "zh": "切勿向标准上游 Caddy 2.10+（Go 1.24+ 原生） 写入 NTLS 或 SM4 商密套件指令，否则配置语法校验或服务启动必然报错。"
+          },
+          "configPath": "Switch to service: tongsuo-gateway (or haproxy L4 SNI passthrough)",
+          "artifact": null,
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# UPSTREAM SERVICE DOES NOT IMPLEMENT {{policy.badge}} NATIVELY"
+            },
+            {
+              "type": "ctx",
+              "text": "# Recommended: run `updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}`"
+            },
+            {
+              "type": "ctx",
+              "text": "# Or dual-track L4 SNI passthrough: `updatetls recipe --os {{os.id}} --service haproxy --policy {{policy.id}}`"
+            }
+          ],
+          "preflightCmd": "updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}",
+          "verifyCmd": "updatetls probe --policy gmt-tlcp --out /tmp/ut-gm-audit --redact",
           "rollbackCmd": ""
         }
       }
@@ -282,12 +418,30 @@
             "content": "tls:\n  options:\n    default:\n      minVersion: {{policy.traefikMinVersion}}\n      curvePreferences: {{policy.traefikCurvesFlow}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "tls:" },
-            { "type": "ctx", "text": "  options:" },
-            { "type": "ctx", "text": "    default:" },
-            { "type": "del", "text": "      curvePreferences: [\"X25519\", \"CurveP384\"]   # Strips X25519MLKEM768!" },
-            { "type": "add", "text": "      minVersion: {{policy.traefikMinVersion}}" },
-            { "type": "add", "text": "      curvePreferences: {{policy.traefikCurvesFlow}}" }
+            {
+              "type": "ctx",
+              "text": "tls:"
+            },
+            {
+              "type": "ctx",
+              "text": "  options:"
+            },
+            {
+              "type": "ctx",
+              "text": "    default:"
+            },
+            {
+              "type": "del",
+              "text": "      curvePreferences: [\"X25519\", \"CurveP384\"]   # Strips X25519MLKEM768!"
+            },
+            {
+              "type": "add",
+              "text": "      minVersion: {{policy.traefikMinVersion}}"
+            },
+            {
+              "type": "add",
+              "text": "      curvePreferences: {{policy.traefikCurvesFlow}}"
+            }
           ],
           "strictCdnNoteOverride": {
             "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Explicit hybrid-only curvePreferences rejects TLS 1.2 and classical-only X25519 clients on all routers bound to the default TLS option. Note Go ignores curve list order and prioritizes hybrid ML-KEM when offered.",
@@ -296,6 +450,41 @@
           "preflightCmd": "traefik version\nif [ -e /etc/traefik/dynamic/pqc-tls.yml ]; then cp -a /etc/traefik/dynamic/pqc-tls.yml /etc/traefik/dynamic/pqc-tls.yml.ut-orig; else rm -f /etc/traefik/dynamic/pqc-tls.yml.ut-orig; fi",
           "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-traefik-after",
           "rollbackCmd": "if [ -e /etc/traefik/dynamic/pqc-tls.yml.ut-orig ]; then cp -a /etc/traefik/dynamic/pqc-tls.yml.ut-orig /etc/traefik/dynamic/pqc-tls.yml; else rm -f /etc/traefik/dynamic/pqc-tls.yml; fi"
+        },
+        "gm_gateway_required": {
+          "actionable": false,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dedicated GM/T Gateway Required: Upstream Traefik v3.6+ (Go 1.26+) Does Not Implement {{policy.badge}}",
+            "zh": "需前置国密网关：上游 Traefik v3.6+（Go 1.26+ 原生） 不原生支持 {{policy.badge}}"
+          },
+          "verdictSummary": {
+            "en": "Standard upstream Traefik v3.6+ (Go 1.26+) on {{os.label}} does not implement GB/T 38636 TLCP 1.1 or RFC 8998 ShangMi cipher suites. UpdateTLS refuses to emit synthetic directives that would break startup. Switch the service selector to \"Tongsuo 8.5 / Tengine GM Gateway\" (or use HAProxy L4 TCP SNI passthrough) for compliant GM/T termination.",
+            "zh": "{{os.label}} 上的标准上游 Traefik v3.6+（Go 1.26+ 原生） 不具备原生 GB/T 38636 TLCP 1.1 或 RFC 8998 商密协议支持。UpdateTLS 拒绝输出会导致服务崩溃的虚假指令；请将服务切换为「Tongsuo 8.5 / Tengine 国密网关」或采用「HAProxy 四层 SNI 双轨分流」。"
+          },
+          "crashWarning": {
+            "en": "Do NOT inject NTLS or SM4 cipher directives into stock upstream Traefik v3.6+ (Go 1.26+) binaries — they will fail configuration test or startup.",
+            "zh": "切勿向标准上游 Traefik v3.6+（Go 1.26+ 原生） 写入 NTLS 或 SM4 商密套件指令，否则配置语法校验或服务启动必然报错。"
+          },
+          "configPath": "Switch to service: tongsuo-gateway (or haproxy L4 SNI passthrough)",
+          "artifact": null,
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# UPSTREAM SERVICE DOES NOT IMPLEMENT {{policy.badge}} NATIVELY"
+            },
+            {
+              "type": "ctx",
+              "text": "# Recommended: run `updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}`"
+            },
+            {
+              "type": "ctx",
+              "text": "# Or dual-track L4 SNI passthrough: `updatetls recipe --os {{os.id}} --service haproxy --policy {{policy.id}}`"
+            }
+          ],
+          "preflightCmd": "updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}",
+          "verifyCmd": "updatetls probe --policy gmt-tlcp --out /tmp/ut-gm-audit --redact",
+          "rollbackCmd": ""
         }
       }
     },
@@ -330,12 +519,30 @@
             "content": "tls_minimum_protocol_version: {{policy.envoyMinVersion}}\ntls_maximum_protocol_version: TLSv1_3\necdh_curves: {{policy.envoyCurvesFlow}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "common_tls_context:" },
-            { "type": "ctx", "text": "  tls_params:" },
-            { "type": "del", "text": "    ecdh_curves: [\"X25519\", \"P-256\"]   # Blocks BoringSSL ML-KEM!" },
-            { "type": "add", "text": "    tls_minimum_protocol_version: {{policy.envoyMinVersion}}" },
-            { "type": "add", "text": "    tls_maximum_protocol_version: TLSv1_3" },
-            { "type": "add", "text": "    ecdh_curves: {{policy.envoyCurvesFlow}}" }
+            {
+              "type": "ctx",
+              "text": "common_tls_context:"
+            },
+            {
+              "type": "ctx",
+              "text": "  tls_params:"
+            },
+            {
+              "type": "del",
+              "text": "    ecdh_curves: [\"X25519\", \"P-256\"]   # Blocks BoringSSL ML-KEM!"
+            },
+            {
+              "type": "add",
+              "text": "    tls_minimum_protocol_version: {{policy.envoyMinVersion}}"
+            },
+            {
+              "type": "add",
+              "text": "    tls_maximum_protocol_version: TLSv1_3"
+            },
+            {
+              "type": "add",
+              "text": "    ecdh_curves: {{policy.envoyCurvesFlow}}"
+            }
           ],
           "strictCdnNoteOverride": {
             "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Setting `ecdh_curves: [\"X25519MLKEM768\"]` with `TLSv1_3` causes BoringSSL to reject TLS 1.2 and classical-only X25519 handshakes. Use only on controlled mesh/internal listeners.",
@@ -344,6 +551,41 @@
           "preflightCmd": "envoy --version\ncp -a /etc/envoy/envoy.yaml /etc/envoy/envoy.yaml.ut-orig",
           "verifyCmd": "envoy --mode validate -c /etc/envoy/envoy.yaml\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-envoy-after",
           "rollbackCmd": "cp -a /etc/envoy/envoy.yaml.ut-orig /etc/envoy/envoy.yaml && envoy --mode validate -c /etc/envoy/envoy.yaml"
+        },
+        "gm_gateway_required": {
+          "actionable": false,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dedicated GM/T Gateway Required: Upstream Envoy v1.36+ (BoringSSL) Does Not Implement {{policy.badge}}",
+            "zh": "需前置国密网关：上游 Envoy v1.36+（BoringSSL） 不原生支持 {{policy.badge}}"
+          },
+          "verdictSummary": {
+            "en": "Standard upstream Envoy v1.36+ (BoringSSL) on {{os.label}} does not implement GB/T 38636 TLCP 1.1 or RFC 8998 ShangMi cipher suites. UpdateTLS refuses to emit synthetic directives that would break startup. Switch the service selector to \"Tongsuo 8.5 / Tengine GM Gateway\" (or use HAProxy L4 TCP SNI passthrough) for compliant GM/T termination.",
+            "zh": "{{os.label}} 上的标准上游 Envoy v1.36+（BoringSSL） 不具备原生 GB/T 38636 TLCP 1.1 或 RFC 8998 商密协议支持。UpdateTLS 拒绝输出会导致服务崩溃的虚假指令；请将服务切换为「Tongsuo 8.5 / Tengine 国密网关」或采用「HAProxy 四层 SNI 双轨分流」。"
+          },
+          "crashWarning": {
+            "en": "Do NOT inject NTLS or SM4 cipher directives into stock upstream Envoy v1.36+ (BoringSSL) binaries — they will fail configuration test or startup.",
+            "zh": "切勿向标准上游 Envoy v1.36+（BoringSSL） 写入 NTLS 或 SM4 商密套件指令，否则配置语法校验或服务启动必然报错。"
+          },
+          "configPath": "Switch to service: tongsuo-gateway (or haproxy L4 SNI passthrough)",
+          "artifact": null,
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# UPSTREAM SERVICE DOES NOT IMPLEMENT {{policy.badge}} NATIVELY"
+            },
+            {
+              "type": "ctx",
+              "text": "# Recommended: run `updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}`"
+            },
+            {
+              "type": "ctx",
+              "text": "# Or dual-track L4 SNI passthrough: `updatetls recipe --os {{os.id}} --service haproxy --policy {{policy.id}}`"
+            }
+          ],
+          "preflightCmd": "updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}",
+          "verifyCmd": "updatetls probe --policy gmt-tlcp --out /tmp/ut-gm-audit --redact",
+          "rollbackCmd": ""
         }
       }
     },
@@ -378,10 +620,22 @@
             "content": "SSLProtocol {{policy.apacheProtocols}}\nSSLOpenSSLConfCmd Groups {{policy.openssl35Groups}}\n"
           },
           "configDiff": [
-            { "type": "del", "text": "SSLProtocol -all +TLSv1.2" },
-            { "type": "del", "text": "SSLOpenSSLConfCmd Curves X25519:prime256v1" },
-            { "type": "add", "text": "SSLProtocol {{policy.apacheProtocols}}" },
-            { "type": "add", "text": "SSLOpenSSLConfCmd Groups {{policy.openssl35Groups}}" }
+            {
+              "type": "del",
+              "text": "SSLProtocol -all +TLSv1.2"
+            },
+            {
+              "type": "del",
+              "text": "SSLOpenSSLConfCmd Curves X25519:prime256v1"
+            },
+            {
+              "type": "add",
+              "text": "SSLProtocol {{policy.apacheProtocols}}"
+            },
+            {
+              "type": "add",
+              "text": "SSLOpenSSLConfCmd Groups {{policy.openssl35Groups}}"
+            }
           ],
           "strictCdnNoteOverride": {
             "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Rejects TLS 1.2 and classical-only X25519 clients. Use strictly on controlled internal Apache listeners.",
@@ -409,8 +663,14 @@
           "configPath": "{{os.apacheConfigPath}}",
           "artifact": null,
           "configDiff": [
-            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on OpenSSL {{os.openssl}}." },
-            { "type": "ctx", "text": "# Upgrade OS to OpenSSL 3.5+ or select a non-strict policy above." }
+            {
+              "type": "ctx",
+              "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on OpenSSL {{os.openssl}}."
+            },
+            {
+              "type": "ctx",
+              "text": "# Upgrade OS to OpenSSL 3.5+ or select a non-strict policy above."
+            }
           ],
           "preflightCmd": "{{os.apacheBin}} -V | head -n 4\nopenssl version",
           "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-apache",
@@ -439,9 +699,18 @@
             "content": "SSLProtocol {{policy.apacheProtocols}}\nSSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}\n"
           },
           "configDiff": [
-            { "type": "del", "text": "SSLProtocol -all +TLSv1.2   # Disables TLS 1.3 completely!" },
-            { "type": "add", "text": "SSLProtocol {{policy.apacheProtocols}}" },
-            { "type": "add", "text": "SSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}" }
+            {
+              "type": "del",
+              "text": "SSLProtocol -all +TLSv1.2   # Disables TLS 1.3 completely!"
+            },
+            {
+              "type": "add",
+              "text": "SSLProtocol {{policy.apacheProtocols}}"
+            },
+            {
+              "type": "add",
+              "text": "SSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}"
+            }
           ],
           "preflightCmd": "if [ -e {{os.apacheConfigPath}} ]; then sudo cp -a {{os.apacheConfigPath}} {{os.apacheConfigPath}}.ut-orig; else sudo rm -f {{os.apacheConfigPath}}.ut-orig; fi\n{{os.apacheBin}} -V | head -n 4\nopenssl version",
           "verifyCmd": "sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-apache",
@@ -470,13 +739,57 @@
             "content": "SSLProtocol {{policy.apacheProtocols}}\nSSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Conservative classical-safe baseline until host OpenSSL 3.5+ is confirmed" },
-            { "type": "add", "text": "SSLProtocol {{policy.apacheProtocols}}" },
-            { "type": "add", "text": "SSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}" }
+            {
+              "type": "ctx",
+              "text": "# Conservative classical-safe baseline until host OpenSSL 3.5+ is confirmed"
+            },
+            {
+              "type": "add",
+              "text": "SSLProtocol {{policy.apacheProtocols}}"
+            },
+            {
+              "type": "add",
+              "text": "SSLOpenSSLConfCmd Curves {{policy.openssl30Groups}}"
+            }
           ],
           "preflightCmd": "if [ -e {{os.apacheConfigPath}} ]; then sudo cp -a {{os.apacheConfigPath}} {{os.apacheConfigPath}}.ut-orig; else sudo rm -f {{os.apacheConfigPath}}.ut-orig; fi\n{{os.apacheBin}} -V | head -n 4\nopenssl version\nopenssl list -kem-algorithms 2>/dev/null | grep -i ML-KEM || echo \"NO_NATIVE_MLKEM\"",
           "verifyCmd": "sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-apache",
           "rollbackCmd": "if [ -e {{os.apacheConfigPath}}.ut-orig ]; then sudo cp -a {{os.apacheConfigPath}}.ut-orig {{os.apacheConfigPath}}; else sudo rm -f {{os.apacheConfigPath}}; fi && sudo {{os.apacheBin}} -t && sudo systemctl reload {{os.apacheService}}"
+        },
+        "gm_gateway_required": {
+          "actionable": false,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dedicated GM/T Gateway Required: Upstream Apache HTTPD (mod_ssl) Does Not Implement {{policy.badge}}",
+            "zh": "需前置国密网关：上游 Apache HTTPD (mod_ssl) 不原生支持 {{policy.badge}}"
+          },
+          "verdictSummary": {
+            "en": "Standard upstream Apache HTTPD (mod_ssl) on {{os.label}} does not implement GB/T 38636 TLCP 1.1 or RFC 8998 ShangMi cipher suites. UpdateTLS refuses to emit synthetic directives that would break startup. Switch the service selector to \"Tongsuo 8.5 / Tengine GM Gateway\" (or use HAProxy L4 TCP SNI passthrough) for compliant GM/T termination.",
+            "zh": "{{os.label}} 上的标准上游 Apache HTTPD (mod_ssl) 不具备原生 GB/T 38636 TLCP 1.1 或 RFC 8998 商密协议支持。UpdateTLS 拒绝输出会导致服务崩溃的虚假指令；请将服务切换为「Tongsuo 8.5 / Tengine 国密网关」或采用「HAProxy 四层 SNI 双轨分流」。"
+          },
+          "crashWarning": {
+            "en": "Do NOT inject NTLS or SM4 cipher directives into stock upstream Apache HTTPD (mod_ssl) binaries — they will fail configuration test or startup.",
+            "zh": "切勿向标准上游 Apache HTTPD (mod_ssl) 写入 NTLS 或 SM4 商密套件指令，否则配置语法校验或服务启动必然报错。"
+          },
+          "configPath": "Switch to service: tongsuo-gateway (or haproxy L4 SNI passthrough)",
+          "artifact": null,
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# UPSTREAM SERVICE DOES NOT IMPLEMENT {{policy.badge}} NATIVELY"
+            },
+            {
+              "type": "ctx",
+              "text": "# Recommended: run `updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}`"
+            },
+            {
+              "type": "ctx",
+              "text": "# Or dual-track L4 SNI passthrough: `updatetls recipe --os {{os.id}} --service haproxy --policy {{policy.id}}`"
+            }
+          ],
+          "preflightCmd": "updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}",
+          "verifyCmd": "updatetls probe --policy gmt-tlcp --out /tmp/ut-gm-audit --redact",
+          "rollbackCmd": ""
         }
       }
     },
@@ -511,10 +824,22 @@
             "content": "global\n  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets\n  ssl-default-bind-curves {{policy.openssl35Groups}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "global" },
-            { "type": "del", "text": "  ssl-default-bind-curves X25519:prime256v1" },
-            { "type": "add", "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets" },
-            { "type": "add", "text": "  ssl-default-bind-curves {{policy.openssl35Groups}}" }
+            {
+              "type": "ctx",
+              "text": "global"
+            },
+            {
+              "type": "del",
+              "text": "  ssl-default-bind-curves X25519:prime256v1"
+            },
+            {
+              "type": "add",
+              "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets"
+            },
+            {
+              "type": "add",
+              "text": "  ssl-default-bind-curves {{policy.openssl35Groups}}"
+            }
           ],
           "strictCdnNoteOverride": {
             "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Rejects TLS 1.2 and classical-only X25519 handshakes on every bind listener inheriting global defaults.",
@@ -542,8 +867,14 @@
           "configPath": "/etc/haproxy/conf.d/00-pqc-tls.cfg",
           "artifact": null,
           "configDiff": [
-            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on OpenSSL {{os.openssl}}." },
-            { "type": "ctx", "text": "# Upgrade HAProxy/OpenSSL to 3.5+ or choose a non-strict policy above." }
+            {
+              "type": "ctx",
+              "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on OpenSSL {{os.openssl}}."
+            },
+            {
+              "type": "ctx",
+              "text": "# Upgrade HAProxy/OpenSSL to 3.5+ or choose a non-strict policy above."
+            }
           ],
           "preflightCmd": "haproxy -vv | grep -iE \"SSL library|OpenSSL|AWS-LC\"",
           "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-haproxy",
@@ -572,9 +903,18 @@
             "content": "global\n  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets\n  ssl-default-bind-curves {{policy.openssl30Groups}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "global" },
-            { "type": "add", "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets" },
-            { "type": "add", "text": "  ssl-default-bind-curves {{policy.openssl30Groups}}" }
+            {
+              "type": "ctx",
+              "text": "global"
+            },
+            {
+              "type": "add",
+              "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets"
+            },
+            {
+              "type": "add",
+              "text": "  ssl-default-bind-curves {{policy.openssl30Groups}}"
+            }
           ],
           "preflightCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; fi\nhaproxy -vv | grep -iE \"SSL library|OpenSSL|AWS-LC\"",
           "verifyCmd": "sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-haproxy",
@@ -603,13 +943,66 @@
             "content": "global\n  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets\n  ssl-default-bind-curves {{policy.openssl30Groups}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "global" },
-            { "type": "add", "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets" },
-            { "type": "add", "text": "  ssl-default-bind-curves {{policy.openssl30Groups}}" }
+            {
+              "type": "ctx",
+              "text": "global"
+            },
+            {
+              "type": "add",
+              "text": "  ssl-default-bind-options ssl-min-ver {{policy.haproxyMinVer}} no-tls-tickets"
+            },
+            {
+              "type": "add",
+              "text": "  ssl-default-bind-curves {{policy.openssl30Groups}}"
+            }
           ],
           "preflightCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig; fi\nhaproxy -vv | grep -iE \"SSL library|OpenSSL|AWS-LC\"",
           "verifyCmd": "sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy",
           "rollbackCmd": "if [ -e /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig ]; then sudo cp -a /etc/haproxy/conf.d/00-pqc-tls.cfg.ut-orig /etc/haproxy/conf.d/00-pqc-tls.cfg && sudo haproxy -c -f /etc/haproxy/conf.d/00-pqc-tls.cfg -f /etc/haproxy/haproxy.cfg; else sudo rm -f /etc/haproxy/conf.d/00-pqc-tls.cfg && sudo haproxy -c -f /etc/haproxy/haproxy.cfg; fi && sudo systemctl reload haproxy"
+        },
+        "gm_sni_passthrough": {
+          "actionable": true,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dual-Track L4 TCP SNI Passthrough on HAProxy ({{os.label}} · {{policy.badge}})",
+            "zh": "{{os.label}} HAProxy 四层 SNI 透传双轨分流（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "Upstream HAProxy cannot terminate GB/T 38636 TLCP 1.1 / RFC 8998 directly, but standard HAProxy can safely inspect SNI at L4 (mode tcp) and route GM/T domains to a dedicated Tongsuo/Tengine NTLS backend while routing international domains to an ML-KEM backend on the same port 443.",
+            "zh": "上游标准 HAProxy 无法直接终结国密 TLCP 1.1 / RFC 8998，但可通过标准四层 TCP SNI 透传（mode tcp）在同一 443 端口上将国密域名无损转发至后端 Tongsuo/Tengine NTLS 网关，同时将国际域名转发至 ML-KEM 后端，实现零冲突双轨共存。"
+          },
+          "configPath": "/etc/haproxy/conf.d/00-gm-dual-track-sni.cfg",
+          "artifact": {
+            "filename": "00-gm-dual-track-sni.cfg",
+            "placement": "/etc/haproxy/conf.d/00-gm-dual-track-sni.cfg",
+            "format": "haproxy-cfg",
+            "content": "# Dual-Track L4 TCP SNI Passthrough (International ML-KEM + Domestic GM/T)\nfrontend fe_tls_dual_443\n    bind *:443\n    mode tcp\n    tcp-request inspect-delay 5s\n    tcp-request content accept if { req_ssl_hello_type 1 }\n    use_backend be_gm_tongsuo if { req_ssl_sni -i gm.example.cn }\n    default_backend be_intl_pqc\n\nbackend be_gm_tongsuo\n    mode tcp\n    server tongsuo-gw 127.0.0.1:8443 check\n\nbackend be_intl_pqc\n    mode tcp\n    server intl-pqc-gw 127.0.0.1:9443 check\n"
+          },
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# Policy: {{policy.badge}} — L4 TCP SNI Dual-Track Routing (Zero TLS termination at HAProxy)"
+            },
+            {
+              "type": "add",
+              "text": "mode tcp"
+            },
+            {
+              "type": "add",
+              "text": "tcp-request content accept if { req_ssl_hello_type 1 }"
+            },
+            {
+              "type": "add",
+              "text": "use_backend be_gm_tongsuo if { req_ssl_sni -i gm.example.cn }"
+            },
+            {
+              "type": "add",
+              "text": "default_backend be_intl_pqc"
+            }
+          ],
+          "preflightCmd": "if [ -e /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg ]; then sudo cp -a /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg.ut-orig; else sudo rm -f /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg.ut-orig; fi\nhaproxy -v",
+          "verifyCmd": "sudo haproxy -c -f /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg\nupdatetls-tongsuo tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn --mode all --ca-file ./sm2-ca.pem",
+          "rollbackCmd": "if [ -e /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg.ut-orig ]; then sudo cp -a /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg.ut-orig /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg; else sudo rm -f /etc/haproxy/conf.d/00-gm-dual-track-sni.cfg; fi && sudo systemctl reload haproxy"
         }
       }
     },
@@ -644,11 +1037,26 @@
             "content": "ssl = on\nssl_min_protocol_version = '{{policy.pgMinProtocol}}'\nssl_groups = '{{policy.pg18Groups}}'\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# PostgreSQL 18+ conf.d drop-in ({{policy.badge}}; requires include_dir = 'conf.d')" },
-            { "type": "ctx", "text": "ssl = on" },
-            { "type": "del", "text": "ssl_groups = 'X25519:prime256v1'" },
-            { "type": "add", "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'" },
-            { "type": "add", "text": "ssl_groups = '{{policy.pg18Groups}}'" }
+            {
+              "type": "ctx",
+              "text": "# PostgreSQL 18+ conf.d drop-in ({{policy.badge}}; requires include_dir = 'conf.d')"
+            },
+            {
+              "type": "ctx",
+              "text": "ssl = on"
+            },
+            {
+              "type": "del",
+              "text": "ssl_groups = 'X25519:prime256v1'"
+            },
+            {
+              "type": "add",
+              "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'"
+            },
+            {
+              "type": "add",
+              "text": "ssl_groups = '{{policy.pg18Groups}}'"
+            }
           ],
           "strictCdnNoteOverride": {
             "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Older libpq/JDBC/pgx drivers without TLS 1.3 + ML-KEM support will FAIL database TLS handshakes. Verify every application driver before deploying.",
@@ -676,8 +1084,14 @@
           "configPath": "{{os.pgConfigPath}}",
           "artifact": null,
           "configDiff": [
-            { "type": "ctx", "text": "# POLICY BLOCKED: Stock PostgreSQL on {{os.label}} lacks PG 18 ssl_groups or OpenSSL 3.5+." },
-            { "type": "ctx", "text": "# Upgrade to PostgreSQL 18+ on OpenSSL 3.5+ before enforcing PQC Required." }
+            {
+              "type": "ctx",
+              "text": "# POLICY BLOCKED: Stock PostgreSQL on {{os.label}} lacks PG 18 ssl_groups or OpenSSL 3.5+."
+            },
+            {
+              "type": "ctx",
+              "text": "# Upgrade to PostgreSQL 18+ on OpenSSL 3.5+ before enforcing PQC Required."
+            }
           ],
           "preflightCmd": "psql --version\nopenssl version",
           "verifyCmd": "updatetls probe --target \"postgres://127.0.0.1:5432?mode=sslrequest\" --out /tmp/ut-pg",
@@ -706,10 +1120,22 @@
             "content": "ssl = on\nssl_min_protocol_version = '{{policy.pgMinProtocol}}'\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Safe preparation on stock PG < 18 / OpenSSL {{os.openssl}} (no ssl_groups yet)" },
-            { "type": "ctx", "text": "ssl = on" },
-            { "type": "add", "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'" },
-            { "type": "ctx", "text": "# After upgrading to PG 18+ & OpenSSL 3.5+, add: ssl_groups = '{{policy.pg18Groups}}'" }
+            {
+              "type": "ctx",
+              "text": "# Safe preparation on stock PG < 18 / OpenSSL {{os.openssl}} (no ssl_groups yet)"
+            },
+            {
+              "type": "ctx",
+              "text": "ssl = on"
+            },
+            {
+              "type": "add",
+              "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'"
+            },
+            {
+              "type": "ctx",
+              "text": "# After upgrading to PG 18+ & OpenSSL 3.5+, add: ssl_groups = '{{policy.pg18Groups}}'"
+            }
           ],
           "preflightCmd": "if [ -e {{os.pgConfigPath}} ]; then sudo cp -a {{os.pgConfigPath}} {{os.pgConfigPath}}.ut-orig; else sudo rm -f {{os.pgConfigPath}}.ut-orig; fi\npsql --version\nopenssl version",
           "verifyCmd": "sudo -u postgres psql -c \"SELECT pg_reload_conf();\"\nupdatetls probe --target \"postgres://127.0.0.1:5432?mode=sslrequest\" --out /tmp/ut-pg",
@@ -734,12 +1160,53 @@
             "content": "ssl = on\nssl_min_protocol_version = '{{policy.pgMinProtocol}}'\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "ssl = on" },
-            { "type": "add", "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'" }
+            {
+              "type": "ctx",
+              "text": "ssl = on"
+            },
+            {
+              "type": "add",
+              "text": "ssl_min_protocol_version = '{{policy.pgMinProtocol}}'"
+            }
           ],
           "preflightCmd": "if [ -e {{os.pgConfigPath}} ]; then sudo cp -a {{os.pgConfigPath}} {{os.pgConfigPath}}.ut-orig; else sudo rm -f {{os.pgConfigPath}}.ut-orig; fi\npsql --version\nopenssl version",
           "verifyCmd": "sudo -u postgres psql -c \"SELECT pg_reload_conf();\"",
           "rollbackCmd": "if [ -e {{os.pgConfigPath}}.ut-orig ]; then sudo cp -a {{os.pgConfigPath}}.ut-orig {{os.pgConfigPath}}; else sudo rm -f {{os.pgConfigPath}}; fi && sudo -u postgres psql -c \"SELECT pg_reload_conf();\""
+        },
+        "gm_gateway_required": {
+          "actionable": false,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dedicated GM/T Gateway Required: Upstream PostgreSQL 18+ (TLS) Does Not Implement {{policy.badge}}",
+            "zh": "需前置国密网关：上游 PostgreSQL 18+ (TLS) 不原生支持 {{policy.badge}}"
+          },
+          "verdictSummary": {
+            "en": "Standard upstream PostgreSQL 18+ (TLS) on {{os.label}} does not implement GB/T 38636 TLCP 1.1 or RFC 8998 ShangMi cipher suites. UpdateTLS refuses to emit synthetic directives that would break startup. Switch the service selector to \"Tongsuo 8.5 / Tengine GM Gateway\" (or use HAProxy L4 TCP SNI passthrough) for compliant GM/T termination.",
+            "zh": "{{os.label}} 上的标准上游 PostgreSQL 18+ (TLS) 不具备原生 GB/T 38636 TLCP 1.1 或 RFC 8998 商密协议支持。UpdateTLS 拒绝输出会导致服务崩溃的虚假指令；请将服务切换为「Tongsuo 8.5 / Tengine 国密网关」或采用「HAProxy 四层 SNI 双轨分流」。"
+          },
+          "crashWarning": {
+            "en": "Do NOT inject NTLS or SM4 cipher directives into stock upstream PostgreSQL 18+ (TLS) binaries — they will fail configuration test or startup.",
+            "zh": "切勿向标准上游 PostgreSQL 18+ (TLS) 写入 NTLS 或 SM4 商密套件指令，否则配置语法校验或服务启动必然报错。"
+          },
+          "configPath": "Switch to service: tongsuo-gateway (or haproxy L4 SNI passthrough)",
+          "artifact": null,
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# UPSTREAM SERVICE DOES NOT IMPLEMENT {{policy.badge}} NATIVELY"
+            },
+            {
+              "type": "ctx",
+              "text": "# Recommended: run `updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}`"
+            },
+            {
+              "type": "ctx",
+              "text": "# Or dual-track L4 SNI passthrough: `updatetls recipe --os {{os.id}} --service haproxy --policy {{policy.id}}`"
+            }
+          ],
+          "preflightCmd": "updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}",
+          "verifyCmd": "updatetls probe --policy gmt-tlcp --out /tmp/ut-gm-audit --redact",
+          "rollbackCmd": ""
         }
       }
     },
@@ -774,9 +1241,18 @@
             "content": "KexAlgorithms {{policy.sshKexModern}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Policy: {{policy.badge}} (OpenSSH first-match-wins: 00-*.conf wins over 99-*.conf)" },
-            { "type": "del", "text": "KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256" },
-            { "type": "add", "text": "KexAlgorithms {{policy.sshKexModern}}" }
+            {
+              "type": "ctx",
+              "text": "# Policy: {{policy.badge}} (OpenSSH first-match-wins: 00-*.conf wins over 99-*.conf)"
+            },
+            {
+              "type": "del",
+              "text": "KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256"
+            },
+            {
+              "type": "add",
+              "text": "KexAlgorithms {{policy.sshKexModern}}"
+            }
           ],
           "strictCdnNoteOverride": {
             "en": "WARNING (PQC Required — Hybrid ML-KEM Only): Clients running OpenSSH < 9.9 (e.g., Debian 12 / Ubuntu 24.04 laptops) will be REJECTED (`no matching key exchange method found`). Always keep out-of-band console access and test via an isolated sshd port first!",
@@ -809,9 +1285,18 @@
             "content": "KexAlgorithms {{policy.sshKexInterim}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Verified interim hybrid PQC KEX for OpenSSH 9.0–9.8 (00-*.conf takes precedence)" },
-            { "type": "del", "text": "KexAlgorithms curve25519-sha256,diffie-hellman-group16-sha512" },
-            { "type": "add", "text": "KexAlgorithms {{policy.sshKexInterim}}" }
+            {
+              "type": "ctx",
+              "text": "# Verified interim hybrid PQC KEX for OpenSSH 9.0–9.8 (00-*.conf takes precedence)"
+            },
+            {
+              "type": "del",
+              "text": "KexAlgorithms curve25519-sha256,diffie-hellman-group16-sha512"
+            },
+            {
+              "type": "add",
+              "text": "KexAlgorithms {{policy.sshKexInterim}}"
+            }
           ],
           "preflightCmd": "if [ -e {{os.sshConfigPath}} ]; then sudo cp -a {{os.sshConfigPath}} {{os.sshConfigPath}}.ut-orig; else sudo rm -f {{os.sshConfigPath}}.ut-orig; fi\nssh -V\nssh -Q kex | grep -E \"mlkem|sntrup\"\nsudo sshd -T | grep -i \"^kexalgorithms\"",
           "verifyCmd": "sudo sshd -t && sudo systemctl reload {{os.sshService}}\nssh -vv -o BatchMode=yes -o KexAlgorithms=sntrup761x25519-sha512@openssh.com 127.0.0.1 2>&1 | grep -i \"kex: algorithm\"",
@@ -835,8 +1320,14 @@
           "configPath": "{{os.sshConfigPath}}",
           "artifact": null,
           "configDiff": [
-            { "type": "ctx", "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on {{os.label}} stock OpenSSH." },
-            { "type": "ctx", "text": "# Upgrade OS/OpenSSH to >= 9.9 or select a non-strict policy above." }
+            {
+              "type": "ctx",
+              "text": "# POLICY BLOCKED: \"PQC Required\" cannot be enforced on {{os.label}} stock OpenSSH."
+            },
+            {
+              "type": "ctx",
+              "text": "# Upgrade OS/OpenSSH to >= 9.9 or select a non-strict policy above."
+            }
           ],
           "preflightCmd": "ssh -V\nssh -Q kex | grep -E \"mlkem|sntrup\"",
           "verifyCmd": "updatetls probe --target \"ssh://127.0.0.1:22\" --out /tmp/ut-ssh-verify",
@@ -865,8 +1356,14 @@
             "content": "KexAlgorithms {{policy.sshKexClassical}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Safe classical baseline for OpenSSH < 9.0 (no ML-KEM or sntrup761 supported)" },
-            { "type": "add", "text": "KexAlgorithms {{policy.sshKexClassical}}" }
+            {
+              "type": "ctx",
+              "text": "# Safe classical baseline for OpenSSH < 9.0 (no ML-KEM or sntrup761 supported)"
+            },
+            {
+              "type": "add",
+              "text": "KexAlgorithms {{policy.sshKexClassical}}"
+            }
           ],
           "preflightCmd": "if [ -e {{os.sshConfigPath}} ]; then sudo cp -a {{os.sshConfigPath}} {{os.sshConfigPath}}.ut-orig; else sudo rm -f {{os.sshConfigPath}}.ut-orig; fi\nssh -V\nssh -Q kex | grep -E \"mlkem|sntrup\" || echo \"NO_PQC_KEX\"\nsudo sshd -T | grep -i \"^kexalgorithms\"",
           "verifyCmd": "sudo sshd -t && sudo systemctl reload {{os.sshService}}\nupdatetls probe --target \"ssh://127.0.0.1:22\" --out /tmp/ut-ssh-verify",
@@ -895,12 +1392,53 @@
             "content": "KexAlgorithms {{policy.sshKexClassical}}\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "# Conservative classical-safe KEX until host `ssh -Q kex` confirms mlkem768 or sntrup761" },
-            { "type": "add", "text": "KexAlgorithms {{policy.sshKexClassical}}" }
+            {
+              "type": "ctx",
+              "text": "# Conservative classical-safe KEX until host `ssh -Q kex` confirms mlkem768 or sntrup761"
+            },
+            {
+              "type": "add",
+              "text": "KexAlgorithms {{policy.sshKexClassical}}"
+            }
           ],
           "preflightCmd": "if [ -e {{os.sshConfigPath}} ]; then sudo cp -a {{os.sshConfigPath}} {{os.sshConfigPath}}.ut-orig; else sudo rm -f {{os.sshConfigPath}}.ut-orig; fi\nssh -V\nssh -Q kex | grep -E \"mlkem|sntrup\" || echo \"NO_PQC_KEX\"\nsudo sshd -T | grep -i \"^kexalgorithms\"\ncommand -v update-crypto-policies >/dev/null && update-crypto-policies --show || true",
           "verifyCmd": "sudo sshd -t && sudo systemctl reload {{os.sshService}}\nupdatetls probe --target \"ssh://127.0.0.1:22\" --out /tmp/ut-ssh-verify",
           "rollbackCmd": "if [ -e {{os.sshConfigPath}}.ut-orig ]; then sudo cp -a {{os.sshConfigPath}}.ut-orig {{os.sshConfigPath}}; else sudo rm -f {{os.sshConfigPath}}; fi && sudo sshd -t && sudo systemctl reload {{os.sshService}}"
+        },
+        "gm_gateway_required": {
+          "actionable": false,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dedicated GM/T Gateway Required: Upstream OpenSSH Server (sshd) Does Not Implement {{policy.badge}}",
+            "zh": "需前置国密网关：上游 OpenSSH 服务端 (sshd) 不原生支持 {{policy.badge}}"
+          },
+          "verdictSummary": {
+            "en": "Standard upstream OpenSSH Server (sshd) on {{os.label}} does not implement GB/T 38636 TLCP 1.1 or RFC 8998 ShangMi cipher suites. UpdateTLS refuses to emit synthetic directives that would break startup. Switch the service selector to \"Tongsuo 8.5 / Tengine GM Gateway\" (or use HAProxy L4 TCP SNI passthrough) for compliant GM/T termination.",
+            "zh": "{{os.label}} 上的标准上游 OpenSSH 服务端 (sshd) 不具备原生 GB/T 38636 TLCP 1.1 或 RFC 8998 商密协议支持。UpdateTLS 拒绝输出会导致服务崩溃的虚假指令；请将服务切换为「Tongsuo 8.5 / Tengine 国密网关」或采用「HAProxy 四层 SNI 双轨分流」。"
+          },
+          "crashWarning": {
+            "en": "Do NOT inject NTLS or SM4 cipher directives into stock upstream OpenSSH Server (sshd) binaries — they will fail configuration test or startup.",
+            "zh": "切勿向标准上游 OpenSSH 服务端 (sshd) 写入 NTLS 或 SM4 商密套件指令，否则配置语法校验或服务启动必然报错。"
+          },
+          "configPath": "Switch to service: tongsuo-gateway (or haproxy L4 SNI passthrough)",
+          "artifact": null,
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# UPSTREAM SERVICE DOES NOT IMPLEMENT {{policy.badge}} NATIVELY"
+            },
+            {
+              "type": "ctx",
+              "text": "# Recommended: run `updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}`"
+            },
+            {
+              "type": "ctx",
+              "text": "# Or dual-track L4 SNI passthrough: `updatetls recipe --os {{os.id}} --service haproxy --policy {{policy.id}}`"
+            }
+          ],
+          "preflightCmd": "updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}",
+          "verifyCmd": "updatetls probe --policy gmt-tlcp --out /tmp/ut-gm-audit --redact",
+          "rollbackCmd": ""
         }
       }
     },
@@ -935,13 +1473,34 @@
             "content": "sslProtocol             {{policy.olsSslProtocol}}\nenableQuic              1\n"
           },
           "configDiff": [
-            { "type": "ctx", "text": "listener SSL {" },
-            { "type": "ctx", "text": "  address                 *:443" },
-            { "type": "ctx", "text": "  secure                  1" },
-            { "type": "del", "text": "  sslProtocol             8    # TLS 1.2 only (no TLS 1.3 / no ML-KEM)" },
-            { "type": "add", "text": "  sslProtocol             {{policy.olsSslProtocol}}   # Policy: {{policy.badge}}" },
-            { "type": "add", "text": "  enableQuic              1    # Optional HTTP/3 QUIC with BoringSSL PQC" },
-            { "type": "ctx", "text": "}" }
+            {
+              "type": "ctx",
+              "text": "listener SSL {"
+            },
+            {
+              "type": "ctx",
+              "text": "  address                 *:443"
+            },
+            {
+              "type": "ctx",
+              "text": "  secure                  1"
+            },
+            {
+              "type": "del",
+              "text": "  sslProtocol             8    # TLS 1.2 only (no TLS 1.3 / no ML-KEM)"
+            },
+            {
+              "type": "add",
+              "text": "  sslProtocol             {{policy.olsSslProtocol}}   # Policy: {{policy.badge}}"
+            },
+            {
+              "type": "add",
+              "text": "  enableQuic              1    # Optional HTTP/3 QUIC with BoringSSL PQC"
+            },
+            {
+              "type": "ctx",
+              "text": "}"
+            }
           ],
           "preflightCmd": "sudo cp -a /usr/local/lsws/conf/httpd_config.conf /usr/local/lsws/conf/httpd_config.conf.ut-orig\n/usr/local/lsws/bin/openlitespeed -v\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-ols-pre",
           "verifyCmd": "sudo /usr/local/lsws/bin/lswsctrl restart\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-ols-post",
@@ -965,12 +1524,247 @@
           "configPath": "/usr/local/lsws/conf/httpd_config.conf",
           "artifact": null,
           "configDiff": [
-            { "type": "ctx", "text": "# POLICY BLOCKED: OpenLiteSpeed cannot reject classical TLS 1.3 X25519 clients." },
-            { "type": "ctx", "text": "# Switch policy to \"PQC Preferred\" or use Envoy / Traefik / OpenSSL 3.5+ Nginx." }
+            {
+              "type": "ctx",
+              "text": "# POLICY BLOCKED: OpenLiteSpeed cannot reject classical TLS 1.3 X25519 clients."
+            },
+            {
+              "type": "ctx",
+              "text": "# Switch policy to \"PQC Preferred\" or use Envoy / Traefik / OpenSSL 3.5+ Nginx."
+            }
           ],
           "preflightCmd": "/usr/local/lsws/bin/openlitespeed -v\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-ols-pre",
           "verifyCmd": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-ols-verify",
           "rollbackCmd": ""
+        },
+        "gm_gateway_required": {
+          "actionable": false,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Dedicated GM/T Gateway Required: Upstream OpenLiteSpeed (BoringSSL) Does Not Implement {{policy.badge}}",
+            "zh": "需前置国密网关：上游 OpenLiteSpeed（内置 BoringSSL） 不原生支持 {{policy.badge}}"
+          },
+          "verdictSummary": {
+            "en": "Standard upstream OpenLiteSpeed (BoringSSL) on {{os.label}} does not implement GB/T 38636 TLCP 1.1 or RFC 8998 ShangMi cipher suites. UpdateTLS refuses to emit synthetic directives that would break startup. Switch the service selector to \"Tongsuo 8.5 / Tengine GM Gateway\" (or use HAProxy L4 TCP SNI passthrough) for compliant GM/T termination.",
+            "zh": "{{os.label}} 上的标准上游 OpenLiteSpeed（内置 BoringSSL） 不具备原生 GB/T 38636 TLCP 1.1 或 RFC 8998 商密协议支持。UpdateTLS 拒绝输出会导致服务崩溃的虚假指令；请将服务切换为「Tongsuo 8.5 / Tengine 国密网关」或采用「HAProxy 四层 SNI 双轨分流」。"
+          },
+          "crashWarning": {
+            "en": "Do NOT inject NTLS or SM4 cipher directives into stock upstream OpenLiteSpeed (BoringSSL) binaries — they will fail configuration test or startup.",
+            "zh": "切勿向标准上游 OpenLiteSpeed（内置 BoringSSL） 写入 NTLS 或 SM4 商密套件指令，否则配置语法校验或服务启动必然报错。"
+          },
+          "configPath": "Switch to service: tongsuo-gateway (or haproxy L4 SNI passthrough)",
+          "artifact": null,
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# UPSTREAM SERVICE DOES NOT IMPLEMENT {{policy.badge}} NATIVELY"
+            },
+            {
+              "type": "ctx",
+              "text": "# Recommended: run `updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}`"
+            },
+            {
+              "type": "ctx",
+              "text": "# Or dual-track L4 SNI passthrough: `updatetls recipe --os {{os.id}} --service haproxy --policy {{policy.id}}`"
+            }
+          ],
+          "preflightCmd": "updatetls recipe --os {{os.id}} --service tongsuo-gateway --policy {{policy.id}}",
+          "verifyCmd": "updatetls probe --policy gmt-tlcp --out /tmp/ut-gm-audit --redact",
+          "rollbackCmd": ""
+        }
+      }
+    },
+    {
+      "id": "tongsuo-gateway",
+      "label": {
+        "en": "Tongsuo 8.5 / Tengine (GM/T Gateway)",
+        "zh": "Tongsuo 8.5 / Tengine（国密双轨网关）"
+      },
+      "wikiSlug": "tongsuo",
+      "tlsStack": "tongsuo-8.5",
+      "capabilityKey": "tongsuo-ntls",
+      "supportsStrictPqc": true,
+      "topologyMode": "http",
+      "variants": {
+        "gm-tlcp": {
+          "actionable": true,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Tongsuo 8.5 + Tengine NTLS Dual-Cert Reference Config on {{os.label}} (GB/T 38636 TLCP 1.1)",
+            "zh": "{{os.label}} Tongsuo 8.5 + Tengine NTLS 国密双证书参考配置（GB/T 38636 TLCP 1.1）"
+          },
+          "verdictSummary": {
+            "en": "Reference Tengine+Tongsuo NTLS configuration enabling GB/T 38636-2020 TLCP 1.1 with separated SM2 signing & encryption cert/key pairs (requires Tengine compiled with `--add-module=modules/ngx_tongsuo_ntls --with-openssl=/path/to/tongsuo --with-openssl-opt=enable-ntls`). Validate SM2 certs first via pure-Go `updatetls gm-cert --strict`. Note: documented reference recipe — verify Tengine syntax directly on your compiled gateway binary.",
+            "zh": "遵循 Tongsuo 官方 Tengine NTLS 规范的 GB/T 38636-2020 TLCP 1.1 双证书（签名证/密钥 + 加密证/密钥分离）参考配置，需使用 `--add-module=modules/ngx_tongsuo_ntls --with-openssl=/path/to/tongsuo --with-openssl-opt=enable-ntls` 编译的 Tengine 二进制。上线前请先用 `updatetls gm-cert --strict` 体检双证书并在实际 Tengine 二进制上执行语法校验。"
+          },
+          "crashWarning": {
+            "en": "Requires a Tengine build compiled against Tongsuo (`enable-ntls`); stock upstream Nginx will reject `enable_ntls` and `ssl_sign_certificate`. Classical TLCP 1.1 is NOT quantum-resistant.",
+            "zh": "仅适用于编译链接 Tongsuo（`enable-ntls`）的 Tengine 二进制，标准上游 Nginx 会拒绝 `enable_ntls` 与 `ssl_sign_certificate`。经典 TLCP 1.1 不抗量子。"
+          },
+          "configPath": "/etc/tengine/conf.d/gm-tlcp.conf",
+          "artifact": {
+            "filename": "gm-tlcp.conf",
+            "placement": "/etc/tengine/conf.d/gm-tlcp.conf",
+            "format": "tengine-ntls-conf",
+            "content": "# Reference Tengine + Tongsuo 8.5 NTLS Dual-Cert Server Block (GB/T 38636 TLCP 1.1)\n# Prerequisite: Tengine compiled with --add-module=modules/ngx_tongsuo_ntls --with-openssl=/path/to/tongsuo --with-openssl-opt=enable-ntls\nserver {\n    listen 443 ssl;\n    server_name gm.example.cn;\n\n    enable_ntls on;\n    ssl_sign_certificate     /etc/tengine/certs/sm2_sign.crt;\n    ssl_sign_certificate_key /etc/tengine/certs/sm2_sign.key;\n    ssl_enc_certificate      /etc/tengine/certs/sm2_enc.crt;\n    ssl_enc_certificate_key  /etc/tengine/certs/sm2_enc.key;\n    ssl_protocols            TLSv1.2 TLSv1.3;\n    ssl_ciphers              ECC-SM2-SM4-GCM-SM3:ECC-SM2-SM4-CBC-SM3:ECDHE-SM2-SM4-GCM-SM3:ECDHE-SM2-SM4-CBC-SM3;\n}\n"
+          },
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# Policy: {{policy.badge}} (Requires Tengine compiled with Tongsuo enable-ntls)"
+            },
+            {
+              "type": "add",
+              "text": "enable_ntls on;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_sign_certificate     /etc/tengine/certs/sm2_sign.crt;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_sign_certificate_key /etc/tengine/certs/sm2_sign.key;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_enc_certificate      /etc/tengine/certs/sm2_enc.crt;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_enc_certificate_key  /etc/tengine/certs/sm2_enc.key;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_ciphers              ECC-SM2-SM4-GCM-SM3:ECC-SM2-SM4-CBC-SM3:ECDHE-SM2-SM4-GCM-SM3:ECDHE-SM2-SM4-CBC-SM3;"
+            }
+          ],
+          "preflightCmd": "if [ -e /etc/tengine/conf.d/gm-tlcp.conf ]; then sudo cp -a /etc/tengine/conf.d/gm-tlcp.conf /etc/tengine/conf.d/gm-tlcp.conf.ut-orig; else sudo rm -f /etc/tengine/conf.d/gm-tlcp.conf.ut-orig; fi\ntengine -V 2>&1 | grep -i Tongsuo\nupdatetls gm-cert --sign-cert /etc/tengine/certs/sm2_sign.crt --enc-cert /etc/tengine/certs/sm2_enc.crt --ca-file /etc/tengine/certs/sm2_ca.pem --strict",
+          "verifyCmd": "sudo tengine -t && sudo systemctl reload tengine\nupdatetls-tongsuo probe --target \"tlcp://127.0.0.1:443?sni=gm.example.cn&verify=strict\" --gm-ca-file /etc/tengine/certs/sm2_ca.pem --policy gmt-tlcp --out /tmp/ut-tlcp-after --redact",
+          "rollbackCmd": "if [ -e /etc/tengine/conf.d/gm-tlcp.conf.ut-orig ]; then sudo cp -a /etc/tengine/conf.d/gm-tlcp.conf.ut-orig /etc/tengine/conf.d/gm-tlcp.conf; else sudo rm -f /etc/tengine/conf.d/gm-tlcp.conf; fi && sudo tengine -t && sudo systemctl reload tengine"
+        },
+        "gm-rfc8998": {
+          "actionable": true,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Tongsuo 8.5 + Tengine Strict RFC 8998 TLS 1.3 Config on {{os.label}}",
+            "zh": "{{os.label}} Tongsuo 8.5 + Tengine 严格 RFC 8998 TLS 1.3 商密配置"
+          },
+          "verdictSummary": {
+            "en": "Strict IETF RFC 8998 TLS 1.3 ShangMi profile (single SM2 certificate, TLS_SM4_GCM_SM3 / TLS_SM4_CCM_SM3, curveSM2). Deliberately separates strict RFC 8998 from experimental SM2+ML-KEM hybrid groups.",
+            "zh": "严格遵循 IETF RFC 8998 的 TLS 1.3 商密单证书配置（TLS_SM4_GCM_SM3 / TLS_SM4_CCM_SM3 + curveSM2），与实验性 SM2+ML-KEM 混合组严格拆分以确保标准互通。"
+          },
+          "crashWarning": {
+            "en": "Requires a gateway binary linked against Tongsuo 8.4+ / openHiTLS. Strict RFC 8998 uses classical SM2 and is NOT quantum-resistant.",
+            "zh": "需网关二进制链接 Tongsuo 8.4+ 或 openHiTLS；严格 RFC 8998 仍基于经典 SM2 曲线，不具备抗量子能力。"
+          },
+          "configPath": "/etc/tengine/conf.d/gm-rfc8998.conf",
+          "artifact": {
+            "filename": "gm-rfc8998.conf",
+            "placement": "/etc/tengine/conf.d/gm-rfc8998.conf",
+            "format": "tengine-rfc8998-conf",
+            "content": "# Reference Tengine + Tongsuo 8.5 Strict RFC 8998 TLS 1.3 ShangMi Server Block\nserver {\n    listen 8443 ssl;\n    server_name rfc8998.example.cn;\n\n    ssl_certificate          /etc/tengine/certs/sm2_leaf.crt;\n    ssl_certificate_key      /etc/tengine/certs/sm2_leaf.key;\n    ssl_protocols            TLSv1.3;\n    ssl_conf_command         Ciphersuites TLS_SM4_GCM_SM3:TLS_SM4_CCM_SM3;\n    ssl_ecdh_curve           SM2;\n}\n"
+          },
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# Policy: {{policy.badge}} (Strict IETF RFC 8998 TLS 1.3 ShangMi)"
+            },
+            {
+              "type": "add",
+              "text": "ssl_protocols            TLSv1.3;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_conf_command         Ciphersuites TLS_SM4_GCM_SM3:TLS_SM4_CCM_SM3;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_ecdh_curve           SM2;"
+            }
+          ],
+          "preflightCmd": "if [ -e /etc/tengine/conf.d/gm-rfc8998.conf ]; then sudo cp -a /etc/tengine/conf.d/gm-rfc8998.conf /etc/tengine/conf.d/gm-rfc8998.conf.ut-orig; else sudo rm -f /etc/tengine/conf.d/gm-rfc8998.conf.ut-orig; fi\ntengine -V 2>&1 | grep -i Tongsuo\nupdatetls gm-cert --cert /etc/tengine/certs/sm2_leaf.crt --ca-file /etc/tengine/certs/sm2_ca.pem --strict",
+          "verifyCmd": "sudo tengine -t && sudo systemctl reload tengine\nupdatetls-tongsuo probe --target \"gm-tls13://127.0.0.1:8443?sni=rfc8998.example.cn&mode=rfc8998&verify=strict\" --gm-ca-file /etc/tengine/certs/sm2_ca.pem --policy gmt-tlcp --out /tmp/ut-rfc8998-after --redact",
+          "rollbackCmd": "if [ -e /etc/tengine/conf.d/gm-rfc8998.conf.ut-orig ]; then sudo cp -a /etc/tengine/conf.d/gm-rfc8998.conf.ut-orig /etc/tengine/conf.d/gm-rfc8998.conf; else sudo rm -f /etc/tengine/conf.d/gm-rfc8998.conf; fi && sudo tengine -t && sudo systemctl reload tengine"
+        },
+        "gm-sm2-mlkem": {
+          "actionable": true,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Tongsuo 8.5+ Experimental SM2+ML-KEM Hybrid Config on {{os.label}} (Pilot Only)",
+            "zh": "{{os.label}} Tongsuo 8.5+ 实验性 SM2+ML-KEM 混合后量子配置（仅限试点）"
+          },
+          "verdictSummary": {
+            "en": "Enables Tongsuo 8.5.0+ TLS 1.3 `curveSM2MLKEM768` hybrid key exchange with `TLS_SM4_GCM_SM3`. Explicitly labeled an implementation-specific experiment (NOT a finalized China NGCC standard and NOT NIST FIPS 203 compliant).",
+            "zh": "启用 Tongsuo 8.5.0+ 的 TLS 1.3 `curveSM2MLKEM768` 混合密钥交换与 `TLS_SM4_GCM_SM3` 商密套件。注意：此方案属实现特定实验特性，尚非中国 NGCC 最终国家标准，亦非 NIST FIPS 合规声明，仅用于受控试点评估。"
+          },
+          "crashWarning": {
+            "en": "Experimental Tongsuo 8.5.0+ construction (`curveSM2MLKEM768`): peers running strict RFC 8998 or standard browsers will fall back to `SM2` or fail. Do NOT represent as final NGCC standard.",
+            "zh": "实验性 Tongsuo 8.5.0+ 混合组（`curveSM2MLKEM768`）：严格 RFC 8998 对端会回退至 `SM2`，国际浏览器不支持该组；切勿宣传为 NGCC 最终国标。"
+          },
+          "configPath": "/etc/tengine/conf.d/gm-sm2-mlkem.conf",
+          "artifact": {
+            "filename": "gm-sm2-mlkem.conf",
+            "placement": "/etc/tengine/conf.d/gm-sm2-mlkem.conf",
+            "format": "tengine-sm2-mlkem-conf",
+            "content": "# Reference Tengine + Tongsuo 8.5.0+ Experimental SM2+ML-KEM Hybrid TLS 1.3 Block\n# NOTE: Implementation-specific experiment; NOT a final China NGCC standard or NIST FIPS 203 claim.\nserver {\n    listen 8444 ssl;\n    server_name pqc-gm.example.cn;\n\n    ssl_certificate          /etc/tengine/certs/sm2_leaf.crt;\n    ssl_certificate_key      /etc/tengine/certs/sm2_leaf.key;\n    ssl_protocols            TLSv1.3;\n    ssl_conf_command         Ciphersuites TLS_SM4_GCM_SM3;\n    ssl_ecdh_curve           curveSM2MLKEM768:SM2;\n}\n"
+          },
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# Policy: {{policy.badge}} (Experimental Tongsuo 8.5.0+ SM2+ML-KEM Hybrid — Pilot Only)"
+            },
+            {
+              "type": "add",
+              "text": "ssl_protocols            TLSv1.3;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_conf_command         Ciphersuites TLS_SM4_GCM_SM3;"
+            },
+            {
+              "type": "add",
+              "text": "ssl_ecdh_curve           curveSM2MLKEM768:SM2;"
+            }
+          ],
+          "preflightCmd": "if [ -e /etc/tengine/conf.d/gm-sm2-mlkem.conf ]; then sudo cp -a /etc/tengine/conf.d/gm-sm2-mlkem.conf /etc/tengine/conf.d/gm-sm2-mlkem.conf.ut-orig; else sudo rm -f /etc/tengine/conf.d/gm-sm2-mlkem.conf.ut-orig; fi\n/opt/tongsuo/bin/openssl list -tls-groups | grep -q curveSM2MLKEM768",
+          "verifyCmd": "sudo tengine -t && sudo systemctl reload tengine\nupdatetls-tongsuo probe --target \"gm-tls13://127.0.0.1:8444?sni=pqc-gm.example.cn&mode=sm2-pqc&verify=strict\" --gm-ca-file /etc/tengine/certs/sm2_ca.pem --policy gmt-pqc-dual --out /tmp/ut-sm2pqc-after --redact",
+          "rollbackCmd": "if [ -e /etc/tengine/conf.d/gm-sm2-mlkem.conf.ut-orig ]; then sudo cp -a /etc/tengine/conf.d/gm-sm2-mlkem.conf.ut-orig /etc/tengine/conf.d/gm-sm2-mlkem.conf; else sudo rm -f /etc/tengine/conf.d/gm-sm2-mlkem.conf; fi && sudo tengine -t && sudo systemctl reload tengine"
+        },
+        "international_tongsuo": {
+          "actionable": true,
+          "verdict": "workaround-available",
+          "verdictTitle": {
+            "en": "Tongsuo 8.5+ International TLS 1.3 + ML-KEM Config on {{os.label}} ({{policy.badge}})",
+            "zh": "{{os.label}} Tongsuo 8.5+ 国际 TLS 1.3 + ML-KEM 配置（{{policy.badge}}）"
+          },
+          "verdictSummary": {
+            "en": "When running Tongsuo 8.5.0+ on international TLS listeners on {{os.label}}, Tongsuo supports standard NIST FIPS 203 ML-KEM hybrid groups (`{{policy.openssl35Groups}}`) independently of host OpenSSL {{os.openssl}}. Verify exact compiled Tongsuo binary via preflight first.",
+            "zh": "在 {{os.label}} 上使用 Tongsuo 8.5.0+ 承接国际 TLS 流量时，可独立于系统 OpenSSL {{os.openssl}} 启用标准 NIST FIPS 203 混合 ML-KEM 曲线（`{{policy.openssl35Groups}}`）。请先通过前置检查确认 Tongsuo 8.5+ 构建版本。"
+          },
+          "configPath": "/etc/tengine/conf.d/intl-pqc-tls.conf",
+          "artifact": {
+            "filename": "intl-pqc-tls.conf",
+            "placement": "/etc/tengine/conf.d/intl-pqc-tls.conf",
+            "format": "tengine-dropin",
+            "content": "ssl_protocols {{policy.nginxProtocols}};\nssl_ecdh_curve {{policy.openssl35Groups}};\n"
+          },
+          "configDiff": [
+            {
+              "type": "ctx",
+              "text": "# Policy: {{policy.badge}} (Tongsuo 8.5+ International TLS Listener)"
+            },
+            {
+              "type": "add",
+              "text": "ssl_protocols {{policy.nginxProtocols}};"
+            },
+            {
+              "type": "add",
+              "text": "ssl_ecdh_curve {{policy.openssl35Groups}};"
+            }
+          ],
+          "preflightCmd": "if [ -e /etc/tengine/conf.d/intl-pqc-tls.conf ]; then sudo cp -a /etc/tengine/conf.d/intl-pqc-tls.conf /etc/tengine/conf.d/intl-pqc-tls.conf.ut-orig; else sudo rm -f /etc/tengine/conf.d/intl-pqc-tls.conf.ut-orig; fi\n/opt/tongsuo/bin/openssl version -a | grep -i \"Tongsuo 8.5\"",
+          "verifyCmd": "sudo tengine -t && sudo systemctl reload tengine\nupdatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --out /tmp/ut-tongsuo-intl-after",
+          "rollbackCmd": "if [ -e /etc/tengine/conf.d/intl-pqc-tls.conf.ut-orig ]; then sudo cp -a /etc/tengine/conf.d/intl-pqc-tls.conf.ut-orig /etc/tengine/conf.d/intl-pqc-tls.conf; else sudo rm -f /etc/tengine/conf.d/intl-pqc-tls.conf; fi && sudo tengine -t && sudo systemctl reload tengine"
         }
       }
     }

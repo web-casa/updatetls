@@ -24,6 +24,9 @@ const TOPIC_FAMILIES = {
 		{ label: 'Ubuntu', zh: 'Ubuntu', ids: ['ubuntu-26-04', 'ubuntu-24-04', 'ubuntu-22-04', 'ubuntu-20-04'] },
 		{ label: 'Alpine Linux', zh: 'Alpine Linux', ids: ['alpine-3-24', 'alpine-3-22'] },
 		{ label: 'openEuler', zh: 'openEuler (欧拉)', ids: ['openeuler-25-03', 'openeuler-24-03-lts'] },
+		{ label: 'OpenAnolis', zh: 'OpenAnolis (龙蜥)', ids: ['openanolis-23', 'openanolis-8'] },
+		{ label: 'Kylin', zh: 'Kylin (银河麒麟)', ids: ['kylin-v11', 'kylin-v10-sp3'] },
+		{ label: 'UOS Server', zh: '统信 UOS Server', ids: ['uos-server-20'] },
 	],
 	libraries: [
 		{ label: 'OpenSSL', zh: 'OpenSSL', ids: ['openssl-4-1', 'openssl-3-5'] },

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/updatetls/updatetls/engine/pkg/tlcp"
 )
 
 func locateTongsuoForProbeTest(t *testing.T) (string, string) {
@@ -170,6 +172,106 @@ func TestHostAudit_LiveTongsuoGMTargetsPolicyAndRedaction(t *testing.T) {
 			if strings.Contains(s, secret) {
 				t.Fatalf("REDACTION LEAK in %s: found %q", fn, secret)
 			}
+		}
+	}
+
+	// v2.12.0 Cross-verification: pure-Go ASN.1 SM2 dual-cert parser against REAL Tongsuo-generated SM2 certs
+	dcRes, dcErr := tlcp.CheckDualCertFiles(signCert, encCert, caCert)
+	if dcErr != nil {
+		t.Fatalf("CheckDualCertFiles on real Tongsuo SM2 certs failed: %v", dcErr)
+	}
+	if !dcRes.StructureValid || !dcRes.RoleCompatible || dcRes.ChainNameMatch != "matched" || dcRes.CryptographicallyVerified {
+		t.Fatalf("unexpected real SM2 dual-cert result: %+v", dcRes)
+	}
+	if !dcRes.SignCert.SM2PointValid || !dcRes.EncCert.SM2PointValid {
+		t.Fatalf("expected valid SM2 curve points on real Tongsuo certs: sign=%+v enc=%+v", dcRes.SignCert, dcRes.EncCert)
+	}
+	// Negative: duplicate signCert reused as encCert MUST fail
+	badRes, badErr := tlcp.CheckDualCertFiles(signCert, signCert, caCert)
+	if badErr != nil || badRes.RoleCompatible {
+		t.Fatalf("duplicate real SM2 cert must fail roleCompatible, got err=%v res=%+v", badErr, badRes)
+	}
+
+	// v2.12.0 End-to-End MiPing policy (gmt-tlcp) + dual-cert + redaction
+	rfcPort := freePort()
+	startServer(rfcPort, "-tls1_3", "-cert", signCert, "-key", signKey, "-ciphersuites", "TLS_SM4_GCM_SM3", "-groups", "curveSM2")
+
+	mpOut := filepath.Join(t.TempDir(), "miping-out")
+	mpRep, err := RunHostAudit(ProbeOptions{
+		OutDir:         mpOut,
+		NoExec:         true,
+		RedactFull:     true,
+		Policy:         "gmt-tlcp",
+		GMCAFile:       caCert,
+		GMSignCertFile: signCert,
+		GMEncCertFile:  encCert,
+		Targets: []string{
+			fmt.Sprintf("tlcp://127.0.0.1:%d?sni=gm-secret.corp.local&verify=strict", tlcpPort),
+			fmt.Sprintf("gm-tls13://127.0.0.1:%d?sni=gm-secret.corp.local&mode=rfc8998&verify=strict", rfcPort),
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunHostAudit(gmt-tlcp) failed: %v", err)
+	}
+	if mpRep.MiPing == nil || len(mpRep.MiPing.Controls) != 5 {
+		t.Fatalf("expected 5 MiPing controls, got %+v", mpRep.MiPing)
+	}
+	if mpRep.MiPing.Controls[0].ControlID != "NET-01" || mpRep.MiPing.Controls[0].Status != "evidence_partial" {
+		t.Fatalf("NET-01 must be evidence_partial (server-only verify), got %+v", mpRep.MiPing.Controls[0])
+	}
+	if mpRep.MiPing.Controls[4].ControlID != "DEV-01" || mpRep.MiPing.Controls[4].Status != "manual_review_required" {
+		t.Fatalf("DEV-01 must stay manual_review_required, got %+v", mpRep.MiPing.Controls[4])
+	}
+	byID := map[string]*AuditFinding{}
+	for i := range mpRep.Findings {
+		byID[mpRep.Findings[i].ID] = &mpRep.Findings[i]
+	}
+	if f := byID["gm-dual-cert-static"]; f == nil || f.EvidenceModel == nil || f.EvidenceModel.PolicyResult != "unknown" {
+		t.Fatalf("static unverified PEM check MUST stay policyResult=unknown under gmt-tlcp, got %+v", f)
+	}
+	for _, f := range mpRep.Findings {
+		if strings.HasPrefix(f.ID, "live-tlcp-") || strings.HasPrefix(f.ID, "live-gm-tls13-rfc8998-") {
+			if f.EvidenceModel == nil || f.EvidenceModel.PolicyResult != "compliant" {
+				t.Fatalf("expected verified GM live endpoint %s compliant under gmt-tlcp, got %+v", f.ID, f.EvidenceModel)
+			}
+			if !strings.Contains(f.EvidenceDetail, "cgo-tongsuo-ntls") && !strings.Contains(f.Method, "Tongsuo") {
+				t.Fatalf("expected real Tongsuo CGO adapter evidence on %s, got detail=%q method=%q", f.ID, f.EvidenceDetail, f.Method)
+			}
+		}
+	}
+	// Verify zero canary leak on MiPing report artifacts
+	for _, fn := range []string{"report.json", "cbom.cyclonedx.json", "report.sarif.json", "report.md", "report.html"} {
+		raw, err := os.ReadFile(filepath.Join(mpOut, fn))
+		if err != nil {
+			t.Fatalf("failed reading %s: %v", fn, err)
+		}
+		s := string(raw)
+		for _, secret := range []string{"secret-tenant-ca-dir", "corp-secret-sm2-ca.pem", "gm-secret.corp.local", "SecretBank", "Secret Corp Internal SM2 CA"} {
+			if strings.Contains(s, secret) {
+				t.Fatalf("REDACTION LEAK in %s: found %q", fn, secret)
+			}
+		}
+	}
+
+	// v2.12.0 Dual policy (gmt-pqc-dual): SM2+ML-KEM compliant, classical TLCP unknown
+	dualRep, err := RunHostAudit(ProbeOptions{
+		NoExec:   true,
+		Policy:   "gmt-pqc-dual",
+		GMCAFile: caCert,
+		Targets: []string{
+			fmt.Sprintf("tlcp://127.0.0.1:%d?sni=gm-secret.corp.local&verify=strict", tlcpPort),
+			fmt.Sprintf("gm-tls13://127.0.0.1:%d?sni=gm-secret.corp.local&mode=sm2-pqc&verify=strict", pqcPort),
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunHostAudit(gmt-pqc-dual) failed: %v", err)
+	}
+	for _, f := range dualRep.Findings {
+		if strings.HasPrefix(f.ID, "live-tlcp-") && f.EvidenceModel.PolicyResult != "unknown" {
+			t.Fatalf("classical TLCP must be unknown under gmt-pqc-dual, got %q", f.EvidenceModel.PolicyResult)
+		}
+		if strings.HasPrefix(f.ID, "live-gm-tls13-sm2-pqc-") && f.EvidenceModel.PolicyResult != "compliant" {
+			t.Fatalf("verified SM2+ML-KEM must be compliant under gmt-pqc-dual, got %q", f.EvidenceModel.PolicyResult)
 		}
 	}
 }

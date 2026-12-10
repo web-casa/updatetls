@@ -12,10 +12,10 @@ import {
   renderRecipeStrict,
 } from '../src/lib/recipeEngine.ts';
 
-test('Declarative recipe engine: all 4,104 combinations satisfy semantic & security invariants', () => {
-  assert.equal(OS_PROFILES.length, 19);
-  assert.equal(SERVICE_TEMPLATES.length, 9);
-  assert.equal(POLICY_PROFILES.length, 4);
+test('Declarative recipe engine: all 10,080 combinations (24 OS x 10 services x 7 policies x 3 topologies x 2 langs) satisfy semantic & security invariants', () => {
+  assert.equal(OS_PROFILES.length, 24);
+  assert.equal(SERVICE_TEMPLATES.length, 10);
+  assert.equal(POLICY_PROFILES.length, 7);
   assert.equal(TOPOLOGY_DEFS.length, 3);
 
   let count = 0;
@@ -34,7 +34,14 @@ test('Declarative recipe engine: all 4,104 combinations satisfy semantic & secur
             } else {
               assert.equal(res.artifact, null);
               assert.equal(res.artifactHash, '');
-              assert.equal(res.verdict, 'crash-risk-upgrade-needed');
+              if (pol.track === 'gm') {
+                assert.equal(res.verdict, 'workaround-available');
+              } else {
+                assert.equal(res.verdict, 'crash-risk-upgrade-needed');
+              }
+            }
+            if (pol.id === 'gm-rfc8998' && res.artifact) {
+              assert.doesNotMatch(res.artifact.content, /curveSM2MLKEM768/);
             }
             if (pol.id === 'pqc-required' && res.artifact) {
               assert.doesNotMatch(res.artifact.content, /TLSv1\.2|VersionTLS12|TLSv1_2|tls1\.2|prime256v1|secp384r1|P-256|curve25519-sha256/);
@@ -44,7 +51,7 @@ test('Declarative recipe engine: all 4,104 combinations satisfy semantic & secur
       }
     }
   }
-  assert.equal(count, 4104);
+  assert.equal(count, 10080);
 });
 
 test('Declarative recipe engine: fail-closed validation on invalid inputs', () => {
@@ -66,7 +73,7 @@ test('Declarative recipe engine: fail-closed validation on invalid inputs', () =
   }
 });
 
-test('Exhaustive Go <-> TS byte-identical canonical parity across ALL 4,104 combinations', (t) => {
+test('Exhaustive Go <-> TS structural canonical parity across ALL 10,080 combinations', (t) => {
   const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
   const binPath = process.env.UPDATETLS_BIN || path.join(root, 'bin', 'updatetls');
   if (!fs.existsSync(binPath)) {
@@ -79,11 +86,11 @@ test('Exhaustive Go <-> TS byte-identical canonical parity across ALL 4,104 comb
 
   const rawGo = execFileSync(binPath, ['recipe', '--dump-all'], {
     encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer: 128 * 1024 * 1024,
   });
   const goMap = JSON.parse(rawGo) as Record<string, unknown>;
   const keys = Object.keys(goMap);
-  assert.equal(keys.length, 4104, `Expected 4104 Go entries, got ${keys.length}`);
+  assert.equal(keys.length, 10080, `Expected 10080 Go entries, got ${keys.length}`);
 
   let checked = 0;
   for (const os of OS_PROFILES) {
@@ -102,5 +109,5 @@ test('Exhaustive Go <-> TS byte-identical canonical parity across ALL 4,104 comb
       }
     }
   }
-  assert.equal(checked, 4104);
+  assert.equal(checked, 10080);
 });

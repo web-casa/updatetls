@@ -25,9 +25,48 @@ export interface ClientAssetIdentity {
   scanId?: string;
 }
 
+export interface ClientXinchuangInfo {
+  provenance: string;
+  cpuVendor?: string;
+  cpuModel?: string;
+  cpuFlagsGm?: string[];
+  gmKernelStatus?: string;
+  sm2Drivers?: string[];
+  sm3Drivers?: string[];
+  sm4Drivers?: string[];
+  zucDrivers?: string[];
+  sm4HwAccel?: string[];
+  pkcs11Modules?: string[];
+  sdfMiddleware?: string[];
+  pciAccelerators?: string[];
+  truncated?: boolean;
+}
+
+export interface ClientMiPingControl {
+  controlId: string;
+  layer: string;
+  title: string;
+  titleEn: string;
+  status: string;
+  evidenceIds?: string[];
+  summary: string;
+  gapReason?: string;
+  manualNote?: string;
+}
+
+export interface ClientMiPingAssessment {
+  schema: string;
+  standard: string;
+  disclaimer: string;
+  disclaimerEn: string;
+  tracks: Array<{ track: string; status: string; detail: string }>;
+  controls: ClientMiPingControl[];
+}
+
 export interface ClientReport {
   schema: string;
   rulesVersion?: string;
+  evaluatedPolicy?: string;
   redactionMode: string;
   assetIdentity?: ClientAssetIdentity;
   clientProfile?: string;
@@ -37,6 +76,8 @@ export interface ClientReport {
   arch: string;
   scannedAt: string;
   probeVersion: string;
+  xinchuang?: ClientXinchuangInfo;
+  miping?: ClientMiPingAssessment;
   coverage: {
     totalItems: number;
     observedLive: number;
@@ -630,9 +671,72 @@ export function parseAndValidateReport(rawText: string): ClientReport {
         }
       : undefined;
 
+  const clampList = (v: unknown, maxItems = 16, maxLen = 120): string[] | undefined => {
+    if (!Array.isArray(v)) return undefined;
+    const out = v.slice(0, maxItems).map((s) => clampStr(s, maxLen)).filter(Boolean);
+    return out.length > 0 ? out : undefined;
+  };
+
+  let xinchuang: ClientXinchuangInfo | undefined;
+  if (obj.xinchuang && typeof obj.xinchuang === 'object' && !Array.isArray(obj.xinchuang)) {
+    const x = obj.xinchuang as Record<string, unknown>;
+    xinchuang = {
+      provenance: clampStr(x.provenance, 32) || 'unknown',
+      cpuVendor: clampStr(x.cpuVendor, 120) || undefined,
+      cpuModel: clampStr(x.cpuModel, 140) || undefined,
+      cpuFlagsGm: clampList(x.cpuFlagsGm, 8, 24),
+      gmKernelStatus: clampStr(x.gmKernelStatus, 32) || undefined,
+      sm2Drivers: clampList(x.sm2Drivers, 8, 64),
+      sm3Drivers: clampList(x.sm3Drivers, 8, 64),
+      sm4Drivers: clampList(x.sm4Drivers, 8, 64),
+      zucDrivers: clampList(x.zucDrivers, 8, 64),
+      sm4HwAccel: clampList(x.sm4HwAccel, 8, 64),
+      pkcs11Modules: clampList(x.pkcs11Modules, 16, 120),
+      sdfMiddleware: clampList(x.sdfMiddleware, 16, 120),
+      pciAccelerators: clampList(x.pciAccelerators, 16, 140),
+      truncated: typeof x.truncated === 'boolean' ? x.truncated : undefined,
+    };
+  }
+
+  let miping: ClientMiPingAssessment | undefined;
+  if (obj.miping && typeof obj.miping === 'object' && !Array.isArray(obj.miping)) {
+    const mp = obj.miping as Record<string, unknown>;
+    const rawControls = Array.isArray(mp.controls) ? mp.controls.slice(0, 16) : [];
+    const rawTracks = Array.isArray(mp.tracks) ? mp.tracks.slice(0, 4) : [];
+    if (rawControls.length > 0) {
+      miping = {
+        schema: clampStr(mp.schema, 48) || 'updatetls.miping.v1',
+        standard: clampStr(mp.standard, 80) || 'GB/T 39786-2021 & GM/T 0115-2021',
+        disclaimer: clampStr(mp.disclaimer, 400),
+        disclaimerEn: clampStr(mp.disclaimerEn, 400),
+        tracks: rawTracks
+          .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object'))
+          .map((t) => ({
+            track: clampStr(t.track, 32),
+            status: clampStr(t.status, 32),
+            detail: clampStr(t.detail, 300),
+          })),
+        controls: rawControls
+          .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+          .map((c) => ({
+            controlId: clampStr(c.controlId, 24),
+            layer: clampStr(c.layer, 48),
+            title: clampStr(c.title, 120),
+            titleEn: clampStr(c.titleEn, 120),
+            status: clampStr(c.status, 32),
+            evidenceIds: clampList(c.evidenceIds, 16, 80),
+            summary: clampStr(c.summary, 300),
+            gapReason: clampStr(c.gapReason, 240) || undefined,
+            manualNote: clampStr(c.manualNote, 240) || undefined,
+          })),
+      };
+    }
+  }
+
   return {
     schema: schemaVer,
     rulesVersion: clampStr(obj.rulesVersion, 64) || undefined,
+    evaluatedPolicy: clampStr(obj.evaluatedPolicy, 48) || undefined,
     redactionMode: clampStr(obj.redactionMode, 32) || 'none',
     assetIdentity,
     clientProfile: clampStr(obj.clientProfile, 140) || undefined,
@@ -642,6 +746,8 @@ export function parseAndValidateReport(rawText: string): ClientReport {
     arch: clampStr(obj.arch, 40) || 'unknown',
     scannedAt: clampStr(obj.scannedAt, 64) || new Date().toISOString(),
     probeVersion: clampStr(obj.probeVersion, 64) || 'updatetls',
+    xinchuang,
+    miping,
     coverage: cov,
     findings,
   };

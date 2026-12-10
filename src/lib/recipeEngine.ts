@@ -2,7 +2,15 @@ import rawPolicies from '../../data/tls-policies.json' with { type: 'json' };
 import rawTemplates from '../../data/recipe-templates.json' with { type: 'json' };
 import rawVerifiedRecipes from '../../data/verified-recipes.json' with { type: 'json' };
 
-export type PolicyId = 'pqc-preferred' | 'pqc-required' | 'modern' | 'compatible';
+export type PolicyId =
+  | 'pqc-preferred'
+  | 'pqc-required'
+  | 'modern'
+  | 'compatible'
+  | 'gm-tlcp'
+  | 'gm-rfc8998'
+  | 'gm-sm2-mlkem';
+export type PolicyTrack = 'international' | 'gm';
 export type CapabilityState = 'supported' | 'interim' | 'unsupported' | 'unknown';
 export type CheckStatus = 'pass' | 'fail' | 'not_run' | 'not_applicable';
 
@@ -62,6 +70,7 @@ export interface VerifiedLabEntry {
 
 export interface PolicyProfile {
   id: PolicyId;
+  track: PolicyTrack;
   label: BilingualText;
   badge: string;
   tlsVersions: string[];
@@ -147,8 +156,8 @@ export interface ServiceTemplate {
   id: string;
   label: BilingualText;
   wikiSlug: string;
-  tlsStack: 'system-openssl' | 'go-stdlib' | 'bundled-boringssl';
-  capabilityKey: 'openssl' | 'openssh' | 'postgresql' | 'standalone';
+  tlsStack: 'system-openssl' | 'go-stdlib' | 'bundled-boringssl' | 'tongsuo-8.5';
+  capabilityKey: 'openssl' | 'openssh' | 'postgresql' | 'standalone' | 'tongsuo-ntls';
   supportsStrictPqc: boolean;
   topologyMode: 'http' | 'ssh' | 'database';
   variants: Record<string, VariantTemplate>;
@@ -166,6 +175,7 @@ export interface ConfigRecipeResult {
   os: string;
   service: string;
   policy: string;
+  policyTrack: PolicyTrack;
   topology: string;
   lang: 'en' | 'zh';
   rulesVersion: string;
@@ -299,11 +309,20 @@ function interpolate(tmpl: string, vars: Record<string, string>): string {
 
 function capabilityForKey(os: OSProfile, key: ServiceTemplate['capabilityKey']): CapabilityState {
   if (key === 'standalone') return 'supported';
+  if (key === 'tongsuo-ntls') return 'unknown';
   return os.capabilities[key] ?? 'unknown';
 }
 
-function selectVariant(svc: ServiceTemplate, policyId: string, capState: CapabilityState): string {
-  if (!svc.supportsStrictPqc && policyId === 'pqc-required') {
+function selectVariant(svc: ServiceTemplate, pol: PolicyProfile, capState: CapabilityState): string {
+  if (pol.track === 'gm') {
+    if (svc.variants[pol.id]) return pol.id;
+    if (svc.variants.gm_sni_passthrough) return 'gm_sni_passthrough';
+    return 'gm_gateway_required';
+  }
+  if (svc.capabilityKey === 'tongsuo-ntls') {
+    return 'international_tongsuo';
+  }
+  if (!svc.supportsStrictPqc && pol.id === 'pqc-required') {
     return 'strict_unsupported';
   }
   if (svc.capabilityKey === 'standalone') {
@@ -312,7 +331,7 @@ function selectVariant(svc: ServiceTemplate, policyId: string, capState: Capabil
   if (capState === 'supported') {
     return 'native';
   }
-  if (policyId === 'pqc-required') {
+  if (pol.id === 'pqc-required') {
     return 'non_native_strict_blocked';
   }
   if (capState === 'interim' && svc.variants['interim_sntrup']) {
@@ -356,7 +375,7 @@ export function renderRecipeStrict(req: RecipeRequest): ConfigRecipeResult {
   if (!topo) throw new RecipeValidationError('unknown_topology', `unknown topology "${topoId}"`);
 
   const capState = capabilityForKey(osProf, svcTmpl.capabilityKey);
-  const variantKey = selectVariant(svcTmpl, pol.id, capState);
+  const variantKey = selectVariant(svcTmpl, pol, capState);
   const vTmpl = svcTmpl.variants[variantKey];
   if (!vTmpl) {
     throw new Error(`template "${svcTmpl.id}" missing variant "${variantKey}"`);
@@ -439,6 +458,7 @@ export function renderRecipeStrict(req: RecipeRequest): ConfigRecipeResult {
     os: osProf.id,
     service: svcTmpl.id,
     policy: pol.id,
+    policyTrack: pol.track,
     topology: topo.id,
     lang,
     rulesVersion: TLS_RULES_VERSION,

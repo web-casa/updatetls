@@ -107,7 +107,59 @@ type ImportedCBOMSource struct {
 	ComponentCount int    `json:"componentCount"`
 }
 
-// HostAuditReport is the canonical offline audit payload (updatetls.audit.v1, additive v2.6-v2.9 metadata).
+// XinchuangHostInfo records bounded, read-only Chinese domestic CPU, kernel GM/T crypto,
+// and cryptographic middleware/accelerator presence metadata (zero dlopen, zero key/PIN access).
+type XinchuangHostInfo struct {
+	Provenance       string   `json:"provenance"` // "live_host" | "host_root" | "unavailable"
+	CPUVendor        string   `json:"cpuVendor,omitempty"`
+	CPUModel         string   `json:"cpuModel,omitempty"`
+	CPUFlagsGM       []string `json:"cpuFlagsGm,omitempty"`
+	GMKernelStatus   string   `json:"gmKernelStatus,omitempty"` // "available" | "partial" | "not_observed" | "unknown"
+	SM2Drivers       []string `json:"sm2Drivers,omitempty"`
+	SM3Drivers       []string `json:"sm3Drivers,omitempty"`
+	SM4Drivers       []string `json:"sm4Drivers,omitempty"`
+	ZUCDrivers       []string `json:"zucDrivers,omitempty"`
+	SM4HWAccel       []string `json:"sm4HwAccel,omitempty"`
+	PKCS11Modules    []string `json:"pkcs11Modules,omitempty"`
+	SDFMiddleware    []string `json:"sdfMiddleware,omitempty"`
+	PCIAccelerators  []string `json:"pciAccelerators,omitempty"`
+	Truncated        bool     `json:"truncated,omitempty"`
+	Notes            []string `json:"notes,omitempty"`
+}
+
+// MiPingTrackSummary reports independent GM/T compliance vs PQC readiness summaries
+// without conflating classical SM2/TLCP with post-quantum security.
+type MiPingTrackSummary struct {
+	Track  string `json:"track"`  // "gm-commercial" | "pqc-readiness"
+	Status string `json:"status"` // "evidence_observed" | "evidence_partial" | "gap_detected" | "manual_review_required"
+	Detail string `json:"detail"`
+}
+
+// MiPingControl maps objective host/network findings onto a GB/T 39786-2021 / GM/T 0115-2021 technical check.
+type MiPingControl struct {
+	ControlID   string   `json:"controlId"`   // "NET-01" | "NET-02" | "NET-03" | "NET-04" | "DEV-01"
+	Layer       string   `json:"layer"`       // "网络和通信安全" | "设备和计算安全"
+	Title       string   `json:"title"`
+	TitleEn     string   `json:"titleEn"`
+	Status      string   `json:"status"`      // "evidence_observed" | "evidence_partial" | "gap_detected" | "manual_review_required"
+	EvidenceIDs []string `json:"evidenceIds,omitempty"`
+	Summary     string   `json:"summary"`
+	GapReason   string   `json:"gapReason,omitempty"`
+	ManualNote  string   `json:"manualNote,omitempty"`
+}
+
+// MiPingAssessment provides structured GB/T 39786-2021 & GM/T 0115-2021 technical self-check evidence mapping.
+// It deliberately omits synthetic percentage scores and never replaces formal accredited assessment.
+type MiPingAssessment struct {
+	Schema       string               `json:"schema"`
+	Standard     string               `json:"standard"`
+	Disclaimer   string               `json:"disclaimer"`
+	DisclaimerEn string               `json:"disclaimerEn"`
+	Tracks       []MiPingTrackSummary `json:"tracks"`
+	Controls     []MiPingControl      `json:"controls"`
+}
+
+// HostAuditReport is the canonical offline audit payload (updatetls.audit.v1, additive v2.6-v2.12 metadata).
 type HostAuditReport struct {
 	Schema          string               `json:"schema"`
 	RulesVersion    string               `json:"rulesVersion,omitempty"`
@@ -124,6 +176,8 @@ type HostAuditReport struct {
 	ScannedAt       string               `json:"scannedAt"`
 	PrivacyBoundary string               `json:"privacyBoundary"`
 	NamespaceNote   string               `json:"namespaceNote,omitempty"`
+	Xinchuang       *XinchuangHostInfo   `json:"xinchuang,omitempty"`
+	MiPing          *MiPingAssessment    `json:"miping,omitempty"`
 	ImportedSources []ImportedCBOMSource `json:"importedSources,omitempty"`
 	Coverage        AuditCoverage        `json:"coverage"`
 	ListenersFound  []string             `json:"listenersFound"`

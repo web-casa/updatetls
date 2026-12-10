@@ -56,11 +56,15 @@ for (const item of matrix.items) {
   }
 }
 
-// Validate data/tls-policies.json contract
-if (!Array.isArray(policies.policies) || policies.policies.length !== 4) {
-  throw new Error(`Expected 4 TLSRef-style policies, got ${policies.policies?.length}`);
+// Validate data/tls-policies.json contract (4 international + 3 GM/T tracks = 7 policies)
+if (!Array.isArray(policies.policies) || policies.policies.length !== 7) {
+  throw new Error(`Expected 7 policies (4 international + 3 GM/T), got ${policies.policies?.length}`);
 }
+const validTracks = new Set(['international', 'gm']);
 for (const p of policies.policies) {
+  if (!validTracks.has(p.track)) {
+    throw new Error(`Policy ${p.id} has invalid track: ${p.track}`);
+  }
   for (const field of [
     'id', 'badge', 'nginxProtocols', 'apacheProtocols', 'haproxyMinVer',
     'caddyProtocols', 'olsSslProtocol', 'pgMinProtocol', 'traefikMinVersion',
@@ -79,8 +83,8 @@ for (const p of policies.policies) {
   }
 }
 
-if (!Array.isArray(policies.osProfiles) || policies.osProfiles.length < 19) {
-  throw new Error(`Expected >= 19 OS profiles, got ${policies.osProfiles?.length}`);
+if (!Array.isArray(policies.osProfiles) || policies.osProfiles.length < 24) {
+  throw new Error(`Expected >= 24 OS profiles, got ${policies.osProfiles?.length}`);
 }
 const seenOs = new Set();
 for (const o of policies.osProfiles) {
@@ -104,8 +108,8 @@ for (const o of policies.osProfiles) {
 if (recipeTemplates.schema !== 'updatetls.recipe-templates.v1') {
   throw new Error(`Unexpected recipe-templates schema: ${recipeTemplates.schema}`);
 }
-if (!Array.isArray(recipeTemplates.services) || recipeTemplates.services.length < 9) {
-  throw new Error(`Expected >= 9 declarative services, got ${recipeTemplates.services?.length}`);
+if (!Array.isArray(recipeTemplates.services) || recipeTemplates.services.length < 10) {
+  throw new Error(`Expected >= 10 declarative services, got ${recipeTemplates.services?.length}`);
 }
 const allowedPlaceholders = new Set([
   'os.id', 'os.label', 'os.openssl', 'os.sshService', 'os.sshConfigPath',
@@ -131,9 +135,13 @@ for (const svc of recipeTemplates.services) {
   seenSvc.add(svc.id);
   if (!svc.label?.en || !svc.label?.zh) throw new Error(`Service ${svc.id} missing bilingual label`);
   if (!slugs.has(svc.wikiSlug)) throw new Error(`Service ${svc.id} wikiSlug ${svc.wikiSlug} not in matrix`);
-  const reqVariants = svc.capabilityKey === 'standalone'
-    ? (svc.supportsStrictPqc ? ['standalone'] : ['standalone', 'strict_unsupported'])
-    : ['native', 'non_native_strict_blocked', 'non_native_crash_guard', 'unknown_prereq_guard'];
+  const reqVariants = svc.capabilityKey === 'tongsuo-ntls'
+    ? ['gm-tlcp', 'gm-rfc8998', 'gm-sm2-mlkem', 'international_tongsuo']
+    : svc.capabilityKey === 'standalone'
+      ? (svc.supportsStrictPqc ? ['standalone', 'gm_gateway_required'] : ['standalone', 'strict_unsupported', 'gm_gateway_required'])
+      : svc.id === 'haproxy'
+        ? ['native', 'non_native_strict_blocked', 'non_native_crash_guard', 'unknown_prereq_guard', 'gm_sni_passthrough']
+        : ['native', 'non_native_strict_blocked', 'non_native_crash_guard', 'unknown_prereq_guard', 'gm_gateway_required'];
   for (const vk of reqVariants) {
     const v = svc.variants?.[vk];
     if (!v) throw new Error(`Service ${svc.id} missing required variant ${vk}`);

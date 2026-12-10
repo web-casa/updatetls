@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   go-engine:
-    name: Go 1.27 Engine & 4-Platform Static Build
+    name: Go 1.27 Engine & 5-Platform Static Build (incl. linux/loong64)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +86,7 @@ jobs:
           PY
 
   legacy-linux-offline-smoke:
-    name: Air-Gapped Legacy Linux Smoke (${{ matrix.image }})
+    name: Air-Gapped Linux amd64 Smoke (${{ matrix.image }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -97,6 +97,8 @@ jobs:
           - debian:11
           - debian:13
           - alpine:3.21
+          - openeuler/openeuler:24.03-lts
+          - openanolis/anolisos:23
     steps:
       - uses: actions/checkout@v4
 
@@ -135,7 +137,7 @@ jobs:
             '
 
   web-astro:
-    name: Astro 7 Typecheck, 4,104-Case Go-TS Parity & SSR Build
+    name: Astro 7 Typecheck, 10,080-Case Go-TS Parity & SSR Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

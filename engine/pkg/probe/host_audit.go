@@ -56,12 +56,14 @@ type ProbeOptions struct {
 	TargetSNI        string        // Legacy --sni (valid only with single bare target)
 	AllowNonLoopback bool          // Explicit opt-in to dial non-loopback addresses
 	GMCAFile         string        // Optional PEM CA bundle for tlcp:// and gm-tls13:// targets (loaded into memory, never echoed)
+	GMSignCertFile   string        // Optional local TLCP SM2 signing certificate PEM for pure-Go static check
+	GMEncCertFile    string        // Optional local TLCP SM2 encryption certificate PEM for pure-Go static check
 	NoExec           bool          // Disable external read-only helper commands (openssl/ssh/rpm)
 	RedactHost       bool          // Redact OS hostname only
 	RedactFull       bool          // Redact hostname, IPs, SNIs, cert subjects, user paths across all artifacts
 	HostSalt         string        // Optional local/org salt for deterministic anonymous AssetIdentity
 	HostRoot         string        // Optional read-only mounted host filesystem root (e.g. /host in containers; implies NoExec)
-	Policy           string        // Optional explicit policy profile (nist-ir-8547 | cnsa-2.0 | chrome-2027)
+	Policy           string        // Optional explicit policy profile (nist-ir-8547 | cnsa-2.0 | chrome-2027 | gmt-tlcp | gmt-pqc-dual)
 	GlobalTimeout    time.Duration // Optional overall active-probe timeout override
 	CBOMSpec         string        // CycloneDX specVersion: "1.7" (default) | "1.6"
 	ProcRoot         string        // Injectable /proc path for testing (defaults to /proc or <HostRoot>/proc)
@@ -453,17 +455,66 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	// 3. Traversal-safe os.Root static config inspection (Nginx, OpenSSH, PostgreSQL, Caddy, Apache, HAProxy)
 	inspectStaticConfigs(rep, opts, hostRootHandle, hostRoot)
 
-	// 3b. Observational Linux /proc/crypto kernel registrations (no CNSA/FIPS compliance claim — Codex P1-10)
+	// 3b. Observational Linux /proc/crypto kernel registrations & Xinchuang read-only host metadata
+	// (no CNSA/FIPS or GM/T MiPing certification claim — Codex P0-1 & P1-9)
+	isGMPolicy := strings.EqualFold(strings.TrimSpace(opts.Policy), "gmt-tlcp") || strings.EqualFold(strings.TrimSpace(opts.Policy), "gmt-pqc-dual")
+	var kcObs *host.KernelCryptoObservation
 	if kc := host.InspectKernelCrypto(hostRoot); kc != nil && kc.Provenance != "unavailable" && kc.BlocksParsed > 0 {
+		kcObs = kc
 		rep.Findings = append(rep.Findings, buildKernelCryptoFinding(kc))
+		if len(kc.SM2Drivers)+len(kc.SM3Drivers)+len(kc.SM4Drivers)+len(kc.ZUCDrivers) > 0 || isGMPolicy {
+			rep.Findings = append(rep.Findings, buildGMKernelCryptoFinding(kc))
+		}
+	}
+	if xc := host.InspectXinchuangHost(hostRoot); xc != nil && xc.Provenance != "unavailable" {
+		hasXCSignal := xc.CPUVendor != "" || len(xc.CPUFlagsGM) > 0 || len(xc.PKCS11Modules) > 0 || len(xc.SDFMiddleware) > 0 || len(xc.PCIAccelerators) > 0
+		hasGMKernel := kcObs != nil && (len(kcObs.SM2Drivers)+len(kcObs.SM3Drivers)+len(kcObs.SM4Drivers)+len(kcObs.ZUCDrivers) > 0)
+		if hasXCSignal || hasGMKernel || isGMPolicy {
+			xInfo := &report.XinchuangHostInfo{
+				Provenance:      xc.Provenance,
+				CPUVendor:       xc.CPUVendor,
+				CPUModel:        xc.CPUModel,
+				CPUFlagsGM:      xc.CPUFlagsGM,
+				PKCS11Modules:   xc.PKCS11Modules,
+				SDFMiddleware:   xc.SDFMiddleware,
+				PCIAccelerators: xc.PCIAccelerators,
+				Truncated:       xc.Truncated,
+				Notes:           append([]string{}, xc.Notes...),
+			}
+			if kcObs != nil {
+				xInfo.GMKernelStatus = kcObs.GMKernelStatus
+				xInfo.SM2Drivers = kcObs.SM2Drivers
+				xInfo.SM3Drivers = kcObs.SM3Drivers
+				xInfo.SM4Drivers = kcObs.SM4Drivers
+				xInfo.ZUCDrivers = kcObs.ZUCDrivers
+				xInfo.SM4HWAccel = kcObs.SM4HWAccel
+				if kcObs.Truncated {
+					xInfo.Truncated = true
+				}
+			}
+			rep.Xinchuang = xInfo
+			if hasXCSignal {
+				rep.Findings = append(rep.Findings, buildXinchuangHardwareFinding(xInfo))
+			}
+		}
 	}
 
 	// 3c. Conservative same-namespace config-vs-mapped-library advisory (never infers from system dpkg/rpm — Codex P1-11)
 	appendConfigLibraryMismatchAdvisories(rep, disc)
 
+	// 3d. Optional pure-Go static SM2 dual-certificate PEM check (--gm-sign-cert / --gm-enc-cert)
+	var gmCertRedactTerms []string
+	if strings.TrimSpace(opts.GMSignCertFile) != "" || strings.TrimSpace(opts.GMEncCertFile) != "" {
+		certFinding, certTerms, certErr := inspectLocalGMCerts(opts.GMSignCertFile, opts.GMEncCertFile, opts.GMCAFile)
+		if certErr != nil {
+			return nil, fmt.Errorf("%w: %v", wire.ErrInvalidTargetSpec, certErr)
+		}
+		rep.Findings = append(rep.Findings, certFinding)
+		gmCertRedactTerms = append(gmCertRedactTerms, certTerms...)
+	}
+
 	// 4. Bounded concurrent active local/explicit --target handshakes
 	// Dynamic global timeout ensures up to MaxProbeTargets (32) all get a fair dial budget unless overridden.
-	var gmCertRedactTerms []string
 	if len(specs) > 0 {
 		timeout := opts.GlobalTimeout
 		if timeout <= 0 {
@@ -507,6 +558,9 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 			return nil, err
 		}
 	}
+	if report.ShouldBuildMiPing(rep, opts.Policy) {
+		rep.MiPing = report.BuildMiPingAssessment(rep)
+	}
 
 	// 6. Apply structured redaction BEFORE persistence or stdout emission
 	// Collect BOTH explicit SNIs AND non-loopback target hostnames (Pi P1-1) so internal DNS targets never leak!
@@ -549,6 +603,13 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 				f.Limitations = strings.ReplaceAll(f.Limitations, ct, "[REDACTED-CERT]")
 				if f.EvidenceModel != nil {
 					f.EvidenceModel.Asset.Product = strings.ReplaceAll(f.EvidenceModel.Asset.Product, ct, "[REDACTED-CERT]")
+				}
+			}
+			if rep.MiPing != nil {
+				for i := range rep.MiPing.Controls {
+					c := &rep.MiPing.Controls[i]
+					c.Summary = strings.ReplaceAll(c.Summary, ct, "[REDACTED-CERT]")
+					c.GapReason = strings.ReplaceAll(c.GapReason, ct, "[REDACTED-CERT]")
 				}
 			}
 		}

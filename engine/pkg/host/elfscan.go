@@ -68,7 +68,8 @@ func InspectExecutable(path string) (*ELFInspectResult, error) {
 			low := strings.ToLower(lib)
 			if strings.Contains(low, "ssl") || strings.Contains(low, "crypto") ||
 				strings.Contains(low, "gnutls") || strings.Contains(low, "nss") ||
-				strings.Contains(low, "wolfssl") {
+				strings.Contains(low, "wolfssl") || strings.Contains(low, "tongsuo") ||
+				strings.Contains(low, "gmssl") || strings.Contains(low, "hitls") {
 				res.DTNeeded = append(res.DTNeeded, lib)
 			}
 		}
@@ -95,6 +96,17 @@ func InspectExecutable(path string) (*ELFInspectResult, error) {
 			res.CryptoHints = append(res.CryptoHints, "hint:rustls-aws-lc-rs (static .rodata markers)")
 		} else if hasAllMarkers(buf, "rustls", "ring::") {
 			res.CryptoHints = append(res.CryptoHints, "hint:rustls-ring (static .rodata markers)")
+		}
+		if hasAllMarkers(buf, "Tongsuo", "curveSM2MLKEM768") {
+			res.CryptoHints = append(res.CryptoHints, "hint:tongsuo-with-sm2-mlkem (static .rodata markers)")
+		} else if hasAllMarkers(buf, "Tongsuo", "NTLS_client_method") {
+			res.CryptoHints = append(res.CryptoHints, "hint:tongsuo-ntls (static .rodata markers)")
+		}
+		if hasAllMarkers(buf, "GmSSL", "sm2_sign") {
+			res.CryptoHints = append(res.CryptoHints, "hint:gmssl-bundled (static .rodata markers)")
+		}
+		if hasAllMarkers(buf, "openHiTLS", "HITLS_") {
+			res.CryptoHints = append(res.CryptoHints, "hint:openhitls-bundled (static .rodata markers)")
 		}
 	}
 

@@ -221,16 +221,26 @@ func toolDefinitions() []map[string]any {
 		},
 		{
 			"name":        "get_config_recipe",
-			"description": "Render a canonical, Lab-verified declarative PQC configuration artifact, unified diff, preflight, verification, and rollback commands across 19 Linux OS profiles, 9 services (nginx, caddy, traefik, envoy, apache-httpd, haproxy, postgresql, openssh, openlitespeed), and 4 policies. Strictly read-only.",
+			"description": "Render a canonical declarative PQC or GM/T configuration artifact, unified diff, preflight, verification, and rollback commands across 24 Linux OS profiles (including openEuler, OpenAnolis, Kylin, UOS), 10 services (including tongsuo-gateway), and 7 policies (4 international + 3 GM/T tracks). Strictly read-only.",
 			"inputSchema": map[string]any{
 				"type":     "object",
 				"required": []string{"os", "service"},
 				"properties": map[string]any{
-					"os":       map[string]any{"type": "string", "description": "OS profile ID (e.g. debian-13, ubuntu-2604, rhel-10, almalinux-8, oracle-linux-9, alpine-3-24)"},
-					"service":  map[string]any{"type": "string", "description": "Service ID: nginx, caddy, traefik, envoy, apache-httpd, haproxy, postgresql, openssh, or openlitespeed"},
-					"policy":   map[string]any{"type": "string", "description": "Policy ID: pqc-preferred (default), pqc-required, modern, or compatible"},
+					"os":       map[string]any{"type": "string", "description": "OS profile ID (e.g. debian-13, ubuntu-2604, rhel-10, openeuler-24-03-lts, openanolis-23, kylin-v10-sp3, uos-server-20)"},
+					"service":  map[string]any{"type": "string", "description": "Service ID: nginx, caddy, traefik, envoy, apache-httpd, haproxy, postgresql, openssh, openlitespeed, or tongsuo-gateway"},
+					"policy":   map[string]any{"type": "string", "description": "Policy ID: pqc-preferred (default), pqc-required, modern, compatible, gm-tlcp, gm-rfc8998, or gm-sm2-mlkem"},
 					"topology": map[string]any{"type": "string", "description": "Topology ID: direct (default), cloudflare, or aws-alb"},
 					"lang":     map[string]any{"type": "string", "description": "Output language: en (default) or zh"},
+				},
+			},
+		},
+		{
+			"name":        "get_miping_checklist",
+			"description": "Return a structured GB/T 39786-2021 & GM/T 0115-2021 Commercial Cryptography (MiPing) technical self-check reference mapping, China NGCC 2025–2027 PQC tracking summary, and corresponding offline updatetls CLI evidence commands. Strictly read-only; never substitutes for accredited formal MiPing certification.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"lang": map[string]any{"type": "string", "description": "Output language: zh (default) or en"},
 				},
 			},
 		},
@@ -510,6 +520,71 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			return map[string]string{"error": err.Error()}, true
 		}
 		return res, false
+
+	case "get_miping_checklist":
+		var args struct {
+			Lang string `json:"lang"`
+		}
+		if err := decodeToolArgs(rawArgs, &args); err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		lang := strings.ToLower(strings.TrimSpace(args.Lang))
+		if lang != "en" {
+			lang = "zh"
+		}
+		disclaimer := report.MiPingDisclaimerZH
+		if lang == "en" {
+			disclaimer = report.MiPingDisclaimerEN
+		}
+		return map[string]any{
+			"schema":        report.MiPingSchemaVersion,
+			"standard":      report.MiPingStandardRef,
+			"disclaimer":    disclaimer,
+			"auditPolicies": []string{"gmt-tlcp", "gmt-pqc-dual"},
+			"recipePolicies": map[string]string{
+				"gm-tlcp":      "GB/T 38636-2020 TLCP 1.1 dual-cert (ECC_SM4_GCM_SM3 / ECC_SM4_CBC_SM3)",
+				"gm-rfc8998":   "Strict IETF RFC 8998 TLS 1.3 ShangMi (TLS_SM4_GCM_SM3 + curveSM2)",
+				"gm-sm2-mlkem": "Tongsuo 8.5+ experimental SM2+ML-KEM hybrid (curveSM2MLKEM768; non-NGCC experimental)",
+			},
+			"ngccTracking": map[string]any{
+				"launched":               "2025-02 (ICCS / OSCCA)",
+				"round1PublicKeyCount":   84,
+				"expectedRound1Complete": "2027-06",
+				"guidance":               "Classical SM2/TLCP is NOT quantum-resistant. Run FIPS 203 ML-KEM on international edges and track NGCC 2027 + Tongsuo/openHiTLS for domestic PQC migration.",
+			},
+			"controls": []map[string]string{
+				{
+					"controlId": "NET-01",
+					"layer":     "网络和通信安全",
+					"focus":     "通信双方身份鉴别（SM2 双证书 / RFC 8998 证书验证）",
+					"cliHint":   "updatetls gm-cert --sign-cert sign.pem --enc-cert enc.pem --ca-file sm2-ca.pem --strict && updatetls-tongsuo tlcp-probe --target 127.0.0.1:443 --mode tlcp --strict --ca-file sm2-ca.pem",
+				},
+				{
+					"controlId": "NET-02",
+					"layer":     "网络和通信安全",
+					"focus":     "通信数据完整性保护（SM3 / SM4-GCM / SM4-CCM）",
+					"cliHint":   "updatetls-tongsuo probe --target 'tlcp://127.0.0.1:443?sni=gm.example.cn&verify=strict' --gm-ca-file sm2-ca.pem --policy gmt-tlcp --out ./miping-audit --redact",
+				},
+				{
+					"controlId": "NET-03",
+					"layer":     "网络和通信安全",
+					"focus":     "通信数据机密性保护（SM4 加密与弱协议排除）",
+					"cliHint":   "updatetls-tongsuo probe --target 'gm-tls13://127.0.0.1:8443?mode=rfc8998&verify=strict' --gm-ca-file sm2-ca.pem --policy gmt-tlcp --out ./miping-audit --redact",
+				},
+				{
+					"controlId": "NET-04",
+					"layer":     "网络和通信安全",
+					"focus":     "远程管理与运维通道密码保护（SSH / 国密堡垒机 / VPN）",
+					"cliHint":   "updatetls probe --target 'ssh://127.0.0.1:22' --policy gmt-tlcp --out ./miping-audit --redact",
+				},
+				{
+					"controlId": "DEV-01",
+					"layer":     "设备和计算安全",
+					"focus":     "主机内核国密驱动（/proc/crypto）、Tongsuo/GmSSL/openHiTLS 进程库与 PKCS#11/SDF/国产加速卡只读盘点（须人工核验商密产品认证证书）",
+					"cliHint":   "updatetls probe --policy gmt-tlcp --out ./miping-audit --redact",
+				},
+			},
+		}, false
 
 	default:
 		return map[string]string{"error": "unknown tool: " + name}, true

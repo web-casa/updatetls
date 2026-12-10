@@ -43,12 +43,16 @@ type libVersionCacheEntry struct {
 
 var (
 	cgroupUnitRe  = regexp.MustCompile(`/([^/\s]+\.(?:service|scope))$`)
-	opensslVerRe  = regexp.MustCompile(`OpenSSL (\d+\.\d+\.\d+[a-z]?)(?:-\w+)? +\d{1,2} \w{3} \d{4}`)
-	libresslVerRe = regexp.MustCompile(`LibreSSL (\d+\.\d+\.\d+)`)
-	awslcVerRe    = regexp.MustCompile(`AWS-LC (\d+\.\d+\.\d+)`)
-	gnutlsVerRe   = regexp.MustCompile(`GnuTLS (\d+\.\d+\.\d+)`)
-	nssVerRe      = regexp.MustCompile(`Version: NSS (\d+\.\d+(?:\.\d+)?)`)
-	wolfsslVerRe  = regexp.MustCompile(`wolfSSL (\d+\.\d+\.\d+)`)
+	opensslVerRe   = regexp.MustCompile(`OpenSSL (\d+\.\d+\.\d+[a-z]?)(?:-\w+)? +\d{1,2} \w{3} \d{4}`)
+	tongsuoVerRe   = regexp.MustCompile(`Tongsuo (\d+\.\d+\.\d+[a-z]?)(?:-\w+)?`)
+	babasslVerRe   = regexp.MustCompile(`BabaSSL (\d+\.\d+\.\d+[a-z]?)(?:-\w+)?`)
+	gmsslVerRe     = regexp.MustCompile(`GmSSL (\d+\.\d+\.\d+)`)
+	openhitlsVerRe = regexp.MustCompile(`openHiTLS (\d+\.\d+\.\d+)`)
+	libresslVerRe  = regexp.MustCompile(`LibreSSL (\d+\.\d+\.\d+)`)
+	awslcVerRe     = regexp.MustCompile(`AWS-LC (\d+\.\d+\.\d+)`)
+	gnutlsVerRe    = regexp.MustCompile(`GnuTLS (\d+\.\d+\.\d+)`)
+	nssVerRe       = regexp.MustCompile(`Version: NSS (\d+\.\d+(?:\.\d+)?)`)
+	wolfsslVerRe   = regexp.MustCompile(`wolfSSL (\d+\.\d+\.\d+)`)
 )
 
 // DiscoverListenersAndProcesses enumerates TCP/TCP6 LISTEN sockets in the current network namespace
@@ -453,6 +457,12 @@ func ParseProcMapsCryptoLibs(mapsPath string) ([]MappedCryptoLib, error) {
 func classifyCryptoLib(base string) string {
 	low := strings.ToLower(base)
 	switch {
+	case strings.HasPrefix(low, "libtongsuo.so"):
+		return "libtongsuo"
+	case strings.HasPrefix(low, "libgmssl.so"):
+		return "libgmssl"
+	case strings.HasPrefix(low, "libhitls_tls.so") || strings.HasPrefix(low, "libhitls_crypto.so") || strings.HasPrefix(low, "libhitls_bsl.so"):
+		return "libhitls"
 	case strings.HasPrefix(low, "libssl.so"):
 		return "libssl"
 	case strings.HasPrefix(low, "libcrypto.so"):
@@ -631,6 +641,9 @@ func ExtractEmbeddedLibVersion(r io.Reader, libKind string) (string, string) {
 	return fam, ver
 }
 
+// extractEmbeddedLibVersionBounded scans up to maxBytes across chunked overlapping windows and settles
+// library family/version using global precedence (tongsuo > babassl > aws-lc > boringssl > libressl > gmssl > openhitls > openssl)
+// so an earlier OpenSSL compatibility banner inside Tongsuo/AWS-LC/BoringSSL never preempts the true fork banner (Codex P1-10).
 func extractEmbeddedLibVersionBounded(r io.Reader, libKind string, maxBytes int64, budget *libScanBudget) (string, string, int64) {
 	if r == nil || maxBytes <= 0 {
 		return "", "", 0
@@ -641,8 +654,12 @@ func extractEmbeddedLibVersionBounded(r io.Reader, libKind string, maxBytes int6
 	var prevLen int
 	var totalRead int64
 
-	var forkFamily string
-	var version string
+	candidates := make(map[string]string) // forkFamily -> version (empty string = family marker observed)
+	record := func(fam, ver string) {
+		if existing, ok := candidates[fam]; !ok || (existing == "" && ver != "") {
+			candidates[fam] = ver
+		}
+	}
 
 	for totalRead < maxBytes {
 		if budget != nil && time.Now().After(budget.deadline) {
@@ -659,56 +676,64 @@ func extractEmbeddedLibVersionBounded(r io.Reader, libKind string, maxBytes int6
 			window := buf[:prevLen+n]
 
 			switch libKind {
-			case "libssl", "libcrypto":
-				if forkFamily == "" {
-					switch {
-					case bytes.Contains(window, []byte("AWS-LC")):
-						forkFamily = "aws-lc"
-					case bytes.Contains(window, []byte("BoringSSL")):
-						forkFamily = "boringssl"
-					case bytes.Contains(window, []byte("LibreSSL ")):
-						forkFamily = "libressl"
-					}
+			case "libssl", "libcrypto", "libtongsuo":
+				if m := tongsuoVerRe.FindSubmatch(window); len(m) == 2 {
+					record("tongsuo", string(m[1]))
+				} else if bytes.Contains(window, []byte("Tongsuo")) {
+					record("tongsuo", "")
 				}
-				if version == "" {
-					if m := awslcVerRe.FindSubmatch(window); len(m) == 2 {
-						forkFamily = "aws-lc"
-						version = string(m[1])
-					} else if m := libresslVerRe.FindSubmatch(window); len(m) == 2 {
-						forkFamily = "libressl"
-						version = string(m[1])
-					} else if m := opensslVerRe.FindSubmatch(window); len(m) == 2 {
-						if forkFamily == "" {
-							forkFamily = "openssl"
-						}
-						version = string(m[1])
-					}
+				if m := babasslVerRe.FindSubmatch(window); len(m) == 2 {
+					record("babassl", string(m[1]))
+				} else if bytes.Contains(window, []byte("BabaSSL")) {
+					record("babassl", "")
+				}
+				if m := awslcVerRe.FindSubmatch(window); len(m) == 2 {
+					record("aws-lc", string(m[1]))
+				} else if bytes.Contains(window, []byte("AWS-LC")) {
+					record("aws-lc", "")
+				}
+				if bytes.Contains(window, []byte("BoringSSL")) {
+					record("boringssl", "")
+				}
+				if m := libresslVerRe.FindSubmatch(window); len(m) == 2 {
+					record("libressl", string(m[1]))
+				} else if bytes.Contains(window, []byte("LibreSSL ")) {
+					record("libressl", "")
+				}
+				if m := opensslVerRe.FindSubmatch(window); len(m) == 2 {
+					record("openssl", string(m[1]))
+				}
+				// Highest-priority fork with version already confirmed can short-circuit cleanly
+				if candidates["tongsuo"] != "" {
+					return "tongsuo", candidates["tongsuo"], totalRead
+				}
+			case "libgmssl":
+				record("gmssl", "")
+				if m := gmsslVerRe.FindSubmatch(window); len(m) == 2 {
+					record("gmssl", string(m[1]))
+					return "gmssl", string(m[1]), totalRead
+				}
+			case "libhitls":
+				record("openhitls", "")
+				if m := openhitlsVerRe.FindSubmatch(window); len(m) == 2 {
+					record("openhitls", string(m[1]))
+					return "openhitls", string(m[1]), totalRead
 				}
 			case "libgnutls":
-				forkFamily = "gnutls"
-				if version == "" {
-					if m := gnutlsVerRe.FindSubmatch(window); len(m) == 2 {
-						version = string(m[1])
-					}
+				record("gnutls", "")
+				if m := gnutlsVerRe.FindSubmatch(window); len(m) == 2 {
+					return "gnutls", string(m[1]), totalRead
 				}
 			case "libnss":
-				forkFamily = "nss"
-				if version == "" {
-					if m := nssVerRe.FindSubmatch(window); len(m) == 2 {
-						version = string(m[1])
-					}
+				record("nss", "")
+				if m := nssVerRe.FindSubmatch(window); len(m) == 2 {
+					return "nss", string(m[1]), totalRead
 				}
 			case "libwolfssl":
-				forkFamily = "wolfssl"
-				if version == "" {
-					if m := wolfsslVerRe.FindSubmatch(window); len(m) == 2 {
-						version = string(m[1])
-					}
+				record("wolfssl", "")
+				if m := wolfsslVerRe.FindSubmatch(window); len(m) == 2 {
+					return "wolfssl", string(m[1]), totalRead
 				}
-			}
-
-			if version != "" && forkFamily != "" {
-				return forkFamily, version, totalRead
 			}
 
 			if len(window) >= overlap {
@@ -724,8 +749,15 @@ func extractEmbeddedLibVersionBounded(r io.Reader, libKind string, maxBytes int6
 		}
 	}
 
-	if forkFamily == "" && (libKind == "libssl" || libKind == "libcrypto") {
-		forkFamily = "openssl"
+	// Global precedence settlement (Codex P1-10)
+	priority := []string{"tongsuo", "babassl", "aws-lc", "boringssl", "libressl", "gmssl", "openhitls", "gnutls", "nss", "wolfssl", "openssl"}
+	for _, fam := range priority {
+		if ver, ok := candidates[fam]; ok {
+			return fam, ver, totalRead
+		}
 	}
-	return forkFamily, version, totalRead
+	if libKind == "libssl" || libKind == "libcrypto" {
+		return "openssl", "", totalRead
+	}
+	return "", "", totalRead
 }

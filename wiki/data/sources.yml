@@ -296,3 +296,28 @@ sources:
     publisher: Alpine Linux
     url: https://alpinelinux.org/posts/Alpine-3.22.0-released.html
     verifiedAt: 2026-12-10
+  src-openanolis-8:
+    title: OpenAnolis Anolis OS 8 Documentation & Lifecycle
+    publisher: OpenAnolis Community
+    url: https://openanolis.cn/anolisos
+    verifiedAt: 2026-12-10
+  src-openanolis-23:
+    title: OpenAnolis Anolis OS 23 Release Notes & Crypto Stack
+    publisher: OpenAnolis Community
+    url: https://openanolis.cn/anolisos
+    verifiedAt: 2026-12-10
+  src-kylin-v10-sp3:
+    title: Kylin Linux Advanced Server V10 SP3 Product Documentation
+    publisher: KylinSoft (麒麟软件)
+    url: https://www.kylinos.cn/scheme/server/1.html
+    verifiedAt: 2026-12-10
+  src-kylin-v11:
+    title: Kylin Linux Advanced Server V11 Release Overview
+    publisher: KylinSoft (麒麟软件)
+    url: https://www.kylinos.cn/scheme/server/1.html
+    verifiedAt: 2026-12-10
+  src-uos-server-20:
+    title: UnionTech UOS Server 20 (1070e) Documentation
+    publisher: UnionTech (统信软件)
+    url: https://www.chinauos.com/resource/download-server
+    verifiedAt: 2026-12-10

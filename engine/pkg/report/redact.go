@@ -211,6 +211,39 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 				r.Findings[i].EvidenceModel.Asset.ServiceID = redactIDIPs(r.Findings[i].EvidenceModel.Asset.ServiceID)
 			}
 		}
+		if r.MiPing != nil {
+			for i := range r.MiPing.Tracks {
+				r.MiPing.Tracks[i].Detail = redactUserHomePaths(replaceIP(r.MiPing.Tracks[i].Detail))
+			}
+			for i := range r.MiPing.Controls {
+				c := &r.MiPing.Controls[i]
+				c.Summary = redactUserHomePaths(replaceIP(c.Summary))
+				c.GapReason = redactUserHomePaths(replaceIP(c.GapReason))
+				c.ManualNote = redactUserHomePaths(replaceIP(c.ManualNote))
+				for j := range c.EvidenceIDs {
+					c.EvidenceIDs[j] = redactIDIPs(redactUserHomePaths(c.EvidenceIDs[j]))
+				}
+			}
+		}
+		if r.Xinchuang != nil {
+			scrubSlice := func(s []string) {
+				for i := range s {
+					s[i] = redactUserHomePaths(replaceIP(s[i]))
+				}
+			}
+			r.Xinchuang.CPUVendor = redactUserHomePaths(replaceIP(r.Xinchuang.CPUVendor))
+			r.Xinchuang.CPUModel = redactUserHomePaths(replaceIP(r.Xinchuang.CPUModel))
+			scrubSlice(r.Xinchuang.CPUFlagsGM)
+			scrubSlice(r.Xinchuang.SM2Drivers)
+			scrubSlice(r.Xinchuang.SM3Drivers)
+			scrubSlice(r.Xinchuang.SM4Drivers)
+			scrubSlice(r.Xinchuang.ZUCDrivers)
+			scrubSlice(r.Xinchuang.SM4HWAccel)
+			scrubSlice(r.Xinchuang.PKCS11Modules)
+			scrubSlice(r.Xinchuang.SDFMiddleware)
+			scrubSlice(r.Xinchuang.PCIAccelerators)
+			scrubSlice(r.Xinchuang.Notes)
+		}
 	default:
 		if r.RedactionMode == "" {
 			r.RedactionMode = "none"
@@ -251,6 +284,36 @@ func scrubLiteral(r *HostAuditReport, needle, replacement string) {
 			f.EvidenceModel.Asset.ServiceID = rep(f.EvidenceModel.Asset.ServiceID)
 		}
 	}
+	if r.MiPing != nil {
+		for i := range r.MiPing.Tracks {
+			r.MiPing.Tracks[i].Detail = rep(r.MiPing.Tracks[i].Detail)
+		}
+		for i := range r.MiPing.Controls {
+			c := &r.MiPing.Controls[i]
+			c.Summary = rep(c.Summary)
+			c.GapReason = rep(c.GapReason)
+			c.ManualNote = rep(c.ManualNote)
+		}
+	}
+	if r.Xinchuang != nil {
+		scrubSlice := func(s []string) {
+			for i := range s {
+				s[i] = rep(s[i])
+			}
+		}
+		r.Xinchuang.CPUVendor = rep(r.Xinchuang.CPUVendor)
+		r.Xinchuang.CPUModel = rep(r.Xinchuang.CPUModel)
+		scrubSlice(r.Xinchuang.CPUFlagsGM)
+		scrubSlice(r.Xinchuang.SM2Drivers)
+		scrubSlice(r.Xinchuang.SM3Drivers)
+		scrubSlice(r.Xinchuang.SM4Drivers)
+		scrubSlice(r.Xinchuang.ZUCDrivers)
+		scrubSlice(r.Xinchuang.SM4HWAccel)
+		scrubSlice(r.Xinchuang.PKCS11Modules)
+		scrubSlice(r.Xinchuang.SDFMiddleware)
+		scrubSlice(r.Xinchuang.PCIAccelerators)
+		scrubSlice(r.Xinchuang.Notes)
+	}
 }
 
 func scrubIDLiteral(r *HostAuditReport, needle, replacement string) {
@@ -261,6 +324,13 @@ func scrubIDLiteral(r *HostAuditReport, needle, replacement string) {
 		r.Findings[i].ID = replaceIDToken(r.Findings[i].ID, needle, replacement)
 		if r.Findings[i].EvidenceModel != nil && r.Findings[i].EvidenceModel.Asset.ServiceID != "" {
 			r.Findings[i].EvidenceModel.Asset.ServiceID = replaceIDToken(r.Findings[i].EvidenceModel.Asset.ServiceID, needle, replacement)
+		}
+	}
+	if r.MiPing != nil {
+		for i := range r.MiPing.Controls {
+			for j := range r.MiPing.Controls[i].EvidenceIDs {
+				r.MiPing.Controls[i].EvidenceIDs[j] = replaceIDToken(r.MiPing.Controls[i].EvidenceIDs[j], needle, replacement)
+			}
 		}
 	}
 }

@@ -11,19 +11,28 @@ import (
 const maxProcCryptoBytes = 2 * 1024 * 1024
 
 // KernelCryptoObservation records strictly observed Linux /proc/crypto algorithm registrations.
-// It does NOT assert process-level TLS usage, FIPS 140-3 module validation, or CNSA 2.0 compliance (Codex P1-10).
+// It does NOT assert process-level TLS usage, FIPS 140-3 module validation, CNSA 2.0 compliance,
+// or accredited GM/T commercial cryptography product certification (Codex P0-1 & P1-9).
 type KernelCryptoObservation struct {
-	Provenance     string   `json:"provenance"` // "host_proc" | "host_root_bind" | "unavailable"
-	AES256Status   string   `json:"aes256Status"` // "available" | "not_observed" | "unknown"
-	AES256Drivers  []string `json:"aes256Drivers,omitempty"`
-	SHA384Drivers  []string `json:"sha384Drivers,omitempty"`
-	SHA512Drivers  []string `json:"sha512Drivers,omitempty"`
-	BlocksParsed   int      `json:"blocksParsed"`
-	FailedSelftest int      `json:"failedSelftest,omitempty"`
+	Provenance      string   `json:"provenance"` // "host_proc" | "host_root_bind" | "unavailable"
+	AES256Status    string   `json:"aes256Status"` // "available" | "not_observed" | "unknown"
+	AES256Drivers   []string `json:"aes256Drivers,omitempty"`
+	SHA384Drivers   []string `json:"sha384Drivers,omitempty"`
+	SHA512Drivers   []string `json:"sha512Drivers,omitempty"`
+	GMKernelStatus  string   `json:"gmKernelStatus,omitempty"` // "available" | "partial" | "not_observed" | "unknown"
+	SM2Drivers      []string `json:"sm2Drivers,omitempty"`
+	SM3Drivers      []string `json:"sm3Drivers,omitempty"`
+	SM4Drivers      []string `json:"sm4Drivers,omitempty"`
+	ZUCDrivers      []string `json:"zucDrivers,omitempty"`
+	SM4HWAccel      []string `json:"sm4HwAccel,omitempty"`
+	BlocksParsed    int      `json:"blocksParsed"`
+	FailedSelftest  int      `json:"failedSelftest,omitempty"`
+	SelftestUnknown int      `json:"selftestUnknown,omitempty"`
+	Truncated       bool     `json:"truncated,omitempty"`
 }
 
-// InspectKernelCrypto reads /proc/crypto via os.OpenRoot (up to 2 MiB) and extracts verified
-// passed, non-internal AES-256, SHA-384, and SHA-512 kernel driver registrations.
+// InspectKernelCrypto reads /proc/crypto via os.OpenRoot (up to 2 MiB with limit+1 truncation check)
+// and extracts verified passed, non-internal AES-256, SHA-384, SHA-512, and GM/T (SM2/SM3/SM4/ZUC) drivers.
 func InspectKernelCrypto(hostRootDir string) *KernelCryptoObservation {
 	rootPath := "/"
 	prov := "host_proc"
@@ -33,27 +42,45 @@ func InspectKernelCrypto(hostRootDir string) *KernelCryptoObservation {
 	}
 	root, err := os.OpenRoot(rootPath)
 	if err != nil {
-		return &KernelCryptoObservation{Provenance: "unavailable", AES256Status: "unknown"}
+		return &KernelCryptoObservation{Provenance: "unavailable", AES256Status: "unknown", GMKernelStatus: "unknown"}
 	}
 	defer root.Close()
 
-	text, ok, _ := readConfinedRootFile(root, "/proc/crypto", maxProcCryptoBytes)
+	text, ok, _ := readConfinedRootFile(root, "/proc/crypto", maxProcCryptoBytes+1)
 	if !ok {
-		return &KernelCryptoObservation{Provenance: "unavailable", AES256Status: "unknown"}
+		return &KernelCryptoObservation{Provenance: "unavailable", AES256Status: "unknown", GMKernelStatus: "unknown"}
 	}
-	return ParseProcCrypto(text, prov)
+	truncated := int64(len(text)) > maxProcCryptoBytes
+	if truncated {
+		text = text[:maxProcCryptoBytes]
+	}
+	obs := ParseProcCrypto(text, prov)
+	obs.Truncated = truncated
+	if truncated && obs.GMKernelStatus == "not_observed" {
+		obs.GMKernelStatus = "unknown"
+	}
+	if truncated && obs.AES256Status == "not_observed" {
+		obs.AES256Status = "unknown"
+	}
+	return obs
 }
 
 // ParseProcCrypto parses Linux /proc/crypto stanzas enforcing selftest=="passed", internal!="yes",
-// and exact min_keysize <= 32 <= max_keysize bounds for AES-256.
+// exact min_keysize <= 32 <= max_keysize bounds for AES-256, and exact GM/T algorithm matching.
 func ParseProcCrypto(text, provenance string) *KernelCryptoObservation {
 	obs := &KernelCryptoObservation{
-		Provenance:   provenance,
-		AES256Status: "not_observed",
+		Provenance:     provenance,
+		AES256Status:   "not_observed",
+		GMKernelStatus: "not_observed",
 	}
 	aesSet := make(map[string]bool)
 	sha384Set := make(map[string]bool)
 	sha512Set := make(map[string]bool)
+	sm2Set := make(map[string]bool)
+	sm3Set := make(map[string]bool)
+	sm4Set := make(map[string]bool)
+	zucSet := make(map[string]bool)
+	sm4HWSet := make(map[string]bool)
 
 	flush := func(b map[string]string) {
 		if len(b) == 0 {
@@ -62,7 +89,9 @@ func ParseProcCrypto(text, provenance string) *KernelCryptoObservation {
 		obs.BlocksParsed++
 		selftest := strings.ToLower(strings.TrimSpace(b["selftest"]))
 		if selftest != "passed" {
-			if selftest != "" && selftest != "unknown" {
+			if selftest == "unknown" || selftest == "" {
+				obs.SelftestUnknown++
+			} else {
 				obs.FailedSelftest++
 			}
 			return
@@ -89,6 +118,23 @@ func ParseProcCrypto(text, provenance string) *KernelCryptoObservation {
 		if name == "sha512" {
 			sha512Set[driver] = true
 		}
+
+		// Exact GM/T kernel algorithm matching (Codex P1-9: exact alg or kernel template wrapping)
+		if matchesKernelAlg(name, "sm2") {
+			sm2Set[driver] = true
+		}
+		if matchesKernelAlg(name, "sm3") {
+			sm3Set[driver] = true
+		}
+		if matchesKernelAlg(name, "sm4") {
+			sm4Set[driver] = true
+			if isKnownSM4HWAccelDriver(driver) {
+				sm4HWSet[driver] = true
+			}
+		}
+		if matchesKernelAlg(name, "zuc") || name == "eea3" || name == "eia3" {
+			zucSet[driver] = true
+		}
 	}
 
 	cur := make(map[string]string)
@@ -112,12 +158,70 @@ func ParseProcCrypto(text, provenance string) *KernelCryptoObservation {
 	obs.AES256Drivers = sortedLimitedKeys(aesSet, 8)
 	obs.SHA384Drivers = sortedLimitedKeys(sha384Set, 8)
 	obs.SHA512Drivers = sortedLimitedKeys(sha512Set, 8)
+	obs.SM2Drivers = sortedLimitedKeys(sm2Set, 8)
+	obs.SM3Drivers = sortedLimitedKeys(sm3Set, 8)
+	obs.SM4Drivers = sortedLimitedKeys(sm4Set, 8)
+	obs.ZUCDrivers = sortedLimitedKeys(zucSet, 8)
+	obs.SM4HWAccel = sortedLimitedKeys(sm4HWSet, 8)
+
 	if len(obs.AES256Drivers) > 0 {
 		obs.AES256Status = "available"
 	} else if obs.BlocksParsed == 0 {
 		obs.AES256Status = "unknown"
 	}
+
+	if len(obs.SM3Drivers) > 0 && len(obs.SM4Drivers) > 0 {
+		obs.GMKernelStatus = "available"
+	} else if len(obs.SM2Drivers) > 0 || len(obs.SM3Drivers) > 0 || len(obs.SM4Drivers) > 0 || len(obs.ZUCDrivers) > 0 {
+		obs.GMKernelStatus = "partial"
+	} else if obs.BlocksParsed == 0 {
+		obs.GMKernelStatus = "unknown"
+	}
 	return obs
+}
+
+func matchesKernelAlg(name, alg string) bool {
+	if name == alg {
+		return true
+	}
+	// Match standard Linux crypto API template wrappers like "cbc(sm4)", "gcm(sm4)", "hmac(sm3)", "xts(sm4)"
+	if strings.HasSuffix(name, "("+alg+")") {
+		prefix := strings.TrimSuffix(name, "("+alg+")")
+		switch prefix {
+		case "ecb", "cbc", "ctr", "cfb", "ofb", "xts", "gcm", "ccm", "hmac", "cmac", "xcbc":
+			return true
+		}
+	}
+	return false
+}
+
+// isKnownSM4HWAccelDriver matches documented Linux kernel SM4 hardware acceleration drivers only
+// (never generic substrings like "ce" or "avx" alone — Codex P1-9).
+func isKnownSM4HWAccelDriver(driver string) bool {
+	low := strings.ToLower(strings.TrimSpace(driver))
+	exactOrPrefix := []string{
+		"sm4-ce",
+		"ecb-sm4-ce",
+		"cbc-sm4-ce",
+		"ctr-sm4-ce",
+		"xts-sm4-ce",
+		"gcm-sm4-ce",
+		"sm4-neon",
+		"sm4-aesni-avx",
+		"sm4-aesni-avx2",
+		"sm4-avx",
+		"sm4-ni",
+		"hisi_sec",
+		"hisi-sec",
+		"ccp-",
+		"ccp_",
+	}
+	for _, p := range exactOrPrefix {
+		if low == p || strings.HasPrefix(low, p) || strings.Contains(low, "("+p) {
+			return true
+		}
+	}
+	return false
 }
 
 func sortedLimitedKeys(m map[string]bool, limit int) []string {

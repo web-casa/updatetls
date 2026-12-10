@@ -11,6 +11,7 @@ import {
   TLS_RULES_VERSION,
 } from '../../data/configRecipes';
 import { safeJsonForScript } from '../../lib/safeJson';
+import { MATRIX_ITEMS } from '../../data/pqcMatrixBilingual';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
@@ -26,6 +27,9 @@ const selTopo = GENERATOR_TOPOLOGY_OPTIONS.some((t) => t.id === reqTopo) ? reqTo
 const selPol = GENERATOR_POLICY_OPTIONS.some((p) => p.id === reqPol) ? reqPol : 'pqc-preferred';
 
 const initialRecipe = buildConfigRecipe(selOs, selSvc, selTopo, selPol, lang);
+const selTrack = initialRecipe.policyTrack;
+const intlPolCount = GENERATOR_POLICY_OPTIONS.filter((p) => p.track === 'international').length;
+const gmPolCount = GENERATOR_POLICY_OPTIONS.filter((p) => p.track === 'gm').length;
 
 const containerLabCount = LAB_VERIFIED_ENTRIES.filter((e) => e.scope === 'container_image').length;
 const systemdLabCount = LAB_VERIFIED_ENTRIES.filter((e) => e.scope === 'distro_systemd').length;
@@ -46,16 +50,16 @@ const copy =
     ? {
         title: `声明式 PQC 配置生成器（${GENERATOR_OS_OPTIONS.length} 发行版 × ${GENERATOR_SERVICE_OPTIONS.length} 款服务 × ${LAB_VERIFIED_ENTRIES.length} 组 Lab 实测）`,
         desc: `Go 与 TypeScript 双端同源声明式配置模板引擎：覆盖 ${GENERATOR_OS_OPTIONS.length} 个维护中 Linux 发行版、${GENERATOR_SERVICE_OPTIONS.length} 款服务（Nginx/Caddy/Traefik/Envoy/Apache/HAProxy/PostgreSQL/OpenSSH/OpenLiteSpeed）与 4 档安全策略，输出经过 UpdateTLS Lab 挂载实测的规范化 Artifact、配置 Diff、预检与回滚命令。`,
-        pill: `声明式模板引擎 · ${GENERATOR_OS_OPTIONS.length} 发行版 × ${GENERATOR_SERVICE_OPTIONS.length} 服务 × 4 策略 · ${LAB_VERIFIED_ENTRIES.length} 组 Lab 实测`,
-        h1: '声明式 PQC 配置生成器',
-        sub: '规则（data/tls-policies.json）与服务模板（data/recipe-templates.json）完全声明式化，由 Web、Go CLI（updatetls recipe）、MCP 工具与 UpdateTLS Lab 共享同一份精确 Artifact 字节流。',
+        pill: `声明式模板引擎 · ${GENERATOR_OS_OPTIONS.length} 发行版 × ${GENERATOR_SERVICE_OPTIONS.length} 服务 × ${intlPolCount}+${gmPolCount} 双轨策略 · ${LAB_VERIFIED_ENTRIES.length} 组 Lab 实测`,
+        h1: '声明式 PQC / 国密配置生成器',
+        sub: '规则（data/tls-policies.json）与服务模板（data/recipe-templates.json）完全声明式化，由 Web、Go CLI（updatetls recipe）、MCP 工具与 UpdateTLS Lab 共享同一份精确 Artifact 字节流；国际 PQC 与国密/密评轨道严格解耦。',
       }
     : {
-        title: `Declarative PQC Config Generator (${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services × ${LAB_VERIFIED_ENTRIES.length} Lab Verified)`,
-        desc: `Isomorphic Go & TypeScript declarative recipe engine across ${GENERATOR_OS_OPTIONS.length} Linux distros, ${GENERATOR_SERVICE_OPTIONS.length} services (Nginx/Caddy/Traefik/Envoy/Apache/HAProxy/PostgreSQL/OpenSSH/OpenLiteSpeed), and 4 security policies — outputting exact Lab-tested deployable artifacts, diffs, pre-flight checks, and rollbacks.`,
-        pill: `Declarative Recipe Engine · ${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services × 4 Policies · ${LAB_VERIFIED_ENTRIES.length} Lab Verified`,
-        h1: 'Declarative PQC Config Generator',
-        sub: 'Policies (data/tls-policies.json) and service templates (data/recipe-templates.json) render identically across Web, Go CLI (`updatetls recipe`), MCP, REST API, and UpdateTLS Lab containers — proving the exact artifact bytes you deploy.',
+        title: `Declarative PQC & GM/T Config Generator (${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services × ${LAB_VERIFIED_ENTRIES.length} Lab Verified)`,
+        desc: `Isomorphic Go & TypeScript declarative recipe engine across ${GENERATOR_OS_OPTIONS.length} Linux distros, ${GENERATOR_SERVICE_OPTIONS.length} services (incl. Tongsuo/Tengine GM gateway), and ${intlPolCount} international + ${gmPolCount} GM/T policies.`,
+        pill: `Declarative Recipe Engine · ${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services × ${intlPolCount}+${gmPolCount} Policies · ${LAB_VERIFIED_ENTRIES.length} Lab Verified`,
+        h1: 'Declarative PQC & GM/T Config Generator',
+        sub: 'Policies (data/tls-policies.json) and service templates (data/recipe-templates.json) render identically across Web, Go CLI (`updatetls recipe`), MCP, REST API, and UpdateTLS Lab containers — with strict separation between international PQC and GM/T commercial crypto tracks.',
       };
 ---
 
@@ -74,7 +78,7 @@ const copy =
             ✓ {LAB_VERIFIED_ENTRIES.length} {lang === 'zh' ? '组实测证据' : 'Verified Recipes'} ({containerLabCount} Docker Lab + {systemdLabCount} OVH-PVE Systemd)
           </span>
           <a href={`/${lang}/docs/`} class="px-3 py-1 rounded-full bg-white border border-black/10 text-[#141414] hover:border-[#1D8C00] font-semibold">
-            {lang === 'zh' ? '查阅 59 项 PQC 知识库 ↗' : 'Browse 59-Entry PQC Wiki ↗'}
+            {lang === 'zh' ? `查阅 ${MATRIX_ITEMS.length} 项 PQC 知识库 ↗` : `Browse ${MATRIX_ITEMS.length}-Entry PQC Wiki ↗`}
           </a>
         </div>
       </div>
@@ -85,21 +89,45 @@ const copy =
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- Left Environment & Policy Selectors -->
       <div class="lg:col-span-4 space-y-5">
-        <!-- 1. Security Policy (TLSRef-inspired 4 tiers) -->
+        <!-- 1. Security Policy (Dual-Track: International 4 tiers + GM/T 3 tiers) -->
         <div class="ax-card rounded-[24px] p-5">
           <div class="flex items-center justify-between mb-3">
             <span class="font-mono text-[11px] uppercase text-[#787878] font-semibold">
-              {lang === 'zh' ? '1. 安全策略档位（TLSRef 模型）' : '1. Security Policy (TLSRef Model)'}
+              {lang === 'zh' ? '1. 安全策略轨道与档位' : '1. Security Track & Policy'}
             </span>
             <span class="font-mono text-[10px] text-[#787878]">{TLS_RULES_VERSION}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2F2F2] mb-3">
+            <button
+              type="button"
+              data-track-tab="international"
+              class:list={[
+                'track-tab-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold transition-all cursor-pointer',
+                selTrack === 'international' ? 'bg-[#111111] text-white' : 'text-[#5E5E5E] hover:text-[#141414]',
+              ]}
+            >
+              {lang === 'zh' ? `国际 PQC（${intlPolCount}）` : `International (${intlPolCount})`}
+            </button>
+            <button
+              type="button"
+              data-track-tab="gm"
+              class:list={[
+                'track-tab-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold transition-all cursor-pointer',
+                selTrack === 'gm' ? 'bg-[#111111] text-[#A5FD02]' : 'text-[#5E5E5E] hover:text-[#141414]',
+              ]}
+            >
+              {lang === 'zh' ? `国密 / 密评（${gmPolCount}）` : `GM/T China (${gmPolCount})`}
+            </button>
           </div>
           <div class="grid grid-cols-2 gap-2">
             {GENERATOR_POLICY_OPTIONS.map((pol) => (
               <button
                 type="button"
                 data-pol-opt={pol.id}
+                data-pol-track={pol.track}
                 class:list={[
                   'pol-opt-btn px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                  pol.track !== selTrack ? 'hidden' : '',
                   pol.id === selPol ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]',
                 ]}
               >
@@ -599,10 +627,21 @@ const copy =
       set('gen-rollback', r.rollbackCmd || (curLang === 'zh' ? '# 当前策略已阻断，未生成配置变更，无需回滚。' : '# Policy blocked; no configuration changes emitted.'));
     }
 
+    let curTrack: 'international' | 'gm' = curPol.startsWith('gm-') ? 'gm' : 'international';
+
     function refreshBtns() {
+      document.querySelectorAll<HTMLButtonElement>('.track-tab-btn').forEach((b) => {
+        const tr = b.getAttribute('data-track-tab');
+        const sel = tr === curTrack;
+        b.className = `track-tab-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold transition-all cursor-pointer ${
+          sel ? (tr === 'gm' ? 'bg-[#111111] text-[#A5FD02]' : 'bg-[#111111] text-white') : 'text-[#5E5E5E] hover:text-[#141414]'
+        }`;
+      });
       document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) => {
+        const polTrack = b.getAttribute('data-pol-track') || 'international';
+        const visible = polTrack === curTrack;
         const sel = b.getAttribute('data-pol-opt') === curPol;
-        b.className = `pol-opt-btn px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+        b.className = `pol-opt-btn px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${visible ? '' : 'hidden'} ${
           sel ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]'
         }`;
         const sub = b.children[1] as HTMLElement | undefined;
@@ -628,7 +667,23 @@ const copy =
       });
     }
 
-    document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) => b.addEventListener('click', () => { curPol = b.getAttribute('data-pol-opt') || curPol; refreshBtns(); render(); }));
+    document.querySelectorAll<HTMLButtonElement>('.track-tab-btn').forEach((b) =>
+      b.addEventListener('click', () => {
+        const nextTrack = b.getAttribute('data-track-tab') === 'gm' ? 'gm' : 'international';
+        if (nextTrack !== curTrack) {
+          curTrack = nextTrack;
+          curPol = curTrack === 'gm' ? 'gm-tlcp' : 'pqc-preferred';
+          if (curTrack === 'gm' && curSvc !== 'tongsuo-gateway' && curSvc !== 'haproxy') {
+            curSvc = 'tongsuo-gateway';
+          } else if (curTrack === 'international' && curSvc === 'tongsuo-gateway') {
+            curSvc = 'nginx';
+          }
+          refreshBtns();
+          render();
+        }
+      })
+    );
+    document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) => b.addEventListener('click', () => { curPol = b.getAttribute('data-pol-opt') || curPol; curTrack = curPol.startsWith('gm-') ? 'gm' : 'international'; refreshBtns(); render(); }));
     document.querySelectorAll<HTMLButtonElement>('.os-opt-btn').forEach((b) => b.addEventListener('click', () => { curOs = b.getAttribute('data-os-opt') || curOs; refreshBtns(); render(); }));
     document.querySelectorAll<HTMLButtonElement>('.svc-opt-btn').forEach((b) => b.addEventListener('click', () => { curSvc = b.getAttribute('data-svc-opt') || curSvc; refreshBtns(); render(); }));
     document.querySelectorAll<HTMLButtonElement>('.topo-opt-btn').forEach((b) => b.addEventListener('click', () => { curTopo = b.getAttribute('data-topo-opt') || curTopo; refreshBtns(); render(); }));

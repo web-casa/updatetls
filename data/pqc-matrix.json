@@ -6271,6 +6271,489 @@
       "sources": [
         "src-rhel-9"
       ]
+    },
+    {
+      "slug": "kylin-v10-sp3",
+      "name": "Kylin Linux Advanced Server V10 SP3",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/kylin-v10-sp3/",
+      "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Not supported in stock OpenSSL 1.1.1f / OpenSSH 8.2p1 (use Tongsuo 8.5+ / Go 1.27 static)",
+      "defaultEnabledVersion": "Not supported in stock V10 SP3 RPMs",
+      "capabilities": {
+        "mlKemTls": "Unsupported in stock OpenSSL 1.1.1f (use Go 1.27 / Envoy / Traefik)",
+        "mlDsaSig": "Unsupported in stock OpenSSL 1.1.1f",
+        "x509MlDsa": "Unsupported in stock OpenSSL 1.1.1f",
+        "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Commercial V10 SP3 baseline ships OpenSSL 1.1.1f & OpenSSH 8.2p1 across x86_64/Kunpeng/Phytium/LoongArch64; verify exact host packages & /proc/crypto live"
+      },
+      "summary": {
+        "en": "Mainstream Chinese government/finance enterprise OS (Kunpeng/Phytium/Hygon/Loongson): ships OpenSSL 1.1.1f (SP3 baseline, GM patches vary by build) without native FIPS 203 ML-KEM; run updatetls probe to verify exact host libraries.",
+        "zh": "政企与金融信创存量主力操作系统（鲲鹏/飞腾/海光/龙芯全覆盖）：SP3 基线搭载 OpenSSL 1.1.1f 与 OpenSSH 8.2p1，无原生 FIPS 203 ML-KEM，建议保持系统库稳定并通过 Tongsuo/静态 Go 双轨演进。"
+      },
+      "gotcha": {
+        "en": "Kylin V10 SP3 ships OpenSSL 1.1.1f (exact GM patches vary across commercial build dates and CPU architectures) and OpenSSH 8.2p1; neither supports native FIPS 203 ML-KEM. Never inject ML-KEM directives into stock Nginx/Apache/sshd.",
+        "zh": "银河麒麟 V10 SP3 默认 OpenSSL 1.1.1f 与 OpenSSH 8.2p1（商业发行版不同构建日期的国密补丁存在差异），均不支持原生 FIPS 203 ML-KEM，严禁在系统默认服务配置中直接写入 ML-KEM 曲线。"
+      },
+      "upgradePath": {
+        "en": "Keep system OpenSSL 1.1.1f unchanged; use Tongsuo 8.5+ for GB/T 38636 TLCP 1.1 / RFC 8998 compliance, run pure-Go static binaries (including linux/arm64 & linux/loong64) for international ML-KEM edges, and evaluate Kylin V11.",
+        "zh": "保持系统 OpenSSL 1.1.1f 不变，国密合规采用 Tongsuo 8.5+ 网关，国际后量子流量通过纯 Go 1.27 静态二进制（支持 linux/arm64 与 linux/loong64）承接，并评估向银河麒麟 V11 演进。"
+      },
+      "verifyCommand": "cat /etc/os-release && openssl version && updatetls probe --policy gmt-tlcp --out ./kylin-v10-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL (V10 SP3 stock)",
+          "version": "1.1.1f",
+          "status": "unsupported",
+          "note": {
+            "en": "Classical OpenSSL 1.1.1f; no native FIPS 203 ML-KEM",
+            "zh": "默认 OpenSSL 1.1.1f；无原生 FIPS 203 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "8.2p1",
+          "status": "unsupported",
+          "note": {
+            "en": "Pre-9.0 OpenSSH; classical KEX only",
+            "zh": "低于 9.0 版本，仅支持经典密钥交换"
+          }
+        },
+        {
+          "target": "Tongsuo 8.5 / Go 1.27",
+          "version": "Standalone",
+          "status": "default",
+          "note": {
+            "en": "Static Go 1.27 runs on x86_64/ARM64/LoongArch64; Tongsuo provides TLCP 1.1 & RFC 8998",
+            "zh": "静态 Go 1.27 支持海光/鲲鹏/飞腾/龙芯；Tongsuo 提供 TLCP 1.1 与 RFC 8998"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Kylin Linux Advanced Server V10 SP3 Product Documentation",
+        "url": "https://www.kylinos.cn/scheme/server/1.html",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:kylinos:kylin_linux_advanced_server:v10_sp3"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "kylin-v11"
+        },
+        {
+          "type": "related",
+          "target": "openeuler-24-03-lts"
+        },
+        {
+          "type": "related",
+          "target": "tongsuo"
+        }
+      ],
+      "sources": [
+        "src-kylin-v10-sp3"
+      ]
+    },
+    {
+      "slug": "kylin-v11",
+      "name": "Kylin Linux Advanced Server V11",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/kylin-v11/",
+      "status": "partial",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Verify host OpenSSL 3.x build live; deterministic via Tongsuo 8.5+ / Go 1.27 / Rustls",
+      "defaultEnabledVersion": "Unknown / varies by commercial update channel (verify live)",
+      "capabilities": {
+        "mlKemTls": "Verify host OpenSSL 3.x live; deterministic via Tongsuo 8.5+ / Go 1.27",
+        "mlDsaSig": "Via Tongsuo 8.5+ / openHiTLS / Go 1.27",
+        "x509MlDsa": "Via Tongsuo 8.5+ / Go 1.27",
+        "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "partial",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Commercial OpenSSL 3.x / Linux 6.6 baseline; native ML-KEM backports or OpenSSL 3.5 updates must be verified directly on the host"
+      },
+      "summary": {
+        "en": "Next-generation Kylin server release (Linux 6.6, OpenSSL 3.x baseline): native FIPS 203 ML-KEM availability depends on exact commercial maintenance pack—treat as unknown until verified live on target host.",
+        "zh": "新一代银河麒麟服务器版（Linux 6.6 + OpenSSL 3.x 基线）：商业更新渠道中 OpenSSL 具体小版本与 ML-KEM 支持情况存在差异，在主机实测确认前保守标记为待验证（unknown）。"
+      },
+      "gotcha": {
+        "en": "Commercial Kylin V11 builds ship OpenSSL 3.x with vendor maintenance updates; native OpenSSL 3.5 ML-KEM is NOT assumed without live host verification (`openssl list -kem-algorithms` and `updatetls probe`).",
+        "zh": "银河麒麟 V11 搭载 OpenSSL 3.x，但在未于具体主机执行 `openssl list -kem-algorithms` 与 `updatetls probe` 实测前，绝不假设其默认库已包含原生 ML-KEM。"
+      },
+      "upgradePath": {
+        "en": "Run `updatetls probe --policy gmt-tlcp` on your exact Kylin V11 host image; use Tongsuo 8.5+ or openHiTLS for GM/T compliance and Go 1.27/Rustls for deterministic international PQC.",
+        "zh": "在目标主机执行 `updatetls probe --policy gmt-tlcp` 确认 OpenSSL/内核国密状态；国密业务推荐 Tongsuo 8.5+ / openHiTLS，国际后量子使用 Go 1.27 / Rustls 静态组件。"
+      },
+      "verifyCommand": "cat /etc/os-release && openssl version && openssl list -kem-algorithms && updatetls probe --policy gmt-tlcp --out ./kylin-v11-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL (V11 commercial 3.x)",
+          "version": "3.x (verify live)",
+          "status": "partial",
+          "note": {
+            "en": "Verify exact minor version & ML-KEM provider on host before enabling Nginx/Apache PQC groups",
+            "zh": "需在主机实测具体 OpenSSL 3.x 小版本与 ML-KEM Provider，切勿盲目假设"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "9.x",
+          "status": "partial",
+          "note": {
+            "en": "Interim sntrup761 KEX; verify live KEXINIT",
+            "zh": "过渡态 sntrup761 KEX；需实测 KEXINIT"
+          }
+        },
+        {
+          "target": "Tongsuo 8.5 / openHiTLS / Go 1.27",
+          "version": "Opt-in / Static",
+          "status": "default",
+          "note": {
+            "en": "Deterministic GM/T + international PQC across Kunpeng/Phytium/Hygon/LoongArch64",
+            "zh": "跨鲲鹏/飞腾/海光/龙芯提供确定性国密与国际后量子能力"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "Kylin Linux Advanced Server V11 Release Overview",
+        "url": "https://www.kylinos.cn/scheme/server/1.html",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:kylinos:kylin_linux_advanced_server:v11"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "kylin-v10-sp3"
+        },
+        {
+          "type": "related",
+          "target": "openeuler-24-03-lts"
+        },
+        {
+          "type": "related",
+          "target": "tongsuo"
+        },
+        {
+          "type": "related",
+          "target": "openhitls"
+        }
+      ],
+      "sources": [
+        "src-kylin-v11"
+      ]
+    },
+    {
+      "slug": "openanolis-23",
+      "name": "OpenAnolis Anolis OS 23",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/openanolis-23/",
+      "status": "partial",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Via Tongsuo 8.5+ / Go 1.24+ / Rustls (stock OpenSSL 3.0.x lacks native ML-KEM)",
+      "defaultEnabledVersion": "Not default in stock OpenSSL 3.0.x",
+      "capabilities": {
+        "mlKemTls": "Via Tongsuo 8.5+ / Go 1.24+ / Rustls",
+        "mlDsaSig": "Via Tongsuo 8.5+ / Go 1.27",
+        "x509MlDsa": "Via Tongsuo 8.5+ / Go 1.27",
+        "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Stock OpenSSL 3.0.x; native OpenSSL 3.5+ ML-KEM not confirmed in default RPM repos (verify live host with updatetls probe)"
+      },
+      "summary": {
+        "en": "Next-generation OpenAnolis server release (Linux 6.6, OpenSSL 3.0.x baseline): strong Tongsuo/Babassl & GM/T commercial crypto ecosystem, with international PQC via Go 1.24+/Rustls/Tongsuo 8.5+ until native OpenSSL 3.5+ lands.",
+        "zh": "龙蜥社区新一代服务器发行版（Linux 6.6 + OpenSSL 3.0.x 基线）：具备完善的 Tongsuo 铜锁与信创多架构（x86_64/鲲鹏/龙芯）生态，原生 OpenSSL 3.0.x 不含 ML-KEM，建议双轨解耦部署。"
+      },
+      "gotcha": {
+        "en": "Anolis OS 23 ships OpenSSL 3.0.x by default (no native FIPS 203 ML-KEM in stock OpenSSL), while offering tight Tongsuo integration for GM/T TLCP 1.1 / RFC 8998. Always separate GM/T compliance from post-quantum readiness.",
+        "zh": "Anolis OS 23 默认搭载 OpenSSL 3.0.x，不包含原生 FIPS 203 ML-KEM；同时具备紧密的 Tongsuo 国密集成，请严格区分“国密密评合规”与“后量子抗量子能力”。"
+      },
+      "upgradePath": {
+        "en": "Use Tongsuo 8.5+ for GM/T (TLCP 1.1 / RFC 8998) and experimental SM2+ML-KEM tracks; deploy Caddy, Traefik v3.6+, Envoy v1.36+, or Go 1.27 static binaries for zero-OS-upgrade international ML-KEM.",
+        "zh": "国密 TLCP 1.1 / RFC 8998 与实验性 SM2+ML-KEM 推荐部署 Tongsuo 8.5+；对外国际后量子流量可直接前置 Caddy、Traefik v3.6+、Envoy v1.36+ 或 Go 1.27 静态服务。"
+      },
+      "verifyCommand": "cat /etc/os-release && openssl version && updatetls probe --policy gmt-tlcp --out ./anolis23-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL (stock RPM)",
+          "version": "3.0.x",
+          "status": "unsupported",
+          "note": {
+            "en": "Stock OpenSSL 3.0.x lacks native FIPS 203 ML-KEM",
+            "zh": "默认 OpenSSL 3.0.x 无原生 FIPS 203 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "9.x",
+          "status": "partial",
+          "note": {
+            "en": "Interim sntrup761 KEX; verify live KEXINIT",
+            "zh": "过渡态 sntrup761 KEX；需实测 KEXINIT"
+          }
+        },
+        {
+          "target": "Tongsuo 8.5 / Go 1.27",
+          "version": "Opt-in / Static",
+          "status": "default",
+          "note": {
+            "en": "GM/T TLCP 1.1 & RFC 8998 via Tongsuo; FIPS ML-KEM via Go 1.27 / Envoy / Traefik",
+            "zh": "Tongsuo 承担国密 TLCP/RFC 8998；Go 1.27 / Envoy / Traefik 承担国际 ML-KEM"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "OpenAnolis Anolis OS 23 Release Notes & Crypto Stack",
+        "url": "https://openanolis.cn/anolisos",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:openanolis:anolis_os:23"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openanolis-8"
+        },
+        {
+          "type": "related",
+          "target": "tongsuo"
+        },
+        {
+          "type": "related",
+          "target": "openeuler-24-03-lts"
+        },
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        }
+      ],
+      "sources": [
+        "src-openanolis-23"
+      ]
+    },
+    {
+      "slug": "openanolis-8",
+      "name": "OpenAnolis Anolis OS 8",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/openanolis-8/",
+      "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Not supported in stock OpenSSL 1.1.1k / OpenSSH 8.0p1 (use Tongsuo 8.5+ / Go 1.27 static)",
+      "defaultEnabledVersion": "Not supported in stock EL8 RPMs",
+      "capabilities": {
+        "mlKemTls": "Unsupported in stock OpenSSL 1.1.1k (use Go 1.27 / Envoy / Traefik)",
+        "mlDsaSig": "Unsupported in stock OpenSSL 1.1.1k",
+        "x509MlDsa": "Unsupported in stock OpenSSL 1.1.1k",
+        "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "EL8-compatible OpenSSL 1.1.1k & OpenSSH 8.0p1; classical-only stock stack (zero-OS-upgrade PQC via static Go/Rustls/Envoy or Tongsuo 8.5+)"
+      },
+      "summary": {
+        "en": "EL8-compatible OpenAnolis LTS (OpenSSL 1.1.1k & OpenSSH 8.0p1 baseline): no native ML-KEM or sntrup761 in stock RPMs; deploy Tongsuo 8.5+ or Go 1.27/Rustls static gateways, or migrate to Anolis OS 23.",
+        "zh": "EL8 兼容龙蜥长周期发行版（OpenSSL 1.1.1k + OpenSSH 8.0p1 基线）：默认软件包不支持 ML-KEM 或 sntrup761，严禁直接注入后量子曲线，建议通过独立 Tongsuo 8.5+ / Go 1.27 静态网关演进或升级至 Anolis OS 23。"
+      },
+      "gotcha": {
+        "en": "Anolis OS 8 ships OpenSSL 1.1.1k and OpenSSH 8.0p1 (classical only). Never inject ML-KEM groups into stock Nginx/Apache/HAProxy/sshd configs; doing so breaks service startup.",
+        "zh": "Anolis OS 8 默认 OpenSSL 1.1.1k 与 OpenSSH 8.0p1 均为纯经典版本，直接写入 ML-KEM 曲线或 KEX 将导致 Nginx/Apache/HAProxy/sshd 启动失败。"
+      },
+      "upgradePath": {
+        "en": "Keep system OpenSSL 1.1.1k untouched; deploy isolated Tongsuo 8.5+ gateways for GM/T TLCP 1.1 or standalone Go 1.27/Caddy/Traefik/Envoy binaries for international ML-KEM, and plan migration to Anolis OS 23.",
+        "zh": "保持系统 OpenSSL 1.1.1k 稳定，国密场景部署独立 Tongsuo 8.5+ 网关，国际后量子流量通过 Go 1.27/Caddy/Traefik/Envoy 静态二进制承接，并规划迁移至 Anolis OS 23。"
+      },
+      "verifyCommand": "cat /etc/os-release && openssl version && updatetls probe --out ./anolis8-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL (stock RPM)",
+          "version": "1.1.1k",
+          "status": "unsupported",
+          "note": {
+            "en": "Legacy OpenSSL 1.1.1k; no native ML-KEM",
+            "zh": "经典 OpenSSL 1.1.1k；无原生 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "8.0p1",
+          "status": "unsupported",
+          "note": {
+            "en": "Pre-9.0 OpenSSH; lacks both mlkem768 and sntrup761",
+            "zh": "低于 9.0 版本，无 mlkem768 与 sntrup761"
+          }
+        },
+        {
+          "target": "Static Go 1.27 / Tongsuo 8.5",
+          "version": "Standalone",
+          "status": "default",
+          "note": {
+            "en": "Pure-Go static binaries run air-gapped on Anolis 8 without glibc upgrades",
+            "zh": "纯 Go 静态二进制与独立 Tongsuo 8.5 无需升级系统 glibc 即可运行"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "OpenAnolis Anolis OS 8 Documentation & Lifecycle",
+        "url": "https://openanolis.cn/anolisos",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:openanolis:anolis_os:8"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openanolis-23"
+        },
+        {
+          "type": "related",
+          "target": "tongsuo"
+        },
+        {
+          "type": "related",
+          "target": "rocky-linux-8"
+        }
+      ],
+      "sources": [
+        "src-openanolis-8"
+      ]
+    },
+    {
+      "slug": "uos-server-20",
+      "name": "UnionTech UOS Server 20 (1070e)",
+      "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/uos-server-20/",
+      "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
+      "minPqcVersion": "Not default in stock UOS Server 20 (use Tongsuo 8.5+ / Go 1.27 static)",
+      "defaultEnabledVersion": "Not supported in stock UOS Server 20 OpenSSL 1.1.1/3.0",
+      "capabilities": {
+        "mlKemTls": "Unsupported in stock OpenSSL 1.1.1/3.0 (use Go 1.27 / Envoy / Traefik)",
+        "mlDsaSig": "Via Tongsuo 8.5+ / Go 1.27",
+        "x509MlDsa": "Via Tongsuo 8.5+ / Go 1.27",
+        "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Edition-dependent OpenSSL 1.1.1 / 3.0.x (no native FIPS 203 ML-KEM confirmed); run updatetls probe live to verify exact host libraries & /proc/crypto"
+      },
+      "summary": {
+        "en": "Mainstream Chinese enterprise Linux server OS (1070e series across x86_64/ARM64/LoongArch64): ships OpenSSL 1.1.1/3.0 depending on edition without native FIPS 203 ML-KEM; run updatetls probe and deploy Tongsuo/Go tracks.",
+        "zh": "国内政企信创主流服务器版（1070e 系列，覆盖海光/鲲鹏/飞腾/龙芯）：随发行分支搭载 OpenSSL 1.1.1 或 3.0.x，均不含原生 FIPS 203 ML-KEM，建议通过 Tongsuo 8.5+ 与纯 Go 静态组件双轨落地。"
+      },
+      "gotcha": {
+        "en": "UOS Server 20 editions (1060e/1070e, Euler vs Debian/Anolis bases) differ in default OpenSSL (1.1.1 vs 3.0.x) and OpenSSH (8.x vs 9.x). Never assume native ML-KEM without running `updatetls probe`.",
+        "zh": "统信 UOS Server 20 不同行业分支（1060e/1070e、Euler/Anolis/Debian 基线）默认 OpenSSL（1.1.1 vs 3.0.x）与 OpenSSH 版本存在差异，均未确认原生 ML-KEM，请先在主机执行 `updatetls probe` 实测。"
+      },
+      "upgradePath": {
+        "en": "Keep system crypto libraries intact; deploy Tongsuo 8.5+ for GB/T 38636 TLCP 1.1 / RFC 8998 compliance and self-contained Go 1.27/Rustls/Envoy/Traefik binaries (`linux/amd64`, `linux/arm64`, `linux/loong64`) for international PQC.",
+        "zh": "保持系统库稳定，国密密评业务部署 Tongsuo 8.5+ 网关，国际后量子入口使用零依赖 Go 1.27 / Envoy / Traefik 静态二进制（含 `linux/amd64`、`linux/arm64`、`linux/loong64`）。"
+      },
+      "verifyCommand": "cat /etc/os-release && openssl version && updatetls probe --policy gmt-tlcp --out ./uos20-audit",
+      "distroRows": [
+        {
+          "target": "OpenSSL (1070e stock)",
+          "version": "1.1.1 / 3.0.x",
+          "status": "unsupported",
+          "note": {
+            "en": "Edition-dependent legacy/3.0 OpenSSL without native ML-KEM",
+            "zh": "随发行分支为 OpenSSL 1.1.1 或 3.0.x，均无原生 ML-KEM"
+          }
+        },
+        {
+          "target": "OpenSSH",
+          "version": "8.x / 9.x",
+          "status": "unsupported",
+          "note": {
+            "en": "Verify exact version via ssh -V; 1070e Euler/EL8 bases are commonly 8.x",
+            "zh": "需通过 ssh -V 实测；部分 1070e 基线为 OpenSSH 8.x"
+          }
+        },
+        {
+          "target": "Tongsuo 8.5 / Go 1.27",
+          "version": "Standalone",
+          "status": "default",
+          "note": {
+            "en": "Zero-dependency static binaries run across x86_64/ARM64/LoongArch64",
+            "zh": "零依赖静态二进制支持海光/鲲鹏/飞腾/龙芯"
+          }
+        }
+      ],
+      "evidence": {
+        "source": "UnionTech UOS Server 20 (1070e) Documentation",
+        "url": "https://www.chinauos.com/resource/download-server",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:uniontech:uos_server:20"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "relations": [
+        {
+          "type": "related",
+          "target": "openeuler-24-03-lts"
+        },
+        {
+          "type": "related",
+          "target": "kylin-v10-sp3"
+        },
+        {
+          "type": "related",
+          "target": "tongsuo"
+        }
+      ],
+      "sources": [
+        "src-uos-server-20"
+      ]
     }
   ]
 }

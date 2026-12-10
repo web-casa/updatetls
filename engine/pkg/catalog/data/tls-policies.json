@@ -42,7 +42,8 @@
       "summary": {
         "en": "Negotiates hybrid X25519MLKEM768 first for modern TLS 1.3 clients while keeping clean classical fallback (X25519/P-384 and TLS 1.2) across all TLS services for legacy clients and MTU-constrained middleboxes.",
         "zh": "优先为现代 TLS 1.3 客户端协商混合 X25519MLKEM768，同时在全部 TLS 服务中保留经典曲线（X25519/P-384）与 TLS 1.2 平滑回退，兼顾兼容性与防窃听。"
-      }
+      },
+      "track": "international"
     },
     {
       "id": "pqc-required",
@@ -77,7 +78,8 @@
       "summary": {
         "en": "Enforces TLS 1.3 and hybrid ML-KEM key exchange groups ONLY (rejects TLS 1.2 and classical-only X25519/ECDHE handshakes; distinct from pure MLKEM1024). Use strictly on controlled east-west services, internal APIs, or bastions where every client is verified PQC-capable.",
         "zh": "仅允许 TLS 1.3 与混合 ML-KEM 密钥交换组（同时拒绝 TLS 1.2 与纯经典 X25519/ECDHE 握手；与纯 MLKEM1024 策略独立区分）。仅适用于客户端已全部实测支持 PQC 的内网、东西向服务或受控堡垒机。"
-      }
+      },
+      "track": "international"
     },
     {
       "id": "modern",
@@ -115,7 +117,8 @@
       "summary": {
         "en": "Drops TLS 1.2 completely (aligned with TLSRef Modern tier), offering X25519MLKEM768 first on PQC-capable stacks while keeping TLS 1.3 X25519 fallback.",
         "zh": "彻底关闭 TLS 1.2（对齐 TLSRef Modern 档位），在具备后量子能力的栈上优先协商 X25519MLKEM768，同时保留 TLS 1.3 X25519 回退。"
-      }
+      },
+      "track": "international"
     },
     {
       "id": "compatible",
@@ -157,6 +160,117 @@
       "summary": {
         "en": "Broadest compatibility for older Java/Android/IoT clients (retains P-256 ECDHE & TLS 1.2) while still negotiating X25519MLKEM768 opportunistically on PQC-capable TLS 1.3 stacks.",
         "zh": "面向老旧客户端的最大兼容档位（保留 TLS 1.2 与 P-256 ECDHE），同时在支持后量子的 TLS 1.3 栈上为现代客户端机会性协商 X25519MLKEM768。"
+      },
+      "track": "international"
+    },
+    {
+      "id": "gm-tlcp",
+      "track": "gm",
+      "label": {
+        "en": "GM/T TLCP 1.1 Dual-Cert (GB/T 38636)",
+        "zh": "国密 TLCP 1.1 双证书（GB/T 38636 密评主力）"
+      },
+      "badge": "GM/T TLCP 1.1",
+      "tlsVersions": [
+        "NTLSv1.1"
+      ],
+      "nginxProtocols": "TLSv1.2 TLSv1.3",
+      "apacheProtocols": "N/A (Use Tongsuo/Tengine NTLS)",
+      "haproxyMinVer": "TCP-SNI-Passthrough",
+      "caddyProtocols": "N/A (Use Tongsuo/Tengine NTLS)",
+      "olsSslProtocol": "N/A",
+      "pgMinProtocol": "N/A",
+      "traefikMinVersion": "N/A",
+      "traefikCurves": [
+        "SM2"
+      ],
+      "envoyMinVersion": "N/A",
+      "envoyCurves": [
+        "SM2"
+      ],
+      "openssl35Groups": "ECC-SM2-SM4-GCM-SM3:ECC-SM2-SM4-CBC-SM3:ECDHE-SM2-SM4-GCM-SM3:ECDHE-SM2-SM4-CBC-SM3",
+      "openssl30Groups": "ECC-SM2-SM4-GCM-SM3:ECC-SM2-SM4-CBC-SM3",
+      "sshKexModern": "N/A (Use GM VPN / Bastion)",
+      "sshKexInterim": "N/A (Use GM VPN / Bastion)",
+      "sshKexClassical": "N/A (Use GM VPN / Bastion)",
+      "pg18Groups": "N/A",
+      "summary": {
+        "en": "GB/T 38636-2020 / GM/T 0024 TLCP 1.1 dual-certificate SM2/SM4/SM3 profile for Chinese regulated finance and government systems. Classical SM2 is NOT quantum-resistant; keep international ML-KEM on a separate track.",
+        "zh": "面向国内政企与金融密评主线的 GB/T 38636-2020 / GM/T 0024 TLCP 1.1 双证书（签名证 + 加密证）商密配置。经典 SM2 不具备抗量子能力，需与国际 ML-KEM 轨道独立维护。"
+      }
+    },
+    {
+      "id": "gm-rfc8998",
+      "track": "gm",
+      "label": {
+        "en": "GM/T RFC 8998 TLS 1.3 (Strict SM2)",
+        "zh": "国密 RFC 8998 TLS 1.3（严格单证 SM2）"
+      },
+      "badge": "GM/T RFC 8998",
+      "tlsVersions": [
+        "TLSv1.3"
+      ],
+      "nginxProtocols": "TLSv1.3",
+      "apacheProtocols": "N/A (Use Tongsuo/openHiTLS)",
+      "haproxyMinVer": "TCP-SNI-Passthrough",
+      "caddyProtocols": "N/A (Use Tongsuo/openHiTLS)",
+      "olsSslProtocol": "N/A",
+      "pgMinProtocol": "N/A",
+      "traefikMinVersion": "N/A",
+      "traefikCurves": [
+        "SM2"
+      ],
+      "envoyMinVersion": "N/A",
+      "envoyCurves": [
+        "SM2"
+      ],
+      "openssl35Groups": "SM2",
+      "openssl30Groups": "SM2",
+      "sshKexModern": "N/A (Use GM VPN / Bastion)",
+      "sshKexInterim": "N/A (Use GM VPN / Bastion)",
+      "sshKexClassical": "N/A (Use GM VPN / Bastion)",
+      "pg18Groups": "N/A",
+      "summary": {
+        "en": "Strict IETF RFC 8998 TLS 1.3 ShangMi profile (TLS_SM4_GCM_SM3 / TLS_SM4_CCM_SM3 + curveSM2 single certificate; intentionally excludes experimental hybrid groups for strict RFC 8998 interop).",
+        "zh": "严格遵循 IETF RFC 8998 的 TLS 1.3 商密套件配置（TLS_SM4_GCM_SM3 / TLS_SM4_CCM_SM3 + curveSM2 单证书），刻意不混入实验性混合组以确保严格互通性。"
+      }
+    },
+    {
+      "id": "gm-sm2-mlkem",
+      "track": "gm",
+      "label": {
+        "en": "Tongsuo SM2+ML-KEM Hybrid (Experimental)",
+        "zh": "Tongsuo SM2+ML-KEM 混合后量子（实验试点）"
+      },
+      "badge": "GM + PQC LAB",
+      "tlsVersions": [
+        "TLSv1.3"
+      ],
+      "nginxProtocols": "TLSv1.3",
+      "apacheProtocols": "N/A (Requires Tongsuo 8.5+)",
+      "haproxyMinVer": "TCP-SNI-Passthrough",
+      "caddyProtocols": "N/A (Requires Tongsuo 8.5+)",
+      "olsSslProtocol": "N/A",
+      "pgMinProtocol": "N/A",
+      "traefikMinVersion": "N/A",
+      "traefikCurves": [
+        "curveSM2MLKEM768",
+        "SM2"
+      ],
+      "envoyMinVersion": "N/A",
+      "envoyCurves": [
+        "curveSM2MLKEM768",
+        "SM2"
+      ],
+      "openssl35Groups": "curveSM2MLKEM768:SM2",
+      "openssl30Groups": "UNSUPPORTED_BELOW_TONGSUO_8_5",
+      "sshKexModern": "N/A (Use GM VPN / Bastion)",
+      "sshKexInterim": "N/A (Use GM VPN / Bastion)",
+      "sshKexClassical": "N/A (Use GM VPN / Bastion)",
+      "pg18Groups": "N/A",
+      "summary": {
+        "en": "Implementation-specific Tongsuo 8.5.0+ experimental TLS 1.3 hybrid (curveSM2MLKEM768 + TLS_SM4_GCM_SM3). NOT an approved China NGCC final standard and NOT a NIST FIPS 203 compliance claim; for controlled pilot testing only.",
+        "zh": "基于 Tongsuo 8.5.0+ 的实现特定实验性国密混合后量子配置（curveSM2MLKEM768 + TLS_SM4_GCM_SM3）。注意：尚非中国 NGCC 最终国家标准，亦非 NIST FIPS 认证，仅适用于可控试点评估。"
       }
     }
   ],
@@ -597,6 +711,121 @@
       "pgVersionNote": "GA/SP1–SP3 ship OpenSSL 3.0.12 (no native ML-KEM) while SP4 update repos add OpenSSL 3.5 packages; verify host OpenSSL live or deploy Tongsuo 8.5+ / Go 1.24+.",
       "evidenceBadge": "Upstream Documented (openEuler 24.03 LTS)",
       "evidenceUrl": "https://updatetls.com/en/docs/distros/openeuler-24-03-lts/"
+    },
+    {
+      "id": "openanolis-23",
+      "label": "OpenAnolis Anolis OS 23",
+      "family": "OpenAnolis",
+      "wikiSlug": "openanolis-23",
+      "openssl": "3.0.x",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "interim",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Anolis OS 23 ships Linux 6.6 + OpenSSL 3.0.x (no native ML-KEM in stock OpenSSL); use Tongsuo 8.5+ for GM/T and Caddy/Traefik/Envoy for international ML-KEM.",
+      "evidenceBadge": "Upstream Documented (OpenAnolis Anolis OS 23)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/openanolis-23/"
+    },
+    {
+      "id": "openanolis-8",
+      "label": "OpenAnolis Anolis OS 8",
+      "family": "OpenAnolis",
+      "wikiSlug": "openanolis-8",
+      "openssl": "1.1.1k",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "unsupported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "EL8-compatible OpenSSL 1.1.1k & OpenSSH 8.0p1 (classical only); keep system libs stable and deploy isolated Tongsuo 8.5+ or Go 1.27 static gateways.",
+      "evidenceBadge": "Upstream Documented (OpenAnolis Anolis OS 8)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/openanolis-8/"
+    },
+    {
+      "id": "kylin-v11",
+      "label": "Kylin Linux Advanced Server V11",
+      "family": "Kylin",
+      "wikiSlug": "kylin-v11",
+      "openssl": "3.x (verify live)",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unknown",
+        "openssh": "interim",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Commercial Kylin V11 OpenSSL 3.x minor version varies by update channel; verify `openssl list -kem-algorithms` live on host before enabling ML-KEM.",
+      "evidenceBadge": "Upstream Documented (Kylin Server V11)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/kylin-v11/"
+    },
+    {
+      "id": "kylin-v10-sp3",
+      "label": "Kylin Linux Advanced Server V10 SP3",
+      "family": "Kylin",
+      "wikiSlug": "kylin-v10-sp3",
+      "openssl": "1.1.1f",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "unsupported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "Kylin V10 SP3 baseline ships OpenSSL 1.1.1f & OpenSSH 8.2p1 (classical only); use Tongsuo 8.5+ for GM/T and pure-Go static binaries (amd64/arm64/loong64) for PQC.",
+      "evidenceBadge": "Upstream Documented (Kylin Server V10 SP3)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/kylin-v10-sp3/"
+    },
+    {
+      "id": "uos-server-20",
+      "label": "UnionTech UOS Server 20 (1070e)",
+      "family": "UOS Server",
+      "wikiSlug": "uos-server-20",
+      "openssl": "1.1.1 / 3.0.x",
+      "pqcNative": false,
+      "capabilities": {
+        "openssl": "unsupported",
+        "openssh": "unsupported",
+        "postgresql": "unsupported"
+      },
+      "sshService": "sshd",
+      "sshConfigPath": "/etc/ssh/sshd_config.d/00-pqc-mlkem.conf",
+      "nginxConfigPath": "/etc/nginx/conf.d/pqc-tls.conf",
+      "apacheConfigPath": "/etc/httpd/conf.d/pqc-ssl.conf",
+      "apacheBin": "httpd",
+      "apacheService": "httpd",
+      "pgConfigPath": "/var/lib/pgsql/data/conf.d/pqc-tls.conf",
+      "pgVersionNote": "UOS Server 20 (1070e) editions ship OpenSSL 1.1.1 or 3.0.x (no native ML-KEM); run updatetls probe live and deploy Tongsuo 8.5+ or Go 1.27 static gateways.",
+      "evidenceBadge": "Upstream Documented (UnionTech UOS Server 20)",
+      "evidenceUrl": "https://updatetls.com/en/docs/distros/uos-server-20/"
     }
   ]
 }

@@ -5,19 +5,19 @@ import (
 	"testing"
 )
 
-func TestRenderAll4104CombinationsInvariants(t *testing.T) {
+func TestRenderAll10080CombinationsInvariants(t *testing.T) {
 	polDoc, tmplDoc, _, err := CatalogData()
 	if err != nil {
 		t.Fatalf("CatalogData failed: %v", err)
 	}
-	if len(polDoc.OSProfiles) != 19 {
-		t.Fatalf("expected 19 OS profiles, got %d", len(polDoc.OSProfiles))
+	if len(polDoc.OSProfiles) != 24 {
+		t.Fatalf("expected 24 OS profiles, got %d", len(polDoc.OSProfiles))
 	}
-	if len(tmplDoc.Services) != 9 {
-		t.Fatalf("expected 9 services, got %d", len(tmplDoc.Services))
+	if len(tmplDoc.Services) != 10 {
+		t.Fatalf("expected 10 services, got %d", len(tmplDoc.Services))
 	}
-	if len(polDoc.Policies) != 4 {
-		t.Fatalf("expected 4 policies, got %d", len(polDoc.Policies))
+	if len(polDoc.Policies) != 7 {
+		t.Fatalf("expected 7 policies (4 intl + 3 GM), got %d", len(polDoc.Policies))
 	}
 	if len(tmplDoc.Topologies) != 3 {
 		t.Fatalf("expected 3 topologies, got %d", len(tmplDoc.Topologies))
@@ -52,9 +52,20 @@ func TestRenderAll4104CombinationsInvariants(t *testing.T) {
 							if res.Artifact != nil || res.ArtifactHash != "" {
 								t.Fatalf("blocked recipe MUST NOT emit deployable artifact on %s|%s|%s", osProf.ID, svc.ID, pol.ID)
 							}
-							if res.Verdict != "crash-risk-upgrade-needed" {
+							if pol.Track == "gm" {
+								if res.Verdict != "workaround-available" {
+									t.Fatalf("GM gateway-required blocked recipe must have workaround-available verdict on %s|%s|%s, got %q", osProf.ID, svc.ID, pol.ID, res.Verdict)
+								}
+							} else if res.Verdict != "crash-risk-upgrade-needed" {
 								t.Fatalf("blocked recipe must have crash-risk-upgrade-needed verdict on %s|%s|%s, got %q", osProf.ID, svc.ID, pol.ID, res.Verdict)
 							}
+						}
+						// GM track invariants: strict RFC 8998 must NOT leak curveSM2MLKEM768; TLCP must use enable_ntls
+						if pol.ID == "gm-rfc8998" && res.Artifact != nil && strings.Contains(res.Artifact.Content, "curveSM2MLKEM768") {
+							t.Fatalf("gm-rfc8998 strict profile must NOT emit experimental curveSM2MLKEM768 on %s|%s", osProf.ID, svc.ID)
+						}
+						if pol.ID == "gm-tlcp" && svc.ID == "tongsuo-gateway" && (res.Artifact == nil || !strings.Contains(res.Artifact.Content, "enable_ntls on;")) {
+							t.Fatalf("tongsuo-gateway gm-tlcp must emit Tengine enable_ntls on; directive")
 						}
 						// Semantic invariant: pqc-required must NEVER emit classical curves or TLSv1.2
 						if pol.ID == "pqc-required" && res.Artifact != nil {
@@ -71,8 +82,8 @@ func TestRenderAll4104CombinationsInvariants(t *testing.T) {
 			}
 		}
 	}
-	if count != 19*9*4*3*2 {
-		t.Fatalf("expected 4104 combinations, evaluated %d", count)
+	if count != 24*10*7*3*2 {
+		t.Fatalf("expected 10080 combinations, evaluated %d", count)
 	}
 }
 

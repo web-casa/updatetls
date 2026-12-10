@@ -326,4 +326,116 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     expect(unk.status()).toBe(400);
     expect((await unk.json()).code).toBe('unknown_param');
   });
+
+  test('/zh/gm/ hub, GM/T generator track & /api/v1/recipe GM policies render accurately', async ({ page, request }) => {
+    await page.goto('/zh/gm/', { waitUntil: 'networkidle' });
+    await expect(page.locator('body')).toContainText('NET-01');
+    await expect(page.locator('body')).toContainText('DEV-01');
+    await expect(page.locator('body')).toContainText('linux/loong64');
+    await expect(page.locator('body')).toContainText('84 个公钥候选');
+    await expect(page.locator('body')).toContainText('银河麒麟');
+    await expect(page.locator('body')).toContainText('UnionTech UOS Server 20');
+    await expect(page.locator('body')).toContainText('OpenAnolis');
+
+    // Deep-link into GM track on /zh/generator/
+    await page.goto('/zh/generator/?policy=gm-tlcp&service=tongsuo-gateway&os=openeuler-2403-lts', { waitUntil: 'networkidle' });
+    await expect(page.locator('#gen-artifact-content')).toContainText('enable_ntls on;');
+    await expect(page.locator('#gen-artifact-content')).toContainText('ssl_sign_certificate');
+
+    // Switch to strict RFC 8998 -> MUST NOT emit curveSM2MLKEM768
+    await page.locator('[data-pol-opt="gm-rfc8998"]').click();
+    await expect(page.locator('#gen-artifact-content')).toContainText('TLS_SM4_GCM_SM3');
+    await expect(page.locator('#gen-artifact-content')).not.toContainText('curveSM2MLKEM768');
+
+    // REST API check on gm-rfc8998 + kylin-v10-sp3 + haproxy L4 SNI passthrough
+    const gmApi = await request.get('/api/v1/recipe?os=kylin-v10-sp3&service=haproxy&policy=gm-tlcp&lang=zh');
+    expect(gmApi.status()).toBe(200);
+    const gmBody = await gmApi.json();
+    expect(gmBody.policyTrack).toBe('gm');
+    expect(gmBody.actionable).toBe(true);
+    expect(gmBody.artifact.content).toContain('req_ssl_sni');
+  });
+
+  test('/zh/audit/ renders local MiPing & Xinchuang read-only panel offline with zero XSS', async ({ page }) => {
+    await page.goto('/zh/audit/', { waitUntil: 'networkidle' });
+    const mipingFixture = {
+      schema: 'updatetls.audit.v1',
+      probeVersion: 'v2.12.0-e2e',
+      evaluatedPolicy: 'gmt-tlcp',
+      redactionMode: 'full',
+      hostname: '[REDACTED-HOST]',
+      os: 'openEuler 24.03 LTS',
+      kernel: '6.6.0',
+      arch: 'arm64',
+      scannedAt: '2026-12-10T10:00:00Z',
+      xinchuang: {
+        provenance: 'live_host',
+        cpuVendor: 'Kunpeng / HiSilicon (ARM implementer 0x48 candidate)',
+        cpuFlagsGm: ['sm3', 'sm4'],
+        gmKernelStatus: 'available',
+        sm3Drivers: ['sm3-ce'],
+        sm4Drivers: ['sm4-ce'],
+      },
+      miping: {
+        schema: 'updatetls.miping.v1',
+        standard: 'GB/T 39786-2021 & GM/T 0115-2021',
+        disclaimer: '仅用于技术辅助自查，不替代正式密评报告。',
+        disclaimerEn: 'Technical self-check only.',
+        tracks: [{ track: 'gm-commercial', status: 'evidence_partial', detail: 'TLCP server verified' }],
+        controls: [
+          {
+            controlId: 'NET-01',
+            layer: '网络和通信安全',
+            title: '通信双方身份鉴别',
+            titleEn: 'Peer Identity',
+            status: 'evidence_partial',
+            summary: '服务端 SM2 验签通过，双向鉴别须人工复核。',
+          },
+          {
+            controlId: 'DEV-01',
+            layer: '设备和计算安全',
+            title: '密码模块与硬件支撑',
+            titleEn: 'Host Crypto Modules',
+            status: 'manual_review_required',
+            summary: '已采集内核 SM3/SM4 与鲲鹏只读元数据。<img src=x onerror=alert(1)>',
+          },
+        ],
+      },
+      findings: [
+        {
+          id: 'live-tlcp-1',
+          category: 'Live Endpoint (GM/T TLCP)',
+          name: 'GM/T Endpoint 127.0.0.1:443 (tlcp)',
+          version: 'TLCP 1.1',
+          evidenceState: 'classical_only',
+          evidenceKind: 'negotiated',
+          evidenceLabel: 'TLCP 1.1 Verified',
+          method: 'Tongsuo 8.5.0 NTLS',
+          source: '127.0.0.1:443',
+          confidence: 'high',
+          summary: 'Verified SM2 dual-cert handshake.',
+          evidenceDetail: 'cipher=ECC-SM2-SM4-GCM-SM3',
+          limitations: 'Classical SM2 only.',
+          algorithmsFound: ['ECC-SM2-SM4-GCM-SM3'],
+          remediation: 'Track NGCC 2027.',
+        },
+      ],
+    };
+
+    const fileInput = page.locator('#file-before');
+    await fileInput.setInputFiles({
+      name: 'miping-report.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(mipingFixture), 'utf8'),
+    });
+
+    await expect(page.locator('#miping-panel')).toBeVisible();
+    await expect(page.locator('#miping-standard')).toContainText('GB/T 39786-2021');
+    await expect(page.locator('#miping-controls')).toContainText('NET-01');
+    await expect(page.locator('#miping-controls')).toContainText('DEV-01');
+    await expect(page.locator('#xinchuang-box')).toContainText('Kunpeng');
+    await expect(page.locator('#xinchuang-box')).toContainText('sm3, sm4');
+    // Verify <img onerror> payload was rendered strictly as escaped text (0 injected img elements)
+    await expect(page.locator('#miping-controls img')).toHaveCount(0);
+  });
 });

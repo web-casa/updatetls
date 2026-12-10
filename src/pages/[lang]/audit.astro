@@ -299,6 +299,25 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       <div id="diff-rows" class="mt-4 space-y-2.5"></div>
     </div>
 
+    <!-- Optional MiPing & Xinchuang Read-Only Evidence Panel (Shown locally when report.json includes miping/xinchuang; 0B uploaded, 100% DOM textContent) -->
+    <div id="miping-panel" class="hidden ax-card rounded-[24px] p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/8">
+        <div>
+          <span id="miping-standard" class="font-mono text-[11px] font-bold text-[#1D8C00] uppercase"></span>
+          <h3 class="text-lg font-extrabold text-[#141414] mt-0.5">
+            {lang === 'zh' ? '密评辅助自查映射与信创主机观测（100% 本地渲染）' : 'GB/T 39786 & GM/T 0115 MiPing Evidence Map & Xinchuang Metadata'}
+          </h3>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[10px] font-bold">
+          {lang === 'zh' ? '仅客观技术证据 · 非正式测评报告' : 'TECHNICAL SELF-CHECK ONLY'}
+        </span>
+      </div>
+      <p id="miping-disclaimer" class="text-xs text-[#5E5E5E] bg-[#FAFAFA] border border-black/6 rounded-xl p-3"></p>
+      <div id="miping-tracks" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      <div id="miping-controls" class="space-y-2"></div>
+      <div id="xinchuang-box" class="hidden p-4 rounded-2xl bg-[#FAFAFA] border border-black/6 space-y-1.5 font-mono text-xs"></div>
+    </div>
+
     <!-- Findings List + Evidence Detail Inspector (100% DOM textContent, Zero XSS) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div class="lg:col-span-7 ax-card rounded-[24px] overflow-hidden">
@@ -634,6 +653,84 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       setText('cov-cls', rep.coverage.classicalOnly);
       setText('cov-unk', rep.coverage.unknown);
       setText('cov-tot', rep.coverage.totalItems);
+
+      // Render optional MiPing & Xinchuang panel safely via DOM textContent
+      const mpPanel = document.getElementById('miping-panel');
+      const mpStd = document.getElementById('miping-standard');
+      const mpDisc = document.getElementById('miping-disclaimer');
+      const mpTracks = document.getElementById('miping-tracks');
+      const mpCtrls = document.getElementById('miping-controls');
+      const xcBox = document.getElementById('xinchuang-box');
+      if (mpPanel && mpStd && mpDisc && mpTracks && mpCtrls && xcBox) {
+        if (rep.miping || rep.xinchuang) {
+          mpPanel.classList.remove('hidden');
+          mpStd.textContent = rep.miping?.standard || 'XINCHUANG READ-ONLY HOST METADATA';
+          mpDisc.textContent = rep.miping?.disclaimer || 'Read-only domestic hardware/kernel metadata (does not replace formal commercial crypto certification).';
+          mpTracks.textContent = '';
+          mpCtrls.textContent = '';
+          (rep.miping?.tracks || []).forEach((tr) => {
+            const card = document.createElement('div');
+            card.className = 'p-3 rounded-xl bg-[#FAFAFA] border border-black/6 text-xs';
+            const head = document.createElement('div');
+            head.className = 'font-mono font-bold text-[#141414]';
+            head.textContent = `${tr.track} · ${tr.status}`;
+            const body = document.createElement('div');
+            body.className = 'text-[#5E5E5E] mt-1 leading-relaxed';
+            body.textContent = tr.detail;
+            card.appendChild(head);
+            card.appendChild(body);
+            mpTracks.appendChild(card);
+          });
+          (rep.miping?.controls || []).forEach((c) => {
+            const row = document.createElement('div');
+            row.className = 'p-3 rounded-xl bg-[#FAFAFA] border border-black/6 flex flex-wrap items-start justify-between gap-2 text-xs';
+            const left = document.createElement('div');
+            left.className = 'min-w-0 flex-1';
+            const title = document.createElement('div');
+            title.className = 'font-bold text-[#141414]';
+            title.textContent = `${c.controlId} · ${c.title} (${c.layer})`;
+            const sum = document.createElement('div');
+            sum.className = 'text-[#5E5E5E] mt-0.5';
+            sum.textContent = c.summary;
+            left.appendChild(title);
+            left.appendChild(sum);
+            const badge = document.createElement('span');
+            badge.className = `px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold shrink-0 ${
+              c.status === 'evidence_observed'
+                ? 'bg-[#E8FDE0] text-[#1D8C00]'
+                : c.status === 'gap_detected'
+                  ? 'bg-[#FEF2F2] text-[#C81E1E]'
+                  : 'bg-[#FFFBEB] text-[#B45309]'
+            }`;
+            badge.textContent = c.status;
+            row.appendChild(left);
+            row.appendChild(badge);
+            mpCtrls.appendChild(row);
+          });
+          xcBox.textContent = '';
+          if (rep.xinchuang) {
+            xcBox.classList.remove('hidden');
+            const lines: string[] = [];
+            if (rep.xinchuang.cpuVendor) lines.push(`CPU Candidate: ${rep.xinchuang.cpuVendor}${rep.xinchuang.cpuModel ? ` (${rep.xinchuang.cpuModel})` : ''}`);
+            if (rep.xinchuang.cpuFlagsGm?.length) lines.push(`CPU GM ISA Flags: ${rep.xinchuang.cpuFlagsGm.join(', ')}`);
+            if (rep.xinchuang.gmKernelStatus) {
+              lines.push(`Kernel /proc/crypto GM: ${rep.xinchuang.gmKernelStatus} (SM3=${rep.xinchuang.sm3Drivers?.length || 0}, SM4=${rep.xinchuang.sm4Drivers?.length || 0}, SM2=${rep.xinchuang.sm2Drivers?.length || 0}, ZUC=${rep.xinchuang.zucDrivers?.length || 0})`);
+            }
+            if (rep.xinchuang.pkcs11Modules?.length) lines.push(`PKCS#11 Modules (read-only): ${rep.xinchuang.pkcs11Modules.join(', ')}`);
+            if (rep.xinchuang.sdfMiddleware?.length) lines.push(`SDF/SKF Middleware (read-only): ${rep.xinchuang.sdfMiddleware.join(', ')}`);
+            if (rep.xinchuang.pciAccelerators?.length) lines.push(`PCIe Accelerators (read-only): ${rep.xinchuang.pciAccelerators.join('; ')}`);
+            lines.forEach((ln) => {
+              const div = document.createElement('div');
+              div.textContent = ln;
+              xcBox.appendChild(div);
+            });
+          } else {
+            xcBox.classList.add('hidden');
+          }
+        } else {
+          mpPanel.classList.add('hidden');
+        }
+      }
 
       const listEl = document.getElementById('audit-rows');
       if (listEl) {

@@ -16,9 +16,11 @@ mkdir -p "$OUT_DIR"
 
 LDFLAGS="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}"
 
+# 5-platform pure-Go static build matrix (includes linux/loong64 for Loongson LoongArch64)
 TARGETS=(
   "linux/amd64"
   "linux/arm64"
+  "linux/loong64"
   "darwin/amd64"
   "darwin/arm64"
 )
@@ -43,18 +45,38 @@ for target in "${TARGETS[@]}"; do
       go build -trimpath -ldflags="$LDFLAGS" -o "$BIN_PATH" ./cmd/updatetls)
   fi
 
-  # Static ELF hard gate on Linux binaries (0 NEEDED dynamic libs, 0 PT_INTERP)
-  if [ "$GOOS" = "linux" ] && command -v readelf >/dev/null 2>&1; then
-    if readelf -d "$BIN_PATH" 2>/dev/null | grep -q "NEEDED"; then
-      echo "ERROR: ${GOOS}/${GOARCH} binary has dynamic NEEDED dependencies!" >&2
-      readelf -d "$BIN_PATH" >&2
-      exit 1
+  # Mandatory static ELF + Machine architecture hard gate on Linux binaries (Codex P2-15)
+  if [ "$GOOS" = "linux" ]; then
+    if ! command -v readelf >/dev/null 2>&1; then
+      if [ "${CI:-}" = "true" ] || [ "$(uname -s)" = "Linux" ]; then
+        echo "ERROR: readelf is required on Linux/CI to verify static ELF & machine architecture!" >&2
+        exit 1
+      fi
+      echo "     [WARN] readelf unavailable on non-Linux host; skipping ELF header verification"
+    else
+      if readelf -d "$BIN_PATH" 2>/dev/null | grep -q "NEEDED"; then
+        echo "ERROR: ${GOOS}/${GOARCH} binary has dynamic NEEDED dependencies!" >&2
+        readelf -d "$BIN_PATH" >&2
+        exit 1
+      fi
+      if readelf -l "$BIN_PATH" 2>/dev/null | grep -q "INTERP"; then
+        echo "ERROR: ${GOOS}/${GOARCH} binary is dynamically linked (PT_INTERP present)!" >&2
+        readelf -l "$BIN_PATH" >&2
+        exit 1
+      fi
+      expected_machine=""
+      case "$GOARCH" in
+        amd64)   expected_machine="Advanced Micro Devices X86-64" ;;
+        arm64)   expected_machine="AArch64" ;;
+        loong64) expected_machine="LoongArch" ;;
+      esac
+      actual_machine="$(readelf -h "$BIN_PATH" | awk -F: '/Machine:/{gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2}')"
+      if [ -n "$expected_machine" ] && [ "$actual_machine" != "$expected_machine" ]; then
+        echo "ERROR: ${GOOS}/${GOARCH} ELF Machine mismatch: got '${actual_machine}', want '${expected_machine}'" >&2
+        exit 1
+      fi
+      echo "     [OK] static ELF verified (Machine=${actual_machine}, 0 NEEDED, 0 PT_INTERP)"
     fi
-    if readelf -l "$BIN_PATH" 2>/dev/null | grep -q "INTERP"; then
-      echo "ERROR: ${GOOS}/${GOARCH} binary is dynamically linked (PT_INTERP present)!" >&2
-      exit 1
-    fi
-    echo "     [OK] static ELF verified (0 NEEDED, 0 PT_INTERP)"
   fi
 
   cp "$ROOT_DIR/LICENSE" "$STAGE/LICENSE"

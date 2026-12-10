@@ -26,6 +26,7 @@ func (b BilingualText) Get(lang string) string {
 
 type PolicyProfile struct {
 	ID                string        `json:"id"`
+	Track             string        `json:"track"` // "international" | "gm"
 	Label             BilingualText `json:"label"`
 	Badge             string        `json:"badge"`
 	TLSVersions       []string      `json:"tlsVersions"`
@@ -64,6 +65,8 @@ func (c OSCapabilities) ForKey(key string) string {
 		return c.PostgreSQL
 	case "standalone":
 		return "supported"
+	case "tongsuo-ntls":
+		return "unknown"
 	default:
 		return "unknown"
 	}
@@ -219,6 +222,7 @@ type Result struct {
 	OS                string             `json:"os"`
 	Service           string             `json:"service"`
 	Policy            string             `json:"policy"`
+	PolicyTrack       string             `json:"policyTrack"` // "international" | "gm"
 	Topology          string             `json:"topology"`
 	Lang              string             `json:"lang"`
 	RulesVersion      string             `json:"rulesVersion"`
@@ -414,7 +418,7 @@ func RenderStrict(req Request) (*Result, error) {
 	}
 
 	capState := osProf.Capabilities.ForKey(svcTmpl.CapabilityKey)
-	variantKey := selectVariant(svcTmpl, pol.ID, capState)
+	variantKey := selectVariant(svcTmpl, pol, capState)
 	vTmpl, ok := svcTmpl.Variants[variantKey]
 	if !ok {
 		return nil, fmt.Errorf("template %q missing variant %q", svcTmpl.ID, variantKey)
@@ -544,6 +548,7 @@ func RenderStrict(req Request) (*Result, error) {
 		OS:                osProf.ID,
 		Service:           svcTmpl.ID,
 		Policy:            pol.ID,
+		PolicyTrack:       pol.Track,
 		Topology:          topo.ID,
 		Lang:              lang,
 		RulesVersion:      policiesDoc.RulesVersion,
@@ -576,8 +581,20 @@ func RenderStrict(req Request) (*Result, error) {
 	}, nil
 }
 
-func selectVariant(svc *ServiceTemplate, policyID, capState string) string {
-	if !svc.SupportsStrictPQC && policyID == "pqc-required" {
+func selectVariant(svc *ServiceTemplate, pol *PolicyProfile, capState string) string {
+	if pol.Track == "gm" {
+		if _, ok := svc.Variants[pol.ID]; ok {
+			return pol.ID
+		}
+		if _, ok := svc.Variants["gm_sni_passthrough"]; ok {
+			return "gm_sni_passthrough"
+		}
+		return "gm_gateway_required"
+	}
+	if svc.CapabilityKey == "tongsuo-ntls" {
+		return "international_tongsuo"
+	}
+	if !svc.SupportsStrictPQC && pol.ID == "pqc-required" {
 		return "strict_unsupported"
 	}
 	if svc.CapabilityKey == "standalone" {
@@ -586,7 +603,7 @@ func selectVariant(svc *ServiceTemplate, policyID, capState string) string {
 	if capState == "supported" {
 		return "native"
 	}
-	if policyID == "pqc-required" {
+	if pol.ID == "pqc-required" {
 		return "non_native_strict_blocked"
 	}
 	if capState == "interim" {

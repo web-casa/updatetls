@@ -20,6 +20,7 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_migration_policy","arguments":{"region":"cn"}}}`,
 		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"evaluate_software_version","arguments":{"product":"openssl-libs","version":"3.2.2-6.el9_6","distro":"rocky-9","ecosystem":"rpm"}}}`,
 		`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_config_recipe","arguments":{"os":"debian-13","service":"traefik","policy":"pqc-required","lang":"zh"}}}`,
+		`{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"get_miping_checklist","arguments":{"lang":"zh"}}}`,
 	}, "\n") + "\n"
 
 	var out bytes.Buffer
@@ -29,9 +30,9 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 	}
 
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	// 8 responses (notification must NOT emit a response!)
-	if len(lines) != 8 {
-		t.Fatalf("expected 8 JSON-RPC responses (notification silent), got %d:\n%s", len(lines), out.String())
+	// 9 responses (notification must NOT emit a response!)
+	if len(lines) != 9 {
+		t.Fatalf("expected 9 JSON-RPC responses (notification silent), got %d:\n%s", len(lines), out.String())
 	}
 
 	// Check initialize
@@ -44,12 +45,12 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 		t.Fatalf("unexpected protocolVersion: %v", res1["protocolVersion"])
 	}
 
-	// Check tools/list returns all 10 read-only tools
+	// Check tools/list returns all 11 read-only tools
 	var r2 map[string]any
 	_ = json.Unmarshal([]byte(lines[1]), &r2)
 	tools := r2["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 10 {
-		t.Fatalf("expected 10 MCP tools, got %d", len(tools))
+	if len(tools) != 11 {
+		t.Fatalf("expected 11 MCP tools, got %d", len(tools))
 	}
 
 	// Check gm-crypto matrix query returned non-empty result
@@ -85,6 +86,10 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 	// Check get_config_recipe 10th tool (Traefik strict pqc-required in ZH with canonical artifactHash)
 	if !strings.Contains(lines[7], "traefik-dynamic-yaml") || !strings.Contains(lines[7], "sha256:") {
 		t.Fatalf("expected get_config_recipe traefik artifact + sha256 hash: %s", lines[7])
+	}
+	// Check get_miping_checklist 11th tool (GB/T 39786 & GM/T 0115 + NGCC)
+	if !strings.Contains(lines[8], "GB/T 39786-2021") || !strings.Contains(lines[8], "NET-01") || !strings.Contains(lines[8], "round1PublicKeyCount") {
+		t.Fatalf("expected get_miping_checklist GB/T 39786 + NET-01 + NGCC: %s", lines[8])
 	}
 }
 

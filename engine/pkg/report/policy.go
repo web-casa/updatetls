@@ -5,8 +5,9 @@ import (
 	"strings"
 )
 
-// SupportedPolicies enumerates explicit named policy profiles supported by --policy.
-var SupportedPolicies = []string{"nist-ir-8547", "cnsa-2.0", "chrome-2027"}
+// SupportedPolicies enumerates explicit named audit policy profiles supported by --policy.
+// Note: Audit Policies (5 profiles) are distinct from Declarative Recipe Policies (7 profiles: 4 international + 3 GM/T).
+var SupportedPolicies = []string{"nist-ir-8547", "cnsa-2.0", "chrome-2027", "gmt-tlcp", "gmt-pqc-dual"}
 
 // ApplyPolicy evaluates every Finding's EvidenceModel.PolicyResult conservatively against an explicit named policy.
 // When policyName is empty, PolicyResult stays "unknown" (never inventing compliance without an explicit policy).
@@ -19,7 +20,7 @@ func ApplyPolicy(r *HostAuditReport, policyName string) error {
 		return nil
 	}
 	switch p {
-	case "nist-ir-8547", "cnsa-2.0", "chrome-2027":
+	case "nist-ir-8547", "cnsa-2.0", "chrome-2027", "gmt-tlcp", "gmt-pqc-dual":
 	default:
 		return fmt.Errorf("unsupported policy %q (valid: %s)", policyName, strings.Join(SupportedPolicies, ", "))
 	}
@@ -57,13 +58,32 @@ var canonicalCNSAMLKEM1024 = map[string]bool{
 	"ML-KEM-1024":        true,
 }
 
+// canonicalGMTransportSuites matches exact GB/T 38636 TLCP 1.1 (both IANA/wire underscore names
+// and Tongsuo/OpenSSL hyphenated names) and IETF RFC 8998 SM4/SM3 cipher suites.
+var canonicalGMTransportSuites = map[string]bool{
+	"ECC_SM4_GCM_SM3":       true,
+	"ECC_SM4_CBC_SM3":       true,
+	"ECDHE_SM4_GCM_SM3":     true,
+	"ECDHE_SM4_CBC_SM3":     true,
+	"ECC-SM2-SM4-GCM-SM3":   true,
+	"ECC-SM2-SM4-CBC-SM3":   true,
+	"ECDHE-SM2-SM4-GCM-SM3": true,
+	"ECDHE-SM2-SM4-CBC-SM3": true,
+	"TLS_SM4_GCM_SM3":       true,
+	"TLS_SM4_CCM_SM3":       true,
+}
+
+// canonicalGMHybridPQC matches Tongsuo 8.5+ experimental SM2+ML-KEM hybrid key exchange.
+var canonicalGMHybridPQC = map[string]bool{
+	"CURVESM2MLKEM768": true,
+}
+
 func hasExactCanonicalAlgorithm(algs []string, allow map[string]bool) bool {
 	for _, raw := range algs {
 		tok := strings.ToUpper(strings.TrimSpace(raw))
 		if allow[tok] {
 			return true
 		}
-		// Handle optional parenthetical suffix like "X25519MLKEM768 (hybrid)" or "ML-KEM-768/1024"
 		if idx := strings.IndexByte(tok, ' '); idx > 0 {
 			if allow[strings.TrimSpace(tok[:idx])] {
 				return true
@@ -73,9 +93,19 @@ func hasExactCanonicalAlgorithm(algs []string, allow map[string]bool) bool {
 	return false
 }
 
+func isLiveProtocolEndpoint(f *AuditFinding) bool {
+	if f == nil {
+		return false
+	}
+	cat := strings.ToLower(strings.TrimSpace(f.Category))
+	return strings.HasPrefix(cat, "live endpoint")
+}
+
 func evaluateFindingPolicy(f *AuditFinding, policy string) string {
 	hasMLKEM768OrHigher := hasExactCanonicalAlgorithm(f.AlgorithmsFound, canonicalFIPSMLKEM768OrHigher)
 	hasCNSA1024 := hasExactCanonicalAlgorithm(f.AlgorithmsFound, canonicalCNSAMLKEM1024)
+	hasGMSuite := hasExactCanonicalAlgorithm(f.AlgorithmsFound, canonicalGMTransportSuites)
+	hasGMHybridPQC := hasExactCanonicalAlgorithm(f.AlgorithmsFound, canonicalGMHybridPQC)
 
 	switch policy {
 	case "nist-ir-8547":
@@ -110,10 +140,6 @@ func evaluateFindingPolicy(f *AuditFinding, policy string) string {
 		return "unknown"
 
 	case "chrome-2027":
-		// Strictly evaluate from structured Chrome Root Store v45 trust-path analysis (never free-text prose).
-		// Reserve definitive "non_compliant" for affected_all_paths (every verified Chrome path relies on a P-256 CA).
-		// Keep affected_partial_paths (unaffected alternate path exists), observed_p256_ca (unverified/private CA),
-		// and constrained_verified (requires CT/SCT evaluation) as "unknown" while preserving exact Chrome2027Status.
 		switch strings.ToLower(strings.TrimSpace(f.Chrome2027Status)) {
 		case "not_affected_verified", "not_affected":
 			return "compliant"
@@ -124,6 +150,65 @@ func evaluateFindingPolicy(f *AuditFinding, policy string) string {
 		default:
 			return "unknown"
 		}
+
+	case "gmt-tlcp":
+		// Scoped technical transport evaluation for GB/T 39786-2021 / GM/T 0115-2021 (Codex P0-1):
+		// - NEVER mark local unverified PEM files, kernel /proc/crypto drivers, or static binaries as "compliant".
+		// - ONLY a completed live negotiated GM/T transport handshake with verified certificate chain earns "compliant"
+		//   (and represents single-endpoint server-side transport verification, NOT full system MiPing certification).
+		if isLiveProtocolEndpoint(f) && f.EvidenceKind == "negotiated" {
+			if hasGMSuite {
+				if f.CertVerifyStatus == "verified" {
+					return "compliant"
+				}
+				return "unknown"
+			}
+			// Explicitly probed non-GM live TLS endpoint under --policy gmt-tlcp
+			if !strings.Contains(strings.ToLower(f.Category), "ssh") {
+				return "non_compliant"
+			}
+			return "unknown"
+		}
+		// Static SM2 dual-cert check: only mark explicit structural/role violations as non_compliant;
+		// structurally valid but cryptographically unverified PEM files stay "unknown" (Codex P0-1).
+		if strings.EqualFold(strings.TrimSpace(f.Category), "GM/T Certificate") {
+			if f.EvidenceState == "classical_only" || strings.Contains(strings.ToLower(f.EvidenceLabel), "invalid") || strings.Contains(strings.ToLower(f.EvidenceLabel), "violation") {
+				return "non_compliant"
+			}
+			return "unknown"
+		}
+		return "unknown"
+
+	case "gmt-pqc-dual":
+		// Strict dual-requirement transport policy (Codex P1-3):
+		// - ONLY a live negotiated endpoint with BOTH GM/T transport cipher suite AND SM2+ML-KEM hybrid PQC
+		//   AND verified certificates earns "compliant" (explicitly marked experimental hybrid, not NGCC standard).
+		// - Classical GM/T (TLCP/RFC 8998 without PQC) and international-only FIPS ML-KEM both remain "unknown"
+		//   so single-track endpoints are never falsely marked dual-track compliant.
+		// - Live non-GM classical-only TLS endpoints or invalid SM2 certs are marked "non_compliant".
+		if isLiveProtocolEndpoint(f) && f.EvidenceKind == "negotiated" {
+			if hasGMSuite && hasGMHybridPQC {
+				if f.CertVerifyStatus == "verified" {
+					return "compliant"
+				}
+				return "unknown"
+			}
+			if hasGMSuite || hasMLKEM768OrHigher {
+				return "unknown"
+			}
+			if !strings.Contains(strings.ToLower(f.Category), "ssh") {
+				return "non_compliant"
+			}
+			return "unknown"
+		}
+		if strings.EqualFold(strings.TrimSpace(f.Category), "GM/T Certificate") {
+			if f.EvidenceState == "classical_only" || strings.Contains(strings.ToLower(f.EvidenceLabel), "invalid") || strings.Contains(strings.ToLower(f.EvidenceLabel), "violation") {
+				return "non_compliant"
+			}
+			return "unknown"
+		}
+		return "unknown"
+
 	default:
 		return "unknown"
 	}
