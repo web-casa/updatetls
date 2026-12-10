@@ -121,6 +121,7 @@ jobs:
               updatetls probe --out /tmp/r1 --redact
               test -f /tmp/r1/report.json
               test -f /tmp/r1/cbom.cyclonedx.json
+              test -f /tmp/r1/report.sarif.json
               test -f /tmp/r1/report.md
               test -f /tmp/r1/report.html
               # Must refuse overwrite by default
@@ -184,3 +185,42 @@ jobs:
             exit 1
           fi
           echo "PASS: Docker image build, zero-Google-Fonts offline audit page, robots.txt, and fail-closed /api/scan verified!"
+
+      - name: Build minimal FROM scratch probe image & verify --host-root read-only audit
+        run: |
+          docker build -f Dockerfile.probe --build-arg VERSION="ci-${GITHUB_SHA::7}" -t updatetls-probe:ci .
+          docker run --rm --network=none \
+            -v /etc:/host/etc:ro \
+            -v /usr/lib/os-release:/host/usr/lib/os-release:ro \
+            -v /var/lib/dpkg:/host/var/lib/dpkg:ro \
+            updatetls-probe:ci probe --host-root /host --policy nist-ir-8547 --redact --out "" --json | grep -q '"evaluatedPolicy": "nist-ir-8547"'
+          echo "PASS: minimal FROM scratch probe image & --host-root verified!"
+
+  playwright-e2e:
+    name: Playwright Workbench & Bilingual E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node scripts/validate-data.mjs && pnpm build && pnpm test:e2e
+
+  updatetls-lab:
+    name: UpdateTLS Lab (testcontainers-go Live Recipe Matrix)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: lab/go.mod
+      - name: Run containerized PQC recipe verification suite
+        working-directory: lab
+        env:
+          RUN_UPDATETLS_LAB: '1'
+        run: go test -v -count=1 -timeout 6m ./...

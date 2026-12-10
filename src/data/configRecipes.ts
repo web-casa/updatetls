@@ -1,6 +1,40 @@
 import rawPolicies from '../../data/tls-policies.json';
+import rawVerifiedRecipes from '../../data/verified-recipes.json';
 
 export type PolicyId = 'pqc-preferred' | 'pqc-required' | 'modern' | 'compatible';
+
+export interface VerifiedLabEntry {
+  key: string;
+  os: string;
+  service: string;
+  policy: string;
+  outcome: 'verified_pass' | 'verified_crash_guard';
+  scope?: 'container_image' | 'distro_systemd';
+  runner: 'testcontainers-go' | 'ovh-pve-systemd';
+  imageRef?: string;
+  imageDigest?: string;
+  softwareVersion: string;
+  opensslVersion?: string;
+  negotiatedGroup?: string;
+  checks: {
+    syntaxCheck: boolean;
+    serviceStart: boolean;
+    pqcHandshake: boolean;
+    classicalFallback: boolean;
+    classicalRejected?: boolean;
+    rollbackVerified: boolean;
+  };
+  notes: string;
+  testedAt: string;
+  gitCommit: string;
+}
+
+export const LAB_VERIFIED_ENTRIES: VerifiedLabEntry[] = (rawVerifiedRecipes.entries ?? []) as VerifiedLabEntry[];
+
+export function findVerifiedLabEntries(osId: string, serviceId: string, policyId: string): VerifiedLabEntry[] {
+  const key = `${osId}|${serviceId}|${policyId}`;
+  return LAB_VERIFIED_ENTRIES.filter((e) => e.key === key);
+}
 
 export interface PolicyProfile {
   id: PolicyId;
@@ -49,6 +83,7 @@ export interface ConfigRecipeResult {
   cdnNote: string;
   verifyCmd: string;
   rollbackCmd: string;
+  labVerified?: VerifiedLabEntry[];
 }
 
 export const TLS_RULES_VERSION: string = rawPolicies.rulesVersion;
@@ -89,6 +124,7 @@ export function buildConfigRecipe(
     evidenceBadge: osInfo.evidenceBadge,
     evidenceUrl: osInfo.evidenceUrl,
     osNote: osInfo.pgVersionNote,
+    labVerified: findVerifiedLabEntries(osInfo.id, serviceId, pol.id),
   };
 
   const cdnNoteMap: Record<string, string> = {

@@ -153,6 +153,7 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 			scrubIDLiteral(r, sanIdent, fmt.Sprintf("redacted-sni-%d", idx+1))
 		}
 
+		r.NamespaceNote = redactUserHomePaths(replaceIP(r.NamespaceNote))
 		for i := range r.ListenersFound {
 			r.ListenersFound[i] = redactUserHomePaths(replaceIP(r.ListenersFound[i]))
 		}
@@ -223,6 +224,7 @@ func scrubLiteral(r *HostAuditReport, needle, replacement string) {
 	rep := func(s string) string {
 		return strings.ReplaceAll(s, needle, replacement)
 	}
+	r.NamespaceNote = rep(r.NamespaceNote)
 	for i := range r.ListenersFound {
 		r.ListenersFound[i] = rep(r.ListenersFound[i])
 	}

@@ -297,3 +297,92 @@ func TestGoAndELFFindingsHonestyAndStableIDs(t *testing.T) {
 		t.Fatalf("ELF crypto hint must remain inferred/not_tested: %+v", elfF)
 	}
 }
+
+func TestHostRootMountedAuditAndSARIFOutput(t *testing.T) {
+	root := t.TempDir()
+	outDir := filepath.Join(t.TempDir(), "out")
+
+	// Build a synthetic read-only mounted Linux host root (/host)
+	for _, d := range []string{
+		"etc/caddy",
+		"etc/haproxy",
+		"etc/apache2/mods-enabled",
+		"etc/crypto-policies/state",
+		"var/lib/dpkg",
+		"proc/sys/kernel",
+	} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.WriteFile(filepath.Join(root, "etc/hostname"), []byte("mounted-k8s-node-01\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "etc/machine-id"), []byte("abcdef1234567890abcdef1234567890\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "etc/os-release"), []byte("PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "proc/sys/kernel/osrelease"), []byte("6.12.9-cloud\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "etc/crypto-policies/state/current"), []byte("DEFAULT\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "var/lib/dpkg/status"), []byte("Package: libssl3t64\nStatus: install ok installed\nVersion: 3.5.5-1\n\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "etc/caddy/Caddyfile"), []byte("example.com {\n  tls {\n    curves x25519\n  }\n}\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "etc/haproxy/haproxy.cfg"), []byte("global\n  ssl-default-bind-curves X25519MLKEM768:X25519\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "etc/apache2/mods-enabled/ssl.conf"), []byte("SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519\n"), 0o644)
+
+	rep, err := RunHostAudit(ProbeOptions{
+		HostRoot:   root,
+		OutDir:     outDir,
+		RedactFull: true,
+		HostSalt:   "k8s-cluster-1",
+		Policy:     "nist-ir-8547",
+	})
+	if err != nil {
+		t.Fatalf("RunHostAudit --host-root failed: %v", err)
+	}
+	if rep.OS != "Debian GNU/Linux 13 (trixie)" || rep.Kernel != "6.12.9-cloud" {
+		t.Fatalf("expected mounted OS/kernel, got os=%q kernel=%q", rep.OS, rep.Kernel)
+	}
+	if rep.EvaluatedPolicy != "nist-ir-8547" {
+		t.Fatalf("expected evaluatedPolicy=nist-ir-8547, got %q", rep.EvaluatedPolicy)
+	}
+	if !strings.Contains(rep.NamespaceNote, "--host-root") {
+		t.Fatalf("expected NamespaceNote to record --host-root, got %q", rep.NamespaceNote)
+	}
+
+	foundIDs := map[string]AuditFinding{}
+	for _, f := range rep.Findings {
+		foundIDs[f.ID] = f
+	}
+	for _, want := range []string{"pkg-dpkg-libssl3t64", "config-caddy", "config-haproxy", "config-apache", "system-crypto-policy"} {
+		if _, ok := foundIDs[want]; !ok {
+			t.Fatalf("missing expected --host-root finding %s (got keys: %v)", want, foundIDs)
+		}
+	}
+	if foundIDs["config-caddy"].EvidenceState != "classical_only" || foundIDs["config-caddy"].EvidenceModel.PolicyResult != "non_compliant" {
+		t.Fatalf("expected Caddy legacy curve lock to be non_compliant under nist-ir-8547: %+v", foundIDs["config-caddy"])
+	}
+	if _, err := os.Stat(filepath.Join(outDir, "report.sarif.json")); err != nil {
+		t.Fatalf("missing report.sarif.json artifact: %v", err)
+	}
+
+	// P1-1: Verify --host-root strictly rejects escaping file and directory symlinks!
+	outsideDir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(outsideDir, "secret-host"), []byte("ESCAPED-HOST\n"), 0o644)
+	outsideCaddy := filepath.Join(outsideDir, "outside-caddy")
+	_ = os.MkdirAll(outsideCaddy, 0o755)
+	_ = os.WriteFile(filepath.Join(outsideCaddy, "Caddyfile"), []byte("evil.test {\n  tls {\n    curves x25519\n  }\n}\n"), 0o644)
+
+	escapeRoot := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(escapeRoot, "etc"), 0o755)
+	_ = os.Symlink(filepath.Join(outsideDir, "secret-host"), filepath.Join(escapeRoot, "etc/hostname"))
+	_ = os.Symlink(outsideCaddy, filepath.Join(escapeRoot, "etc/caddy"))
+
+	escRep, err := RunHostAudit(ProbeOptions{HostRoot: escapeRoot})
+	if err != nil {
+		t.Fatalf("RunHostAudit with escaping symlinks failed unexpectedly: %v", err)
+	}
+	if escRep.Hostname == "ESCAPED-HOST" {
+		t.Fatalf("--host-root followed escaping symlink for /etc/hostname!")
+	}
+	for _, f := range escRep.Findings {
+		if f.ID == "config-caddy" {
+			t.Fatalf("--host-root followed escaping directory symlink for /etc/caddy: %+v", f)
+		}
+	}
+}

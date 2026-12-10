@@ -1,10 +1,20 @@
 ---
 import AxnixLayout from '../../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../../i18n/config';
-import { MATRIX_ITEMS, categoryLabel, statusLabel, verificationLabel } from '../../../data/pqcMatrixBilingual';
+import {
+  MATRIX_HUMAN_VERIFIED_AT,
+  MATRIX_ITEMS,
+  MATRIX_UPSTREAM_CHECKED_AT,
+  categoryLabel,
+  statusLabel,
+  verificationLabel,
+} from '../../../data/pqcMatrixBilingual';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
+
+const daysSinceCheck = Math.floor((Date.now() - Date.parse(MATRIX_UPSTREAM_CHECKED_AT)) / (1000 * 60 * 60 * 24));
+const isDataStale = Number.isFinite(daysSinceCheck) && daysSinceCheck > 90;
 
 const counts = {
   total: MATRIX_ITEMS.length,
@@ -50,6 +60,19 @@ const copy =
           </div>
           <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
           <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+          <div class="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#5E5E5E]">
+            <span class="px-2.5 py-1 rounded-full bg-white border border-black/10">
+              {lang === 'zh' ? `人工核验：${MATRIX_HUMAN_VERIFIED_AT}` : `Human verified: ${MATRIX_HUMAN_VERIFIED_AT}`}
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-white border border-black/10">
+              {lang === 'zh' ? `上游版本同步：${MATRIX_UPSTREAM_CHECKED_AT}` : `Upstream checked: ${MATRIX_UPSTREAM_CHECKED_AT}`}
+            </span>
+            {isDataStale && (
+              <span class="px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#B45309]/40 text-[#B45309] font-bold">
+                {lang === 'zh' ? `⚠ 数据已超过 ${daysSinceCheck} 天未复核` : `⚠ Data notice: last check ${daysSinceCheck}d ago`}
+              </span>
+            )}
+          </div>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
@@ -148,6 +171,23 @@ const copy =
                 <div class="font-bold text-[#141414] mt-0.5 truncate" title={item.capabilities.mlKemTls}>{item.capabilities.mlKemTls}</div>
               </div>
             </div>
+
+            {item.dimensions && (
+              <div class="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px]">
+                <span class="px-2 py-0.5 rounded-md bg-[#F4F5F6] border border-black/8">
+                  OpenSSL: <strong>{item.dimensions.systemOpenSSL}</strong>
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-[#F4F5F6] border border-black/8">
+                  OpenSSH: <strong>{item.dimensions.openSSH}</strong>
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-[#F4F5F6] border border-black/8">
+                  Go/Rust Static: <strong>{item.dimensions.runtimeGoRust}</strong>
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-[#F4F5F6] border border-black/8">
+                  Stock Web: <strong>{item.dimensions.webServerDefault}</strong>
+                </span>
+              </div>
+            )}
 
             <div class="mt-4 p-3.5 rounded-xl bg-[#FFFBEB] border border-[#B45309]/25 text-xs text-[#141414] leading-relaxed">
               <strong class="font-mono text-[#B45309] mr-1">{lang === 'zh' ? '生产陷阱：' : 'GOTCHA:'}</strong>

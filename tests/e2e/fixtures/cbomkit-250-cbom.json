@@ -1,0 +1,35 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:bbbbbbbb-cccc-4ddd-8eee-ffffffffffff",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-10T01:10:00Z",
+    "tools": {
+      "components": [
+        { "type": "application", "name": "CBOMkit", "version": "2.5.0" }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "name": "payments-service",
+      "version": "main"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "cbomkit-ecdsa-p256",
+      "name": "ECDSA-P256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "algorithmFamily": "ECDSA",
+          "ellipticCurve": "secp256r1",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    }
+  ]
+}

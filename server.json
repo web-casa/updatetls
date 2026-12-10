@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.web-casa/updatetls",
+  "description": "Zero-dependency Go 1.27.5 post-quantum cryptography (PQC) readiness, Chrome 2027 CA compatibility, offline host audit, CycloneDX 1.7 CBOM, and SARIF 2.1.0 verification MCP server.",
+  "repository": {
+    "url": "https://github.com/web-casa/updatetls",
+    "source": "github"
+  },
+  "version": "2.7.0",
+  "websiteUrl": "https://updatetls.com",
+  "license": "MIT",
+  "packages": [
+    {
+      "registryType": "github-release",
+      "identifier": "web-casa/updatetls",
+      "version": "2.7.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "command": "updatetls",
+      "args": ["mcp"]
+    }
+  ],
+  "tools": [
+    "updatetls_probe_local",
+    "updatetls_scan_public",
+    "updatetls_check_chrome2027",
+    "updatetls_query_matrix",
+    "updatetls_generate_recipe",
+    "updatetls_compare_reports",
+    "updatetls_scan_image_tar",
+    "updatetls_standards_timeline"
+  ]
+}

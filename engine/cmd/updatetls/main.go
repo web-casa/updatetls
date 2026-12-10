@@ -103,6 +103,8 @@ func main() {
 		redactHost := fs.Bool("redact-host", false, "Redact OS hostname only")
 		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects, user paths)")
 		hostSalt := fs.String("host-salt", "", "Optional org/local salt for deterministic anonymous assetIdentity.assetId (or env UPDATETLS_HOST_SALT)")
+		hostRoot := fs.String("host-root", "", "Optional read-only mounted host filesystem root (e.g. /host for container/DaemonSet auditing; implies --no-exec)")
+		policy := fs.String("policy", "", "Optional explicit policy evaluation (nist-ir-8547 | cnsa-2.0 | chrome-2027); omitted keeps policyResult=unknown")
 		pgDir := fs.String("postgres-dir", "", "Optional explicit PostgreSQL config directory containing postgresql.conf")
 		cbomSpec := fs.String("cbom-spec", "1.7", "CycloneDX CBOM spec version (1.7 default, or 1.6 for legacy compatibility)")
 		timeoutSec := fs.Int("timeout", 0, "Optional global timeout in seconds for active --target probes (0 = auto-scaled)")
@@ -132,6 +134,8 @@ func main() {
 			RedactHost:       *redactHost,
 			RedactFull:       *redactFull,
 			HostSalt:         *hostSalt,
+			HostRoot:         *hostRoot,
+			Policy:           *policy,
 			GlobalTimeout:    time.Duration(*timeoutSec) * time.Second,
 			CBOMSpec:         *cbomSpec,
 			PostgresDir:      *pgDir,
@@ -153,7 +157,7 @@ func main() {
 		fmt.Printf("Coverage: %d Observed Live · %d Configured · %d Capable · %d Classical · %d Unknown (Total %d)\n",
 			rep.Coverage.ObservedLive, rep.Coverage.Configured, rep.Coverage.Capable, rep.Coverage.ClassicalOnly, rep.Coverage.Unknown, rep.Coverage.TotalItems)
 		if *outDir != "" {
-			fmt.Printf("Local 0600 artifacts written to: %s (report.json, cbom.cyclonedx.json, report.md, report.html)\n", *outDir)
+			fmt.Printf("Local 0600 artifacts written to: %s (report.json, cbom.cyclonedx.json, report.sarif.json, report.md, report.html)\n", *outDir)
 		}
 
 	case "diff":

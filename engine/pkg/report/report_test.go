@@ -453,3 +453,109 @@ func TestCodexReviewRegressions(t *testing.T) {
 		t.Fatalf("host-only redaction leaked hostname in JSON: %s", string(bh))
 	}
 }
+
+func TestSARIF210AndExplicitPolicyEvaluator(t *testing.T) {
+	rep := &HostAuditReport{
+		Schema:        AuditSchemaVersion,
+		ProbeVersion:  "v2.7.0",
+		Hostname:      "srv-policy-1",
+		OS:            "Debian 13",
+		Arch:          "arm64",
+		ScannedAt:     "2026-12-10T01:00:00Z",
+		RedactionMode: "none",
+		AssetIdentity: BuildStableAssetIdentity("srv-policy-1", "mid-p1", "salt", false),
+		Findings: []AuditFinding{
+			{
+				ID:              "live-tls-mlkem768",
+				Category:        "Live TLS",
+				Name:            "HTTPS 443",
+				EvidenceState:   "observed_live",
+				EvidenceKind:    "negotiated",
+				Summary:         "Negotiated X25519MLKEM768",
+				Source:          "127.0.0.1:443",
+				AlgorithmsFound: []string{"X25519MLKEM768"},
+				Confidence:      "high",
+			},
+			{
+				ID:              "config-nginx",
+				Category:        "Static Config",
+				Name:            "Nginx",
+				EvidenceState:   "classical_only",
+				EvidenceKind:    "configured",
+				Summary:         "Classical curve pin",
+				Source:          "/etc/nginx/nginx.conf",
+				AlgorithmsFound: []string{},
+				Confidence:      "medium",
+			},
+		},
+	}
+
+	if err := ApplyPolicy(rep, "invalid-policy"); err == nil {
+		t.Fatal("expected unsupported policy error")
+	}
+
+	if err := ApplyPolicy(rep, "nist-ir-8547"); err != nil {
+		t.Fatal(err)
+	}
+	if rep.EvaluatedPolicy != "nist-ir-8547" {
+		t.Fatalf("expected evaluatedPolicy=nist-ir-8547, got %q", rep.EvaluatedPolicy)
+	}
+	if rep.Findings[0].EvidenceModel.PolicyResult != "compliant" || rep.Findings[1].EvidenceModel.PolicyResult != "non_compliant" {
+		t.Fatalf("unexpected NIST IR 8547 policy results: %+v vs %+v", rep.Findings[0].EvidenceModel, rep.Findings[1].EvidenceModel)
+	}
+
+	// CNSA 2.0 requires ML-KEM-1024, so ML-KEM-768 must NOT be compliant under CNSA 2.0!
+	if err := ApplyPolicy(rep, "cnsa-2.0"); err != nil {
+		t.Fatal(err)
+	}
+	if rep.Findings[0].EvidenceModel.PolicyResult != "non_compliant" {
+		t.Fatalf("ML-KEM-768 must be non_compliant under CNSA 2.0, got %+v", rep.Findings[0].EvidenceModel)
+	}
+
+	// Verify SARIF 2.1.0 output structure (P2-7: without evaluated policy, observed_live MUST be informational, NOT pass!)
+	repNoPol := &HostAuditReport{
+		Schema: AuditSchemaVersion, ProbeVersion: "v2.7.0", Hostname: "h1", RedactionMode: "none",
+		NamespaceNote: "Read-only mounted host root active (--host-root /home/alice/mnt).",
+		Findings: []AuditFinding{
+			{ID: "live-ssh", Category: "Live SSH", Name: "SSH", EvidenceState: "observed_live", EvidenceKind: "advertised", AlgorithmsFound: []string{"mlkem768x25519-sha256"}},
+			{ID: "live-tls-c27", Category: "Live TLS", Name: "TLS", EvidenceState: "observed_live", EvidenceKind: "negotiated", Chrome2027Status: "affected"},
+		},
+	}
+	repNoPol.PopulateEvidenceModels()
+	sarifNoPol := BuildSARIF210(repNoPol)
+	runsNoPol := sarifNoPol["runs"].([]map[string]any)
+	resNoPol := runsNoPol[0]["results"].([]map[string]any)
+	if resNoPol[0]["kind"] != "informational" {
+		t.Fatalf("observed_live without evaluated policy must be SARIF informational (not pass), got %+v", resNoPol[0])
+	}
+
+	// P1-2: SSH advertisement must NOT earn NIST compliant; Chrome 2027 must evaluate structured Chrome2027Status
+	if err := ApplyPolicy(repNoPol, "nist-ir-8547"); err != nil {
+		t.Fatal(err)
+	}
+	if repNoPol.Findings[0].EvidenceModel.PolicyResult != "unknown" {
+		t.Fatalf("SSH KEXINIT advertisement must stay unknown under nist-ir-8547, got %+v", repNoPol.Findings[0].EvidenceModel)
+	}
+	if err := ApplyPolicy(repNoPol, "chrome-2027"); err != nil {
+		t.Fatal(err)
+	}
+	if repNoPol.Findings[1].EvidenceModel.PolicyResult != "non_compliant" {
+		t.Fatalf("structured chrome2027Status=affected must be non_compliant under chrome-2027, got %+v", repNoPol.Findings[1].EvidenceModel)
+	}
+
+	// P2-5: NamespaceNote must be redacted in full mode
+	ApplyRedaction(repNoPol, "full", nil)
+	if strings.Contains(repNoPol.NamespaceNote, "alice") {
+		t.Fatalf("NamespaceNote leaked user home path after full redaction: %q", repNoPol.NamespaceNote)
+	}
+
+	sarif := BuildSARIF210(rep)
+	if sarif["version"] != "2.1.0" {
+		t.Fatalf("expected SARIF 2.1.0, got %v", sarif["version"])
+	}
+	runs := sarif["runs"].([]map[string]any)
+	results := runs[0]["results"].([]map[string]any)
+	if len(results) != 2 || results[0]["level"] != "error" || results[0]["kind"] != "fail" {
+		t.Fatalf("expected policy non_compliant finding to emit SARIF error/fail, got %+v", results)
+	}
+}

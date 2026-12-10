@@ -31,8 +31,10 @@ func isTrackedCryptoPkg(name string) bool {
 		"openssl-libs":   true,
 		"libssl3":        true,
 		"libssl3t64":     true,
+		"libssl4":        true,
 		"libssl1.1":      true,
 		"libcrypto3":     true,
+		"libcrypto4":     true,
 		"openssh-server": true,
 		"openssh":        true,
 		"nginx":          true,
@@ -196,13 +198,41 @@ func ParseRPMQueryOutput(raw string) []InstalledCryptoPkg {
 
 // DiscoverLocalPureGoPackages reads dpkg or apk package databases directly without executing external commands.
 func DiscoverLocalPureGoPackages() []InstalledCryptoPkg {
-	if f, err := os.Open("/var/lib/dpkg/status"); err == nil {
+	return DiscoverLocalPureGoPackagesAt("")
+}
+
+// DiscoverLocalPureGoPackagesAt reads dpkg or apk package databases confined inside hostRoot (or "/" when empty).
+func DiscoverLocalPureGoPackagesAt(hostRoot string) []InstalledCryptoPkg {
+	base := strings.TrimSpace(hostRoot)
+	if base == "" || base == "/" {
+		if f, err := os.Open("/var/lib/dpkg/status"); err == nil {
+			defer f.Close()
+			if st, sErr := f.Stat(); sErr == nil && st.Mode().IsRegular() {
+				return ParseDpkgStatus(f, "/var/lib/dpkg/status")
+			}
+		}
+		if f, err := os.Open("/lib/apk/db/installed"); err == nil {
+			defer f.Close()
+			if st, sErr := f.Stat(); sErr == nil && st.Mode().IsRegular() {
+				return ParseApkInstalled(f, "/lib/apk/db/installed")
+			}
+		}
+		return nil
+	}
+
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+
+	if f, err := root.Open("var/lib/dpkg/status"); err == nil {
 		defer f.Close()
 		if st, sErr := f.Stat(); sErr == nil && st.Mode().IsRegular() {
 			return ParseDpkgStatus(f, "/var/lib/dpkg/status")
 		}
 	}
-	if f, err := os.Open("/lib/apk/db/installed"); err == nil {
+	if f, err := root.Open("lib/apk/db/installed"); err == nil {
 		defer f.Close()
 		if st, sErr := f.Stat(); sErr == nil && st.Mode().IsRegular() {
 			return ParseApkInstalled(f, "/lib/apk/db/installed")

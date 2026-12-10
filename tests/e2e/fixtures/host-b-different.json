@@ -1,0 +1,44 @@
+{
+  "schema": "updatetls.audit.v1",
+  "rulesVersion": "updatetls.rules.2026-12-10.1",
+  "probeVersion": "v2.7.0",
+  "redactionMode": "full",
+  "assetIdentity": {
+    "assetId": "host-cccc3333dddd4444",
+    "identitySource": "machine-id-hmac",
+    "redacted": true,
+    "scanId": "33333333-4444-4555-8666-777777777777"
+  },
+  "hostname": "[REDACTED-HOST]",
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "kernel": "6.12.9",
+  "arch": "amd64",
+  "scannedAt": "2026-12-10T02:05:00Z",
+  "coverage": {
+    "totalItems": 1,
+    "observedLive": 1,
+    "configured": 0,
+    "capable": 0,
+    "classicalOnly": 0,
+    "unknown": 0
+  },
+  "findings": [
+    {
+      "id": "live-tls-1-127_0_0_1-443",
+      "category": "Live TLS",
+      "name": "Nginx HTTPS 443",
+      "version": "TLSv1.3",
+      "evidenceState": "observed_live",
+      "evidenceKind": "negotiated",
+      "evidenceLabel": "Observed Live (X25519MLKEM768)",
+      "method": "Go 1.27.5 TLS handshake",
+      "source": "127.0.0.1:443",
+      "confidence": "high",
+      "summary": "Different host.",
+      "evidenceDetail": "group=X25519MLKEM768",
+      "limitations": "Local probe.",
+      "algorithmsFound": ["X25519MLKEM768"],
+      "remediation": "None."
+    }
+  ]
+}

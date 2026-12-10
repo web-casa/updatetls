@@ -17,6 +17,21 @@ export interface DistroRow {
   note: LocalizedText;
 }
 
+export interface MatrixDimensions {
+  systemOpenSSL: MatrixStatus;
+  openSSH: MatrixStatus;
+  runtimeGoRust: MatrixStatus;
+  webServerDefault: MatrixStatus;
+  distroBackports: string;
+}
+
+export interface MatrixIdentifiers {
+  cpe?: string;
+  repology?: string;
+  purl?: string;
+  packages?: string[];
+}
+
 export interface MatrixItem {
   slug: string;
   name: string;
@@ -26,6 +41,9 @@ export interface MatrixItem {
   runtimeTestRequired: boolean;
   minPqcVersion: string;
   defaultEnabledVersion: string;
+  versionCommand?: string;
+  identifiers?: MatrixIdentifiers;
+  dimensions?: MatrixDimensions;
   capabilities: {
     mlKemTls: string;
     mlDsaSig: string;
@@ -42,11 +60,15 @@ export interface MatrixItem {
     source: string;
     url: string;
     verifiedAt: string;
+    humanVerifiedAt?: string;
+    upstreamCheckedAt?: string;
   };
 }
 
 export const MATRIX_DATA_VERSION: string = rawMatrixDataset.dataVersion;
 export const MATRIX_UPDATED_AT: string = rawMatrixDataset.updatedAt;
+export const MATRIX_HUMAN_VERIFIED_AT: string = (rawMatrixDataset as { humanVerifiedAt?: string }).humanVerifiedAt ?? rawMatrixDataset.updatedAt;
+export const MATRIX_UPSTREAM_CHECKED_AT: string = (rawMatrixDataset as { upstreamCheckedAt?: string }).upstreamCheckedAt ?? rawMatrixDataset.updatedAt;
 export const MATRIX_ITEMS: MatrixItem[] = rawMatrixDataset.items as MatrixItem[];
 
 export function getMatrixItem(slug: string): MatrixItem | undefined {

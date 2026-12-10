@@ -86,6 +86,7 @@ type AuditFinding struct {
 	Source           string                `json:"source"`
 	Endpoint         string                `json:"endpoint,omitempty"`
 	CertVerifyStatus string                `json:"certVerifyStatus,omitempty"` // "verified" | "unverified" | "not_attempted"
+	Chrome2027Status string                `json:"chrome2027Status,omitempty"` // "affected" | "not_affected" | "unknown" (structured Chrome Root Store v45 verdict)
 	Confidence       string                `json:"confidence"`                 // "high" | "medium" | "low"
 	Summary          string                `json:"summary"`
 	EvidenceDetail   string                `json:"evidenceDetail"`
@@ -103,6 +104,7 @@ type HostAuditReport struct {
 	ClientProfile   string             `json:"clientProfile"`
 	GoRuntime       string             `json:"goRuntime"`
 	RedactionMode   string             `json:"redactionMode"` // "none" | "host" | "full"
+	EvaluatedPolicy string             `json:"evaluatedPolicy,omitempty"`
 	AssetIdentity   *HostAssetIdentity `json:"assetIdentity,omitempty"`
 	Hostname        string             `json:"hostname"`
 	OS              string             `json:"os"`

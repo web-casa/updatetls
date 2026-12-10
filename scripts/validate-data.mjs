@@ -17,6 +17,10 @@ if (!Array.isArray(matrix.items) || matrix.items.length < 40) {
   throw new Error(`Expected >= 40 matrix items, got ${matrix.items?.length}`);
 }
 
+if (!matrix.humanVerifiedAt || !matrix.upstreamCheckedAt) {
+  throw new Error('Missing Silastron-style top-level humanVerifiedAt / upstreamCheckedAt in data/pqc-matrix.json');
+}
+
 const slugs = new Set();
 for (const item of matrix.items) {
   if (!item.slug || slugs.has(item.slug)) throw new Error(`Invalid or duplicate slug: ${item.slug}`);
@@ -28,6 +32,12 @@ for (const item of matrix.items) {
   if (!item.gotcha?.en || !item.gotcha?.zh) throw new Error(`Missing bilingual gotcha on ${item.slug}`);
   if (!item.upgradePath?.en || !item.upgradePath?.zh) throw new Error(`Missing bilingual upgradePath on ${item.slug}`);
   if (!item.evidence?.url?.startsWith('https://')) throw new Error(`Invalid evidence URL on ${item.slug}`);
+  if (!item.evidence?.humanVerifiedAt || !item.evidence?.upstreamCheckedAt) {
+    throw new Error(`Missing dual verification timestamps on ${item.slug}`);
+  }
+  if (item.category === 'distro' && (!item.dimensions?.systemOpenSSL || !item.dimensions?.openSSH || !item.dimensions?.runtimeGoRust)) {
+    throw new Error(`Missing multi-dimensional distro capabilities on ${item.slug}`);
+  }
   if (item.generatorPreset) {
     if (!validOsIds.has(item.generatorPreset.os)) {
       throw new Error(`Unknown generatorPreset.os on ${item.slug}: ${item.generatorPreset.os}`);
@@ -55,15 +65,32 @@ for (const s of standards.standards) {
   }
 }
 
-// Enforce byte-identical parity between root data/*.json and Go MCP embedded copies
-for (const file of ['pqc-matrix.json', 'tls-policies.json', 'standards.json']) {
+const cqrp = JSON.parse(fs.readFileSync(path.join(root, 'data/cqrp-cosigners.json'), 'utf8'));
+if (!cqrp.version || !Array.isArray(cqrp.operators) || !Array.isArray(cqrp.issuers)) {
+  throw new Error('Invalid data/cqrp-cosigners.json schema');
+}
+
+const verified = JSON.parse(fs.readFileSync(path.join(root, 'data/verified-recipes.json'), 'utf8'));
+if (verified.schema !== 'updatetls.lab-verified.v1' || !Array.isArray(verified.entries)) {
+  throw new Error('Invalid data/verified-recipes.json schema');
+}
+const validPolicyIds = new Set(policies.policies.map((p) => p.id));
+for (const e of verified.entries) {
+  if (!validOsIds.has(e.os)) throw new Error(`verified-recipes entry ${e.key} references unknown OS profile: ${e.os}`);
+  if (!validServices.has(e.service)) throw new Error(`verified-recipes entry ${e.key} references unknown service: ${e.service}`);
+  if (!validPolicyIds.has(e.policy)) throw new Error(`verified-recipes entry ${e.key} references unknown policy: ${e.policy}`);
+  if (e.key !== `${e.os}|${e.service}|${e.policy}`) throw new Error(`verified-recipes key mismatch: ${e.key}`);
+}
+
+// Enforce byte-identical parity between root data/*.json and shared Go catalog embedded copies
+for (const file of ['pqc-matrix.json', 'tls-policies.json', 'standards.json', 'verified-recipes.json']) {
   const srcBytes = fs.readFileSync(path.join(root, 'data', file));
-  const embBytes = fs.readFileSync(path.join(root, 'engine/pkg/mcp/data', file));
+  const embBytes = fs.readFileSync(path.join(root, 'engine/pkg/catalog/data', file));
   if (!srcBytes.equals(embBytes)) {
-    throw new Error(`Embedded Go MCP copy engine/pkg/mcp/data/${file} is out of sync with data/${file}!`);
+    throw new Error(`Embedded Go catalog copy engine/pkg/catalog/data/${file} is out of sync with data/${file}!`);
   }
 }
 
 console.log(
-  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${standards.standards.length} standards (MCP embed parity verified).`
+  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${standards.standards.length} standards, ${verified.entries.length} Lab-verified recipes, CQRP v${cqrp.version} (${cqrp.operators.length} operators) — Go catalog embed parity verified.`
 );

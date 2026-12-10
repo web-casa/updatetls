@@ -14,5 +14,7 @@ bin/updatetls
 updatetls-report/
 before-fix/
 after-fix/
+test-results/
+playwright-report/
 *.log
 .DS_Store

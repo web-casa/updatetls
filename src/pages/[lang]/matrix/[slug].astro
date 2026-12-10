@@ -51,6 +51,23 @@ const jsonLd = {
         <div>
           <h1 class="text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{item.name}</h1>
           <p class="mt-3 text-base sm:text-lg text-[#4A4A4A] max-w-3xl leading-relaxed">{item.summary[lang]}</p>
+          <div class="mt-3 flex flex-wrap gap-2 font-mono text-[11px] text-[#5E5E5E]">
+            {item.evidence.humanVerifiedAt && (
+              <span class="px-2.5 py-0.5 rounded-full bg-white border border-black/10">
+                {lang === 'zh' ? `人工核验 ${item.evidence.humanVerifiedAt}` : `Human verified ${item.evidence.humanVerifiedAt}`}
+              </span>
+            )}
+            {item.evidence.upstreamCheckedAt && (
+              <span class="px-2.5 py-0.5 rounded-full bg-white border border-black/10">
+                {lang === 'zh' ? `上游同步 ${item.evidence.upstreamCheckedAt}` : `Upstream checked ${item.evidence.upstreamCheckedAt}`}
+              </span>
+            )}
+            {item.identifiers?.cpe && (
+              <span class="px-2.5 py-0.5 rounded-full bg-white border border-black/10">
+                {item.identifiers.cpe}
+              </span>
+            )}
+          </div>
         </div>
         <div class="flex flex-col items-end gap-2 shrink-0">
           <span class:list={[

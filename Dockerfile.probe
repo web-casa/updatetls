@@ -1,0 +1,26 @@
+# Minimal ~9 MB static Go offline host probe container (FROM scratch, zero glibc/Python dependencies)
+# Ideal for Kubernetes DaemonSets or read-only Docker host-mount auditing:
+#   docker run --rm --pid=host --network=none \
+#     -v /proc:/host/proc:ro -v /etc:/host/etc:ro \
+#     -v /var/lib/dpkg:/host/var/lib/dpkg:ro \
+#     -v /usr/lib/os-release:/host/usr/lib/os-release:ro \
+#     updatetls-probe:v2.7.0 probe --host-root /host --redact --json
+
+FROM golang:1.27.5-alpine AS builder
+WORKDIR /src/engine
+COPY engine/go.mod engine/go.sum ./
+RUN go mod download
+COPY engine/ ./
+ARG VERSION=v2.7.0
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X main.version=${VERSION} -X github.com/updatetls/updatetls/engine/pkg/probe.EngineVersion=${VERSION}" \
+    -o /out/updatetls ./cmd/updatetls
+
+FROM scratch
+LABEL org.opencontainers.image.title="updatetls-probe" \
+      org.opencontainers.image.description="Zero-dependency static Go PQC host readiness probe (supports --host-root read-only mount)" \
+      org.opencontainers.image.source="https://github.com/web-casa/updatetls" \
+      org.opencontainers.image.licenses="MIT"
+COPY --from=builder /out/updatetls /updatetls
+ENTRYPOINT ["/updatetls"]
+CMD ["probe", "--help"]

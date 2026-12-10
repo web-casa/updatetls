@@ -148,3 +148,34 @@ func TestSSHDParserUsrMergeDropIns(t *testing.T) {
 		t.Fatalf("expected zero incomplete include warnings for handled admin drop-in, got %+v", res.IncompleteIncludes)
 	}
 }
+
+func TestCaddyApacheHAProxyConfigParsers(t *testing.T) {
+	base := t.TempDir()
+
+	// 1. Caddyfile with legacy curve lock + unexpanded import (Codex P2-6)
+	caddyDir := filepath.Join(base, "caddy")
+	_ = os.MkdirAll(caddyDir, 0o755)
+	_ = os.WriteFile(filepath.Join(caddyDir, "Caddyfile"), []byte("import snippets/*.caddy\nexample.com {\n  tls {\n    curves x25519 secp384r1\n    protocols tls1.2 tls1.3\n  }\n}\n"), 0o644)
+	cRes, err := ParseCaddyConfig(caddyDir, "Caddyfile")
+	if err != nil || !cRes.HasLegacyCurveLock || cRes.HasTLS13Disabled || len(cRes.IncompleteIncludes) == 0 {
+		t.Fatalf("unexpected Caddy parse result: %+v err=%v", cRes, err)
+	}
+
+	// 2. Apache SSL config with explicit ML-KEM Groups
+	apacheDir := filepath.Join(base, "apache2")
+	_ = os.MkdirAll(filepath.Join(apacheDir, "mods-enabled"), 0o755)
+	_ = os.WriteFile(filepath.Join(apacheDir, "mods-enabled", "ssl.conf"), []byte("SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1\nSSLOpenSSLConfCmd Groups X25519MLKEM768:X25519\n"), 0o644)
+	aRes, err := ParseApacheConfig(apacheDir)
+	if err != nil || !aRes.HasExplicitMLKEM || aRes.HasLegacyCurveLock || aRes.HasTLS13Disabled {
+		t.Fatalf("unexpected Apache parse result: %+v err=%v", aRes, err)
+	}
+
+	// 3. HAProxy config with TLS 1.3 disabled + inline classical bind curves
+	hapDir := filepath.Join(base, "haproxy")
+	_ = os.MkdirAll(hapDir, 0o755)
+	_ = os.WriteFile(filepath.Join(hapDir, "haproxy.cfg"), []byte("global\n  ssl-default-bind-options no-tlsv13\nfrontend https\n  bind *:443 ssl crt /etc/ssl/site.pem curves X25519:P-256\n"), 0o644)
+	hRes, err := ParseHAProxyConfig(hapDir, "haproxy.cfg")
+	if err != nil || !hRes.HasTLS13Disabled || !hRes.HasLegacyCurveLock {
+		t.Fatalf("unexpected HAProxy parse result: %+v err=%v", hRes, err)
+	}
+}

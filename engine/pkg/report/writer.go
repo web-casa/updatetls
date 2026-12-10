@@ -23,6 +23,7 @@ type WriteOptions struct {
 var artifactFilenames = []string{
 	"report.json",
 	"cbom.cyclonedx.json",
+	"report.sarif.json",
 	"report.md",
 	"report.html",
 }
@@ -96,12 +97,18 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 	if err != nil {
 		return err
 	}
+	sarifObj := BuildSARIF210(r)
+	sarifBytes, err := json.MarshalIndent(sarifObj, "", "  ")
+	if err != nil {
+		return err
+	}
 	mdBytes := []byte(RenderMarkdown(r))
 	htmlBytes := []byte(RenderSelfContainedHTML(r))
 
 	files := map[string][]byte{
 		"report.json":         jsonBytes,
 		"cbom.cyclonedx.json": cbomBytes,
+		"report.sarif.json":   sarifBytes,
 		"report.md":           mdBytes,
 		"report.html":         htmlBytes,
 	}
@@ -183,6 +190,9 @@ func RenderMarkdown(r *HostAuditReport) string {
 	var md strings.Builder
 	fmt.Fprintf(&md, "# UpdateTLS Offline Host Observation — `%s`\n\n", r.Hostname)
 	fmt.Fprintf(&md, "- **Schema:** `%s` (`%s`, redaction: `%s`)\n", r.Schema, r.ProbeVersion, r.RedactionMode)
+	if r.EvaluatedPolicy != "" {
+		fmt.Fprintf(&md, "- **Evaluated Policy:** `%s`\n", r.EvaluatedPolicy)
+	}
 	fmt.Fprintf(&md, "- **OS:** %s (`%s` / %s)\n", r.OS, r.Kernel, r.Arch)
 	fmt.Fprintf(&md, "- **Scanned At (UTC):** `%s`\n", r.ScannedAt)
 	fmt.Fprintf(&md, "- **Coverage:** %d Observed Live · %d Configured · %d Capable · %d Classical Negotiated · %d Unknown (Total %d)\n",

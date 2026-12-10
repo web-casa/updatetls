@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,19 +11,17 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/updatetls/updatetls/engine/pkg/catalog"
 	"github.com/updatetls/updatetls/engine/pkg/container"
 	"github.com/updatetls/updatetls/engine/pkg/probe"
 	"github.com/updatetls/updatetls/engine/pkg/report"
 )
 
-//go:embed data/pqc-matrix.json
-var matrixJSON []byte
-
-//go:embed data/tls-policies.json
-var policiesJSON []byte
-
-//go:embed data/standards.json
-var standardsJSON []byte
+var (
+	matrixJSON    = catalog.MatrixJSON
+	policiesJSON  = catalog.PoliciesJSON
+	standardsJSON = catalog.StandardsJSON
+)
 
 type kbMatrixEntry struct {
 	Slug                  string            `json:"slug"`

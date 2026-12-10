@@ -193,6 +193,30 @@ const copy =
           <h2 id="gen-verdict-title" class="text-xl font-extrabold text-[#141414] mt-2">{initialRecipe.verdictTitle}</h2>
           <p id="gen-verdict-summary" class="mt-2 text-sm text-[#4A4A4A] leading-relaxed">{initialRecipe.verdictSummary}</p>
 
+          <!-- UpdateTLS Lab Automated Verification Strip (testcontainers-go + OVH PVE systemd) -->
+          <div id="gen-lab-box" class="mt-4 p-4 rounded-xl bg-white/95 border border-black/10 space-y-2 text-xs font-mono">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="gen-lab-pill" class="px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#F4F5F6] text-[#5E5E5E]">
+                {initialRecipe.labVerified && initialRecipe.labVerified.length > 0
+                  ? (initialRecipe.labVerified[0].outcome === 'verified_crash_guard' ? '✓ LAB VERIFIED CRASH GUARD' : '✓ UPDATETLS LAB VERIFIED')
+                  : (lang === 'zh' ? '文档规则推断（尚未进入自动实测矩阵）' : 'DOCUMENTED RULE (NOT YET LAB-VERIFIED)')}
+              </span>
+              <span id="gen-lab-meta" class="text-[11px] text-[#5E5E5E]">
+                {initialRecipe.labVerified && initialRecipe.labVerified.length > 0
+                  ? `${initialRecipe.labVerified[0].runner} · ${initialRecipe.labVerified[0].testedAt.slice(0, 10)}`
+                  : ''}
+              </span>
+            </div>
+            <div id="gen-lab-checks" class="flex flex-wrap gap-1.5 text-[10px]"></div>
+            <div id="gen-lab-detail" class="text-[11px] text-[#4A4A4A] leading-relaxed">
+              {initialRecipe.labVerified && initialRecipe.labVerified.length > 0
+                ? `${initialRecipe.labVerified[0].softwareVersion}${initialRecipe.labVerified[0].negotiatedGroup ? ` · ${initialRecipe.labVerified[0].negotiatedGroup}` : ''}${initialRecipe.labVerified[0].imageDigest ? ` · ${initialRecipe.labVerified[0].imageDigest.slice(0, 19)}` : ''}`
+                : (lang === 'zh'
+                    ? '当前组合基于官方规则与发行版基线生成；执行下方 STEP 1 预检并在目标机验证。'
+                    : 'Generated from upstream rules and distro baseline; run STEP 1 pre-flight and verify live on target host.')}
+            </div>
+          </div>
+
           <!-- Real-Distro Empirical Verification Evidence Strip -->
           <div class="mt-4 p-3.5 rounded-xl bg-white/90 border border-black/8 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
             <div>
@@ -321,6 +345,61 @@ const copy =
       set('gen-os-note', r.osNote);
       const evLink = document.getElementById('gen-evidence-link');
       if (evLink) evLink.setAttribute('href', r.evidenceUrl);
+
+      // Update UpdateTLS Lab verified strip safely via DOM APIs
+      const labPill = document.getElementById('gen-lab-pill');
+      const labMeta = document.getElementById('gen-lab-meta');
+      const labChecks = document.getElementById('gen-lab-checks');
+      const labDetail = document.getElementById('gen-lab-detail');
+      const entries = r.labVerified || [];
+      if (labPill && labMeta && labChecks && labDetail) {
+        labChecks.textContent = '';
+        if (entries.length > 0) {
+          const e = entries[0];
+          const isCrash = e.outcome === 'verified_crash_guard';
+          const scopeLabel = e.scope === 'distro_systemd' ? 'DISTRO SYSTEMD VERIFIED' : 'CONTAINER IMAGE LAB VERIFIED';
+          labPill.className = isCrash
+            ? 'px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#FEF2F2] text-[#C81E1E]'
+            : 'px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#E8FDE0] text-[#1D8C00]';
+          labPill.textContent = isCrash ? '✓ LAB VERIFIED CRASH GUARD' : `✓ ${scopeLabel}`;
+          const runners = Array.from(new Set(entries.map((x) => x.runner))).join(' + ');
+          labMeta.textContent = `${runners}${e.imageRef ? ` (${e.imageRef})` : ''} · ${e.testedAt.slice(0, 10)} · commit ${e.gitCommit}`;
+
+          const badges: Array<[string, boolean]> = isCrash
+            ? [
+                ['Syntax Fail Confirmed', !e.checks.syntaxCheck],
+                ['Crash Guard Validated', true],
+              ]
+            : [
+                ['Syntax Check', e.checks.syntaxCheck],
+                ['Service Start', e.checks.serviceStart],
+                ['ML-KEM Handshake', e.checks.pqcHandshake],
+                [e.checks.classicalRejected ? 'Classical Rejected' : 'Classical Fallback', e.checks.classicalRejected ? true : e.checks.classicalFallback],
+                [e.checks.rollbackVerified ? 'Rollback Verified' : 'Rollback Not Tested', e.checks.rollbackVerified],
+              ];
+          badges.forEach(([txt, ok]) => {
+            const sp = document.createElement('span');
+            sp.className = ok
+              ? 'px-2 py-0.5 rounded-md bg-[#E8FDE0] text-[#1D8C00] font-bold'
+              : 'px-2 py-0.5 rounded-md bg-[#F4F5F6] text-[#5E5E5E]';
+            sp.textContent = `${ok ? '✓' : '·'} ${txt}`;
+            labChecks.appendChild(sp);
+          });
+
+          const parts = [e.softwareVersion];
+          if (e.opensslVersion) parts.push(e.opensslVersion);
+          if (e.negotiatedGroup) parts.push(`Negotiated: ${e.negotiatedGroup}`);
+          if (e.imageDigest) parts.push(`Digest: ${e.imageDigest.slice(0, 19)}…`);
+          labDetail.textContent = parts.filter(Boolean).join(' · ');
+        } else {
+          labPill.className = 'px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#F4F5F6] text-[#5E5E5E]';
+          labPill.textContent = curLang === 'zh' ? '文档规则推断（尚未进入自动实测矩阵）' : 'DOCUMENTED RULE (NOT YET LAB-VERIFIED)';
+          labMeta.textContent = '';
+          labDetail.textContent = curLang === 'zh'
+            ? '当前组合基于官方规则与发行版基线生成；未由 UpdateTLS Lab 容器/VM 矩阵自动跑通，请先执行 STEP 1 预检。'
+            : 'Generated from upstream rules and distro baseline (not yet executed in UpdateTLS Lab). Run STEP 1 pre-flight before reload.';
+        }
+      }
 
       const cw = document.getElementById('gen-crash-warn');
       if (cw) {

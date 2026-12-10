@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -19,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/updatetls/updatetls/engine/pkg/catalog"
 	"github.com/updatetls/updatetls/engine/pkg/host"
 	"github.com/updatetls/updatetls/engine/pkg/host/cfgparse"
 	"github.com/updatetls/updatetls/engine/pkg/report"
@@ -40,7 +43,7 @@ const (
 )
 
 // EngineVersion is overridden at build time via ldflags for tagged releases.
-var EngineVersion = "2.6.0-dev"
+var EngineVersion = "2.7.0-dev"
 
 var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
@@ -55,51 +58,109 @@ type ProbeOptions struct {
 	RedactHost       bool          // Redact OS hostname only
 	RedactFull       bool          // Redact hostname, IPs, SNIs, cert subjects, user paths across all artifacts
 	HostSalt         string        // Optional local/org salt for deterministic anonymous AssetIdentity
+	HostRoot         string        // Optional read-only mounted host filesystem root (e.g. /host in containers; implies NoExec)
+	Policy           string        // Optional explicit policy profile (nist-ir-8547 | cnsa-2.0 | chrome-2027)
 	GlobalTimeout    time.Duration // Optional overall active-probe timeout override
 	CBOMSpec         string        // CycloneDX specVersion: "1.7" (default) | "1.6"
-	ProcRoot         string        // Injectable /proc path for testing (defaults to /proc)
+	ProcRoot         string        // Injectable /proc path for testing (defaults to /proc or <HostRoot>/proc)
 	NginxRoot        string        // Injectable nginx config root (defaults to /etc/nginx)
 	SSHRoot          string        // Injectable ssh config root (defaults to /etc/ssh)
+	CaddyRoot        string        // Injectable caddy config root (defaults to /etc/caddy)
+	ApacheRoot       string        // Injectable apache config root (defaults to /etc/apache2 or /etc/httpd)
+	HAProxyRoot      string        // Injectable haproxy config root (defaults to /etc/haproxy)
 	PostgresDir      string        // Optional explicit PostgreSQL config directory
 }
 
-// WriteOfflineArtifacts writes report.json, cbom.cyclonedx.json, report.md, and report.html safely.
+// WriteOfflineArtifacts writes report.json, cbom.cyclonedx.json, report.sarif.json, report.md, and report.html safely.
 func WriteOfflineArtifacts(r *HostAuditReport, outDir string) error {
 	return report.WriteOfflineArtifacts(r, report.WriteOptions{OutDir: outDir, Overwrite: false})
 }
 
-func readOSPrettyName() string {
-	b, err := os.ReadFile("/etc/os-release")
-	if err != nil {
-		return runtime.GOOS
+func readHostFile(hostRoot *os.Root, absPath string) ([]byte, error) {
+	if hostRoot == nil {
+		return os.ReadFile(absPath)
 	}
-	for _, line := range strings.Split(string(b), "\n") {
-		if strings.HasPrefix(line, "PRETTY_NAME=") {
-			return strings.Trim(strings.TrimPrefix(line, "PRETTY_NAME="), "\"'")
+	rel := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(absPath)), "/")
+	if rel == "" || rel == "." {
+		return nil, fmt.Errorf("empty host-relative path")
+	}
+	f, err := hostRoot.Open(rel)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, 1024*1024))
+}
+
+// resolveConfinedHostDir verifies that absPath exists inside hostRoot WITHOUT escaping via symlinks (Codex P1-1).
+func resolveConfinedHostDir(hostRoot *os.Root, hostRootDir, absPath string, warnings *[]string) (string, bool) {
+	if hostRoot == nil {
+		if st, err := os.Stat(absPath); err == nil && st.IsDir() {
+			return absPath, true
+		}
+		return "", false
+	}
+	rel := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(absPath)), "/")
+	st, err := hostRoot.Stat(rel)
+	if err != nil {
+		if _, lErr := hostRoot.Lstat(rel); lErr == nil && warnings != nil {
+			*warnings = append(*warnings, fmt.Sprintf("skipped symlink outside --host-root at %s", absPath))
+		}
+		return "", false
+	}
+	if !st.IsDir() {
+		return "", false
+	}
+	realRoot, err1 := filepath.EvalSymlinks(hostRootDir)
+	joined := filepath.Join(hostRootDir, filepath.FromSlash(rel))
+	realTarget, err2 := filepath.EvalSymlinks(joined)
+	if err1 != nil || err2 != nil {
+		return "", false
+	}
+	rRel, err3 := filepath.Rel(realRoot, realTarget)
+	if err3 != nil || rRel == ".." || strings.HasPrefix(rRel, ".."+string(filepath.Separator)) {
+		if warnings != nil {
+			*warnings = append(*warnings, fmt.Sprintf("rejected escaping directory symlink at %s", absPath))
+		}
+		return "", false
+	}
+	return realTarget, true
+}
+
+func readOSPrettyNameAt(hostRoot *os.Root) string {
+	for _, rel := range []string{"/etc/os-release", "/usr/lib/os-release"} {
+		b, err := readHostFile(hostRoot, rel)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(line, "PRETTY_NAME=") {
+				return strings.Trim(strings.TrimPrefix(line, "PRETTY_NAME="), "\"'")
+			}
 		}
 	}
 	return runtime.GOOS
 }
 
-func readKernelRelease() string {
-	b, err := os.ReadFile("/proc/sys/kernel/osrelease")
+func readKernelReleaseAt(hostRoot *os.Root) string {
+	b, err := readHostFile(hostRoot, "/proc/sys/kernel/osrelease")
 	if err != nil {
 		return "unknown"
 	}
 	return strings.TrimSpace(string(b))
 }
 
-func readCryptoPolicy() string {
-	b, err := os.ReadFile("/etc/crypto-policies/state/current")
+func readCryptoPolicyAt(hostRoot *os.Root) string {
+	b, err := readHostFile(hostRoot, "/etc/crypto-policies/state/current")
 	if err != nil {
 		return ""
 	}
 	return strings.TrimSpace(string(b))
 }
 
-func readMachineID() string {
+func readMachineIDAt(hostRoot *os.Root) string {
 	for _, p := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
-		if b, err := os.ReadFile(p); err == nil {
+		if b, err := readHostFile(hostRoot, p); err == nil {
 			if s := strings.TrimSpace(string(b)); s != "" {
 				return s
 			}
@@ -187,9 +248,45 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		return nil, err
 	}
 
-	hostname, err := os.Hostname()
-	if err != nil || hostname == "" {
-		hostname = "unknown-host"
+	hostRoot := strings.TrimSpace(opts.HostRoot)
+	var hostRootHandle *os.Root
+	var earlyWarnings []string
+	if hostRoot != "" && hostRoot != "/" {
+		hostRoot = filepath.Clean(hostRoot)
+		st, stErr := os.Stat(hostRoot)
+		if stErr != nil || !st.IsDir() {
+			return nil, fmt.Errorf("invalid --host-root %q: must be an existing directory", opts.HostRoot)
+		}
+		var openErr error
+		hostRootHandle, openErr = os.OpenRoot(hostRoot)
+		if openErr != nil {
+			return nil, fmt.Errorf("failed confining --host-root %q: %w", opts.HostRoot, openErr)
+		}
+		defer hostRootHandle.Close()
+		opts.NoExec = true
+		if opts.ProcRoot == "" {
+			if procDir, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/proc", &earlyWarnings); ok {
+				opts.ProcRoot = procDir
+			} else {
+				opts.ProcRoot = filepath.Join(hostRoot, ".no-proc-mounted")
+			}
+		}
+	} else {
+		hostRoot = ""
+	}
+
+	hostname := ""
+	if hostRootHandle != nil {
+		if b, hErr := readHostFile(hostRootHandle, "/etc/hostname"); hErr == nil {
+			hostname = strings.TrimSpace(string(b))
+		}
+	}
+	if hostname == "" {
+		if h, hErr := os.Hostname(); hErr == nil && h != "" {
+			hostname = h
+		} else {
+			hostname = "unknown-host"
+		}
 	}
 
 	salt := strings.TrimSpace(opts.HostSalt)
@@ -204,19 +301,20 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		ClientProfile:   "go-tls-1.27-hybrid-mlkem+ssh-kexinit+pg-starttls",
 		GoRuntime:       runtime.Version(),
 		RedactionMode:   "none",
-		AssetIdentity:   report.BuildStableAssetIdentity(hostname, readMachineID(), salt, opts.RedactHost || opts.RedactFull),
+		AssetIdentity:   report.BuildStableAssetIdentity(hostname, readMachineIDAt(hostRootHandle), salt, opts.RedactHost || opts.RedactFull),
 		Hostname:        hostname,
-		OS:              readOSPrettyName(),
-		Kernel:          readKernelRelease(),
+		OS:              readOSPrettyNameAt(hostRootHandle),
+		Kernel:          readKernelReleaseAt(hostRootHandle),
 		Arch:            runtime.GOARCH,
 		ScannedAt:       time.Now().UTC().Format(time.RFC3339),
 		PrivacyBoundary: "Host-local offline mode: zero telemetry uploaded, zero config edits, zero service reloads. Active --target probes produce normal service connection logs.",
 		ListenersFound:  []string{},
+		Warnings:        earlyWarnings,
 		Findings:        []AuditFinding{},
 	}
 
-	// 0. RHEL/Fedora crypto-policies check (pure file read, zero exec)
-	if policy := readCryptoPolicy(); policy != "" {
+	// 0. RHEL/Fedora crypto-policies check (pure confined file read, zero exec)
+	if policy := readCryptoPolicyAt(hostRootHandle); policy != "" {
 		rep.Findings = append(rep.Findings, AuditFinding{
 			ID:             "system-crypto-policy",
 			Category:       "System Policy",
@@ -239,6 +337,14 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	// 1. Bounded Linux /proc listener + process/maps/ELF discovery
 	disc := host.DiscoverListenersAndProcesses(opts.ProcRoot)
 	rep.NamespaceNote = disc.NamespaceNote
+	if hostRoot != "" {
+		note := fmt.Sprintf("Read-only mounted host root active (--host-root %s; external exec disabled).", hostRoot)
+		if rep.NamespaceNote != "" {
+			rep.NamespaceNote = note + " " + rep.NamespaceNote
+		} else {
+			rep.NamespaceNote = note
+		}
+	}
 	rep.Warnings = append(rep.Warnings, disc.Warnings...)
 
 	seenDeletedLib := make(map[string]bool)
@@ -300,7 +406,7 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	}
 
 	// 1b. Read-only OS package database discovery (pure Go dpkg/apk + trusted read-only rpm)
-	inspectInstalledCryptoPackages(rep, opts.NoExec)
+	inspectInstalledCryptoPackages(rep, hostRoot, opts.NoExec)
 
 	// 2. Trusted-path, sanitized-env read-only CLI capability checks (unless --no-exec)
 	if !opts.NoExec {
@@ -310,8 +416,8 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		rep.Warnings = append(rep.Warnings, "External helper commands (openssl/ssh) disabled via --no-exec.")
 	}
 
-	// 3. Traversal-safe os.Root static config inspection (Nginx, OpenSSH, PostgreSQL)
-	inspectStaticConfigs(rep, opts)
+	// 3. Traversal-safe os.Root static config inspection (Nginx, OpenSSH, PostgreSQL, Caddy, Apache, HAProxy)
+	inspectStaticConfigs(rep, opts, hostRootHandle, hostRoot)
 
 	// 4. Bounded concurrent active local/explicit --target handshakes
 	// Dynamic global timeout ensures up to MaxProbeTargets (32) all get a fair dial budget unless overridden.
@@ -352,6 +458,11 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 
 	rep.RecomputeCoverage()
 	rep.PopulateEvidenceModels()
+	if opts.Policy != "" {
+		if err := report.ApplyPolicy(rep, opts.Policy); err != nil {
+			return nil, err
+		}
+	}
 
 	// 6. Apply structured redaction BEFORE persistence or stdout emission
 	// Collect BOTH explicit SNIs AND non-loopback target hostnames (Pi P1-1) so internal DNS targets never leak!
@@ -509,9 +620,9 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 	return f
 }
 
-func inspectInstalledCryptoPackages(rep *HostAuditReport, noExec bool) {
-	pkgs := host.DiscoverLocalPureGoPackages()
-	if len(pkgs) == 0 && !noExec {
+func inspectInstalledCryptoPackages(rep *HostAuditReport, hostRoot string, noExec bool) {
+	pkgs := host.DiscoverLocalPureGoPackagesAt(hostRoot)
+	if len(pkgs) == 0 && !noExec && hostRoot == "" {
 		if rpmPath, ok := findTrustedBinary("rpm", &rep.Warnings); ok {
 			if out, err := runTrustedReadOnlyCmd(4*time.Second, rpmPath, "-qa", "--qf", "%{NAME}\t%{VERSION}-%{RELEASE}\n"); err == nil && out != "" {
 				pkgs = host.ParseRPMQueryOutput(out)
@@ -519,46 +630,18 @@ func inspectInstalledCryptoPackages(rep *HostAuditReport, noExec bool) {
 		}
 	}
 	for _, pkg := range pkgs {
-		low := strings.ToLower(pkg.Name)
 		state := "unknown"
 		label := fmt.Sprintf("Installed Package (%s)", pkg.Ecosystem)
 		algs := []string{}
 		capStatus := "unknown"
 		maj, min, hasVer := host.ExtractLeadingSemver(pkg.Version)
 
-		switch {
-		case low == "openssl" || low == "openssl-libs" || strings.HasPrefix(low, "libssl3") || low == "libcrypto3":
-			if hasVer && (maj > 3 || (maj == 3 && min >= 5)) {
-				state = "capable"
-				capStatus = "inferred"
-				label = "Package Capable (OpenSSL >= 3.5)"
-				algs = []string{"ML-KEM-768", "X25519MLKEM768"}
-			} else if hasVer {
-				// Conservative: upstream < 3.5 lacks native ML-KEM, but distro backports or OQS providers cannot be ruled out from version alone (Codex P2-6).
-				state = "unknown"
-				capStatus = "inferred"
-				label = "Upstream OpenSSL < 3.5 (Verify Distro Backports / Live Probe)"
-			}
-		case low == "libssl1.1":
-			state = "unknown"
-			capStatus = "inferred"
-			label = "Legacy Package (OpenSSL 1.1.x · Verify Live)"
-		case low == "openssh-server" || low == "openssh":
-			if hasVer && (maj > 9 || (maj == 9 && min >= 9)) {
-				state = "capable"
-				capStatus = "inferred"
-				label = "Package Capable (OpenSSH >= 9.9 ML-KEM)"
-				algs = []string{"mlkem768x25519-sha256"}
-			} else if hasVer && maj == 9 {
-				state = "capable"
-				capStatus = "inferred"
-				label = "Package Interim PQC (OpenSSH 9.0–9.8 sntrup761)"
-				algs = []string{"sntrup761x25519-sha512"}
-			} else if hasVer {
-				state = "unknown"
-				capStatus = "inferred"
-				label = "Upstream OpenSSH < 9.0 (Verify Distro Backports / Live Probe)"
-			}
+		// Single source of truth: evaluate package thresholds from embedded data/pqc-matrix.json catalog!
+		if v := catalog.EvaluatePackage(pkg.Name, maj, min, hasVer); v.Matched {
+			state = v.EvidenceState
+			capStatus = v.CapabilityStatus
+			label = v.Label
+			algs = v.Algorithms
 		}
 
 		f := AuditFinding{
@@ -808,12 +891,15 @@ func inspectOpenSSHCLI(rep *HostAuditReport) {
 	}
 }
 
-func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions) {
-	// 1. Nginx static config via os.OpenRoot
+func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions, hostRootHandle *os.Root, hostRoot string) {
+	// 1. Nginx static config via os.OpenRoot (strictly confined inside --host-root when mounted)
 	nginxRoot := opts.NginxRoot
 	if nginxRoot == "" {
-		nginxRoot = "/etc/nginx"
+		if dir, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/nginx", &rep.Warnings); ok {
+			nginxRoot = dir
+		}
 	}
+	if nginxRoot != "" {
 	if ngxRes, err := cfgparse.ParseNginxConfig(nginxRoot, "nginx.conf"); err == nil && len(ngxRes.Directives) > 0 {
 		for _, inc := range ngxRes.IncompleteIncludes {
 			rep.Warnings = append(rep.Warnings, "nginx config: "+inc)
@@ -868,22 +954,29 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions) {
 			Remediation:     "Remove legacy ssl_ecdh_curve locks (or list X25519MLKEM768 first on OpenSSL 3.5+), run `nginx -t`, reload, and verify via --target.",
 		})
 	}
+	}
 
 	// 2. OpenSSH sshd_config via os.OpenRoot (first-match-wins + +/-/^ preservation + /usr/etc/ssh usr-merge fallback)
 	sshRoot := opts.SSHRoot
 	sshAdminDropIn := ""
 	if sshRoot == "" {
-		if _, err := os.Stat("/etc/ssh/sshd_config"); err == nil {
-			sshRoot = "/etc/ssh"
-		} else if _, err := os.Stat("/usr/etc/ssh/sshd_config"); err == nil {
-			sshRoot = "/usr/etc/ssh"
-			if st, dErr := os.Stat("/etc/ssh/sshd_config.d"); dErr == nil && st.IsDir() {
-				sshAdminDropIn = "/etc/ssh/sshd_config.d"
+		if etcSSH, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/ssh", &rep.Warnings); ok {
+			if _, fErr := os.Stat(filepath.Join(etcSSH, "sshd_config")); fErr == nil {
+				sshRoot = etcSSH
 			}
-		} else {
-			sshRoot = "/etc/ssh"
+		}
+		if sshRoot == "" {
+			if usrSSH, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/usr/etc/ssh", &rep.Warnings); ok {
+				if _, fErr := os.Stat(filepath.Join(usrSSH, "sshd_config")); fErr == nil {
+					sshRoot = usrSSH
+					if dropIn, dOK := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/ssh/sshd_config.d", &rep.Warnings); dOK {
+						sshAdminDropIn = dropIn
+					}
+				}
+			}
 		}
 	}
+	if sshRoot != "" {
 	if sshRes, err := cfgparse.ParseSSHDConfigWithDropIns(sshRoot, "sshd_config", sshAdminDropIn); err == nil && (sshRes.EffectiveKex != nil || len(sshRes.IncompleteIncludes) > 0) {
 		for _, inc := range sshRes.IncompleteIncludes {
 			rep.Warnings = append(rep.Warnings, "sshd_config: "+inc)
@@ -927,11 +1020,12 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions) {
 			})
 		}
 	}
+	}
 
-	// 3. PostgreSQL static config (explicit dir or multi-distro auto-discovery: Debian/Ubuntu, PGDG, RHEL/Fedora/SUSE, Arch)
+	// 3. PostgreSQL static config (explicit dir or multi-distro auto-discovery confined inside --host-root)
 	pgDir := opts.PostgresDir
 	if pgDir == "" {
-		pgDir = discoverPostgresDir()
+		pgDir = discoverPostgresDirAt(hostRootHandle, hostRoot, &rep.Warnings)
 	}
 	if pgDir != "" {
 		if pgRes, err := cfgparse.ParsePostgresConfig(pgDir, "postgresql.conf"); err == nil && len(pgRes.Effective) > 0 {
@@ -973,18 +1067,133 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions) {
 			})
 		}
 	}
+	// 4. Caddy static config (Caddyfile via os.OpenRoot, confined inside --host-root)
+	caddyRoot := opts.CaddyRoot
+	if caddyRoot == "" {
+		if dir, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/caddy", &rep.Warnings); ok {
+			caddyRoot = dir
+		}
+	}
+	if caddyRoot != "" {
+		if cRes, err := cfgparse.ParseCaddyConfig(caddyRoot, "Caddyfile"); err == nil {
+			appendDaemonConfigFinding(rep, cRes,
+				"config-caddy", "Caddy TLS Configuration", "Caddyfile",
+				"Remove explicit classical-only `curves` blocks in Caddyfile so Go 1.24+ stdlib prefers X25519MLKEM768 automatically, then verify live via --target.")
+		}
+	}
+
+	// 5. Apache HTTPD static SSL config (/etc/apache2 or /etc/httpd via os.OpenRoot, confined inside --host-root)
+	apacheRoot := opts.ApacheRoot
+	if apacheRoot == "" {
+		if dir, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/apache2", &rep.Warnings); ok {
+			apacheRoot = dir
+		} else if dir, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/httpd", &rep.Warnings); ok {
+			apacheRoot = dir
+		}
+	}
+	if apacheRoot != "" {
+		if aRes, err := cfgparse.ParseApacheConfig(apacheRoot); err == nil && (len(aRes.Directives) > 0 || len(aRes.IncompleteIncludes) > 0) {
+			appendDaemonConfigFinding(rep, aRes,
+				"config-apache", "Apache HTTPD SSL Configuration", "mod_ssl",
+				"Ensure SSLProtocol includes TLSv1.3 and SSLOpenSSLConfCmd Groups does not strip X25519MLKEM768 on OpenSSL 3.5+ hosts.")
+		}
+	}
+
+	// 6. HAProxy static config (/etc/haproxy/haproxy.cfg via os.OpenRoot, confined inside --host-root)
+	haproxyRoot := opts.HAProxyRoot
+	if haproxyRoot == "" {
+		if dir, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/haproxy", &rep.Warnings); ok {
+			haproxyRoot = dir
+		}
+	}
+	if haproxyRoot != "" {
+		if hRes, err := cfgparse.ParseHAProxyConfig(haproxyRoot, "haproxy.cfg"); err == nil && len(hRes.Directives) > 0 {
+			appendDaemonConfigFinding(rep, hRes,
+				"config-haproxy", "HAProxy TLS Configuration", "haproxy.cfg",
+				"Ensure ssl-default-bind-curves lists X25519MLKEM768 first (or stays unset on OpenSSL 3.5+) and TLS 1.3 is not disabled.")
+		}
+	}
 }
 
-func discoverPostgresDir() string {
+func appendDaemonConfigFinding(rep *HostAuditReport, res *cfgparse.DaemonTLSConfigResult, id, name, ver, remediation string) {
+	for _, inc := range res.IncompleteIncludes {
+		rep.Warnings = append(rep.Warnings, res.Daemon+" config: "+inc)
+	}
+	state := "configured"
+	label := fmt.Sprintf("%s Static Config Parsed", strings.ToUpper(res.Daemon[:1])+res.Daemon[1:])
+	summary := fmt.Sprintf("Inspected %d %s config file(s) under %s.", len(res.FilesInspected), res.Daemon, res.RootDir)
+	algs := []string{}
+	// Never let HasExplicitMLKEM in one block suppress classical pinning in another vhost/bind (Codex P2-6).
+	if res.HasTLS13Disabled {
+		state = "classical_only"
+		label = "TLS 1.3 Disabled in Static Config"
+		summary = fmt.Sprintf("%s static config explicitly disables TLS 1.3 in at least one block, preventing hybrid ML-KEM key exchange.", res.Daemon)
+	} else if res.HasExplicitMLKEM && res.HasLegacyCurveLock {
+		state = "classical_only"
+		label = "Mixed Config — ML-KEM & Classical Curve Pinning Coexist"
+		summary = fmt.Sprintf("%s static config contains BOTH ML-KEM and classical-only curve pins across inspected blocks/files; classical pinning may restrict affected listeners.", res.Daemon)
+		algs = append(algs, "X25519MLKEM768")
+	} else if res.HasLegacyCurveLock {
+		state = "classical_only"
+		label = "Legacy Classical Curve Pinning Detected"
+		summary = fmt.Sprintf("%s static config pins classical curves without ML-KEM, which can override TLS library PQC defaults.", res.Daemon)
+	} else if res.HasExplicitMLKEM {
+		label = "Explicit ML-KEM Configured"
+		summary = fmt.Sprintf("%s static config explicitly configures ML-KEM hybrid groups.", res.Daemon)
+		algs = append(algs, "X25519MLKEM768")
+	} else if len(res.IncompleteIncludes) > 0 {
+		state = "unknown"
+		label = "Incomplete Static Config (Unexpanded Includes)"
+		summary = fmt.Sprintf("%s static config contains unexpanded include/import directives; effective TLS config could not be fully determined.", res.Daemon)
+	}
+	detail := strings.Join(res.Directives, " ; ")
+	if detail == "" {
+		detail = fmt.Sprintf("files=%s (no custom TLS curve/protocol override found)", strings.Join(res.FilesInspected, ","))
+	}
+	if len(res.IncompleteIncludes) > 0 {
+		detail += " ; incomplete=" + strings.Join(res.IncompleteIncludes, ", ")
+	}
+	rep.Findings = append(rep.Findings, AuditFinding{
+		ID:              id,
+		Category:        "Static Config",
+		Name:            name,
+		Version:         ver,
+		EvidenceState:   state,
+		EvidenceKind:    "configured",
+		EvidenceLabel:   label,
+		Method:          "os.OpenRoot bounded daemon config parser",
+		Source:          res.RootDir,
+		Confidence:      "medium",
+		Summary:         summary,
+		EvidenceDetail:  detail,
+		Limitations:     "Static config files may differ from loaded worker state and unexpanded includes are not evaluated; verify live negotiation via --target.",
+		AlgorithmsFound: algs,
+		Remediation:     remediation,
+	})
+}
+
+func discoverPostgresDirAt(hostRootHandle *os.Root, hostRoot string, warnings *[]string) string {
 	globs := []string{
-		"/etc/postgresql/*/main/postgresql.conf",
-		"/etc/postgresql/*/*/postgresql.conf",
-		"/var/lib/pgsql/*/data/postgresql.conf",
-		"/var/lib/pgsql/data/postgresql.conf",
-		"/var/lib/postgres/data/postgresql.conf",
+		"etc/postgresql/*/main/postgresql.conf",
+		"etc/postgresql/*/*/postgresql.conf",
+		"var/lib/pgsql/*/data/postgresql.conf",
+		"var/lib/pgsql/data/postgresql.conf",
+		"var/lib/postgres/data/postgresql.conf",
+	}
+	if hostRootHandle != nil {
+		for _, pattern := range globs {
+			if matches, err := fs.Glob(hostRootHandle.FS(), pattern); err == nil && len(matches) > 0 {
+				sort.Strings(matches)
+				dirRel := "/" + filepath.ToSlash(filepath.Dir(matches[len(matches)-1]))
+				if dir, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, dirRel, warnings); ok {
+					return dir
+				}
+			}
+		}
+		return ""
 	}
 	for _, pattern := range globs {
-		if matches, err := filepath.Glob(pattern); err == nil && len(matches) > 0 {
+		if matches, err := filepath.Glob("/" + pattern); err == nil && len(matches) > 0 {
 			sort.Strings(matches)
 			return filepath.Dir(matches[len(matches)-1])
 		}
@@ -1086,6 +1295,21 @@ func executeTLSTarget(ctx context.Context, idx int, sp wire.TargetSpec) AuditFin
 		}
 	}
 
+	chromeStatus := "unknown"
+	if len(obs.PeerCertDERs) > 0 {
+		parsedCerts := make([]*x509.Certificate, 0, len(obs.PeerCertDERs))
+		for _, der := range obs.PeerCertDERs {
+			if c, cErr := x509.ParseCertificate(der); cErr == nil && c != nil {
+				parsedCerts = append(parsedCerts, c)
+			}
+		}
+		if len(parsedCerts) > 0 {
+			if c27 := AnalyzeChrome2027(sp.SNI, parsedCerts, time.Now()); c27.Status != "" {
+				chromeStatus = c27.Status
+			}
+		}
+	}
+
 	if obs.IsHybridMLKEM {
 		return AuditFinding{
 			ID:               id,
@@ -1099,9 +1323,10 @@ func executeTLSTarget(ctx context.Context, idx int, sp wire.TargetSpec) AuditFin
 			Source:           sp.Addr,
 			Endpoint:         sp.Raw,
 			CertVerifyStatus: obs.CertVerifyStatus,
+			Chrome2027Status: chromeStatus,
 			Confidence:       "high",
-			Summary:          fmt.Sprintf("Negotiated %s with %s in %dms (certVerify=%s).", obs.Version, obs.NegotiatedGroup, obs.HandshakeMs, obs.CertVerifyStatus),
-			EvidenceDetail:   fmt.Sprintf("cipher=%s group=%s alpn=%s certVerify=%s subject=%s", obs.CipherSuite, obs.NegotiatedGroup, obs.ALPN, obs.CertVerifyStatus, obs.LeafSubject),
+			Summary:          fmt.Sprintf("Negotiated %s with %s in %dms (certVerify=%s, chrome2027=%s).", obs.Version, obs.NegotiatedGroup, obs.HandshakeMs, obs.CertVerifyStatus, chromeStatus),
+			EvidenceDetail:   fmt.Sprintf("cipher=%s group=%s alpn=%s certVerify=%s chrome2027=%s subject=%s", obs.CipherSuite, obs.NegotiatedGroup, obs.ALPN, obs.CertVerifyStatus, chromeStatus, obs.LeafSubject),
 			Limitations:      "Reflects one client profile, SNI, and connection instant; if certVerify!=verified, server identity was not authenticated against system trust roots.",
 			AlgorithmsFound:  []string{obs.NegotiatedGroup},
 			Remediation:      "Hybrid ML-KEM negotiation confirmed for this endpoint and client profile.",
@@ -1120,6 +1345,7 @@ func executeTLSTarget(ctx context.Context, idx int, sp wire.TargetSpec) AuditFin
 		Source:           sp.Addr,
 		Endpoint:         sp.Raw,
 		CertVerifyStatus: obs.CertVerifyStatus,
+		Chrome2027Status: chromeStatus,
 		Confidence:       "high",
 		Summary:          fmt.Sprintf("Negotiated classical %s (%s) in this attempt despite offering X25519MLKEM768/SecP256r1MLKEM768/SecP384r1MLKEM1024.", obs.NegotiatedGroup, obs.Version),
 		EvidenceDetail:   fmt.Sprintf("cipher=%s group=%s alpn=%s certVerify=%s subject=%s", obs.CipherSuite, obs.NegotiatedGroup, obs.ALPN, obs.CertVerifyStatus, obs.LeafSubject),

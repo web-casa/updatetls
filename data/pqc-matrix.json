@@ -1,7 +1,7 @@
 {
-  "schema": "updatetls.pqc-data.v1",
-  "dataVersion": "2026-12-09.2",
-  "updatedAt": "2026-12-09",
+  "schema": "updatetls.pqc-data.v2",
+  "dataVersion": "2026-12-10.1",
+  "updatedAt": "2026-12-10",
   "count": 52,
   "items": [
     {
@@ -66,16 +66,30 @@
       "evidence": {
         "source": "Debian Trixie Package Tracker",
         "url": "https://tracker.debian.org/pkg/openssl",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true
+      "runtimeTestRequired": true,
+      "identifiers": {
+        "cpe": "cpe:2.3:o:debian:debian_linux:13",
+        "repology": "debian_13"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 LTS + OpenSSH 10.0"
+      }
     },
     {
       "slug": "debian-12",
       "name": "Debian 12 (Bookworm)",
       "category": "distro",
-      "status": "unsupported",
+      "status": "partial",
       "minPqcVersion": "N/A (Stock OpenSSL 3.0.15)",
       "defaultEnabledVersion": "Not in stock repo",
       "capabilities": {
@@ -133,10 +147,24 @@
       "evidence": {
         "source": "Debian Bookworm Packages",
         "url": "https://packages.debian.org/bookworm/openssl",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:o:debian:debian_linux:12",
+        "repology": "debian_12"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSH 9.2 sntrup761 active; static Go 1.24+/Caddy works without OS OpenSSL"
+      }
     },
     {
       "slug": "debian-11",
@@ -191,10 +219,24 @@
       "evidence": {
         "source": "Debian LTS Tracker",
         "url": "https://wiki.debian.org/LTS",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:o:debian:debian_linux:11",
+        "repology": "debian_11"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSL 1.1.1w + glibc 2.31; static CGO_ENABLED=0 Go binaries run cleanly"
+      }
     },
     {
       "slug": "rocky-linux-8",
@@ -249,10 +291,24 @@
       "evidence": {
         "source": "Rocky Linux 8 Lifecycle",
         "url": "https://endoflife.date/rocky-linux",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:o:rocky:rocky_linux:8",
+        "repology": "centos_8"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSL 1.1.1k + glibc 2.28; static Go 1.27 binaries run cleanly"
+      }
     },
     {
       "slug": "ubuntu-20-04",
@@ -307,16 +363,30 @@
       "evidence": {
         "source": "Ubuntu Release Cycle",
         "url": "https://ubuntu.com/about/release-cycle",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:o:canonical:ubuntu_linux:20.04",
+        "repology": "ubuntu_20_04"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Legacy OpenSSL 1.1.1f; requires static Go/Caddy front-end or OS upgrade"
+      }
     },
     {
       "slug": "ubuntu-24-04",
       "name": "Ubuntu 24.04 LTS (Noble)",
       "category": "distro",
-      "status": "unsupported",
+      "status": "partial",
       "minPqcVersion": "N/A (OpenSSL 3.0.13)",
       "defaultEnabledVersion": "Not in stock repo",
       "capabilities": {
@@ -374,10 +444,24 @@
       "evidence": {
         "source": "Ubuntu Noble Package Archive",
         "url": "https://packages.ubuntu.com/noble/openssl",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:o:canonical:ubuntu_linux:24.04",
+        "repology": "ubuntu_24_04"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSH 9.6 sntrup761 active by default; stock OpenSSL 3.0.13 lacks native ML-KEM"
+      }
     },
     {
       "slug": "ubuntu-26-04",
@@ -432,10 +516,24 @@
       "evidence": {
         "source": "Ubuntu Releases",
         "url": "https://releases.ubuntu.com/",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true
+      "runtimeTestRequired": true,
+      "identifiers": {
+        "cpe": "cpe:2.3:o:canonical:ubuntu_linux:26.04",
+        "repology": "ubuntu_26_04"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 LTS + OpenSSH 10.x"
+      }
     },
     {
       "slug": "rhel-10",
@@ -490,10 +588,24 @@
       "evidence": {
         "source": "Red Hat Documentation",
         "url": "https://docs.redhat.com/",
-        "verifiedAt": "2026-12-06"
+        "verifiedAt": "2026-12-06",
+        "humanVerifiedAt": "2026-12-06",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "upstream_documented",
-      "runtimeTestRequired": true
+      "runtimeTestRequired": true,
+      "identifiers": {
+        "cpe": "cpe:2.3:o:redhat:enterprise_linux:10",
+        "repology": "centos_10"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 + crypto-policies ML-KEM enabled"
+      }
     },
     {
       "slug": "openssl-3-5",
@@ -509,8 +621,8 @@
         "mtcSupport": "Not yet verified"
       },
       "summary": {
-        "en": "The landmark OpenSSL LTS release bringing native FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA) into the default provider.",
-        "zh": "里程碑式 OpenSSL LTS 版本，在默认 provider 中原生实现 FIPS 203 (ML-KEM)、FIPS 204 (ML-DSA) 与 FIPS 205 (SLH-DSA)。"
+        "en": "Long-Term Support (LTS) branch introducing native FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA) in the default provider. Note: OpenSSL 3.6 reached EOL on 2026-11-01; stay on 3.5 LTS or track 4.0/4.1.",
+        "zh": "首个在默认 Provider 内原生支持 FIPS 203 (ML-KEM)、FIPS 204 (ML-DSA) 与 FIPS 205 (SLH-DSA) 的 LTS 长期支持分支。注：OpenSSL 3.6 已于 2026-11-01 结束生命周期（EOL），生产建议停留在 3.5 LTS 或跟进 4.0/4.1。"
       },
       "gotcha": {
         "en": "Having OpenSSL 3.5 installed does NOT guarantee services use it: OpenLiteSpeed bundles BoringSSL, Go uses stdlib, and explicit `SSL_CTX_set1_groups_list` overrides defaults.",
@@ -544,10 +656,47 @@
       "evidence": {
         "source": "OpenSSL 3.5 Release Notes",
         "url": "https://openssl-library.org/news/openssl-3.5-notes/",
-        "verifiedAt": "2026-12-01"
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:openssl:openssl:3.5",
+        "repology": "openssl",
+        "packages": [
+          "openssl",
+          "openssl-libs",
+          "libssl3",
+          "libssl3t64",
+          "libcrypto3"
+        ]
+      },
+      "versionCommand": "openssl version",
+      "packageRules": {
+        "packages": [
+          "openssl",
+          "openssl-libs",
+          "libssl3",
+          "libssl3t64",
+          "libcrypto3",
+          "libssl4",
+          "libcrypto4"
+        ],
+        "pqcMinMajor": 3,
+        "pqcMinMinor": 5,
+        "pqcAlgorithms": [
+          "ML-KEM-768",
+          "X25519MLKEM768"
+        ],
+        "pqcLabel": "Package Capable (OpenSSL >= 3.5)",
+        "belowLabel": "Upstream OpenSSL < 3.5 (Verify Distro Backports / Live Probe)",
+        "legacyPackages": [
+          "libssl1.1"
+        ],
+        "legacyLabel": "Legacy Package (OpenSSL 1.1.x · Verify Live)"
+      }
     },
     {
       "slug": "go-1-27",
@@ -589,10 +738,17 @@
       "evidence": {
         "source": "Go 1.27 Release Notes",
         "url": "https://go.dev/doc/go1.27",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:golang:go:1.27",
+        "repology": "go"
+      },
+      "versionCommand": "go version"
     },
     {
       "slug": "aws-lc",
@@ -634,10 +790,17 @@
       "evidence": {
         "source": "AWS-LC Releases",
         "url": "https://github.com/aws/aws-lc",
-        "verifiedAt": "2026-12-01"
+        "verifiedAt": "2026-12-01",
+        "humanVerifiedAt": "2026-12-01",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:amazon:aws-lc:-",
+        "repology": "aws-lc"
+      },
+      "versionCommand": "strings <bin> | grep -i aws-lc"
     },
     {
       "slug": "rustls",
@@ -688,10 +851,16 @@
       "evidence": {
         "source": "Rustls Repository",
         "url": "https://github.com/rustls/rustls",
-        "verifiedAt": "2026-12-03"
+        "verifiedAt": "2026-12-03",
+        "humanVerifiedAt": "2026-12-03",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "purl": "pkg:cargo/rustls"
+      },
+      "versionCommand": "cargo tree -p rustls"
     },
     {
       "slug": "nginx",
@@ -746,10 +915,22 @@
       "evidence": {
         "source": "Nginx ngx_http_ssl_module",
         "url": "https://nginx.org/en/docs/http/ngx_http_ssl_module.html",
-        "verifiedAt": "2026-12-05"
+        "verifiedAt": "2026-12-05",
+        "humanVerifiedAt": "2026-12-05",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true
+      "runtimeTestRequired": true,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:f5:nginx:-",
+        "repology": "nginx",
+        "packages": [
+          "nginx",
+          "nginx-core",
+          "nginx-full"
+        ]
+      },
+      "versionCommand": "nginx -V"
     },
     {
       "slug": "caddy",
@@ -804,10 +985,20 @@
       "evidence": {
         "source": "Caddy Releases",
         "url": "https://github.com/caddyserver/caddy/releases",
-        "verifiedAt": "2026-12-01"
+        "verifiedAt": "2026-12-01",
+        "humanVerifiedAt": "2026-12-01",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:caddyserver:caddy:-",
+        "repology": "caddy",
+        "packages": [
+          "caddy"
+        ]
+      },
+      "versionCommand": "caddy version"
     },
     {
       "slug": "openlitespeed",
@@ -862,10 +1053,16 @@
       "evidence": {
         "source": "OpenLiteSpeed Release Log",
         "url": "https://openlitespeed.org/release-log/",
-        "verifiedAt": "2026-12-04"
+        "verifiedAt": "2026-12-04",
+        "humanVerifiedAt": "2026-12-04",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false
+      "runtimeTestRequired": false,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:litespeedtech:openlitespeed:-"
+      },
+      "versionCommand": "/usr/local/lsws/bin/lshttpd -v"
     },
     {
       "slug": "openssh",
@@ -920,10 +1117,40 @@
       "evidence": {
         "source": "OpenSSH 10.0 Release Notes",
         "url": "https://www.openssh.com/txt/release-10.0",
-        "verifiedAt": "2026-12-01"
+        "verifiedAt": "2026-12-01",
+        "humanVerifiedAt": "2026-12-01",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true
+      "runtimeTestRequired": true,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:openbsd:openssh:-",
+        "repology": "openssh",
+        "packages": [
+          "openssh-server",
+          "openssh"
+        ]
+      },
+      "versionCommand": "ssh -V",
+      "packageRules": {
+        "packages": [
+          "openssh-server",
+          "openssh"
+        ],
+        "pqcMinMajor": 9,
+        "pqcMinMinor": 9,
+        "pqcAlgorithms": [
+          "mlkem768x25519-sha256"
+        ],
+        "pqcLabel": "Package Capable (OpenSSH >= 9.9 ML-KEM)",
+        "interimMinMajor": 9,
+        "interimMinMinor": 0,
+        "interimAlgorithms": [
+          "sntrup761x25519-sha512"
+        ],
+        "interimLabel": "Package Interim PQC (OpenSSH 9.0–9.8 sntrup761)",
+        "belowLabel": "Upstream OpenSSH < 9.0 (Verify Distro Backports / Live Probe)"
+      }
     },
     {
       "slug": "postgresql",
@@ -978,10 +1205,21 @@
       "evidence": {
         "source": "PostgreSQL SSL Docs",
         "url": "https://www.postgresql.org/docs/current/runtime-config-connection.html",
-        "verifiedAt": "2026-12-03"
+        "verifiedAt": "2026-12-03",
+        "humanVerifiedAt": "2026-12-03",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true
+      "runtimeTestRequired": true,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:postgresql:postgresql:-",
+        "repology": "postgresql",
+        "packages": [
+          "postgresql",
+          "postgresql-server"
+        ]
+      },
+      "versionCommand": "postgres --version"
     },
     {
       "slug": "haproxy",
@@ -1036,10 +1274,20 @@
       "evidence": {
         "source": "HAProxy Documentation",
         "url": "https://www.haproxy.org/",
-        "verifiedAt": "2026-12-01"
+        "verifiedAt": "2026-12-01",
+        "humanVerifiedAt": "2026-12-01",
+        "upstreamCheckedAt": "2026-12-10"
       },
       "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true
+      "runtimeTestRequired": true,
+      "identifiers": {
+        "cpe": "cpe:2.3:a:haproxy:haproxy:-",
+        "repology": "haproxy",
+        "packages": [
+          "haproxy"
+        ]
+      },
+      "versionCommand": "haproxy -vv"
     },
     {
       "slug": "ubuntu-22-04",
@@ -1105,7 +1353,21 @@
       "evidence": {
         "source": "Ubuntu Jammy Packages",
         "url": "https://packages.ubuntu.com/jammy/openssl",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:canonical:ubuntu_linux:22.04",
+        "repology": "ubuntu_22_04"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSL 3.0.2 + OpenSSH 8.9; static Go 1.24+/Caddy works independently"
       }
     },
     {
@@ -1172,7 +1434,21 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 253)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:rocky:rocky_linux:9",
+        "repology": "centos_9"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "capable",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "RHEL/Rocky 9.6+ backported ML-KEM into OpenSSL 3.2.2 (verify live + crypto-policies)"
       }
     },
     {
@@ -1230,7 +1506,21 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 254)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:rocky:rocky_linux:10",
+        "repology": "centos_10"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 + OpenSSH 9.9 ML-KEM"
       }
     },
     {
@@ -1288,7 +1578,21 @@
       "evidence": {
         "source": "AlmaLinux 9 Release Notes",
         "url": "https://wiki.almalinux.org/release-notes/",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:almalinux:almalinux:9",
+        "repology": "almalinux_9"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "capable",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "EL9.6+ backported ML-KEM into OpenSSL 3.2.2 (verify live + crypto-policies)"
       }
     },
     {
@@ -1346,7 +1650,21 @@
       "evidence": {
         "source": "AlmaLinux 10 Documentation",
         "url": "https://wiki.almalinux.org/release-notes/",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:almalinux:almalinux:10",
+        "repology": "almalinux_10"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 + OpenSSH 9.9 ML-KEM"
       }
     },
     {
@@ -1413,7 +1731,21 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 258)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:fedoraproject:fedora:44",
+        "repology": "fedora_44"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "OpenSSL 3.5+ + OpenSSH 10.x; verified Caddy bypasses LEGACY crypto-policies"
       }
     },
     {
@@ -1480,7 +1812,21 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 259)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:opensuse:leap:16.0",
+        "repology": "opensuse_leap_16_0"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "capable",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "OpenSSL 3.5 / OpenSSH 10.x depending on patch level"
       }
     },
     {
@@ -1538,7 +1884,21 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 255)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:alpinelinux:alpine_linux:3.24",
+        "repology": "alpine_edge"
+      },
+      "versionCommand": "cat /etc/alpine-release",
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "musl + OpenSSL 3.5+ native ML-KEM"
       }
     },
     {
@@ -1605,7 +1965,21 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 260)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:archlinux:arch_linux:-",
+        "repology": "arch"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Rolling OpenSSL 3.5+/4.x + OpenSSH 10.x"
       }
     },
     {
@@ -1672,14 +2046,27 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 261)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:openeuler:openeuler:25.03"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "partial",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "partial",
+        "distroBackports": "OpenSSH 9.9+ ML-KEM verified; stock OpenSSL 3.0.12 requires Tongsuo/OpenSSL 3.5+"
       }
     },
     {
       "slug": "devuan-5",
       "name": "Devuan 5 (Daedalus · SysVinit)",
       "category": "distro",
-      "status": "unsupported",
+      "status": "partial",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": false,
       "minPqcVersion": "N/A (OpenSSL 3.0.22 + OpenSSH 9.2p1)",
@@ -1730,27 +2117,41 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 262)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
-        "verifiedAt": "2026-12-09"
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:o:devuan:devuan:5",
+        "repology": "devuan_5_0"
+      },
+      "versionCommand": "cat /etc/os-release",
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "SysVinit Debian 12 derivative; OpenSSH 9.2 sntrup761 active, stock OpenSSL 3.0.15"
       }
     },
     {
       "slug": "openssl-4-1",
-      "name": "OpenSSL 4.1 (libcrypto.so.4)",
+      "name": "OpenSSL 4.0 / 4.1 (DTLS 1.3 & SM2-MLKEM)",
       "category": "library",
       "status": "default",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
-      "minPqcVersion": "4.0.0",
-      "defaultEnabledVersion": "4.1.1 (Default Provider)",
+      "minPqcVersion": "4.0.0 (curveSM2MLKEM768) / 4.1.0 (DTLS 1.3 ML-KEM)",
+      "defaultEnabledVersion": "4.0.0+ (latest 4.1.1 released 2026-12-01)",
       "capabilities": {
-        "mlKemTls": "Default (X25519MLKEM768 + SecP256r1/384r1)",
+        "mlKemTls": "Default TLS 1.3 + DTLS 1.3 (4.1.0+) + curveSM2MLKEM768 (4.0.0+)",
         "mlDsaSig": "Default Provider",
         "x509MlDsa": "Default Provider",
         "mtcSupport": "Upstream tracking"
       },
       "summary": {
-        "en": "Live-tested on Arch Linux (OVH-PVE CT 260): OpenSSL 4.1.1 removes legacy pre-3.0 APIs, bumps SONAME to `libcrypto.so.4`/`libssl.so.4`, and enables FIPS 203/204/205 natively.",
-        "zh": "已在 Arch Linux（OVH-PVE CT 260）真机实测：OpenSSL 4.1.1 清理旧 API 并升级 SONAME 至 `libcrypto.so.4`/`libssl.so.4`，默认完整支持 FIPS 203/204/205。"
+        "en": "OpenSSL 4.0 (2026-04-14) added native TLS 1.3 hybrid SM2+ML-KEM (curveSM2MLKEM768), and OpenSSL 4.1 (2026-10-23, latest 4.1.1) added DTLS 1.3 ML-KEM hybrid key exchange. Ships ABI-breaking libcrypto.so.4.",
+        "zh": "OpenSSL 4.0（2026-04-14）在主线原生新增国密混合组 curveSM2MLKEM768，OpenSSL 4.1（2026-10-23，最新 4.1.1）新增 DTLS 1.3 ML-KEM 混合密钥交换；引入新 ABI（libcrypto.so.4）。"
       },
       "gotcha": {
         "en": "During rolling upgrades, some daemons may remain linked to compatibility `libcrypto.so.3` while others load `libcrypto.so.4`. Inspect `/proc/<pid>/maps` via `updatetls probe`.",
@@ -1779,8 +2180,21 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 260)",
         "url": "https://www.openssl.org/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:openssl:openssl:4.1",
+        "repology": "openssl",
+        "packages": [
+          "openssl",
+          "openssl-libs",
+          "libssl4",
+          "libcrypto4"
+        ]
+      },
+      "versionCommand": "openssl version"
     },
     {
       "slug": "boringssl",
@@ -1837,8 +2251,14 @@
       "evidence": {
         "source": "BoringSSL Upstream",
         "url": "https://boringssl.googlesource.com/boringssl/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:google:boringssl:-"
+      },
+      "versionCommand": "bssl version"
     },
     {
       "slug": "gnutls",
@@ -1891,8 +2311,20 @@
       "evidence": {
         "source": "GnuTLS Release Notes",
         "url": "https://www.gnutls.org/news.html",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:gnu:gnutls:-",
+        "repology": "gnutls",
+        "packages": [
+          "gnutls",
+          "libgnutls30",
+          "libgnutls30t64"
+        ]
+      },
+      "versionCommand": "gnutls-cli --version"
     },
     {
       "slug": "nss",
@@ -1936,8 +2368,19 @@
       "evidence": {
         "source": "Mozilla NSS Release Notes",
         "url": "https://firefox-source-docs.mozilla.org/security/nss/releases/index.html",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:mozilla:network_security_services:-",
+        "repology": "nss",
+        "packages": [
+          "nss",
+          "libnss3"
+        ]
+      },
+      "versionCommand": "nss-config --version"
     },
     {
       "slug": "wolfssl",
@@ -1981,8 +2424,18 @@
       "evidence": {
         "source": "wolfSSL Post-Quantum Docs",
         "url": "https://www.wolfssl.com/docs/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:wolfssl:wolfssl:-",
+        "repology": "wolfssl",
+        "packages": [
+          "wolfssl"
+        ]
+      },
+      "versionCommand": "wolfssl-config --version"
     },
     {
       "slug": "tongsuo",
@@ -2026,8 +2479,17 @@
       "evidence": {
         "source": "Tongsuo GitHub",
         "url": "https://github.com/Tongsuo-Project/Tongsuo",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:tongsuo:tongsuo:-",
+        "packages": [
+          "tongsuo"
+        ]
+      },
+      "versionCommand": "tongsuo version"
     },
     {
       "slug": "openhitls",
@@ -2036,7 +2498,7 @@
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
-      "minPqcVersion": "0.2+ (ML-KEM / ML-DSA / SLH-DSA + GM/T)",
+      "minPqcVersion": "0.3.3 (MulanPSL-2.0)",
       "defaultEnabledVersion": "Modular compile-time selection",
       "capabilities": {
         "mlKemTls": "Native ML-KEM + Hybrid",
@@ -2071,8 +2533,14 @@
       "evidence": {
         "source": "openHiTLS GitHub",
         "url": "https://github.com/openHiTLS/openHiTLS",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "purl": "pkg:github/openHiTLS/openHiTLS"
+      },
+      "versionCommand": "hitls version"
     },
     {
       "slug": "gmssl",
@@ -2116,8 +2584,17 @@
       "evidence": {
         "source": "GmSSL GitHub",
         "url": "https://github.com/guanzhi/GmSSL",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:gmssl:gmssl:-",
+        "packages": [
+          "gmssl"
+        ]
+      },
+      "versionCommand": "gmssl version"
     },
     {
       "slug": "apache-httpd",
@@ -2174,8 +2651,19 @@
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 256)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:apache:http_server:-",
+        "repology": "apache",
+        "packages": [
+          "apache2",
+          "httpd"
+        ]
+      },
+      "versionCommand": "httpd -V || apache2 -V"
     },
     {
       "slug": "traefik",
@@ -2219,8 +2707,15 @@
       "evidence": {
         "source": "Traefik Releases",
         "url": "https://github.com/traefik/traefik/releases",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:traefik:traefik:-",
+        "repology": "traefik"
+      },
+      "versionCommand": "traefik version"
     },
     {
       "slug": "envoy",
@@ -2264,8 +2759,15 @@
       "evidence": {
         "source": "Envoy TLS Docs",
         "url": "https://www.envoyproxy.io/docs/envoy/latest/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:envoyproxy:envoy:-",
+        "repology": "envoy"
+      },
+      "versionCommand": "envoy --version"
     },
     {
       "slug": "curl",
@@ -2318,8 +2820,15 @@
       "evidence": {
         "source": "curl TLS Backends",
         "url": "https://curl.se/docs/ssl-compared.html",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:haxx:curl:-",
+        "repology": "curl"
+      },
+      "versionCommand": "curl --version"
     },
     {
       "slug": "strongswan",
@@ -2372,8 +2881,15 @@
       "evidence": {
         "source": "strongSwan Post-Quantum Docs",
         "url": "https://docs.strongswan.org/docs/latest/features/postQuantum.html",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:strongswan:strongswan:-",
+        "repology": "strongswan"
+      },
+      "versionCommand": "swanctl --version"
     },
     {
       "slug": "mysql",
@@ -2426,8 +2942,15 @@
       "evidence": {
         "source": "MySQL TLS Reference",
         "url": "https://dev.mysql.com/doc/refman/8.4/en/encrypted-connection-protocols-ciphers.html",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:oracle:mysql:-",
+        "repology": "mysql"
+      },
+      "versionCommand": "mysqld --version"
     },
     {
       "slug": "mariadb",
@@ -2471,8 +2994,15 @@
       "evidence": {
         "source": "MariaDB TLS Docs",
         "url": "https://mariadb.com/kb/en/securing-connections-for-client-and-server/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:mariadb:mariadb:-",
+        "repology": "mariadb"
+      },
+      "versionCommand": "mariadbd --version"
     },
     {
       "slug": "redis-valkey",
@@ -2516,8 +3046,15 @@
       "evidence": {
         "source": "Valkey / Redis TLS Docs",
         "url": "https://valkey.io/topics/encryption/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:redis:redis:-",
+        "repology": "valkey"
+      },
+      "versionCommand": "redis-server --version"
     },
     {
       "slug": "nodejs",
@@ -2570,8 +3107,15 @@
       "evidence": {
         "source": "Node.js Release Changelog",
         "url": "https://nodejs.org/en/about/previous-releases",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:nodejs:node.js:-",
+        "repology": "nodejs"
+      },
+      "versionCommand": "node -v"
     },
     {
       "slug": "python",
@@ -2624,8 +3168,15 @@
       "evidence": {
         "source": "Python ssl Documentation",
         "url": "https://docs.python.org/3/library/ssl.html",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:python:python:-",
+        "repology": "python"
+      },
+      "versionCommand": "python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'"
     },
     {
       "slug": "java-jdk",
@@ -2678,8 +3229,15 @@
       "evidence": {
         "source": "OpenJDK JEP 496 & 497",
         "url": "https://openjdk.org/jeps/496",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:oracle:openjdk:-",
+        "repology": "openjdk"
+      },
+      "versionCommand": "java -version"
     },
     {
       "slug": "cloudflare-edge",
@@ -2736,8 +3294,14 @@
       "evidence": {
         "source": "Cloudflare PQC & UpdateTLS Live Scan",
         "url": "https://blog.cloudflare.com/post-quantum-cryptography-ga/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "repology": "cloudflare"
+      },
+      "versionCommand": "updatetls scan --host cloudflare.com"
     },
     {
       "slug": "aws-cloudfront",
@@ -2781,8 +3345,14 @@
       "evidence": {
         "source": "AWS Post-Quantum TLS Docs",
         "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "repology": "aws-cloudfront"
+      },
+      "versionCommand": "updatetls scan --host <cloudfront-domain>"
     },
     {
       "slug": "chrome-chromium",
@@ -2835,8 +3405,15 @@
       "evidence": {
         "source": "Chrome Root Program Policy",
         "url": "https://googlechrome.github.io/chromerootprogram/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:google:chrome:-",
+        "repology": "chromium"
+      },
+      "versionCommand": "chrome://version"
     },
     {
       "slug": "firefox",
@@ -2880,8 +3457,17 @@
       "evidence": {
         "source": "Mozilla Security Blog",
         "url": "https://blog.mozilla.org/security/",
-        "verifiedAt": "2026-12-09"
-      }
+        "verifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-09",
+        "upstreamCheckedAt": "2026-12-10"
+      },
+      "identifiers": {
+        "cpe": "cpe:2.3:a:mozilla:firefox:-",
+        "repology": "firefox"
+      },
+      "versionCommand": "about:support"
     }
-  ]
+  ],
+  "humanVerifiedAt": "2026-12-10",
+  "upstreamCheckedAt": "2026-12-10"
 }

@@ -18,9 +18,10 @@ type LocalTLSObservation struct {
 	IsHybridMLKEM    bool   `json:"isHybridMlKem"`
 	ALPN             string `json:"alpn,omitempty"`
 	CertVerifyStatus string `json:"certVerifyStatus"` // "verified" | "unverified" | "not_attempted"
-	CertVerifyError  string `json:"certVerifyError,omitempty"`
-	LeafSubject      string `json:"leafSubject,omitempty"`
-	HandshakeMs      int64  `json:"handshakeMs"`
+	CertVerifyError  string   `json:"certVerifyError,omitempty"`
+	LeafSubject      string   `json:"leafSubject,omitempty"`
+	HandshakeMs      int64    `json:"handshakeMs"`
+	PeerCertDERs     [][]byte `json:"-"`
 }
 
 // TLSVersionString maps Go tls version uint16 constants to human-readable labels.
@@ -48,6 +49,8 @@ func CurveName(c tls.CurveID) (string, bool) {
 		return "SecP256r1MLKEM768", true
 	case tls.SecP384r1MLKEM1024:
 		return "SecP384r1MLKEM1024", true
+	case tls.MLKEM1024:
+		return "MLKEM1024", true
 	case tls.X25519:
 		return "X25519", false
 	case tls.CurveP256:
@@ -106,6 +109,13 @@ func ProbeLocalTLS(ctx context.Context, spec TargetSpec) (*LocalTLSObservation, 
 	group, isHybrid := CurveName(cs.CurveID)
 	verifyStatus, verifyErr, leafSubj := verifyPeerChain(cs.PeerCertificates, spec.SNI)
 
+	ders := make([][]byte, 0, len(cs.PeerCertificates))
+	for _, c := range cs.PeerCertificates {
+		if c != nil && len(c.Raw) > 0 {
+			ders = append(ders, c.Raw)
+		}
+	}
+
 	return &LocalTLSObservation{
 		Addr:             spec.Addr,
 		SNI:              spec.SNI,
@@ -118,5 +128,6 @@ func ProbeLocalTLS(ctx context.Context, spec TargetSpec) (*LocalTLSObservation, 
 		CertVerifyError:  verifyErr,
 		LeafSubject:      leafSubj,
 		HandshakeMs:      time.Since(start).Milliseconds(),
+		PeerCertDERs:     ders,
 	}, nil
 }

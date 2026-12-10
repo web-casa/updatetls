@@ -1,0 +1,61 @@
+{
+  "schema": "updatetls.audit.v1",
+  "rulesVersion": "updatetls.rules.2026-12-10.1",
+  "probeVersion": "v2.7.0",
+  "redactionMode": "full",
+  "assetIdentity": {
+    "assetId": "host-aaaa1111bbbb2222",
+    "identitySource": "machine-id-hmac",
+    "redacted": true,
+    "scanId": "11111111-2222-4333-8444-555555555555"
+  },
+  "hostname": "[REDACTED-HOST]",
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "kernel": "6.12.9",
+  "arch": "amd64",
+  "scannedAt": "2026-12-10T01:00:00Z",
+  "coverage": {
+    "totalItems": 2,
+    "observedLive": 0,
+    "configured": 0,
+    "capable": 1,
+    "classicalOnly": 1,
+    "unknown": 0
+  },
+  "findings": [
+    {
+      "id": "live-tls-1-127_0_0_1-443",
+      "category": "Live TLS",
+      "name": "Nginx HTTPS 443",
+      "version": "TLSv1.3",
+      "evidenceState": "classical_only",
+      "evidenceKind": "negotiated",
+      "evidenceLabel": "Classical Only (X25519)",
+      "method": "Go 1.27.5 TLS handshake",
+      "source": "127.0.0.1:443",
+      "confidence": "high",
+      "summary": "Negotiated classical X25519.",
+      "evidenceDetail": "group=X25519",
+      "limitations": "Single client profile.",
+      "algorithmsFound": ["X25519"],
+      "remediation": "Enable X25519MLKEM768."
+    },
+    {
+      "id": "proc-go-proxy-abcd1234",
+      "category": "Listening Binary",
+      "name": "Go Service (proxy)",
+      "version": "go1.26.3",
+      "evidenceState": "capable",
+      "evidenceKind": "binary_capability",
+      "evidenceLabel": "Toolchain Capable (Go >= 1.24)",
+      "method": "Go debug/buildinfo",
+      "source": "/usr/local/bin/proxy",
+      "confidence": "high",
+      "summary": "Compiled with Go 1.26.3.",
+      "evidenceDetail": "build=go1.26.3",
+      "limitations": "Build metadata only.",
+      "algorithmsFound": ["X25519MLKEM768"],
+      "remediation": "Probe live."
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-10T01:00:00Z",
+    "tools": {
+      "components": [
+        { "type": "application", "name": "trivy", "version": "0.77.0" }
+      ]
+    },
+    "component": {
+      "type": "container",
+      "name": "registry.example.test/api-gateway:1.0.0",
+      "version": "sha256:1234567890abcdef"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "trivy-alg-rsa-2048",
+      "name": "RSA-2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "algorithmFamily": "RSA",
+          "classicalSecurityLevel": 112,
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "trivy-alg-mlkem-768",
+      "name": "ML-KEM-768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "algorithmFamily": "ML-KEM",
+          "nistQuantumSecurityLevel": 3
+        }
+      }
+    }
+  ]
+}
