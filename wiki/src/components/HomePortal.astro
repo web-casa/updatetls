@@ -1,0 +1,130 @@
+---
+import { buildIndex, getEntry, hrefFor } from '../lib/wiki/content-index.mjs';
+import { labels } from '../lib/wiki/vocab.mjs';
+import Icon from './Icon.astro';
+
+interface Props { locale: 'en' | 'zh' }
+const { locale } = Astro.props;
+const index = buildIndex();
+const t = labels(locale);
+const isZh = locale === 'zh';
+
+const entries = index.entries.filter((e: any) => e.locale === 'en' && e.id && !e.noindex && !e.splash && e.kind !== 'about');
+const liveTestedCount = entries.filter((e: any) => e.evidence === 'live_tested').length;
+const rangeRuleCount = entries.reduce((sum: number, e: any) => sum + (e.versionRanges?.rules?.length ?? 0), 0);
+
+const domains = index.taxonomy.map((tp: any) => {
+	const items = entries
+		.filter((e: any) => e.topic === tp.id)
+		.map((e: any) => getEntry(e.id, locale, index)?.entry)
+		.filter(Boolean)
+		.sort((a: any, b: any) => a.title.localeCompare(b.title));
+	return {
+		id: tp.id,
+		label: tp.label[locale] ?? tp.label.en,
+		description: tp.description?.[locale] ?? tp.description?.en ?? '',
+		items,
+	};
+}).filter((d: any) => d.items.length > 0);
+---
+
+<div class="portal not-content">
+	<section class="portal__hero">
+		<p class="portal__eyebrow">{isZh ? '后量子密码学与 TLS 实测知识库 · 单一数据源' : 'Post-Quantum Cryptography & TLS Knowledge Base · Single Source of Truth'}</p>
+		<h1 class="portal__title">
+			{isZh ? '每一条软件 PQC 结论，都可追溯至版本区间、源码实测与上游证据' : 'Every PQC compatibility claim backed by machine-readable version ranges & live tests'}
+		</h1>
+		<p class="portal__lede">
+			{isZh
+				? 'UpdateTLS 知识库将 52 款主流操作系统、密码库、Web 服务器、SSH、运行时与国密生态的 PQC 支持情况编译为同一份结构化数据，同时驱动 Go 离线探针、MCP 工具、配置生成器与双语 Wiki 文档。'
+				: 'The UpdateTLS Knowledge Base compiles 52 operating systems, cryptographic libraries, web servers, SSH daemons, runtimes, and GM/T stacks into one structured dataset driving our Go offline probe, MCP server, REST API, and bilingual Wiki.'}
+		</p>
+		<div class="portal__actions">
+			<a class="portal__btn portal__btn--primary" href={hrefFor(locale, 'libraries/openssl-3-5')}>
+				<Icon name="book-2" size={18} />
+				{isZh ? '从 OpenSSL 3.5 LTS 开始阅读' : 'Start with OpenSSL 3.5 LTS'}
+			</a>
+			<a class="portal__btn" href={hrefFor(locale, 'graph')}>
+				<Icon name="graph-new" size={18} />
+				{isZh ? '探索知识关系图谱' : 'Explore Knowledge Graph'}
+			</a>
+			<a class="portal__btn" href={hrefFor(locale, 'glossary')}>
+				<Icon name="sort-by-alphabet" size={18} />
+				{t.glossary}
+			</a>
+			<a class="portal__btn" href={`/${locale}/matrix/`}>
+				<Icon name="widget-5" size={18} />
+				{isZh ? '打开表格筛选矩阵' : 'Open Filterable Matrix'}
+			</a>
+		</div>
+		<dl class="portal__stats">
+			<div><dt>{isZh ? '收录组件条目' : 'Tracked Software'}</dt><dd>{entries.length}</dd></div>
+			<div><dt>{isZh ? '实测验证条目' : 'Live-Tested Entries'}</dt><dd>{liveTestedCount}</dd></div>
+			<div><dt>{isZh ? '机器可读版本规则' : 'Version Range Rules'}</dt><dd>{rangeRuleCount}</dd></div>
+			<div><dt>{isZh ? '权威上游来源' : 'Upstream Sources'}</dt><dd>{Object.keys(index.sources).length}</dd></div>
+		</dl>
+	</section>
+
+	<section class="portal__domains" aria-label={isZh ? '知识领域' : 'Knowledge Domains'}>
+		{domains.map((d: any) => (
+			<article class="domain-card" id={`topic-${d.id}`} style={`--topic: var(--wiki-topic-${d.id})`}>
+				<header class="domain-card__head">
+					<span class="domain-card__dot" aria-hidden="true" />
+					<h2>{d.label}</h2>
+					<span class="domain-card__count">{d.items.length}</span>
+				</header>
+				{d.description && <p class="domain-card__desc">{d.description}</p>}
+				<ul class="domain-card__list">
+					{d.items.map((item: any) => (
+						<li>
+							<a href={item.href}>
+								<span class="domain-card__name">{item.title}</span>
+								{item.evidence === 'live_tested' && <span class="domain-card__badge">{isZh ? '实测' : 'Tested'}</span>}
+							</a>
+						</li>
+					))}
+				</ul>
+			</article>
+		))}
+	</section>
+</div>
+
+<style>
+	.portal { display: grid; gap: 2.5rem; padding-block: 1rem 2rem; }
+	.portal__hero { padding: 2rem; border: 1px solid var(--wiki-border); border-radius: 20px; background: linear-gradient(160deg, color-mix(in srgb, var(--casa-soft) 55%, var(--casa-card)), var(--casa-card)); box-shadow: var(--casa-shadow); }
+	.portal__eyebrow { margin: 0 0 0.75rem; font-family: var(--sl-font-mono); font-size: 0.76rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--sl-color-accent); }
+	.portal__title { margin: 0; font-size: clamp(1.7rem, 3.2vw, 2.5rem); line-height: 1.2; letter-spacing: -0.025em; color: var(--sl-color-white); max-width: 48rem; }
+	.portal__lede { margin: 1rem 0 0; font-size: 1.02rem; line-height: 1.7; color: var(--sl-color-gray-2); max-width: 48rem; }
+	.portal__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.5rem; }
+	.portal__btn {
+		display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.6rem 1.05rem; border-radius: 999px;
+		border: 1px solid var(--wiki-border); background: var(--wiki-surface); color: var(--sl-color-white);
+		font-size: 0.88rem; font-weight: 600; text-decoration: none; transition: border-color 0.15s, transform 0.15s;
+	}
+	.portal__btn:hover { border-color: var(--sl-color-accent); transform: translateY(-1px); }
+	.portal__btn--primary { background: var(--casa-btn); color: var(--casa-btn-fg); border-color: transparent; }
+	.portal__btn--primary:hover { opacity: 0.94; }
+	.portal__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; margin: 1.75rem 0 0; padding-top: 1.25rem; border-top: 1px dashed var(--wiki-border); }
+	.portal__stats dt { font-size: 0.74rem; color: var(--sl-color-gray-3); text-transform: uppercase; letter-spacing: 0.05em; }
+	.portal__stats dd { margin: 0.2rem 0 0; font-family: var(--sl-font-mono); font-size: 1.5rem; font-weight: 700; color: var(--sl-color-white); }
+
+	.portal__domains { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 1.25rem; }
+	.domain-card { padding: 1.35rem; border: 1px solid var(--wiki-border); border-radius: 16px; background: var(--casa-card); box-shadow: var(--casa-shadow); display: flex; flex-direction: column; gap: 0.75rem; }
+	.domain-card__head { display: flex; align-items: center; gap: 0.55rem; }
+	.domain-card__dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--topic); flex-shrink: 0; }
+	.domain-card__head h2 { margin: 0; font-size: 1.08rem; font-weight: 650; color: var(--sl-color-white); }
+	.domain-card__count { margin-inline-start: auto; font-family: var(--sl-font-mono); font-size: 0.76rem; color: var(--sl-color-gray-3); padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--sl-color-gray-6); }
+	.domain-card__desc { margin: 0; font-size: 0.85rem; color: var(--sl-color-gray-3); line-height: 1.55; }
+	.domain-card__list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.35rem; }
+	.domain-card__list a {
+		display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.65rem;
+		border-radius: 8px; text-decoration: none; color: var(--sl-color-gray-1); font-size: 0.86rem;
+		transition: background-color 0.15s, color 0.15s;
+	}
+	.domain-card__list a:hover { background: var(--casa-soft); color: var(--sl-color-accent); }
+	.domain-card__badge {
+		font-family: var(--sl-font-mono); font-size: 0.68rem; font-weight: 600;
+		padding: 0.08rem 0.4rem; border-radius: 999px;
+		color: var(--wiki-live_tested); border: 1px solid color-mix(in srgb, var(--wiki-live_tested) 40%, transparent);
+	}
+</style>

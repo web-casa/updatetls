@@ -18,6 +18,7 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"check_component","arguments":{"product":"debian-13"}}}`,
 		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_upgrade_recipe","arguments":{"policy":"pqc-preferred","os":"debian-13"}}}`,
 		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_migration_policy","arguments":{"region":"cn"}}}`,
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"evaluate_software_version","arguments":{"product":"openssl-libs","version":"3.2.2-6.el9_6","distro":"rocky-9","ecosystem":"rpm"}}}`,
 	}, "\n") + "\n"
 
 	var out bytes.Buffer
@@ -27,9 +28,9 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 	}
 
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	// 6 responses (notification must NOT emit a response!)
-	if len(lines) != 6 {
-		t.Fatalf("expected 6 JSON-RPC responses (notification silent), got %d:\n%s", len(lines), out.String())
+	// 7 responses (notification must NOT emit a response!)
+	if len(lines) != 7 {
+		t.Fatalf("expected 7 JSON-RPC responses (notification silent), got %d:\n%s", len(lines), out.String())
 	}
 
 	// Check initialize
@@ -42,12 +43,12 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 		t.Fatalf("unexpected protocolVersion: %v", res1["protocolVersion"])
 	}
 
-	// Check tools/list returns all 8 read-only tools
+	// Check tools/list returns all 9 read-only tools
 	var r2 map[string]any
 	_ = json.Unmarshal([]byte(lines[1]), &r2)
 	tools := r2["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 8 {
-		t.Fatalf("expected 8 MCP tools, got %d", len(tools))
+	if len(tools) != 9 {
+		t.Fatalf("expected 9 MCP tools, got %d", len(tools))
 	}
 
 	// Check gm-crypto matrix query returned non-empty result
@@ -75,6 +76,10 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 	// Check China GB/T 38636 + NGCC standard policies
 	if !strings.Contains(lines[5], "china-gbt-38636-tlcp") || !strings.Contains(lines[5], "china-ngcc-pqc") {
 		t.Fatalf("expected split china-gbt-38636-tlcp and china-ngcc-pqc in migration policy: %s", lines[5])
+	}
+	// Check evaluate_software_version 9th tool (EL9 conservative possible_backport)
+	if !strings.Contains(lines[6], "possible_backport") || !strings.Contains(lines[6], "openssl-el9-possible-backport") {
+		t.Fatalf("expected evaluate_software_version possible_backport verdict: %s", lines[6])
 	}
 }
 

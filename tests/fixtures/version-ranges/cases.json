@@ -1,0 +1,251 @@
+{
+  "schema": "updatetls.version-eval-fixtures.v1",
+  "description": "Shared cross-language parity corpus verified identically in Go (engine/pkg/catalog) and TypeScript (src/lib/versionEvaluator.ts).",
+  "cases": [
+    {
+      "name": "openssl-355-native",
+      "product": "openssl",
+      "version": "3.5.5",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "openssl-35-native", "parseConfidence": "exact" }
+    },
+    {
+      "name": "openssl-410-routes-to-openssl-4-1-article",
+      "product": "libssl4",
+      "version": "4.1.0",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-4-1", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "openssl-41-native", "parseConfidence": "exact" }
+    },
+    {
+      "name": "openssl-debian-epoch-and-revision-extracted",
+      "product": "libssl3t64",
+      "version": "3.5.0-1deb13u1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "openssl-35-native", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "openssl-debian-revision-extracted-without-explicit-ecosystem",
+      "product": "openssl",
+      "version": "3.5.0-1deb13u1",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "normalizedVersion": "3.5.0", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "openssl-35-native", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "rustls-numeric-prerelease-not-promoted-when-ecosystem-omitted",
+      "product": "rustls",
+      "version": "0.23.27-1",
+      "expect": { "matched": true, "productFamily": "rustls", "matrixSlug": "rustls", "normalizedVersion": "0.23.27-1", "state": "capable", "evidenceState": "capable", "matchedRuleId": "rustls-02322-capable", "parseConfidence": "exact" }
+    },
+    {
+      "name": "oversized-numeric-component-rejected-identically",
+      "product": "openssl",
+      "version": "999999999999999999999.0.0",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "unknown", "evidenceState": "unknown", "parseConfidence": "unparseable" }
+    },
+    {
+      "name": "openssl-350-rc1-prerelease-stays-below-350",
+      "product": "openssl",
+      "version": "3.5.0-rc1",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "unsupported", "evidenceState": "unknown", "matchedRuleId": "openssl-below-35", "parseConfidence": "exact" }
+    },
+    {
+      "name": "openssl-unknown-hyphen-suffix-not-promoted-to-stable",
+      "product": "openssl",
+      "version": "3.5.0-custombuild",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "unsupported", "evidenceState": "unknown", "matchedRuleId": "openssl-below-35", "parseConfidence": "exact" }
+    },
+    {
+      "name": "openssl-el9-backport-with-explicit-distro",
+      "product": "openssl-libs",
+      "version": "3.2.2-6.el9_6",
+      "distro": "rocky-9",
+      "ecosystem": "rpm",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "possible_backport", "evidenceState": "unknown", "matchedRuleId": "openssl-el9-possible-backport", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "openssl-322-without-distro-does-not-claim-backport",
+      "product": "openssl-libs",
+      "version": "3.2.2-6.el9_6",
+      "ecosystem": "rpm",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "unsupported", "evidenceState": "unknown", "matchedRuleId": "openssl-below-35", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "openssl-111w-letter-patch-parsed",
+      "product": "openssl",
+      "version": "1.1.1w",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "unsupported", "evidenceState": "unknown", "matchedRuleId": "openssl-below-35", "parseConfidence": "exact" }
+    },
+    {
+      "name": "openssl-legacy-package-libssl11",
+      "product": "libssl1.1",
+      "version": "1.1.1w-0+deb11u2",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "unsupported", "evidenceState": "unknown", "matchedRuleId": "openssl-legacy-package" }
+    },
+    {
+      "name": "openssh-100p1-default-enabled",
+      "product": "openssh-server",
+      "version": "1:10.0p1-5",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "openssh", "matrixSlug": "openssh", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "openssh-10-default-mlkem", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "openssh-99p1-capable",
+      "product": "openssh",
+      "version": "OpenSSH_9.9p1",
+      "expect": { "matched": true, "productFamily": "openssh", "matrixSlug": "openssh", "state": "capable", "evidenceState": "capable", "matchedRuleId": "openssh-99-mlkem", "parseConfidence": "exact" }
+    },
+    {
+      "name": "openssh-96p1-interim-sntrup761",
+      "product": "openssh-server",
+      "version": "1:9.6p1-3ubuntu13",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "openssh", "matrixSlug": "openssh", "state": "interim", "evidenceState": "capable", "matchedRuleId": "openssh-90-interim-sntrup", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "openssh-87p1-below-90",
+      "product": "openssh-server",
+      "version": "8.7p1-43.el9",
+      "ecosystem": "rpm",
+      "expect": { "matched": true, "productFamily": "openssh", "matrixSlug": "openssh", "state": "unsupported", "evidenceState": "unknown", "matchedRuleId": "openssh-below-90", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "go-1275-mlkem-and-mldsa",
+      "product": "go",
+      "version": "go1.27.5",
+      "expect": { "matched": true, "productFamily": "go", "matrixSlug": "go-1-27", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "go-127-mlkem-mldsa", "parseConfidence": "exact" }
+    },
+    {
+      "name": "go-1262-secp-mlkem",
+      "product": "golang",
+      "version": "1.26.2",
+      "expect": { "matched": true, "productFamily": "go", "matrixSlug": "go-1-27", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "go-126-secp-mlkem", "parseConfidence": "exact" }
+    },
+    {
+      "name": "go-1240-x25519mlkem",
+      "product": "go",
+      "version": "go1.24.0",
+      "expect": { "matched": true, "productFamily": "go", "matrixSlug": "go-1-27", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "go-124-x25519mlkem", "parseConfidence": "exact" }
+    },
+    {
+      "name": "go-124rc1-prerelease-below-124",
+      "product": "go",
+      "version": "go1.24rc1",
+      "expect": { "matched": true, "productFamily": "go", "matrixSlug": "go-1-27", "state": "unsupported", "evidenceState": "classical_only", "matchedRuleId": "go-below-124", "parseConfidence": "exact" }
+    },
+    {
+      "name": "go-1239-classical",
+      "product": "go",
+      "version": "go1.23.9",
+      "expect": { "matched": true, "productFamily": "go", "matrixSlug": "go-1-27", "state": "unsupported", "evidenceState": "classical_only", "matchedRuleId": "go-below-124", "parseConfidence": "exact" }
+    },
+    {
+      "name": "rustls-02327-default",
+      "product": "rustls",
+      "version": "0.23.27",
+      "expect": { "matched": true, "productFamily": "rustls", "matrixSlug": "rustls", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "rustls-02327-default", "parseConfidence": "exact" }
+    },
+    {
+      "name": "rustls-02322-capable-optin",
+      "product": "rustls",
+      "version": "0.23.22",
+      "expect": { "matched": true, "productFamily": "rustls", "matrixSlug": "rustls", "state": "capable", "evidenceState": "capable", "matchedRuleId": "rustls-02322-capable", "parseConfidence": "exact" }
+    },
+    {
+      "name": "rustls-02321-unsupported",
+      "product": "rustls",
+      "version": "0.23.21",
+      "expect": { "matched": true, "productFamily": "rustls", "matrixSlug": "rustls", "state": "unsupported", "evidenceState": "classical_only", "matchedRuleId": "rustls-below-02322", "parseConfidence": "exact" }
+    },
+    {
+      "name": "awslc-1125-default",
+      "product": "aws-lc-rs",
+      "version": "1.12.5",
+      "expect": { "matched": true, "productFamily": "aws-lc", "matrixSlug": "aws-lc", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "awslc-112-default", "parseConfidence": "exact" }
+    },
+    {
+      "name": "gnutls-389-capable",
+      "product": "libgnutls30t64",
+      "version": "3.8.9-2",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "gnutls", "matrixSlug": "gnutls", "state": "capable", "evidenceState": "capable", "matchedRuleId": "gnutls-389-mlkem", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "nss-3107-capable",
+      "product": "libnss3",
+      "version": "2:3.107-1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "nss", "matrixSlug": "nss", "state": "capable", "evidenceState": "capable", "matchedRuleId": "nss-3107-mlkem", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "wolfssl-576-capable",
+      "product": "wolfssl",
+      "version": "5.7.6",
+      "expect": { "matched": true, "productFamily": "wolfssl", "matrixSlug": "wolfssl", "state": "capable", "evidenceState": "capable", "matchedRuleId": "wolfssl-576-mlkem", "parseConfidence": "exact" }
+    },
+    {
+      "name": "tongsuo-850-capable",
+      "product": "tongsuo",
+      "version": "8.5.0",
+      "expect": { "matched": true, "productFamily": "tongsuo", "matrixSlug": "tongsuo", "state": "capable", "evidenceState": "capable", "matchedRuleId": "tongsuo-850-pqc-gm", "parseConfidence": "exact" }
+    },
+    {
+      "name": "tongsuo-840-gm-only-conditional",
+      "product": "babassl",
+      "version": "8.4.0",
+      "expect": { "matched": true, "productFamily": "tongsuo", "matrixSlug": "tongsuo", "state": "conditional", "evidenceState": "unknown", "matchedRuleId": "tongsuo-840-gm-only", "parseConfidence": "exact" }
+    },
+    {
+      "name": "nginx-128-conditional-requires-openssl",
+      "product": "nginx-full",
+      "version": "1.28.0-1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "nginx", "matrixSlug": "nginx", "state": "conditional", "evidenceState": "unknown", "matchedRuleId": "nginx-1274-conditional", "parseConfidence": "upstream_extracted", "hasRequires": true }
+    },
+    {
+      "name": "caddy-210-default",
+      "product": "caddy",
+      "version": "v2.10.2",
+      "expect": { "matched": true, "productFamily": "caddy", "matrixSlug": "caddy", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "caddy-210-default", "parseConfidence": "exact" }
+    },
+    {
+      "name": "postgresql-18-ssl-groups",
+      "product": "postgresql",
+      "version": "18.1",
+      "expect": { "matched": true, "productFamily": "postgresql", "matrixSlug": "postgresql", "state": "conditional", "evidenceState": "unknown", "matchedRuleId": "pg-18-ssl-groups", "parseConfidence": "exact", "hasRequires": true }
+    },
+    {
+      "name": "postgresql-17-single-curve",
+      "product": "postgres",
+      "version": "17.4",
+      "expect": { "matched": true, "productFamily": "postgresql", "matrixSlug": "postgresql", "state": "conditional", "evidenceState": "unknown", "matchedRuleId": "pg-17-single-curve", "parseConfidence": "exact", "hasRequires": true }
+    },
+    {
+      "name": "nodejs-24-capable",
+      "product": "node",
+      "version": "v24.2.0",
+      "expect": { "matched": true, "productFamily": "nodejs", "matrixSlug": "nodejs", "state": "capable", "evidenceState": "capable", "matchedRuleId": "nodejs-24-openssl35", "parseConfidence": "exact" }
+    },
+    {
+      "name": "chrome-135-default",
+      "product": "chrome",
+      "version": "135.0.7049.42",
+      "expect": { "matched": true, "productFamily": "chrome", "matrixSlug": "chrome-chromium", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "chrome-131-mlkem", "parseConfidence": "exact" }
+    },
+    {
+      "name": "malformed-version-returns-unknown",
+      "product": "openssl",
+      "version": "not-a-version",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "unknown", "evidenceState": "unknown", "parseConfidence": "unparseable" }
+    },
+    {
+      "name": "empty-version-returns-unknown",
+      "product": "openssl",
+      "version": "",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "unknown", "evidenceState": "unknown", "parseConfidence": "unparseable" }
+    },
+    {
+      "name": "unknown-product-returns-unmatched",
+      "product": "nonexistent-crypto-widget",
+      "version": "1.0.0",
+      "expect": { "matched": false, "state": "unknown", "evidenceState": "unknown" }
+    }
+  ]
+}

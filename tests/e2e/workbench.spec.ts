@@ -4,7 +4,24 @@ import { expect, test } from '@playwright/test';
 const FIXTURES = path.resolve(process.cwd(), 'tests/e2e/fixtures');
 
 test.describe('UpdateTLS Core Routes, Privacy & Zero External Fonts', () => {
-  const routes = ['/en/', '/zh/', '/en/audit/', '/zh/audit/', '/en/generator/', '/zh/matrix/', '/en/chrome-2027/'];
+  const routes = [
+    '/en/',
+    '/zh/',
+    '/en/audit/',
+    '/zh/audit/',
+    '/en/generator/',
+    '/zh/matrix/',
+    '/en/chrome-2027/',
+    '/en/docs/',
+    '/zh/docs/',
+    '/en/docs/libraries/openssl-3-5/',
+    '/zh/docs/libraries/openssl-3-5/',
+    '/en/docs/glossary/',
+    '/zh/docs/glossary/',
+    '/en/docs/graph/',
+    '/zh/docs/graph/',
+    '/en/docs/methodology/',
+  ];
 
   for (const route of routes) {
     test(`renders ${route} cleanly with zero Google Fonts requests and zero page errors`, async ({ page }) => {
@@ -110,5 +127,93 @@ test.describe('Browser Offline Audit Workbench — Zero Upload, IndexedDB, Seman
 
     await page.locator('#file-before').setInputFiles(path.join(FIXTURES, 'cbomkit-250-cbom.json'));
     await expect(page.locator('#audit-rows')).toContainText('ECDSA-P256');
+  });
+});
+
+test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version Range API', () => {
+  test('legacy /matrix/<slug>/ redirects via single-hop 301 to canonical /docs/<topic>/<slug>/', async ({ request }) => {
+    const enRes = await request.get('/en/matrix/openssl-3-5/', { maxRedirects: 0 });
+    expect(enRes.status()).toBe(301);
+    expect(enRes.headers()['location']).toBe('/en/docs/libraries/openssl-3-5/');
+
+    const zhRes = await request.get('/zh/matrix/debian-13/', { maxRedirects: 0 });
+    expect(zhRes.status()).toBe(301);
+    expect(zhRes.headers()['location']).toBe('/zh/docs/distros/debian-13/');
+
+    const missRes = await request.get('/en/matrix/does-not-exist/', { maxRedirects: 0 });
+    expect(missRes.status()).toBe(404);
+  });
+
+  test('/api/v1/check-version enforces validation, returns deterministic verdicts, and sets Cache-Control: no-store', async ({ request }) => {
+    const ok = await request.get('/api/v1/check-version?product=openssl&version=3.5.0-1deb13u1');
+    expect(ok.status()).toBe(200);
+    expect(ok.headers()['cache-control']).toContain('no-store');
+    const body = await ok.json();
+    expect(body.state).toBe('default_enabled');
+    expect(body.evidenceState).toBe('capable');
+    expect(body.activationStatus).toBe('unknown');
+
+    const backport = await request.get('/api/v1/check-version?product=openssl&version=3.2.2-6.el9_6&distro=rhel-9');
+    expect(backport.status()).toBe(200);
+    const bpBody = await backport.json();
+    expect(bpBody.state).toBe('possible_backport');
+    expect(bpBody.evidenceState).toBe('unknown');
+
+    const badParam = await request.get('/api/v1/check-version?product=openssl&version=3.5.0&bogus=1');
+    expect(badParam.status()).toBe(400);
+
+    const unknownProd = await request.get('/api/v1/check-version?product=nonexistent-crypto&version=1.0.0');
+    expect(unknownProd.status()).toBe(404);
+  });
+
+  test('Wiki article renders embedded VersionChecker, :::claim, WikiLinks, language switch, and .md twin', async ({ page, request }) => {
+    await page.goto('/en/docs/libraries/openssl-3-5/', { waitUntil: 'networkidle' });
+    await expect(page.locator('aside.claim--live_tested')).toBeVisible();
+    await expect(page.locator('a.wikilink').first()).toBeVisible();
+
+    // Test interactive VersionChecker hitting same-origin /api/v1/check-version
+    await page.locator('[data-vc-widget] input[name="version"]').fill('3.5.0-1deb13u1');
+    await page.locator('[data-vc-submit]').click();
+    await expect(page.locator('[data-vc-out]')).toContainText('default_enabled');
+    await expect(page.locator('[data-vc-out]')).toContainText('activation: unknown');
+
+    // Verify language switch points directly to Chinese twin
+    const langSelect = page.locator('starlight-lang-select select').first();
+    await expect(langSelect).toBeVisible();
+    await langSelect.selectOption('/zh/docs/libraries/openssl-3-5/');
+    await page.waitForURL('**/zh/docs/libraries/openssl-3-5/');
+    await expect(page.locator('h1')).toContainText('OpenSSL 3.5 LTS');
+
+    // Verify plain-Markdown twin is served cleanly
+    const mdRes = await request.get('/en/docs/libraries/openssl-3-5.md');
+    expect(mdRes.status()).toBe(200);
+    expect(await mdRes.text()).toContain('# OpenSSL 3.5 LTS');
+  });
+
+  test('Pagefind offline search finds entries in both English and Chinese', async ({ page }) => {
+    await page.goto('/en/docs/', { waitUntil: 'networkidle' });
+    await page.locator('site-search button[data-open-modal]').first().click();
+    const enInput = page.locator('dialog[open] input[type="text"], dialog[open] input[type="search"]').first();
+    await enInput.fill('OpenSSL');
+    await expect(page.locator('dialog[open]')).toContainText('OpenSSL 3.5 LTS', { timeout: 10000 });
+
+    await page.goto('/zh/docs/', { waitUntil: 'networkidle' });
+    await page.locator('site-search button[data-open-modal]').first().click();
+    const zhInput = page.locator('dialog[open] input[type="text"], dialog[open] input[type="search"]').first();
+    await zhInput.fill('国密');
+    await expect(page.locator('dialog[open]')).toContainText(/Tongsuo|GmSSL|openHiTLS/, { timeout: 10000 });
+  });
+
+  test('Knowledge Graph renders precomputed SVG nodes from /en/docs/graph.json and sitemaps contain canonical /docs/ URLs only', async ({ page, request }) => {
+    await page.goto('/en/docs/graph/', { waitUntil: 'networkidle' });
+    await expect(page.locator('.kg__svg a.kg-node').first()).toBeVisible({ timeout: 10000 });
+
+    const enSitemap = await (await request.get('/sitemap-en.xml')).text();
+    expect(enSitemap).toContain('/en/docs/libraries/openssl-3-5/');
+    expect(enSitemap).not.toContain('/en/matrix/openssl-3-5/');
+
+    const zhSitemap = await (await request.get('/sitemap-zh.xml')).text();
+    expect(zhSitemap).toContain('/zh/docs/libraries/openssl-3-5/');
+    expect(zhSitemap).not.toContain('/zh/matrix/openssl-3-5/');
   });
 });

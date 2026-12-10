@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/updatetls/updatetls/engine/pkg/catalog"
 	"github.com/updatetls/updatetls/engine/pkg/container"
 	"github.com/updatetls/updatetls/engine/pkg/mcp"
 	"github.com/updatetls/updatetls/engine/pkg/probe"
@@ -458,6 +459,36 @@ func main() {
 			os.Exit(1)
 		}
 
+	case "check-version":
+		fs := flag.NewFlagSet("check-version", flag.ContinueOnError)
+		product := fs.String("product", "", "Product name, alias, or OS package name (e.g. openssl, libssl3t64, openssh-server, go, rustls, tongsuo)")
+		ver := fs.String("version", "", "Version string to evaluate (e.g. 3.5.5, 3.2.2-6.el9_6, 1:10.0p1-5, go1.27.5)")
+		distro := fs.String("distro", "", "Optional OS distro ID for explicit backport rules (e.g. rocky-9, rhel-9)")
+		ecosystem := fs.String("ecosystem", "", "Optional package ecosystem (dpkg, rpm, apk, cargo, gomod, npm, pypi)")
+		if err := fs.Parse(os.Args[2:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}
+		if strings.TrimSpace(*product) == "" {
+			fmt.Fprintln(os.Stderr, `{"error":"missing required --product flag"}`)
+			os.Exit(2)
+		}
+		verdict := catalog.EvaluateVersion(catalog.VersionEvalRequest{
+			Product:   *product,
+			Version:   *ver,
+			Distro:    *distro,
+			Ecosystem: *ecosystem,
+		})
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(verdict)
+		if !verdict.Matched {
+			os.Exit(1)
+		}
+
 	case "mcp":
 		srv := mcp.NewServer(version)
 		if err := srv.ServeStdio(os.Stdin, os.Stdout); err != nil {
@@ -473,15 +504,16 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|image-scan|import-cbom|fleet-summary|mcp|version> [flags]")
-	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC discovery & bounded loopback protocol observation (TLS/SSH/PG/MySQL/SMTP/IMAP/Redis)")
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|image-scan|import-cbom|fleet-summary|check-version|mcp|version> [flags]")
+	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC discovery & bounded loopback protocol observation (TLS/SSH/PG/MySQL/SMTP/IMAP/Redis/TLCP/GM-TLS13)")
 	fmt.Fprintln(os.Stderr, "  diff           Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
 	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS + UDP HTTP/3 QUIC + RFC 6962 SCT observation")
 	fmt.Fprintln(os.Stderr, "  serve-scanner  Run isolated Bearer-authenticated HTTP worker for egress-separated public scanning")
-	fmt.Fprintln(os.Stderr, "  tlcp-probe     GB/T 38636 TLCP 1.1 wire probe (or full CGO/Tongsuo NTLS when built with -tags tongsuo)")
+	fmt.Fprintln(os.Stderr, "  tlcp-probe     GB/T 38636 TLCP 1.1 / RFC 8998 / curveSM2MLKEM768 probe (pure-Go wire or CGO/Tongsuo 8.5.0)")
 	fmt.Fprintln(os.Stderr, "  image-scan     Air-gapped Docker/OCI container image tar crypto & OpenSSL/Go binary scanner")
 	fmt.Fprintln(os.Stderr, "  import-cbom    Import & unify external Trivy/CBOMkit CycloneDX 1.6/1.7 CBOMs (with optional --base report merge & SARIF)")
 	fmt.Fprintln(os.Stderr, "  fleet-summary  Aggregate a directory of offline report.json files into JSON, Markdown, or CSV")
+	fmt.Fprintln(os.Stderr, "  check-version  Evaluate a product/package version against embedded machine-readable versionRanges")
 	fmt.Fprintln(os.Stderr, "  mcp            Run strictly read-only MCP JSON-RPC 2.0 server over stdio")
 	fmt.Fprintln(os.Stderr, "  version        Print engine version and build mode")
 }

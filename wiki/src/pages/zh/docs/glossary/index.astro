@@ -1,0 +1,8 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Glossary from '../../../../components/Glossary.astro';
+---
+
+<StarlightPage frontmatter={{ title: 'A–Z 索引', description: 'UpdateTLS 后量子安全知识库全部软件条目、软件包名与别名，按字母与拼音排列。', tableOfContents: false, pagefind: false }}>
+	<Glossary locale="zh" />
+</StarlightPage>

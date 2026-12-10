@@ -12,7 +12,7 @@ TONGSUO_VERSION="8.5.0"
 TONGSUO_COMMIT="80cfbe3eb194a4d30da90742273c305ad4d096be"
 TONGSUO_TARBALL_SHA256="00e30888f6c57b735cecc712002fc5325de1003b2c7fb62027337bdd9f52c645"
 TONGSUO_PREFIX="${TONGSUO_PREFIX:-/opt/tongsuo}"
-VERSION="${VERSION:-v2.9.0-tongsuo}"
+VERSION="${VERSION:-v2.10.0-tongsuo}"
 COMMIT="${COMMIT:-$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo dev)}"
 OUT_BIN="${OUT_BIN:-$ROOT_DIR/bin/updatetls-tongsuo}"
 
@@ -24,7 +24,7 @@ for arg in "$@"; do
     --test)            RUN_TESTS=1 ;;
     -h|--help)
       echo "Usage: $0 [--install-tongsuo] [--test]"
-      echo "Env: TONGSUO_PREFIX=/opt/tongsuo VERSION=v2.9.0-tongsuo OUT_BIN=./bin/updatetls-tongsuo"
+      echo "Env: TONGSUO_PREFIX=/opt/tongsuo VERSION=v2.10.0-tongsuo OUT_BIN=./bin/updatetls-tongsuo"
       exit 0
       ;;
     *)

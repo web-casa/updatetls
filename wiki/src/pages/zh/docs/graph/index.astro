@@ -1,0 +1,8 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Graph from '../../../../components/Graph.astro';
+---
+
+<StarlightPage frontmatter={{ title: '知识关系图谱', description: 'UpdateTLS 后量子安全知识库交互式关系图谱，展示操作系统、密码库、Web 服务器、SSH、运行时与国密生态的依赖与关联。', tableOfContents: false, pagefind: false }}>
+	<Graph locale="zh" />
+</StarlightPage>

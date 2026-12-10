@@ -1,0 +1,81 @@
+---
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+import { wikiRoute } from './wiki-route';
+import { buildIndex, relationsOf } from '../lib/wiki/content-index.mjs';
+import LinkPreview from './LinkPreview.astro';
+import VersionChecker from './VersionChecker.astro';
+
+const { data, t, isWiki, locale } = wikiRoute(Astro.locals);
+const index = buildIndex();
+const registry = index.sources;
+const sources = isWiki ? (data.sources as string[]).map((id) => ({ id, ...registry[id] })).filter((s) => s.title) : [];
+const rel = isWiki ? relationsOf(data.id, locale) : { outgoing: [], incoming: [], backlinks: [] };
+const seen = new Set<string>();
+const related = [...rel.outgoing, ...rel.incoming, ...rel.backlinks].filter((r: any) => !seen.has(r.entry.id) && seen.add(r.entry.id));
+
+// Resolve productFamily from English canonical entry if translated entry only specifies productFamily or shares id.
+const enEntry = isWiki ? index.byKey.get(`en:${data.id}`) : undefined;
+const vr = data.versionRanges ?? enEntry?.versionRanges;
+const productFamily = vr?.productFamily ?? data.productFamily;
+const sampleVersion = typeof data.defaultEnabledVersion === 'string' && /^\d/.test(data.defaultEnabledVersion)
+	? data.defaultEnabledVersion
+	: typeof data.minPqcVersion === 'string' && /^\d/.test(data.minPqcVersion)
+		? data.minPqcVersion
+		: '';
+---
+
+{isWiki && productFamily && data.template !== 'splash' && (
+	<VersionChecker productFamily={productFamily} sampleVersion={sampleVersion} locale={locale} />
+)}
+
+<Default>
+	<slot />
+</Default>
+
+{sources.length > 0 && (
+	<section class="source-list" aria-labelledby="sources" data-pagefind-ignore>
+		<h2 id="sources">{t.sources}</h2>
+		<ol>
+			{sources.map((s) => (
+				<li id={`source-${s.id}`}>
+					{s.url ? <a href={s.url} rel="external noopener noreferrer" target="_blank">{s.title}</a> : <span>{s.title}</span>}
+					<span class="source-list__meta">
+						{s.publisher} · <span class="source-type" data-type={s.type ?? 'official'}>{s.type ?? 'official'}</span>
+						{(s.verifiedAt ?? s.checked) ? ` · ✓ ${new Date(s.verifiedAt ?? s.checked).toISOString().slice(0, 10)}` : ` · ${t.notChecked}`}
+					</span>
+				</li>
+			))}
+		</ol>
+	</section>
+)}
+
+{related.length > 0 && (
+	<nav class="related-mobile lg:sl-hidden" aria-labelledby="related-mobile" data-pagefind-ignore>
+		<details>
+			<summary><h2 id="related-mobile">{t.related} <span class="related-mobile__count">({related.length})</span></h2></summary>
+			<ul>
+				{related.map((r: any) => <li><a href={r.entry.href}>{r.entry.title}{!r.translated && ' (EN)'}</a></li>)}
+			</ul>
+		</details>
+	</nav>
+)}
+
+<LinkPreview />
+
+<script>
+	const regions = document.querySelectorAll<HTMLElement>('.sl-markdown-content :is(table, pre)');
+	const update = () => {
+		for (const el of regions) {
+			const scrolls = el.scrollWidth > el.clientWidth + 1;
+			if (scrolls && !el.hasAttribute('tabindex')) {
+				el.tabIndex = 0;
+				el.dataset.scrollFocus = '';
+			} else if (!scrolls && el.dataset.scrollFocus !== undefined) {
+				el.removeAttribute('tabindex');
+				delete el.dataset.scrollFocus;
+			}
+		}
+	};
+	update();
+	new ResizeObserver(update).observe(document.documentElement);
+</script>

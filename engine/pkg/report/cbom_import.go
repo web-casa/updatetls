@@ -165,7 +165,7 @@ func ImportAndMergeCBOMs(opts ImportCBOMOptions) (*HostAuditReport, error) {
 	} else {
 		ver := opts.EngineVersion
 		if ver == "" {
-			ver = "2.9.0"
+			ver = "2.10.0"
 		}
 		rep = &HostAuditReport{
 			Schema:          AuditSchemaVersion,

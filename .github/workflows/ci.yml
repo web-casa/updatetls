@@ -170,13 +170,19 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:14321/en/ | grep -q "UpdateTLS"
-          for route in /en/ /zh/audit/ /en/chrome-2027/; do
+          for route in /en/ /zh/audit/ /en/chrome-2027/ /en/docs/ /zh/docs/ /en/docs/libraries/openssl-3-5/ /zh/docs/libraries/openssl-3-5/; do
             BODY=$(curl -fsS "http://127.0.0.1:14321${route}")
             if printf '%s' "$BODY" | grep -qiE "fonts\.googleapis\.com|fonts\.gstatic\.com"; then
               echo "FAIL: external Google Fonts reference found on ${route}" >&2
               exit 1
             fi
           done
+          REDIR=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" http://127.0.0.1:14321/en/matrix/openssl-3-5/)
+          if [ "$REDIR" != "301 http://127.0.0.1:14321/en/docs/libraries/openssl-3-5/" ]; then
+            echo "FAIL: expected 301 redirect to /en/docs/libraries/openssl-3-5/, got: $REDIR" >&2
+            exit 1
+          fi
+          curl -fsS "http://127.0.0.1:14321/api/v1/check-version?product=openssl&version=3.5.0-1deb13u1" | node -e 'const d = JSON.parse(require("fs").readFileSync(0, "utf8")); if (d.state !== "default_enabled" || d.evidenceState !== "capable") process.exit(1);'
           curl -fsS http://127.0.0.1:14321/robots.txt | grep -q "Sitemap:"
           curl -fsS http://127.0.0.1:14321/api/v1/matrix | grep -q "debian-13"
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"host":"cloudflare.com"}' http://127.0.0.1:14321/api/scan)

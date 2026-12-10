@@ -1,3 +1,5 @@
+import { evaluateVersion } from './versionEvaluator.ts';
+
 export type DepStatus = 'pqc_ready' | 'upgrade_needed' | 'runtime_dependent' | 'gm_crypto' | 'classical_only';
 
 export interface DepFinding {
@@ -42,25 +44,37 @@ function parseGoMod(text: string, fileName: string): ProjectAuditResult {
   const findings: DepFinding[] = [];
   let totalDeps = 0;
 
-  const goLine = text.match(/^\s*go\s+(\d+\.\d+(?:\.\d+)?)/m);
-  if (goLine) {
-    const v = goLine[1];
-    const hasMLDSA = semverGte(v, 1, 27);
-    const hasMLKEM = semverGte(v, 1, 24);
+  const toolchainLine = text.match(/^\s*toolchain\s+go(\d+\.\d+(?:\.\d+)?(?:(?:rc|beta|alpha)\d+)?)/m);
+  const goLine = text.match(/^\s*go\s+(\d+\.\d+(?:\.\d+)?(?:(?:rc|beta|alpha)\d+)?)/m);
+  if (toolchainLine || goLine) {
+    const v = toolchainLine ? toolchainLine[1] : goLine![1];
+    const sourceField = toolchainLine ? 'toolchain' : 'go';
+    const evalRes = evaluateVersion({ product: 'go', version: v, ecosystem: 'go' });
+    const hasMLDSA = evalRes.matchedRuleId === 'go-127-mlkem-mldsa';
+    const hasMLKEM = evalRes.state === 'default_enabled' || evalRes.state === 'capable';
+    const caveat = toolchainLine
+      ? 'Declared via go.mod `toolchain` directive (verify actual compiled binary with `updatetls probe` or `go version -m`).'
+      : 'Note: the `go` directive in go.mod is only a minimum language/toolchain floor, not proof of the Go compiler version used to build production binaries.';
     findings.push({
       id: 'go-toolchain',
       ecosystem: 'Go',
-      pkg: 'go (stdlib crypto/tls)',
+      pkg: `go (go.mod ${sourceField} directive)`,
       version: v,
       status: hasMLKEM ? 'pqc_ready' : 'upgrade_needed',
-      statusLabel: hasMLDSA ? 'PQC Ready (ML-KEM + ML-DSA)' : hasMLKEM ? 'PQC Ready (X25519MLKEM768)' : 'Upgrade Needed (< Go 1.24)',
-      summary: hasMLDSA
-        ? `Go ${v} includes native TLS 1.3 X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, pure MLKEM1024, and crypto/mldsa X.509.`
+      statusLabel: hasMLDSA
+        ? 'Minimum Toolchain >= Go 1.27 (ML-KEM + ML-DSA)'
         : hasMLKEM
-          ? `Go ${v} enables X25519MLKEM768 by default in crypto/tls (Go 1.27 adds pure MLKEM1024 & ML-DSA).`
-          : `Go ${v} predates Go 1.24's standard X25519MLKEM768 support in crypto/tls.`,
-      remediation: hasMLKEM ? 'Ensure tls.Config.CurvePreferences does not pin classical-only curves.' : 'Upgrade go.mod toolchain to Go 1.24+ (or Go 1.27 for ML-DSA & MLKEM1024).',
-      algorithms: hasMLDSA ? ['X25519MLKEM768', 'MLKEM1024', 'ML-DSA-65'] : hasMLKEM ? ['X25519MLKEM768'] : ['X25519'],
+          ? `Minimum Toolchain >= Go 1.24 (${evalRes.label || 'X25519MLKEM768'})`
+          : `Upgrade Needed (${evalRes.label || '< Go 1.24'})`,
+      summary: hasMLDSA
+        ? `Go ${v} includes native TLS 1.3 X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, pure MLKEM1024, and crypto/mldsa X.509. ${caveat}`
+        : hasMLKEM
+          ? `Go ${v} enables X25519MLKEM768 by default in crypto/tls (Go 1.27 adds pure MLKEM1024 & ML-DSA). ${caveat}`
+          : `Go ${v} does not meet Go 1.24 stable X25519MLKEM768 support in crypto/tls. ${caveat}`,
+      remediation: hasMLKEM
+        ? 'Confirm the production binary compiler via `go version -m <bin>` and ensure `tls.Config.CurvePreferences` does not pin classical-only curves.'
+        : 'Upgrade go.mod toolchain to stable Go 1.24+ (or Go 1.27.5+ for ML-DSA & MLKEM1024) and rebuild binaries.',
+      algorithms: evalRes.algorithms.length > 0 ? evalRes.algorithms : ['X25519'],
     });
   }
 
@@ -142,8 +156,9 @@ function parseCargoLock(text: string, fileName: string): ProjectAuditResult {
     seen.add(key);
 
     if (pkg === 'rustls') {
-      const defOn = semverGte(ver, 0, 23, 27);
-      const minSup = semverGte(ver, 0, 23, 22);
+      const evalRes = evaluateVersion({ product: 'rustls', version: ver, ecosystem: 'cargo' });
+      const defOn = evalRes.state === 'default_enabled';
+      const minSup = defOn || evalRes.state === 'capable' || evalRes.state === 'conditional';
       findings.push({
         id: `cargo-${key}`,
         ecosystem: 'Rust',
@@ -153,7 +168,7 @@ function parseCargoLock(text: string, fileName: string): ProjectAuditResult {
         statusLabel: defOn ? 'PQC Default (with aws-lc-rs)' : minSup ? 'Capable (opt-in provider)' : 'Upgrade Needed (< 0.23.22)',
         summary: 'rustls supports X25519MLKEM768 starting at 0.23.22 and enabled by default in 0.23.27+ ONLY when using the aws-lc-rs CryptoProvider (NOT ring).',
         remediation: 'Use rustls >= 0.23.27 with default aws-lc-rs provider; check if ring is still forced via Cargo features.',
-        algorithms: defOn ? ['X25519MLKEM768'] : ['X25519'],
+        algorithms: evalRes.algorithms.length > 0 ? evalRes.algorithms : defOn ? ['X25519MLKEM768'] : ['X25519'],
       });
     } else if (pkg === 'aws-lc-rs' || pkg === 'aws-lc-sys') {
       findings.push({
@@ -458,17 +473,29 @@ function parseGenericManifest(text: string, fileName: string): ProjectAuditResul
   if (fileName.endsWith('.xml') || low.includes('<project')) {
     const jv = text.match(/<(?:java\.version|maven\.compiler\.release)>([^<]+)<\//i);
     if (jv) {
-      const ok = semverGte(jv[1].trim(), 25, 0);
+      const evalRes = evaluateVersion({ product: 'openjdk', version: jv[1].trim(), ecosystem: 'maven' });
+      const tlsReady = evalRes.state === 'default_enabled' || evalRes.algorithms.includes('X25519MLKEM768');
+      const primitivesOnly = !tlsReady && evalRes.state === 'capable';
       findings.push({
         id: 'java-version',
         ecosystem: 'Java (Maven)',
         pkg: 'JDK Target',
         version: jv[1].trim(),
-        status: ok ? 'pqc_ready' : 'upgrade_needed',
-        statusLabel: ok ? 'JDK 25+ SunJSSE ML-KEM' : 'JDK < 25 (No SunJSSE ML-KEM)',
-        summary: ok ? 'OpenJDK 25 LTS+ includes pure-Java ML-KEM & ML-DSA in SunJSSE.' : 'JDK 17/21 lack native SunJSSE X25519MLKEM768.',
-        remediation: ok ? 'Ensure -Djdk.tls.namedGroups does not strip X25519MLKEM768.' : 'Plan upgrade to JDK 25 LTS+ or terminate TLS at Nginx/Envoy/Caddy.',
-        algorithms: ok ? ['X25519MLKEM768'] : ['X25519'],
+        status: tlsReady ? 'pqc_ready' : primitivesOnly ? 'runtime_dependent' : 'upgrade_needed',
+        statusLabel: tlsReady
+          ? 'JDK 25+ SunJSSE ML-KEM TLS'
+          : primitivesOnly
+            ? 'JDK 24 JCE Primitives Only (No SunJSSE Hybrid TLS)'
+            : 'JDK < 25 (No SunJSSE ML-KEM TLS)',
+        summary: tlsReady
+          ? 'OpenJDK 25 LTS+ includes hybrid X25519MLKEM768 in SunJSSE TLS 1.3 alongside ML-KEM & ML-DSA JCE APIs.'
+          : primitivesOnly
+            ? 'JDK 24 provides JEP 496/497 ML-KEM & ML-DSA cryptographic primitives, but hybrid TLS 1.3 X25519MLKEM768 in SunJSSE requires JDK 25+.'
+            : 'JDK < 24 lacks native SunJSSE X25519MLKEM768 and JCE ML-KEM support.',
+        remediation: tlsReady
+          ? 'Ensure -Djdk.tls.namedGroups does not strip X25519MLKEM768.'
+          : 'Plan upgrade to JDK 25 LTS+ for SunJSSE hybrid TLS, or terminate TLS at Nginx/Envoy/Caddy.',
+        algorithms: evalRes.algorithms.length > 0 ? evalRes.algorithms : ['X25519'],
       });
     }
     // Parse actual <dependency> blocks for bcprov version so old bcprov 1.60 is never marked PQC-ready (Codex P1-3)

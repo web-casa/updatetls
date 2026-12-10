@@ -34,6 +34,7 @@ export interface MatrixIdentifiers {
 
 export interface MatrixItem {
   slug: string;
+  docPath?: string;
   name: string;
   category: MatrixCategory;
   status: MatrixStatus;
@@ -73,6 +74,12 @@ export const MATRIX_ITEMS: MatrixItem[] = rawMatrixDataset.items as MatrixItem[]
 
 export function getMatrixItem(slug: string): MatrixItem | undefined {
   return MATRIX_ITEMS.find((item) => item.slug === slug);
+}
+
+export function docHrefForItem(item: MatrixItem, lang: Lang): string {
+  const fallback = `${item.category === 'distro' ? 'distros' : item.category === 'library' ? 'libraries' : item.category === 'webserver' ? 'webservers' : item.category === 'ssh-proxy' ? 'ssh-proxies' : item.category === 'runtime-db' ? 'runtimes-dbs' : 'edge-clients'}/${item.slug}`;
+  const clean = (item.docPath ?? fallback).replace(/^\/+|\/+$/g, '').replace(/^docs\/?/, '');
+  return `/${lang}/docs/${clean}/`;
 }
 
 export function categoryLabel(category: MatrixCategory, lang: Lang): string {

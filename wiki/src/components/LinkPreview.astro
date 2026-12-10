@@ -1,0 +1,128 @@
+---
+// Hover / focus link previews fetched from /<locale>/docs/previews.json on first hover.
+---
+
+<script>
+	const LINKS = '.sl-markdown-content a.wikilink, .related-list a, .related-mobile a, a.local-graph__node, a.kg-node';
+	const isZh = document.documentElement.lang.toLowerCase().startsWith('zh') || location.pathname.startsWith('/zh/');
+	let data: Promise<Record<string, any>> | undefined;
+	const load = () => (data ??= fetch(isZh ? '/zh/docs/previews.json' : '/en/docs/previews.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+
+	const box = document.createElement('div');
+	box.className = 'link-preview';
+	box.id = 'link-preview';
+	box.setAttribute('role', 'tooltip');
+	box.hidden = true;
+	document.body.append(box);
+
+	let current: Element | undefined;
+	let showTimer: number | undefined;
+	let hideTimer: number | undefined;
+
+	const hrefOf = (a: Element) => {
+		const raw = a.getAttribute('href');
+		if (!raw) return undefined;
+		const url = new URL(raw, location.href);
+		return url.origin === location.origin && url.pathname !== location.pathname ? url.pathname : undefined;
+	};
+
+	function hide() {
+		clearTimeout(showTimer);
+		current?.removeAttribute('aria-describedby');
+		current = undefined;
+		box.hidden = true;
+	}
+
+	async function show(a: Element) {
+		const href = hrefOf(a);
+		if (!href) return;
+		const p = (await load())[href];
+		if (!p) return;
+		clearTimeout(hideTimer);
+		current?.removeAttribute('aria-describedby');
+		current = a;
+		box.lang = p.lang || 'en';
+		box.replaceChildren();
+		const meta = document.createElement('p');
+		meta.className = 'link-preview__meta';
+		meta.textContent = p.kind ?? '';
+		if (p.level) {
+			const level = document.createElement('span');
+			level.className = 'link-preview__level';
+			level.dataset.level = p.evidence;
+			level.textContent = p.level;
+			meta.append(level);
+		}
+		const title = document.createElement('p');
+		title.className = 'link-preview__title';
+		title.textContent = p.title;
+		box.append(meta, title);
+		if (p.summary) {
+			const el = document.createElement('p');
+			el.className = 'link-preview__summary';
+			el.textContent = p.summary;
+			box.append(el);
+		}
+		box.hidden = false;
+		a.setAttribute('aria-describedby', box.id);
+		const r = a.getBoundingClientRect();
+		const w = box.offsetWidth, h = box.offsetHeight;
+		const below = r.bottom + 8 + h < innerHeight || r.top - 8 - h < 0;
+		box.style.top = `${below ? r.bottom + 8 : r.top - 8 - h}px`;
+		box.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+	}
+
+	const linkFrom = (t: EventTarget | null) => (t instanceof Element ? t.closest(LINKS) : null);
+
+	document.addEventListener('pointerover', (e) => {
+		if (e.pointerType !== 'mouse') return;
+		if (box.contains(e.target as Node)) return clearTimeout(hideTimer);
+		const a = linkFrom(e.target);
+		if (!a || a === current) return;
+		clearTimeout(showTimer);
+		load();
+		showTimer = window.setTimeout(() => show(a), 350);
+	});
+	document.addEventListener('pointerout', (e) => {
+		if (e.pointerType !== 'mouse') return;
+		const from = linkFrom(e.target) ?? (box.contains(e.target as Node) ? box : null);
+		if (!from) return;
+		const to = e.relatedTarget as Node | null;
+		if (to && (from.contains(to) || box.contains(to) || current?.contains(to))) return;
+		clearTimeout(showTimer);
+		hideTimer = window.setTimeout(hide, 200);
+	});
+	document.addEventListener('focusin', (e) => {
+		const a = linkFrom(e.target);
+		if (a?.matches(':focus-visible')) show(a);
+	});
+	document.addEventListener('focusout', (e) => {
+		if (linkFrom(e.target) === current) hide();
+	});
+	document.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && current) hide();
+	});
+	addEventListener('scroll', () => current && hide(), { passive: true });
+</script>
+
+<style is:global>
+	.link-preview {
+		position: fixed;
+		z-index: 100;
+		width: min(22rem, calc(100vw - 16px));
+		padding: 0.75rem 0.9rem;
+		border: 1px solid var(--wiki-border);
+		border-radius: var(--wiki-radius);
+		background: var(--wiki-surface);
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-sm);
+		line-height: 1.5;
+	}
+	.link-preview p { margin: 0; }
+	.link-preview p + p { margin-top: 0.35rem; }
+	.link-preview__meta { display: flex; flex-wrap: wrap; gap: 0.6rem; font-size: var(--sl-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sl-color-gray-3); }
+	.link-preview__level { display: inline-flex; align-items: center; gap: 0.35em; }
+	.link-preview__level::before { content: ''; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--level-color); }
+	.link-preview__title { font-weight: 600; color: var(--sl-color-white); }
+</style>

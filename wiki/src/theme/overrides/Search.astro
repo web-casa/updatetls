@@ -1,0 +1,22 @@
+---
+// Starlight's search button shows "Search Ctrl K" (or "⌘ K") but its
+// accessible name is just "Search", which fails WCAG 2.5.3 (label in name).
+// Append the visible shortcut to the name once Starlight has set it per platform.
+import Default from '@astrojs/starlight/components/Search.astro';
+---
+
+<Default />
+
+<script>
+	for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-open-modal]')) {
+		// The markup has no whitespace between "Search", <kbd>Ctrl</kbd> and <kbd>K</kbd>,
+		// so its text reads "SearchCtrlK". Add real spaces, then use the same words as the name.
+		const outer = button.querySelector(':scope > kbd');
+		if (!outer) continue;
+		outer.before(' ');
+		const keys = [...outer.querySelectorAll('kbd')];
+		keys.slice(1).forEach((k) => k.before(' '));
+		const shortcut = keys.map((k) => k.textContent?.trim()).join(' ');
+		button.setAttribute('aria-label', `${button.getAttribute('aria-label')} ${shortcut}`);
+	}
+</script>

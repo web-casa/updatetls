@@ -1,0 +1,52 @@
+---
+import { wikiRoute } from './wiki-route';
+import { buildIndex, overdueDays, translationLag } from '../lib/wiki/content-index.mjs';
+import { searchTerms } from '../lib/wiki/search-terms.mjs';
+import { markdownHref } from '../lib/wiki/markdown-export.mjs';
+
+const { route, data, t, isWiki, locale } = wikiRoute(Astro.locals);
+const topic = buildIndex().taxonomy.find((x: any) => x.id === data.topic);
+const isPortal = route.entry.data.template === 'splash';
+const terms = isWiki ? searchTerms([route.entry.data.title, ...(data.aliases ?? [])]) : undefined;
+const reviewed = data.lastReviewed ? new Date(data.lastReviewed).toISOString().slice(0, 10) : undefined;
+const status = data.status ?? 'draft';
+const lag = isWiki && status === 'published' ? translationLag(buildIndex().byKey.get(`${locale}:${data.id}`)) : undefined;
+const overdue = isWiki && status === 'published' ? overdueDays({ kind: data.kind, reviewEvery: data.reviewEvery, lastReviewed: reviewed }) : undefined;
+const mdHref = isWiki && !isPortal ? markdownHref(Astro.url.pathname) : undefined;
+---
+
+{isWiki && (
+	<div class="entry-meta">
+		{topic && <span class="entry-meta__topic" data-pagefind-filter="topic">{topic.label[locale] ?? topic.label.en}</span>}
+		{data.kind && <span class="badge badge--kind" data-kind={data.kind} data-pagefind-filter="type">{t.kind[data.kind] ?? data.kind}</span>}
+		{data.evidence && <span class="badge badge--evidence" data-level={data.evidence} data-pagefind-filter="evidence">{t.evidence[data.evidence] ?? data.evidence}</span>}
+		{data.pqcStatus && <span class="badge badge--pqc" data-pqc={data.pqcStatus}>{t.pqcStatus[data.pqcStatus] ?? data.pqcStatus}</span>}
+		{reviewed && <span class="entry-meta__reviewed">{t.reviewed} <time datetime={reviewed}>{reviewed}</time></span>}
+		{mdHref && <a class="entry-meta__md" href={mdHref} title={t.markdownTwin}>.md</a>}
+	</div>
+)}
+{isPortal ? <span id="_top" /> : <h1 id="_top" data-pagefind-index-attrs={terms && 'data-terms'} data-terms={terms}>{route.entry.data.title}</h1>}
+{overdue && <p class="entry-stale" role="note">{t.overdue(overdue)}</p>}
+{lag && <p class="entry-stale" role="note">{t.translationBehind(lag.enReviewed)} <a href={lag.enHref} hreflang="en">{t.readEnglish}</a></p>}
+{isWiki && data.summary && (
+	<section class="entry-summary" aria-label={t.summary}>
+		<p class="entry-summary__label">{t.summary}</p>
+		<p>{data.summary}</p>
+	</section>
+)}
+
+<style>
+	.entry-meta__md {
+		font-family: var(--sl-font-mono);
+		font-size: 0.72rem;
+		padding: 0.1rem 0.45rem;
+		border-radius: 6px;
+		border: 1px solid var(--wiki-border);
+		color: var(--sl-color-gray-3);
+		text-decoration: none;
+	}
+	.entry-meta__md:hover {
+		border-color: var(--sl-color-accent);
+		color: var(--sl-color-accent);
+	}
+</style>

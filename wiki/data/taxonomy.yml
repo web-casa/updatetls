@@ -1,0 +1,63 @@
+# UpdateTLS Knowledge Base Domains (1:1 geo.casa taxonomy structure)
+# Every entry's `topic` MUST match an `id` here and live under
+# wiki/src/content/docs/{en,zh}/docs/<topic>/<slug>.md.
+topics:
+  - id: distros
+    category: distro
+    label:
+      en: Operating Systems & Distros
+      zh: 操作系统与发行版
+    description:
+      en: Multi-dimensional PQC readiness across Linux distributions (OpenSSL, OpenSSH, Go/Rust runtimes, crypto-policies, and backports).
+      zh: Linux 与国产发行版多维后量子就绪度（系统 OpenSSL、OpenSSH、Go/Rust 运行时、加密策略与回移补丁）。
+    icon: server-square
+
+  - id: libraries
+    category: library
+    label:
+      en: Cryptographic Libraries
+      zh: 底层密码库
+    description:
+      en: Core TLS and cryptography libraries implementing FIPS 203 ML-KEM, FIPS 204 ML-DSA, and Chinese GM/T (TLCP 1.1 / RFC 8998 / curveSM2MLKEM768).
+      zh: 实现 FIPS 203 ML-KEM、FIPS 204 ML-DSA 与国密标准（TLCP 1.1 / RFC 8998 / curveSM2MLKEM768）的核心密码库。
+    icon: lock-keyhole
+
+  - id: webservers
+    category: webserver
+    label:
+      en: Web Servers & Gateways
+      zh: Web 服务器与网关
+    description:
+      en: Reverse proxies and HTTP/3 terminators whose PQC support depends on linked TLS libraries and runtime group directives.
+      zh: 反向代理与 HTTP/3 边缘接入服务端，其后量子能力取决于底层链接的密码库与密钥交换组配置。
+    icon: global
+
+  - id: ssh-proxies
+    category: ssh-proxy
+    label:
+      en: SSH, Proxies & VPN
+      zh: SSH、代理与网络组件
+    description:
+      en: OpenSSH, HAProxy, curl, and strongSwan IPsec/IKEv2 post-quantum key exchange milestones and interoperability notes.
+      zh: OpenSSH、HAProxy、curl 与 strongSwan IPsec/IKEv2 后量子密钥交换演进与互操作要点。
+    icon: shield-network
+
+  - id: runtimes-dbs
+    category: runtime-db
+    label:
+      en: Runtimes & Databases
+      zh: 语言运行时与数据库
+    description:
+      en: Language toolchains (Go, Node.js, Python, Java) and TLS-enabled databases (PostgreSQL, MySQL, MariaDB, Redis/Valkey).
+      zh: 编程语言工具链（Go、Node.js、Python、Java）及支持 TLS 的数据库（PostgreSQL、MySQL、MariaDB、Redis/Valkey）。
+    icon: database
+
+  - id: edge-clients
+    category: edge-client
+    label:
+      en: Edge CDNs & Browsers
+      zh: CDN 边缘与浏览器
+    description:
+      en: Major CDN edge networks and desktop/mobile browsers driving real-world X25519MLKEM768 adoption and Chrome 2027 root trust policies.
+      zh: 主流 CDN 边缘网络与浏览器客户端的 X25519MLKEM768 默认协商现状及 Chrome 2027 信任策略。
+    icon: monitor-smartphone

@@ -1,0 +1,8 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Graph from '../../../../components/Graph.astro';
+---
+
+<StarlightPage frontmatter={{ title: 'Knowledge Graph', description: 'Interactive relationship graph of PQC operating systems, cryptographic libraries, web servers, SSH, runtimes, and GM/T stacks.', tableOfContents: false, pagefind: false }}>
+	<Graph locale="en" />
+</StarlightPage>

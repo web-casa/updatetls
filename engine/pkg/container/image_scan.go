@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/updatetls/updatetls/engine/pkg/probe"
+	"github.com/updatetls/updatetls/engine/pkg/catalog"
 	"github.com/updatetls/updatetls/engine/pkg/report"
 )
 
@@ -431,7 +432,8 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 				continue
 			}
 			seenOpenSSL[art.osslVer] = true
-			isNative := versionGte(art.osslVer, 3, 5)
+			verdict := catalog.EvaluateVersion(catalog.VersionEvalRequest{Product: "openssl", Version: art.osslVer})
+			isNative := verdict.State == "default_enabled" || verdict.State == "capable"
 			state := "classical_only"
 			label := "Classical Only (OpenSSL < 3.5)"
 			summary := fmt.Sprintf("Container layer bundles OpenSSL %s at /%s, which lacks native FIPS 203 ML-KEM.", art.osslVer, art.relPath)
@@ -439,10 +441,10 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 			algs := []string{"X25519"}
 			if isNative {
 				state = "capable"
-				label = "Capable (OpenSSL 3.5+ Native ML-KEM)"
+				label = verdict.Label
 				summary = fmt.Sprintf("Container layer ships OpenSSL %s at /%s with native ML-KEM/ML-DSA support.", art.osslVer, art.relPath)
 				rem = "Verify runtime TLS services inside this container do not pin legacy ssl_ecdh_curve directives."
-				algs = []string{"X25519MLKEM768", "ML-KEM-768"}
+				algs = verdict.Algorithms
 			}
 			findings = append(findings, report.AuditFinding{
 				ID:              "container-openssl-" + strings.ReplaceAll(art.osslVer, ".", "-"),
@@ -456,20 +458,15 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 				Source:          "/" + art.relPath,
 				Confidence:      "high",
 				Summary:         summary,
-				EvidenceDetail:  fmt.Sprintf("image=%s layers=%d banner=OpenSSL %s", imageLabel, layers, art.osslVer),
+				EvidenceDetail:  fmt.Sprintf("image=%s layers=%d banner=OpenSSL %s rule=%s", imageLabel, layers, art.osslVer, verdict.MatchedRuleID),
 				Limitations:     "Static image layer inspection; runtime provider config and active listening handshakes require live verification.",
 				AlgorithmsFound: algs,
 				Remediation:     rem,
 			})
 
 		case "go-bin":
-			m := reGoVer.FindStringSubmatch(art.goVer)
-			isModernGo := false
-			if len(m) == 3 {
-				maj, _ := strconv.Atoi(m[1])
-				min, _ := strconv.Atoi(m[2])
-				isModernGo = maj > 1 || (maj == 1 && min >= 24)
-			}
+			goVerdict := catalog.EvaluateVersion(catalog.VersionEvalRequest{Product: "go", Version: art.goVer})
+			isModernGo := goVerdict.State == "default_enabled" || goVerdict.State == "capable"
 			state := "classical_only"
 			label := "Classical Go Binary (< 1.24)"
 			summary := fmt.Sprintf("Go binary /%s compiled with %s lacks stdlib X25519MLKEM768 (requires Go 1.24+).", art.relPath, art.goVer)
@@ -477,10 +474,10 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 			algs := []string{"X25519"}
 			if isModernGo {
 				state = "capable"
-				label = "Capable (Go 1.24+ Stdlib ML-KEM)"
-				summary = fmt.Sprintf("Go binary /%s compiled with %s includes stdlib crypto/tls X25519MLKEM768 (OS OpenSSL independent).", art.relPath, art.goVer)
+				label = goVerdict.Label
+				summary = fmt.Sprintf("Go binary /%s compiled with %s includes stdlib crypto/tls ML-KEM (OS OpenSSL independent).", art.relPath, art.goVer)
 				rem = "Confirm GODEBUG=tlsmlkem=0 is not set in container env and verify live handshake."
-				algs = []string{"X25519MLKEM768"}
+				algs = goVerdict.Algorithms
 			}
 			findings = append(findings, report.AuditFinding{
 				ID:              "container-gobin-" + strings.ReplaceAll(path.Base(art.relPath), "_", "-"),

@@ -1,0 +1,114 @@
+---
+import { buildGlossary } from '../lib/wiki/glossary.mjs';
+import { buildIndex } from '../lib/wiki/content-index.mjs';
+import { labels, KIND_ORDER } from '../lib/wiki/vocab.mjs';
+
+interface Props { locale: 'en' | 'zh' }
+const { locale } = Astro.props;
+const t = labels(locale);
+const groups = buildGlossary(locale);
+const all = groups.flatMap((g) => g.terms);
+const kinds = KIND_ORDER.filter((k) => all.some((x) => x.kind === k));
+const topics = buildIndex().taxonomy.filter((tp: any) => all.some((x) => x.topic === tp.id));
+---
+
+<div class="glossary not-content">
+	<p class="glossary__lede">{t.glossaryLede}</p>
+
+	{all.length > 0 && <form class="glossary__filters" data-glossary-filters hidden>
+		<label>
+			<span class="sr-only">{t.allKinds}</span>
+			<select name="kind">
+				<option value="">{t.allKinds}</option>
+				{kinds.map((k) => <option value={k}>{t.kind[k] ?? k}</option>)}
+			</select>
+		</label>
+		<label>
+			<span class="sr-only">{t.allTopics}</span>
+			<select name="topic">
+				<option value="">{t.allTopics}</option>
+				{topics.map((tp: any) => <option value={tp.id}>{tp.label[locale] ?? tp.label.en}</option>)}
+			</select>
+		</label>
+	</form>}
+
+	<nav class="glossary__jump" aria-label={t.glossary}>
+		{groups.map((g) => (
+			<a href={`#letter-${g.letter}`}>{g.letter}</a>
+		))}
+	</nav>
+
+	{groups.map((g) => (
+		<section class="glossary__group" data-group aria-labelledby={`letter-${g.letter}`}>
+			<h2 id={`letter-${g.letter}`}>{g.letter}</h2>
+			<ul>
+				{g.terms.map((x) => (
+					<li data-kind={x.kind} data-topic={x.topic}>
+						{x.alias ? (
+							<>
+								<span class="glossary__alias">{x.term}</span> <span class="glossary__see">{t.seeAlso}</span>{' '}
+								<a href={x.href} hreflang={x.translated ? undefined : 'en'}>{x.title}{!x.translated && ' (EN)'}</a>
+							</>
+						) : (
+							<>
+								<a class="glossary__term" href={x.href} hreflang={x.translated ? undefined : 'en'}>{x.term}{!x.translated && ' (EN)'}</a>
+								<span class="glossary__kind">{t.kind[x.kind] ?? x.kind}</span>
+							</>
+						)}
+					</li>
+				))}
+			</ul>
+		</section>
+	))}
+	<p class="glossary__empty" data-glossary-empty hidden>{t.noMatch}</p>
+</div>
+
+<script>
+	const form = document.querySelector<HTMLFormElement>('[data-glossary-filters]');
+	if (form) {
+		form.hidden = false;
+		const apply = () => {
+			const kind = (form.elements.namedItem('kind') as HTMLSelectElement).value;
+			const topic = (form.elements.namedItem('topic') as HTMLSelectElement).value;
+			let shown = 0;
+			for (const group of document.querySelectorAll<HTMLElement>('[data-group]')) {
+				let visible = 0;
+				for (const li of group.querySelectorAll<HTMLElement>('li')) {
+					const match = (!kind || li.dataset.kind === kind) && (!topic || li.dataset.topic === topic);
+					li.hidden = !match;
+					if (match) visible++;
+				}
+				group.hidden = visible === 0;
+				const jump = document.querySelector<HTMLElement>(`.glossary__jump a[href="#${group.querySelector('h2')!.id}"]`);
+				if (jump) jump.hidden = visible === 0;
+				shown += visible;
+			}
+			document.querySelector<HTMLElement>('[data-glossary-empty]')!.hidden = shown > 0;
+		};
+		form.addEventListener('change', apply);
+	}
+</script>
+
+<style is:global>
+	.glossary { display: grid; gap: 1.5rem; }
+	.glossary .glossary__lede { color: var(--sl-color-gray-2); }
+	.glossary .glossary__filters { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+	.glossary .glossary__filters[hidden] { display: none; }
+	.glossary .glossary__filters select { font: inherit; font-size: var(--sl-text-sm); padding: 0.45rem 0.9rem; border: 1px solid var(--wiki-border); border-radius: 999px; background: var(--wiki-surface); color: var(--sl-color-white); }
+	.glossary .glossary__jump { display: flex; flex-wrap: wrap; gap: 0.35rem; position: sticky; top: var(--sl-nav-height); z-index: 1; padding-block: 0.6rem; background: var(--casa-card, var(--sl-color-bg)); border-bottom: 1px solid var(--sl-color-hairline); }
+	@media (min-width: 50rem) { .glossary .glossary__jump { top: 0; } }
+	.glossary .glossary__jump a { min-width: 2.25rem; padding: 0.25rem 0.4rem; text-align: center; border: 1px solid var(--wiki-border); border-radius: 8px; background: var(--wiki-surface); font-family: var(--sl-font-mono); font-size: var(--sl-text-sm); font-weight: 600; transition: border-color 0.15s, background-color 0.15s; text-decoration: none; color: var(--sl-color-gray-2); }
+	.glossary .glossary__jump a:hover { border-color: var(--sl-color-accent); color: var(--sl-color-accent); }
+	.glossary .glossary__jump a[hidden] { display: none; }
+	.glossary .glossary__group h2 { font-family: var(--sl-font-mono); font-size: var(--sl-text-h3); color: var(--sl-color-accent); border-bottom: 1px dashed var(--wiki-border); padding-bottom: 0.25rem; scroll-margin-top: calc(var(--sl-nav-height) + 3.5rem); }
+	.glossary .glossary__group ul { list-style: none; padding: 0; margin: 0.5rem 0 0; columns: 2 18rem; column-gap: 2rem; }
+	.glossary .glossary__group li { break-inside: avoid; padding: 0.3rem 0; font-size: var(--sl-text-sm); }
+	.glossary .glossary__group a { color: var(--sl-color-accent); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+	.glossary .glossary__group .glossary__term { text-decoration: none; font-weight: 600; color: var(--sl-color-white); }
+	.glossary .glossary__group .glossary__term:hover { color: var(--sl-color-accent); }
+	.glossary .glossary__kind { margin-inline-start: 0.4rem; font-size: var(--sl-text-2xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--sl-color-gray-3); }
+	.glossary .glossary__alias { color: var(--sl-color-gray-2); }
+	.glossary .glossary__see { font-style: italic; color: var(--sl-color-gray-3); }
+	.glossary .glossary__see:lang(zh) { font-style: normal; }
+	.glossary .glossary__empty { color: var(--sl-color-gray-3); }
+</style>

@@ -1,0 +1,29 @@
+---
+// Custom SiteTitle so clicking brand in Wiki always goes to /<locale>/docs/.
+const locale = Astro.locals.starlightRoute.locale === 'zh' ? 'zh' : 'en';
+const title = locale === 'zh' ? 'UpdateTLS 知识库' : 'UpdateTLS Docs';
+const href = `/${locale}/docs/`;
+---
+
+<a href={href} class="site-title sl-flex">
+	<span>{title}</span>
+</a>
+
+<style>
+	@layer starlight.core {
+		.site-title {
+			align-items: center;
+			gap: var(--sl-nav-gap);
+			font-size: var(--sl-text-h4);
+			font-weight: 600;
+			color: var(--sl-color-text-accent);
+			text-decoration: none;
+			white-space: nowrap;
+			min-width: 0;
+		}
+		span {
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+	}
+</style>

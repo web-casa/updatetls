@@ -1,0 +1,105 @@
+@layer wiki {
+	/* ---------- Entry header ---------- */
+	.entry-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+	.entry-meta__topic { font-weight: 600; color: var(--sl-color-accent); text-transform: uppercase; letter-spacing: 0.06em; }
+	.entry-meta__reviewed { margin-inline-start: auto; }
+	.badge { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.15em 0.6em; border: 1px solid var(--wiki-border); border-radius: 999px; background: var(--wiki-surface); color: var(--sl-color-gray-2); line-height: 1.5; }
+	.badge--evidence::before, .claim__level::before { content: ''; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--level-color); flex-shrink: 0; }
+	.badge--status { border-style: dashed; }
+	[data-level='live_tested'], .claim--live_tested { --level-color: var(--wiki-live_tested); }
+	[data-level='official'], .claim--official { --level-color: var(--wiki-official); }
+	[data-level='research'], .claim--research { --level-color: var(--wiki-research); }
+	[data-level='observation'], .claim--observation { --level-color: var(--wiki-observation); }
+	[data-level='hypothesis'], .claim--hypothesis { --level-color: var(--wiki-hypothesis); }
+	[data-level='disputed'], .claim--disputed { --level-color: var(--wiki-disputed); }
+
+	.entry-summary { margin-top: 1.25rem; padding: 1rem 1.25rem; border: 1px solid var(--wiki-border); border-inline-start: 3px solid var(--sl-color-accent); border-radius: var(--wiki-radius); background: var(--wiki-surface); }
+	.entry-summary p { margin: 0; color: var(--sl-color-white); font-size: var(--sl-text-lg); line-height: 1.55; }
+	.entry-summary .entry-summary__label { font-size: var(--sl-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--sl-color-gray-3); margin-bottom: 0.35rem; }
+
+	/* ---------- Claims ---------- */
+	.sl-markdown-content .claim { margin-block: 1.25rem; padding: 0.85rem 1.1rem; border: 1px solid var(--wiki-border); border-inline-start: 3px solid var(--level-color); border-radius: var(--wiki-radius); background: var(--wiki-surface); }
+	.sl-markdown-content .claim > * + * { margin-top: 0.5rem; }
+	.sl-markdown-content .claim__level { display: flex; align-items: center; gap: 0.45em; margin: 0; font-size: var(--sl-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sl-color-gray-2); }
+	.sl-markdown-content .claim__stale { margin: 0; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: var(--sl-text-xs); background: color-mix(in srgb, var(--wiki-observation) 14%, transparent); color: var(--sl-color-white); }
+	.sl-markdown-content .claim__retest { margin: 0; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: var(--sl-text-xs); border: 1px solid var(--wiki-border); color: var(--sl-color-gray-2); }
+	.sl-markdown-content .claim__retest--differs { border-color: var(--wiki-disputed); color: var(--sl-color-white); }
+	.sl-markdown-content .claim__source { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+	.sl-markdown-content .claim__source a { color: inherit; }
+
+	/* ---------- Links ---------- */
+	.sl-markdown-content a.wikilink { text-decoration-style: dotted; text-underline-offset: 0.2em; }
+	.wikilink-missing { color: var(--wiki-disputed); text-decoration: underline wavy; }
+
+	/* ---------- Sources ---------- */
+	.source-list { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--wiki-border); }
+	.source-list h2 { font-size: var(--sl-text-h4); }
+	.source-list ol { padding-inline-start: 1.25rem; display: grid; gap: 0.6rem; font-size: var(--sl-text-sm); }
+	.source-list a { color: var(--sl-color-white); }
+	.source-list__meta { display: block; color: var(--sl-color-gray-3); font-size: var(--sl-text-xs); }
+	.source-type { text-transform: uppercase; letter-spacing: 0.05em; }
+
+	/* ---------- Tables on narrow screens ---------- */
+	.sl-markdown-content table { display: block; overflow-x: auto; }
+	.sl-markdown-content td code { white-space: nowrap; }
+}
+
+@layer wiki {
+	.related-mobile { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--wiki-border); }
+	.related-mobile h2 { font-size: var(--sl-text-h4); }
+	.related-mobile ul { padding-inline-start: 1.25rem; font-size: var(--sl-text-sm); }
+}
+
+@layer wiki {
+	/* ---------- Claim verdicts ---------- */
+	[data-verdict='supported'] { --verdict-color: var(--wiki-official); }
+	[data-verdict='mixed'] { --verdict-color: var(--wiki-observation); }
+	[data-verdict='unsupported'], [data-verdict='false'] { --verdict-color: var(--wiki-disputed); }
+	[data-verdict='unverified'] { --verdict-color: var(--wiki-hypothesis); }
+	.entry-summary--verdict { border-inline-start-color: var(--verdict-color); }
+	.entry-summary .entry-summary__verdict { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.4rem; }
+	.entry-summary__verdict .entry-summary__label { margin: 0; }
+	.entry-summary__verdict strong { font-size: var(--sl-text-xl); color: var(--verdict-color); }
+
+	/* ---------- Research stage ---------- */
+	.entry-stage { margin-top: 1rem; padding: 0.6rem 0.9rem; border: 1px dashed var(--wiki-border); border-radius: var(--wiki-radius); font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+	.entry-stage[data-stage='complete'] { border-style: solid; }
+
+	/* ---------- Hub listings ---------- */
+	.hub-listing { margin-top: 3rem; }
+	.hub-listing > h2 { font-size: var(--sl-text-h3); }
+	.hub-listing h3 { margin-top: 1.75rem; font-size: var(--sl-text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--sl-color-gray-3); }
+	.hub-listing ul { list-style: none; padding: 0; margin-top: 0.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.6rem; }
+	.hub-listing li { margin: 0; }
+	.hub-listing a { display: block; height: 100%; padding: 0.85rem 1rem; border: 1px solid var(--wiki-border); border-radius: var(--wiki-radius); background: var(--wiki-surface); text-decoration: none; }
+	.hub-listing a:hover { border-color: var(--sl-color-accent); }
+	.hub-listing__title { display: block; font-weight: 600; color: var(--sl-color-white); }
+	.hub-listing__summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.3rem; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+}
+
+@layer wiki {
+	/* The menu button sits in the mobile header, not next to the sidebar popover,
+	   so Starlight's sibling-based open/close icon swap needs a body-level hook. */
+	body:has(#starlight__sidebar:popover-open) .mobile-header .sl-menu-button .open-menu { display: none; }
+	body:has(#starlight__sidebar:popover-open) .mobile-header .sl-menu-button .close-menu { display: block; }
+	body:not(:has(#starlight__sidebar:popover-open)) .mobile-header .sl-menu-button .close-menu { display: none; }
+}
+
+@layer wiki {
+	.entry-stale { margin-top: 1rem; padding: 0.6rem 0.9rem; border: 1px solid var(--wiki-observation); border-radius: var(--wiki-radius); font-size: var(--sl-text-sm); color: var(--sl-color-white); background: color-mix(in srgb, var(--wiki-observation) 10%, transparent); }
+}
+
+@layer wiki {
+	/* ---------- Change log ---------- */
+	.changelog__note { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+	.sl-markdown-content .changelog__list { list-style: none; padding: 0; margin-top: 1rem; border-inline-start: 2px solid var(--wiki-border); }
+	.sl-markdown-content .changelog__item { position: relative; display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; padding: 0 0 1.5rem 1.25rem; margin: 0; }
+	.changelog__item::before { content: ''; position: absolute; inset-inline-start: -0.4rem; top: 0.45rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--sl-color-accent); }
+	.changelog__item time { font-family: var(--sl-font-mono); font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); padding-top: 0.15rem; }
+	.sl-markdown-content .changelog__body h3 { margin: 0 0 0.35rem; font-size: var(--sl-text-lg); }
+	.sl-markdown-content .changelog__body p { margin-top: 0.5rem; }
+	.changelog__body .badge { font-size: var(--sl-text-xs); }
+	.changelog__sources { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+	.changelog__sources a { color: inherit; }
+	@media (max-width: 40rem) { .sl-markdown-content .changelog__item { grid-template-columns: 1fr; gap: 0.25rem; } }
+}

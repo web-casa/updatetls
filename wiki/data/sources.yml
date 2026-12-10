@@ -1,0 +1,263 @@
+# Centralized upstream evidence & release registry for UpdateTLS Knowledge Base.
+# Every :::claim block and entry frontmatter cites keys from this file.
+sources:
+  src-debian-13:
+    title: Debian Trixie Package Tracker
+    publisher: Debian Trixie Package Tracker
+    url: https://tracker.debian.org/pkg/openssl
+    verifiedAt: 2026-12-09
+  src-debian-12:
+    title: Debian Bookworm Packages
+    publisher: Debian Bookworm Packages
+    url: https://packages.debian.org/bookworm/openssl
+    verifiedAt: 2026-12-09
+  src-debian-11:
+    title: Debian LTS Tracker
+    publisher: Debian LTS Tracker
+    url: https://wiki.debian.org/LTS
+    verifiedAt: 2026-12-09
+  src-rocky-linux-8:
+    title: Rocky Linux 8 Lifecycle
+    publisher: Rocky Linux 8 Lifecycle
+    url: https://endoflife.date/rocky-linux
+    verifiedAt: 2026-12-09
+  src-ubuntu-20-04:
+    title: Ubuntu Release Cycle
+    publisher: Ubuntu Release Cycle
+    url: https://ubuntu.com/about/release-cycle
+    verifiedAt: 2026-12-09
+  src-ubuntu-24-04:
+    title: Ubuntu Noble Package Archive
+    publisher: Ubuntu Noble Package Archive
+    url: https://packages.ubuntu.com/noble/openssl
+    verifiedAt: 2026-12-09
+  src-ubuntu-26-04:
+    title: Ubuntu Releases
+    publisher: Ubuntu Releases
+    url: https://releases.ubuntu.com/
+    verifiedAt: 2026-12-09
+  src-rhel-10:
+    title: Red Hat Documentation
+    publisher: Red Hat Documentation
+    url: https://docs.redhat.com/
+    verifiedAt: 2026-12-06
+  src-openssl-3-5:
+    title: OpenSSL 3.5 Release Notes
+    publisher: OpenSSL 3.5 Release Notes
+    url: https://openssl-library.org/news/openssl-3.5-notes/
+    verifiedAt: 2026-12-10
+  src-go-1-27:
+    title: Go 1.27 Release Notes
+    publisher: Go 1.27 Release Notes
+    url: https://go.dev/doc/go1.27
+    verifiedAt: 2026-12-09
+  src-aws-lc:
+    title: AWS-LC Releases
+    publisher: AWS-LC Releases
+    url: https://github.com/aws/aws-lc
+    verifiedAt: 2026-12-01
+  src-rustls:
+    title: Rustls Repository
+    publisher: Rustls Repository
+    url: https://github.com/rustls/rustls
+    verifiedAt: 2026-12-03
+  src-nginx:
+    title: Nginx ngx_http_ssl_module
+    publisher: Nginx ngx_http_ssl_module
+    url: https://nginx.org/en/docs/http/ngx_http_ssl_module.html
+    verifiedAt: 2026-12-05
+  src-caddy:
+    title: Caddy Releases
+    publisher: Caddy Releases
+    url: https://github.com/caddyserver/caddy/releases
+    verifiedAt: 2026-12-01
+  src-openlitespeed:
+    title: OpenLiteSpeed Release Log
+    publisher: OpenLiteSpeed Release Log
+    url: https://openlitespeed.org/release-log/
+    verifiedAt: 2026-12-04
+  src-openssh:
+    title: OpenSSH 10.0 Release Notes
+    publisher: OpenSSH 10.0 Release Notes
+    url: https://www.openssh.com/txt/release-10.0
+    verifiedAt: 2026-12-01
+  src-postgresql:
+    title: PostgreSQL SSL Docs
+    publisher: PostgreSQL SSL Docs
+    url: https://www.postgresql.org/docs/current/runtime-config-connection.html
+    verifiedAt: 2026-12-03
+  src-haproxy:
+    title: HAProxy Documentation
+    publisher: HAProxy Documentation
+    url: https://www.haproxy.org/
+    verifiedAt: 2026-12-01
+  src-ubuntu-22-04:
+    title: Ubuntu Jammy Packages
+    publisher: Ubuntu Jammy Packages
+    url: https://packages.ubuntu.com/jammy/openssl
+    verifiedAt: 2026-12-09
+  src-rocky-linux-9:
+    title: UpdateTLS OVH-PVE Live Test (CT 253)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 253)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh
+    verifiedAt: 2026-12-09
+  src-rocky-linux-10:
+    title: UpdateTLS OVH-PVE Live Test (CT 254)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 254)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh
+    verifiedAt: 2026-12-09
+  src-almalinux-9:
+    title: AlmaLinux 9 Release Notes
+    publisher: AlmaLinux 9 Release Notes
+    url: https://wiki.almalinux.org/release-notes/
+    verifiedAt: 2026-12-09
+  src-almalinux-10:
+    title: AlmaLinux 10 Documentation
+    publisher: AlmaLinux 10 Documentation
+    url: https://wiki.almalinux.org/release-notes/
+    verifiedAt: 2026-12-09
+  src-fedora-44:
+    title: UpdateTLS OVH-PVE Live Test (CT 258)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 258)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh
+    verifiedAt: 2026-12-09
+  src-opensuse-leap-16:
+    title: UpdateTLS OVH-PVE Live Test (CT 259)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 259)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh
+    verifiedAt: 2026-12-09
+  src-alpine-3-24:
+    title: UpdateTLS OVH-PVE Live Test (CT 255)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 255)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh
+    verifiedAt: 2026-12-09
+  src-arch-linux:
+    title: UpdateTLS OVH-PVE Live Test (CT 260)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 260)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh
+    verifiedAt: 2026-12-09
+  src-openeuler-25-03:
+    title: UpdateTLS OVH-PVE Live Test (CT 261)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 261)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh
+    verifiedAt: 2026-12-09
+  src-devuan-5:
+    title: UpdateTLS OVH-PVE Live Test (CT 262)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 262)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh
+    verifiedAt: 2026-12-09
+  src-openssl-4-1:
+    title: UpdateTLS OVH-PVE Live Test (CT 260)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 260)
+    url: https://www.openssl.org/
+    verifiedAt: 2026-12-10
+  src-boringssl:
+    title: BoringSSL Upstream
+    publisher: BoringSSL Upstream
+    url: https://boringssl.googlesource.com/boringssl/
+    verifiedAt: 2026-12-09
+  src-gnutls:
+    title: GnuTLS Release Notes
+    publisher: GnuTLS Release Notes
+    url: https://www.gnutls.org/news.html
+    verifiedAt: 2026-12-09
+  src-nss:
+    title: Mozilla NSS Release Notes
+    publisher: Mozilla NSS Release Notes
+    url: https://firefox-source-docs.mozilla.org/security/nss/releases/index.html
+    verifiedAt: 2026-12-09
+  src-wolfssl:
+    title: wolfSSL Post-Quantum Docs
+    publisher: wolfSSL Post-Quantum Docs
+    url: https://www.wolfssl.com/docs/
+    verifiedAt: 2026-12-09
+  src-tongsuo:
+    title: Tongsuo 8.5.0 Release & UpdateTLS Live CGO Verification
+    publisher: Tongsuo 8.5.0 Release & UpdateTLS Live CGO Verification
+    url: https://github.com/Tongsuo-Project/Tongsuo/releases/tag/8.5.0
+    verifiedAt: 2026-12-10
+  src-openhitls:
+    title: openHiTLS GitHub
+    publisher: openHiTLS GitHub
+    url: https://github.com/openHiTLS/openHiTLS
+    verifiedAt: 2026-12-10
+  src-gmssl:
+    title: GmSSL GitHub
+    publisher: GmSSL GitHub
+    url: https://github.com/guanzhi/GmSSL
+    verifiedAt: 2026-12-09
+  src-apache-httpd:
+    title: UpdateTLS OVH-PVE Live Test (CT 256)
+    publisher: UpdateTLS OVH-PVE Live Test (CT 256)
+    url: https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh
+    verifiedAt: 2026-12-09
+  src-traefik:
+    title: Traefik Releases
+    publisher: Traefik Releases
+    url: https://github.com/traefik/traefik/releases
+    verifiedAt: 2026-12-09
+  src-envoy:
+    title: Envoy TLS Docs
+    publisher: Envoy TLS Docs
+    url: https://www.envoyproxy.io/docs/envoy/latest/
+    verifiedAt: 2026-12-09
+  src-curl:
+    title: curl TLS Backends
+    publisher: curl TLS Backends
+    url: https://curl.se/docs/ssl-compared.html
+    verifiedAt: 2026-12-09
+  src-strongswan:
+    title: strongSwan Post-Quantum Docs
+    publisher: strongSwan Post-Quantum Docs
+    url: https://docs.strongswan.org/docs/latest/features/postQuantum.html
+    verifiedAt: 2026-12-09
+  src-mysql:
+    title: MySQL TLS Reference
+    publisher: MySQL TLS Reference
+    url: https://dev.mysql.com/doc/refman/8.4/en/encrypted-connection-protocols-ciphers.html
+    verifiedAt: 2026-12-09
+  src-mariadb:
+    title: MariaDB TLS Docs
+    publisher: MariaDB TLS Docs
+    url: https://mariadb.com/kb/en/securing-connections-for-client-and-server/
+    verifiedAt: 2026-12-09
+  src-redis-valkey:
+    title: Valkey / Redis TLS Docs
+    publisher: Valkey / Redis TLS Docs
+    url: https://valkey.io/topics/encryption/
+    verifiedAt: 2026-12-09
+  src-nodejs:
+    title: Node.js Release Changelog
+    publisher: Node.js Release Changelog
+    url: https://nodejs.org/en/about/previous-releases
+    verifiedAt: 2026-12-09
+  src-python:
+    title: Python ssl Documentation
+    publisher: Python ssl Documentation
+    url: https://docs.python.org/3/library/ssl.html
+    verifiedAt: 2026-12-09
+  src-java-jdk:
+    title: OpenJDK JEP 496 & 497
+    publisher: OpenJDK JEP 496 & 497
+    url: https://openjdk.org/jeps/496
+    verifiedAt: 2026-12-09
+  src-cloudflare-edge:
+    title: Cloudflare PQC & UpdateTLS Live Scan
+    publisher: Cloudflare PQC & UpdateTLS Live Scan
+    url: https://blog.cloudflare.com/post-quantum-cryptography-ga/
+    verifiedAt: 2026-12-09
+  src-aws-cloudfront:
+    title: AWS Post-Quantum TLS Docs
+    publisher: AWS Post-Quantum TLS Docs
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html
+    verifiedAt: 2026-12-09
+  src-chrome-chromium:
+    title: Chrome Root Program Policy
+    publisher: Chrome Root Program Policy
+    url: https://googlechrome.github.io/chromerootprogram/
+    verifiedAt: 2026-12-09
+  src-firefox:
+    title: Mozilla Security Blog
+    publisher: Mozilla Security Blog
+    url: https://blog.mozilla.org/security/
+    verifiedAt: 2026-12-09

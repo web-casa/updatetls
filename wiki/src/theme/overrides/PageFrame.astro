@@ -1,0 +1,125 @@
+---
+// Adapted from starlight-theme-obsidian's PageFrame, rebased on Starlight 0.42's
+// popover-based mobile menu. Obsidian changes: no top header when the page has a
+// sidebar; the site title, mobile ToC and menu button live in a mobile header
+// inside the main frame instead.
+import MobileTableOfContents from 'virtual:starlight/components/MobileTableOfContents';
+import MobileMenuToggle from 'virtual:starlight/components/MobileMenuToggle';
+import SiteTitle from 'virtual:starlight/components/SiteTitle';
+
+const { hasSidebar } = Astro.locals.starlightRoute;
+---
+
+<div class="page sl-flex">
+	{hasSidebar && <header class="header header--app"><slot name="header" /></header>}
+	{
+		hasSidebar ? (
+			<nav class="sidebar print:hidden" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
+				<script>
+					// The mobile menu is a popover (works without JS). On desktop the
+					// popover attribute is removed; while open, trap focus in the menu.
+					class StarlightSidebarPane extends HTMLElement {
+						constructor() {
+							super();
+							const desktop = matchMedia('(min-width: 50em)');
+							const reset = () => (this.popover = desktop.matches ? null : 'auto');
+							reset();
+							desktop.addEventListener('change', reset);
+							this.addEventListener('toggle', ({ newState }) => this.trapFocus(newState === 'open'));
+						}
+						/** Everything except the mobile header (which holds the close button) goes inert. */
+						trapFocus(shouldTrap: boolean) {
+							document.querySelectorAll<HTMLElement>('.main-frame > :not(.mobile-header), .sl-skip-link').forEach((el) => {
+								el.toggleAttribute('inert', shouldTrap);
+							});
+						}
+					}
+					customElements.define('sl-sidebar-pane', StarlightSidebarPane);
+				</script>
+				<sl-sidebar-pane popover="" id="starlight__sidebar" class="sidebar-pane">
+					<div class="sidebar-content sl-flex">
+						<slot name="sidebar" />
+					</div>
+				</sl-sidebar-pane>
+			</nav>
+		) : (
+			<header class="header"><slot name="header" /></header>
+		)
+	}
+	<div class="main-frame">
+		{hasSidebar && (
+			<div class="mobile-header">
+				<div class="title-wrapper"><SiteTitle /></div>
+				<MobileTableOfContents />
+				<MobileMenuToggle />
+			</div>
+		)}
+		<slot />
+	</div>
+</div>
+
+<style>
+	@layer starlight.core {
+		.page {
+			flex-direction: column;
+			min-height: 100vh;
+		}
+
+		.header {
+			z-index: var(--sl-z-index-navbar);
+			position: fixed;
+			inset-inline-start: 0;
+			inset-block-start: 0;
+			width: 100%;
+			height: var(--sl-nav-height);
+			border-bottom: 1px solid var(--sl-color-hairline-shade);
+			padding: var(--sl-nav-pad-y) var(--sl-nav-pad-x);
+			background-color: var(--sl-color-bg-nav);
+		}
+
+		.sidebar-pane {
+			/* Reset user-agent popover styles. */
+			border: unset;
+			padding: unset;
+			height: unset;
+			color: unset;
+
+			position: fixed;
+			z-index: var(--sl-z-index-menu);
+			inset-block: var(--sl-nav-height) 0;
+			inset-inline-start: 0;
+			width: 100%;
+			background-color: var(--sl-color-black);
+			overflow-y: auto;
+			scrollbar-gutter: stable;
+		}
+
+		.sidebar-content {
+			height: 100%;
+			min-height: max-content;
+			padding: 1rem var(--sl-sidebar-pad-x) 0;
+			flex-direction: column;
+			gap: 1rem;
+		}
+
+		.main-frame {
+			padding-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
+			padding-inline-start: var(--sl-content-inline-start);
+		}
+
+		@media (min-width: 50rem) {
+			.sidebar-content::after {
+				content: '';
+				padding-bottom: 1px;
+			}
+			.sidebar-pane {
+				/* On desktop the sidebar is always visible, not a popover. */
+				display: block;
+				inset-block: 0;
+				width: var(--sl-sidebar-width);
+				background-color: var(--sl-color-bg-sidebar);
+				border-inline-end: 1px solid var(--sl-color-hairline-shade);
+			}
+		}
+	}
+</style>

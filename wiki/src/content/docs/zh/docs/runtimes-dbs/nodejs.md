@@ -1,0 +1,75 @@
+---
+id: nodejs
+kind: runtime-db
+status: published
+topic: runtimes-dbs
+title: Node.js (v22 / v24 / v26)
+description: 官方 Node.js 默认静态内置 OpenSSL（除非使用 `--shared-openssl` 编译）。Node.js 24 LTS 起升级至 OpenSSL 3.5，在全平台为 HTTPS/fetch/TLS 原生启用 X25519MLKEM768。
+summary: 官方 Node.js 默认静态内置 OpenSSL（除非使用 `--shared-openssl` 编译）。Node.js 24 LTS 起升级至 OpenSSL 3.5，在全平台为 HTTPS/fetch/TLS 原生启用 X25519MLKEM768。
+evidence: official
+aliases:
+  - nodejs
+  - node
+lastReviewed: 2026-12-09
+translatedFrom: 2026-12-09
+upstreamCheckedAt: 2026-12-10
+reviewEvery: 180
+relations:
+  - type: prerequisite
+    target: openssl-3-5
+  - type: related
+    target: debian-13
+sources:
+  - src-nodejs
+gotcha: Node.js 20 / 22 LTS 静态内置 OpenSSL 3.0.x，即便部署在 Debian 13 或 Ubuntu 26.04 上也无 ML-KEM；务必执行 `node -p process.versions.openssl` 核对。
+upgradePath: 将运行时升级至 Node.js 24 LTS+，并确认代码未将 `ecdhCurve` 写死为经典曲线。
+pqcStatus: default
+verificationTier: upstream_documented
+minPqcVersion: Node.js 24+ (OpenSSL 3.5 bundled)
+defaultEnabledVersion: Node.js 24 LTS / 26 (X25519MLKEM768 default)
+verifyCommand: node -p "process.versions.node + ' / OpenSSL ' + process.versions.openssl"
+productFamily: nodejs
+---
+
+## 后量子就绪度评估
+
+:::claim{level=official source=src-nodejs}
+官方 Node.js 默认静态内置 OpenSSL（除非使用 `--shared-openssl` 编译）。Node.js 24 LTS 起升级至 OpenSSL 3.5，在全平台为 HTTPS/fetch/TLS 原生启用 X25519MLKEM768。
+:::
+
+### 能力矩阵速览
+
+| 维度 | 支持情况 |
+| --- | --- |
+| 最低 PQC 支持版本 | `Node.js 24+ (OpenSSL 3.5 bundled)` |
+| 默认启用版本 | `Node.js 24 LTS / 26 (X25519MLKEM768 default)` |
+| TLS 1.3 ML-KEM | Default in Node 24+ (OpenSSL 3.5) |
+| ML-DSA 数字签名 | Node 24.7+ crypto API |
+| X.509 / 证书体系 | OpenSSL 3.5 |
+| Merkle Tree 证书 (MTC) | Not yet verified |
+
+## 关键避坑与边界说明
+
+Node.js 20 / 22 LTS 静态内置 OpenSSL 3.0.x，即便部署在 Debian 13 或 Ubuntu 26.04 上也无 ML-KEM；务必执行 `node -p process.versions.openssl` 核对。
+
+## 升级与迁移建议
+
+将运行时升级至 Node.js 24 LTS+，并确认代码未将 `ecdhCurve` 写死为经典曲线。
+
+## 实测验证命令
+
+```bash
+node -p "process.versions.node + ' / OpenSSL ' + process.versions.openssl"
+```
+
+## 版本与发行版实测记录
+
+| 目标环境 | 版本 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| Node.js 24 LTS / 26 | `OpenSSL 3.5.x` | default | 跨平台原生启用 X25519MLKEM768 |
+| Node.js 20 / 22 LTS | `OpenSSL 3.0.x` | unsupported | 内置 OpenSSL 3.0 无 ML-KEM |
+
+## 关联条目
+
+- [[openssl-3-5]]（prerequisite）
+- [[debian-13]]（related）

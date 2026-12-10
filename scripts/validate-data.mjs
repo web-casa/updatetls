@@ -2,8 +2,12 @@
 // Deterministic schema & referential integrity check for monorepo data/ JSON files.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+
+// Enforce Markdown KB -> JSON Single Source of Truth before validating derived JSONs.
+execFileSync(process.execPath, [path.join(root, 'scripts/build-kb.mjs'), '--check'], { stdio: 'inherit' });
 const matrix = JSON.parse(fs.readFileSync(path.join(root, 'data/pqc-matrix.json'), 'utf8'));
 const policies = JSON.parse(fs.readFileSync(path.join(root, 'data/tls-policies.json'), 'utf8'));
 

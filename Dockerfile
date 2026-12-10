@@ -1,26 +1,29 @@
 # Stage 1: Build Go 1.27.5 static single binary (CGO_ENABLED=0)
 FROM golang:1.27.5-bookworm AS go-builder
-ARG VERSION=v2.9.0
+ARG VERSION=v2.10.0
 ARG COMMIT=docker
 WORKDIR /src/engine
 COPY engine/go.mod engine/go.sum ./
 RUN go mod download
 COPY engine/ ./
-COPY tests/fixtures/cbom /src/tests/fixtures/cbom
+COPY tests/fixtures /src/tests/fixtures
 RUN CGO_ENABLED=0 go test ./... && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o /out/updatetls ./cmd/updatetls
 
-# Stage 2: Build Astro SSR bundle (includes monorepo data/ & local @fontsource fonts)
+# Stage 2: Build Astro SSR bundle + Starlight bilingual Wiki (includes monorepo data/ & local @fontsource fonts)
 FROM node:24-bookworm-slim AS web-builder
 WORKDIR /src
 RUN corepack enable
-COPY package.json pnpm-lock.yaml ./
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY wiki/package.json ./wiki/package.json
 RUN pnpm install --frozen-lockfile
 COPY astro.config.mjs tsconfig.json ./
 COPY data ./data
+COPY engine/pkg/catalog/data ./engine/pkg/catalog/data
 COPY src ./src
-COPY scripts/validate-data.mjs ./scripts/validate-data.mjs
-RUN pnpm check && pnpm build && pnpm prune --prod
+COPY wiki ./wiki
+COPY scripts/build-kb.mjs scripts/merge-wiki-dist.mjs scripts/validate-data.mjs ./scripts/
+RUN node scripts/validate-data.mjs && pnpm check && pnpm build && pnpm prune --prod
 
 # Stage 3: Minimal Node 24 runtime (non-root user, CA roots, zero build tools)
 FROM node:24-slim AS runtime

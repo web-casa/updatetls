@@ -1,6 +1,6 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
-import { MATRIX_ITEMS, categoryLabel, statusLabel } from '../../data/pqcMatrixBilingual';
+import { MATRIX_ITEMS, categoryLabel, docHrefForItem, statusLabel } from '../../data/pqcMatrixBilingual';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
@@ -171,7 +171,7 @@ updatetls tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn
                 : 'bg-[#FFFBEB] text-[#B45309]';
           return (
             <a
-              href={buildCanonicalPath(lang, `matrix/${item.slug}`)}
+              href={docHrefForItem(item, lang)}
               class="ax-card rounded-[22px] p-5 hover:border-[#141414] transition-all flex flex-col justify-between"
             >
               <div>

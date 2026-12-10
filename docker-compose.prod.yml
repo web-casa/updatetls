@@ -20,7 +20,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        VERSION: v2.9.0
+        VERSION: v2.10.0
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -55,7 +55,7 @@ services:
       context: .
       dockerfile: Dockerfile.scanner
       args:
-        VERSION: v2.9.0
+        VERSION: v2.10.0
     restart: unless-stopped
     read_only: true
     cap_drop:

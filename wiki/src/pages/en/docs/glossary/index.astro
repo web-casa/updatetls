@@ -1,0 +1,8 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Glossary from '../../../../components/Glossary.astro';
+---
+
+<StarlightPage frontmatter={{ title: 'A–Z Index', description: 'Every PQC software entry, package name, and alias in the UpdateTLS Knowledge Base, ordered alphabetically.', tableOfContents: false, pagefind: false }}>
+	<Glossary locale="en" />
+</StarlightPage>

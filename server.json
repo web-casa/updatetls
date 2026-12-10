@@ -6,14 +6,14 @@
     "url": "https://github.com/web-casa/updatetls",
     "source": "github"
   },
-  "version": "2.9.0",
+  "version": "2.10.0",
   "websiteUrl": "https://updatetls.com",
   "license": "MIT",
   "packages": [
     {
       "registryType": "github-release",
       "identifier": "web-casa/updatetls",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "transport": {
         "type": "stdio"
       },

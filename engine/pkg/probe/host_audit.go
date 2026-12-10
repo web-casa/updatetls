@@ -44,7 +44,7 @@ const (
 )
 
 // EngineVersion is overridden at build time via ldflags for tagged releases.
-var EngineVersion = "2.9.0-dev"
+var EngineVersion = "2.10.0-dev"
 
 var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
@@ -142,6 +142,42 @@ func readOSPrettyNameAt(hostRoot *os.Root) string {
 		}
 	}
 	return runtime.GOOS
+}
+
+// readNormalizedDistroAt extracts a normalized "<id>-<major>" (or "<id>-<version>") identifier
+// from os-release (e.g., "rocky-9", "rhel-9", "almalinux-9", "debian-13", "ubuntu-24.04") so
+// distro-specific backport rules in versionRanges fire accurately during host and --host-root audits.
+func readNormalizedDistroAt(hostRoot *os.Root) string {
+	for _, rel := range []string{"/etc/os-release", "/usr/lib/os-release"} {
+		b, err := readHostFile(hostRoot, rel)
+		if err != nil {
+			continue
+		}
+		var id, ver string
+		for _, line := range strings.Split(string(b), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "ID=") {
+				id = strings.ToLower(strings.Trim(strings.TrimPrefix(line, "ID="), "\"'"))
+			} else if strings.HasPrefix(line, "VERSION_ID=") {
+				ver = strings.Trim(strings.TrimPrefix(line, "VERSION_ID="), "\"'")
+			}
+		}
+		if id == "" {
+			continue
+		}
+		if ver == "" {
+			return id
+		}
+		// Enterprise Linux families use major release in distroMatch (e.g. rocky-9, rhel-9, almalinux-9)
+		switch id {
+		case "rhel", "rocky", "almalinux", "centos", "ol", "debian", "fedora":
+			if dot := strings.IndexByte(ver, '.'); dot > 0 {
+				ver = ver[:dot]
+			}
+		}
+		return id + "-" + ver
+	}
+	return ""
 }
 
 func readKernelReleaseAt(hostRoot *os.Root) string {
@@ -403,7 +439,8 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	}
 
 	// 1b. Read-only OS package database discovery (pure Go dpkg/apk + trusted read-only rpm)
-	inspectInstalledCryptoPackages(rep, hostRoot, opts.NoExec)
+	hostDistro := readNormalizedDistroAt(hostRootHandle)
+	inspectInstalledCryptoPackages(rep, hostRoot, hostDistro, opts.NoExec)
 
 	// 2. Trusted-path, sanitized-env read-only CLI capability checks (unless --no-exec)
 	if !opts.NoExec {
@@ -800,7 +837,7 @@ func semverAtLeast(v string, wantMaj, wantMin, wantPatch int) bool {
 	return pat >= wantPatch
 }
 
-func inspectInstalledCryptoPackages(rep *HostAuditReport, hostRoot string, noExec bool) {
+func inspectInstalledCryptoPackages(rep *HostAuditReport, hostRoot, hostDistro string, noExec bool) {
 	pkgs := host.DiscoverLocalPureGoPackagesAt(hostRoot)
 	if len(pkgs) == 0 && !noExec && hostRoot == "" {
 		if rpmPath, ok := findTrustedBinary("rpm", &rep.Warnings); ok {
@@ -814,14 +851,25 @@ func inspectInstalledCryptoPackages(rep *HostAuditReport, hostRoot string, noExe
 		label := fmt.Sprintf("Installed Package (%s)", pkg.Ecosystem)
 		algs := []string{}
 		capStatus := "unknown"
-		maj, min, hasVer := host.ExtractLeadingSemver(pkg.Version)
+		ruleRef := ""
 
-		// Single source of truth: evaluate package thresholds from embedded data/pqc-matrix.json catalog!
-		if v := catalog.EvaluatePackage(pkg.Name, maj, min, hasVer); v.Matched {
+		// Single source of truth: evaluate package thresholds from embedded data/pqc-matrix.json versionRanges!
+		if v := catalog.EvaluateVersion(catalog.VersionEvalRequest{
+			Product:   pkg.Name,
+			Version:   pkg.Version,
+			Distro:    hostDistro,
+			Ecosystem: pkg.Ecosystem,
+		}); v.Matched {
 			state = v.EvidenceState
 			capStatus = v.CapabilityStatus
 			label = v.Label
 			algs = v.Algorithms
+			ruleRef = v.MatchedRuleID
+		}
+
+		detail := fmt.Sprintf("ecosystem=%s package=%s version=%s", pkg.Ecosystem, pkg.Name, pkg.Version)
+		if ruleRef != "" {
+			detail += " rule=" + ruleRef
 		}
 
 		f := AuditFinding{
@@ -836,7 +884,7 @@ func inspectInstalledCryptoPackages(rep *HostAuditReport, hostRoot string, noExe
 			Source:          pkg.Source,
 			Confidence:      "high",
 			Summary:         fmt.Sprintf("OS %s package database records %s version %s. Installed package version does not guarantee running daemons were restarted or have PQC enabled.", pkg.Ecosystem, pkg.Name, pkg.Version),
-			EvidenceDetail:  fmt.Sprintf("ecosystem=%s package=%s version=%s", pkg.Ecosystem, pkg.Name, pkg.Version),
+			EvidenceDetail:  detail,
 			Limitations:     "Package database reflects installed files on disk; running services may still map older libraries or restrict curves via config/crypto-policies.",
 			AlgorithmsFound: algs,
 			Remediation:     "Cross-check running daemons and verify live negotiation with `updatetls probe --target`.",

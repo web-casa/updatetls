@@ -58,6 +58,7 @@ const navGroups = [
     label: t.nav.groups.knowledge,
     active: knowledgeActive,
     items: [
+      { id: 'docs', href: buildCanonicalPath(lang, 'docs'), label: lang === 'zh' ? '知识库文档 (Docs)' : 'Knowledge Base (Docs)' },
       { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
       { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
       { id: 'gm', href: buildCanonicalPath(lang, 'gm'), label: t.nav.gm },
@@ -87,6 +88,7 @@ const navGroups = [
     items: [
       { id: 'mcp', href: `${buildCanonicalPath(lang, 'roadmap')}#mcp-server`, label: lang === 'zh' ? 'MCP Server & Skill' : 'MCP Server & Skill' },
       { id: 'api', href: '/api/v1/matrix', label: 'JSON API (/api/v1/matrix)' },
+      { id: 'check-version', href: '/api/v1/check-version?product=openssl&version=3.5.0', label: 'Version API (/api/v1/check-version)' },
       { id: 'feeds', href: '/feeds/standards.json', label: 'Standards Feeds (Atom/RSS/JSON)' },
       { id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository ↗', external: true },
     ],
@@ -96,6 +98,7 @@ const navGroups = [
 const flatMobileNav = [
   { id: 'diagnostics', href: buildCanonicalPath(lang, ''), label: t.nav.diagnostics },
   { id: 'chrome2027', href: buildCanonicalPath(lang, 'chrome-2027'), label: t.nav.chrome2027 },
+  { id: 'docs', href: buildCanonicalPath(lang, 'docs'), label: lang === 'zh' ? '知识库 (Docs)' : 'Docs Wiki' },
   { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
   { id: 'generator', href: buildCanonicalPath(lang, 'generator'), label: t.nav.generator },
   { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },

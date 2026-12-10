@@ -50,14 +50,17 @@ Version: 18.1-1
 P:libcrypto3
 V:3.5.0-r0
 
+P:busybox
+V:1.36.1-r0
+
 P:curl
-V:8.12.0-r0
+V:8.13.0-r0
 
 P:nginx
 V:1.28.0-r0
 `
 	apkPkgs := ParseApkInstalled(strings.NewReader(apkSample), "/lib/apk/db/installed")
-	if len(apkPkgs) != 2 || apkPkgs[0].Name != "libcrypto3" || apkPkgs[1].Name != "nginx" {
+	if len(apkPkgs) != 3 || apkPkgs[0].Name != "curl" || apkPkgs[1].Name != "libcrypto3" || apkPkgs[2].Name != "nginx" {
 		t.Fatalf("unexpected apk parse result: %+v", apkPkgs)
 	}
 

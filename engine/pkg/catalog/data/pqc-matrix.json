@@ -1,14 +1,20 @@
 {
   "schema": "updatetls.pqc-data.v2",
-  "dataVersion": "2026-12-10.1",
+  "dataVersion": "2026.12.10",
   "updatedAt": "2026-12-10",
-  "count": 52,
+  "humanVerifiedAt": "2026-12-10",
+  "upstreamCheckedAt": "2026-12-10",
+  "versioningNote": "Compiled deterministically from wiki/src/content/docs/{en,zh}/docs/ Markdown sources + wiki/data/{taxonomy,sources}.yml. Single source of truth for Go CLI/probe, MCP server, REST API, and Starlight Wiki.",
   "items": [
     {
       "slug": "debian-13",
       "name": "Debian 13 (Trixie)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/debian-13/",
       "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
       "minPqcVersion": "13.0",
       "defaultEnabledVersion": "13.0 (OpenSSL 3.5 + OpenSSH 10.0)",
       "capabilities": {
@@ -16,6 +22,13 @@
         "mlDsaSig": "OpenSSL 3.5",
         "x509MlDsa": "OpenSSL 3.5",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 LTS + OpenSSH 10.0"
       },
       "summary": {
         "en": "Ships OpenSSL 3.5 and OpenSSH 10.0 out of the box, making it the cleanest Debian LTS baseline for post-quantum hybrid TLS and SSH.",
@@ -30,10 +43,6 @@
         "zh": "排查 `/etc/nginx` 与 `/etc/ssh/sshd_config` 中的显式曲线/KEX 锁定，并用 UpdateTLS Go 1.27 探针对监听端口执行实测验证。"
       },
       "verifyCommand": "openssl version && openssl list -kem-algorithms | grep -i ML-KEM",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -63,6 +72,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "Debian Trixie Package Tracker",
         "url": "https://tracker.debian.org/pkg/openssl",
@@ -70,26 +83,42 @@
         "humanVerifiedAt": "2026-12-09",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true,
       "identifiers": {
         "cpe": "cpe:2.3:o:debian:debian_linux:13",
         "repology": "debian_13"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "default",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "Native OpenSSL 3.5 LTS + OpenSSH 10.0"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        },
+        {
+          "type": "related",
+          "target": "postgresql"
+        }
+      ],
+      "sources": [
+        "src-debian-13"
+      ]
     },
     {
       "slug": "debian-12",
       "name": "Debian 12 (Bookworm)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/debian-12/",
       "status": "partial",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false,
       "minPqcVersion": "N/A (Stock OpenSSL 3.0.15)",
       "defaultEnabledVersion": "Not in stock repo",
       "capabilities": {
@@ -97,6 +126,13 @@
         "mlDsaSig": "Unsupported",
         "x509MlDsa": "Unsupported",
         "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSH 9.2 sntrup761 active; static Go 1.24+/Caddy works without OS OpenSSL"
       },
       "summary": {
         "en": "Stock Bookworm ships OpenSSL 3.0.15 and OpenSSH 9.2 (pre-NIST sntrup761 only). System-linked Nginx and PostgreSQL cannot negotiate X25519MLKEM768.",
@@ -111,10 +147,6 @@
         "zh": "计划升级至 Debian 13 (Trixie)，或在不动系统库的前提下前置 Caddy 2.10+（Go 1.24+ 静态编译）终结 HTTPS。"
       },
       "verifyCommand": "updatetls probe --target 127.0.0.1:443 --sni example.com",
-      "generatorPreset": {
-        "os": "debian-12",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -144,6 +176,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-12",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "Debian Bookworm Packages",
         "url": "https://packages.debian.org/bookworm/openssl",
@@ -151,26 +187,38 @@
         "humanVerifiedAt": "2026-12-09",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:o:debian:debian_linux:12",
         "repology": "debian_12"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "unsupported",
-        "openSSH": "partial",
-        "runtimeGoRust": "default",
-        "webServerDefault": "unsupported",
-        "distroBackports": "OpenSSH 9.2 sntrup761 active; static Go 1.24+/Caddy works without OS OpenSSL"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-debian-12"
+      ]
     },
     {
       "slug": "debian-11",
       "name": "Debian 11 (Bullseye LTS)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/debian-11/",
       "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
       "minPqcVersion": "N/A (OpenSSL 1.1.1w)",
       "defaultEnabledVersion": "Not supported",
       "capabilities": {
@@ -178,6 +226,13 @@
         "mlDsaSig": "Unsupported",
         "x509MlDsa": "Unsupported",
         "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSL 1.1.1w + glibc 2.31; static CGO_ENABLED=0 Go binaries run cleanly"
       },
       "summary": {
         "en": "Legacy LTS running OpenSSL 1.1.1w and glibc 2.31 (kernel 5.10). Stock daemons have zero post-quantum capability, though static Go 1.27 binaries run cleanly.",
@@ -192,10 +247,6 @@
         "zh": "规划操作系统迁移至 Debian 13，或短期通过外置 Caddy 2.10+ / 现代反代承接公网 TLS。"
       },
       "verifyCommand": "updatetls probe --out ./bullseye-audit",
-      "generatorPreset": {
-        "os": "debian-12",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -216,6 +267,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-12",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "Debian LTS Tracker",
         "url": "https://wiki.debian.org/LTS",
@@ -223,26 +278,38 @@
         "humanVerifiedAt": "2026-12-09",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:o:debian:debian_linux:11",
         "repology": "debian_11"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "unsupported",
-        "openSSH": "unsupported",
-        "runtimeGoRust": "capable",
-        "webServerDefault": "unsupported",
-        "distroBackports": "OpenSSL 1.1.1w + glibc 2.31; static CGO_ENABLED=0 Go binaries run cleanly"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-debian-11"
+      ]
     },
     {
       "slug": "rocky-linux-8",
       "name": "Rocky Linux 8 / RHEL 8",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/rocky-linux-8/",
       "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
       "minPqcVersion": "N/A (OpenSSL 1.1.1k)",
       "defaultEnabledVersion": "Not supported",
       "capabilities": {
@@ -250,6 +317,13 @@
         "mlDsaSig": "Unsupported",
         "x509MlDsa": "Unsupported",
         "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSL 1.1.1k + glibc 2.28; static Go 1.27 binaries run cleanly"
       },
       "summary": {
         "en": "Widely deployed enterprise EL8 baseline with glibc 2.28, kernel 4.18, and OpenSSL 1.1.1k. System crypto-policies do not support NIST ML-KEM.",
@@ -264,10 +338,6 @@
         "zh": "长期规划升级至 Rocky Linux 10（OpenSSL 3.5），短期可通过 Caddy 2.10+ 或新版 Envoy 终结公网 TLS。"
       },
       "verifyCommand": "updatetls probe --target 127.0.0.1:443 --out ./el8-audit",
-      "generatorPreset": {
-        "os": "rhel-9",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -288,6 +358,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "Rocky Linux 8 Lifecycle",
         "url": "https://endoflife.date/rocky-linux",
@@ -295,26 +369,38 @@
         "humanVerifiedAt": "2026-12-09",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:o:rocky:rocky_linux:8",
         "repology": "centos_8"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "unsupported",
-        "openSSH": "unsupported",
-        "runtimeGoRust": "capable",
-        "webServerDefault": "unsupported",
-        "distroBackports": "OpenSSL 1.1.1k + glibc 2.28; static Go 1.27 binaries run cleanly"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-rocky-linux-8"
+      ]
     },
     {
       "slug": "ubuntu-20-04",
       "name": "Ubuntu 20.04 LTS (Focal)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/ubuntu-20-04/",
       "status": "unsupported",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
       "minPqcVersion": "N/A (OpenSSL 1.1.1f)",
       "defaultEnabledVersion": "Not supported",
       "capabilities": {
@@ -322,6 +408,13 @@
         "mlDsaSig": "Unsupported",
         "x509MlDsa": "Unsupported",
         "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "capable",
+        "webServerDefault": "unsupported",
+        "distroBackports": "Legacy OpenSSL 1.1.1f; requires static Go/Caddy front-end or OS upgrade"
       },
       "summary": {
         "en": "Legacy Ubuntu LTS (ESM phase) shipping OpenSSL 1.1.1f and glibc 2.31. Stock packages cannot negotiate PQC TLS or SSH.",
@@ -336,10 +429,6 @@
         "zh": "规划迁移至 Ubuntu 26.04 LTS（OpenSSL 3.5 + OpenSSH 10.2），或短期使用 Caddy 2.10+ 前置反代。"
       },
       "verifyCommand": "updatetls probe --target 127.0.0.1:443 --out ./focal-audit",
-      "generatorPreset": {
-        "os": "ubuntu-2404",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -360,6 +449,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "ubuntu-2404",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "Ubuntu Release Cycle",
         "url": "https://ubuntu.com/about/release-cycle",
@@ -367,26 +460,38 @@
         "humanVerifiedAt": "2026-12-09",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:o:canonical:ubuntu_linux:20.04",
         "repology": "ubuntu_20_04"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "unsupported",
-        "openSSH": "unsupported",
-        "runtimeGoRust": "capable",
-        "webServerDefault": "unsupported",
-        "distroBackports": "Legacy OpenSSL 1.1.1f; requires static Go/Caddy front-end or OS upgrade"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-ubuntu-20-04"
+      ]
     },
     {
       "slug": "ubuntu-24-04",
       "name": "Ubuntu 24.04 LTS (Noble)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/ubuntu-24-04/",
       "status": "partial",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false,
       "minPqcVersion": "N/A (OpenSSL 3.0.13)",
       "defaultEnabledVersion": "Not in stock repo",
       "capabilities": {
@@ -394,6 +499,13 @@
         "mlDsaSig": "Unsupported",
         "x509MlDsa": "Unsupported",
         "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSH 9.6 sntrup761 active by default; stock OpenSSL 3.0.13 lacks native ML-KEM"
       },
       "summary": {
         "en": "Currently the most common cloud VPS OS, but stock OpenSSL 3.0.13 predates FIPS 203 ML-KEM. Stock Nginx and Apache cannot negotiate X25519MLKEM768.",
@@ -408,10 +520,6 @@
         "zh": "条件允许时升级至 Ubuntu 26.04 LTS；如需零系统升级过渡，可用 Caddy 2.10+ 静态二进制接管 443 端口。"
       },
       "verifyCommand": "openssl version && updatetls probe --target 127.0.0.1:443",
-      "generatorPreset": {
-        "os": "ubuntu-2404",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -441,6 +549,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "ubuntu-2404",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "Ubuntu Noble Package Archive",
         "url": "https://packages.ubuntu.com/noble/openssl",
@@ -448,26 +560,38 @@
         "humanVerifiedAt": "2026-12-09",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:o:canonical:ubuntu_linux:24.04",
         "repology": "ubuntu_24_04"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "unsupported",
-        "openSSH": "partial",
-        "runtimeGoRust": "default",
-        "webServerDefault": "unsupported",
-        "distroBackports": "OpenSSH 9.6 sntrup761 active by default; stock OpenSSL 3.0.13 lacks native ML-KEM"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-ubuntu-24-04"
+      ]
     },
     {
       "slug": "ubuntu-26-04",
       "name": "Ubuntu 26.04 LTS",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/ubuntu-26-04/",
       "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
       "minPqcVersion": "26.04",
       "defaultEnabledVersion": "26.04 (OpenSSL 3.5 + OpenSSH 10.2)",
       "capabilities": {
@@ -475,6 +599,13 @@
         "mlDsaSig": "OpenSSL 3.5",
         "x509MlDsa": "OpenSSL 3.5",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 LTS + OpenSSH 10.x"
       },
       "summary": {
         "en": "Modern Ubuntu LTS with native OpenSSL 3.5 and OpenSSH 10.2 enabling hybrid ML-KEM key exchange across the default system stack.",
@@ -489,10 +620,6 @@
         "zh": "升级后立即用 `updatetls probe` 实测监听端口，确认从“库支持”真正变为“实测协商”。"
       },
       "verifyCommand": "openssl version && ssh -Q kex | grep mlkem",
-      "generatorPreset": {
-        "os": "ubuntu-2604",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -513,6 +640,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "ubuntu-2604",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "Ubuntu Releases",
         "url": "https://releases.ubuntu.com/",
@@ -520,26 +651,42 @@
         "humanVerifiedAt": "2026-12-09",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true,
       "identifiers": {
         "cpe": "cpe:2.3:o:canonical:ubuntu_linux:26.04",
         "repology": "ubuntu_26_04"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "default",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "Native OpenSSL 3.5 LTS + OpenSSH 10.x"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        },
+        {
+          "type": "related",
+          "target": "postgresql"
+        }
+      ],
+      "sources": [
+        "src-ubuntu-26-04"
+      ]
     },
     {
       "slug": "rhel-10",
       "name": "RHEL 10 / AlmaLinux 10 / Rocky 10",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/rhel-10/",
       "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": true,
       "minPqcVersion": "10.0",
       "defaultEnabledVersion": "10.0 (crypto-policies)",
       "capabilities": {
@@ -547,6 +694,13 @@
         "mlDsaSig": "OpenSSL 3.5",
         "x509MlDsa": "OpenSSL 3.5",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 + crypto-policies ML-KEM enabled"
       },
       "summary": {
         "en": "Enterprise Linux 10 generation integrating OpenSSL 3.5 and OpenSSH 9.9+/10 with centralized `update-crypto-policies` governance.",
@@ -561,10 +715,6 @@
         "zh": "先核查 `update-crypto-policies --show`，再对真实业务端口运行 `updatetls probe` 验证。"
       },
       "verifyCommand": "update-crypto-policies --show && openssl list -kem-algorithms | grep -i ML-KEM",
-      "generatorPreset": {
-        "os": "rhel-10",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -585,6 +735,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "rhel-10",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "Red Hat Documentation",
         "url": "https://docs.redhat.com/",
@@ -592,26 +746,38 @@
         "humanVerifiedAt": "2026-12-06",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "upstream_documented",
-      "runtimeTestRequired": true,
       "identifiers": {
         "cpe": "cpe:2.3:o:redhat:enterprise_linux:10",
         "repology": "centos_10"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "default",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "Native OpenSSL 3.5 + crypto-policies ML-KEM enabled"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-rhel-10"
+      ]
     },
     {
       "slug": "openssl-3-5",
       "name": "OpenSSL 3.5 LTS",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/openssl-3-5/",
       "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false,
       "minPqcVersion": "3.5.0",
       "defaultEnabledVersion": "3.5.0",
       "capabilities": {
@@ -660,8 +826,6 @@
         "humanVerifiedAt": "2026-12-10",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:a:openssl:openssl:3.5",
         "repology": "openssl",
@@ -687,22 +851,134 @@
         "pqcMinMajor": 3,
         "pqcMinMinor": 5,
         "pqcAlgorithms": [
+          "X25519MLKEM768",
+          "SecP256r1MLKEM768",
+          "SecP384r1MLKEM1024",
           "ML-KEM-768",
-          "X25519MLKEM768"
+          "ML-KEM-1024",
+          "ML-DSA",
+          "SLH-DSA"
         ],
-        "pqcLabel": "Package Capable (OpenSSL >= 3.5)",
-        "belowLabel": "Upstream OpenSSL < 3.5 (Verify Distro Backports / Live Probe)",
+        "pqcLabel": "Capable (OpenSSL 3.5+ Native ML-KEM/ML-DSA)",
+        "belowLabel": "Upstream < 3.5 (No Native ML-KEM; Check Distro Backports)",
         "legacyPackages": [
-          "libssl1.1"
+          "libssl1.1",
+          "libcrypto1.1"
         ],
-        "legacyLabel": "Legacy Package (OpenSSL 1.1.x · Verify Live)"
-      }
+        "legacyLabel": "Legacy OpenSSL 1.1 (Unsupported — No Native ML-KEM)"
+      },
+      "versionRanges": {
+        "productFamily": "openssl",
+        "scheme": "openssl",
+        "packages": [
+          "openssl",
+          "openssl-libs",
+          "libssl3",
+          "libssl3t64",
+          "libcrypto3",
+          "libssl4",
+          "libcrypto4"
+        ],
+        "aliases": [
+          "openssl",
+          "openssl-3-5",
+          "openssl-4-1",
+          "libssl",
+          "libcrypto"
+        ],
+        "legacyPackages": [
+          "libssl1.1",
+          "libcrypto1.1"
+        ],
+        "legacyLabel": "Legacy OpenSSL 1.1 (Unsupported — No Native ML-KEM)",
+        "rules": [
+          {
+            "id": "openssl-41-native",
+            "min": "4.1.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "articleSlug": "openssl-4-1",
+            "algorithms": [
+              "X25519MLKEM768",
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "ML-KEM-1024",
+              "ML-DSA",
+              "SLH-DSA"
+            ],
+            "label": "Capable (OpenSSL 4.1+ Native ML-KEM & ML-DSA)"
+          },
+          {
+            "id": "openssl-35-native",
+            "min": "3.5.0",
+            "maxExclusive": "4.1.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "articleSlug": "openssl-3-5",
+            "algorithms": [
+              "X25519MLKEM768",
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "ML-KEM-768",
+              "ML-KEM-1024",
+              "ML-DSA",
+              "SLH-DSA"
+            ],
+            "label": "Capable (OpenSSL 3.5+ Native ML-KEM/ML-DSA)"
+          },
+          {
+            "id": "openssl-el9-possible-backport",
+            "min": "3.2.2",
+            "maxExclusive": "3.5.0",
+            "distroMatch": [
+              "rhel-9",
+              "rocky-9",
+              "rocky-linux-9",
+              "almalinux-9"
+            ],
+            "state": "possible_backport",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Possible EL9.6+ Backport (Verify crypto-policies & Live Handshake)",
+            "note": "RHEL/Rocky/Alma 9.6+ may backport ML-KEM onto 3.2.2-6.el9_6+, but DEFAULT crypto-policies can still disable it. Verify with live probe."
+          },
+          {
+            "id": "openssl-below-35",
+            "maxExclusive": "3.5.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Upstream < 3.5 (No Native ML-KEM; Check Distro Backports)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "debian-13"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        },
+        {
+          "type": "related",
+          "target": "postgresql"
+        }
+      ],
+      "sources": [
+        "src-openssl-3-5"
+      ]
     },
     {
       "slug": "go-1-27",
       "name": "Go 1.27 (crypto/tls + crypto/mldsa)",
       "category": "runtime-db",
+      "topic": "runtimes-dbs",
+      "docPath": "/docs/runtimes-dbs/go-1-27/",
       "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false,
       "minPqcVersion": "1.24 (ML-KEM) · 1.27 (ML-DSA)",
       "defaultEnabledVersion": "1.27.0 (Pure Go, CGO_ENABLED=0)",
       "capabilities": {
@@ -742,19 +1018,101 @@
         "humanVerifiedAt": "2026-12-09",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:a:golang:go:1.27",
         "repology": "go"
       },
-      "versionCommand": "go version"
+      "versionCommand": "go version",
+      "versionRanges": {
+        "productFamily": "go",
+        "scheme": "go",
+        "packages": [
+          "golang",
+          "golang-go",
+          "go"
+        ],
+        "aliases": [
+          "go",
+          "golang",
+          "go-1-27",
+          "crypto/tls"
+        ],
+        "rules": [
+          {
+            "id": "go-127-mlkem-mldsa",
+            "min": "1.27.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "MLKEM1024",
+              "ML-DSA"
+            ],
+            "label": "Capable (Go 1.27+ Hybrid/Pure ML-KEM & ML-DSA)"
+          },
+          {
+            "id": "go-126-secp-mlkem",
+            "min": "1.26.0",
+            "maxExclusive": "1.27.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024"
+            ],
+            "label": "Capable (Go 1.26 Stdlib Hybrid ML-KEM Suites)"
+          },
+          {
+            "id": "go-124-x25519mlkem",
+            "min": "1.24.0",
+            "maxExclusive": "1.26.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Capable (Go 1.24–1.25 Stdlib X25519MLKEM768)"
+          },
+          {
+            "id": "go-below-124",
+            "maxExclusive": "1.24.0",
+            "state": "unsupported",
+            "evidenceState": "classical_only",
+            "algorithms": [],
+            "label": "Classical Only (Go < 1.24 Lacks Stdlib ML-KEM)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "caddy"
+        },
+        {
+          "type": "related",
+          "target": "traefik"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-go-1-27"
+      ]
     },
     {
       "slug": "aws-lc",
       "name": "AWS-LC",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/aws-lc/",
       "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
       "minPqcVersion": "1.38.0",
       "defaultEnabledVersion": "1.46.0+",
       "capabilities": {
@@ -794,19 +1152,70 @@
         "humanVerifiedAt": "2026-12-01",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:a:amazon:aws-lc:-",
         "repology": "aws-lc"
       },
-      "versionCommand": "strings <bin> | grep -i aws-lc"
+      "versionCommand": "strings <bin> | grep -i aws-lc",
+      "versionRanges": {
+        "productFamily": "aws-lc",
+        "scheme": "semver",
+        "packages": [],
+        "aliases": [
+          "aws-lc",
+          "aws-lc-rs",
+          "aws-lc-sys"
+        ],
+        "rules": [
+          {
+            "id": "awslc-112-default",
+            "min": "1.12.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "ML-KEM-768",
+              "ML-KEM-1024",
+              "ML-DSA"
+            ],
+            "label": "Capable (AWS-LC 1.12+ FIPS 203 ML-KEM & ML-DSA)"
+          },
+          {
+            "id": "awslc-18-capable",
+            "min": "1.8.0",
+            "maxExclusive": "1.12.0",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "ML-KEM-768"
+            ],
+            "label": "Capable (AWS-LC 1.8–1.11 ML-KEM)"
+          },
+          {
+            "id": "awslc-below-18",
+            "maxExclusive": "1.8.0",
+            "state": "unsupported",
+            "evidenceState": "classical_only",
+            "algorithms": [],
+            "label": "Classical Only (AWS-LC < 1.8)"
+          }
+        ]
+      },
+      "relations": [],
+      "sources": [
+        "src-aws-lc"
+      ]
     },
     {
       "slug": "rustls",
       "name": "Rustls",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/rustls/",
       "status": "default",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
       "minPqcVersion": "0.23.22",
       "defaultEnabledVersion": "0.23.27 (with aws-lc-rs)",
       "capabilities": {
@@ -855,18 +1264,68 @@
         "humanVerifiedAt": "2026-12-03",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false,
       "identifiers": {
         "purl": "pkg:cargo/rustls"
       },
-      "versionCommand": "cargo tree -p rustls"
+      "versionCommand": "cargo tree -p rustls",
+      "versionRanges": {
+        "productFamily": "rustls",
+        "scheme": "semver",
+        "packages": [],
+        "aliases": [
+          "rustls"
+        ],
+        "rules": [
+          {
+            "id": "rustls-02327-default",
+            "min": "0.23.27",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Default Enabled (rustls 0.23.27+ with aws-lc-rs Provider)"
+          },
+          {
+            "id": "rustls-02322-capable",
+            "min": "0.23.22",
+            "maxExclusive": "0.23.27",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Capable (rustls 0.23.22–0.23.26 Opt-in X25519MLKEM768 via aws-lc-rs)"
+          },
+          {
+            "id": "rustls-below-02322",
+            "maxExclusive": "0.23.22",
+            "state": "unsupported",
+            "evidenceState": "classical_only",
+            "algorithms": [],
+            "label": "Classical Only (rustls < 0.23.22)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "aws-lc"
+        }
+      ],
+      "sources": [
+        "src-rustls"
+      ]
     },
     {
       "slug": "nginx",
       "name": "Nginx",
       "category": "webserver",
+      "topic": "webservers",
+      "docPath": "/docs/webservers/nginx/",
       "status": "capable",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
       "minPqcVersion": "Linked OpenSSL >= 3.5.0",
       "defaultEnabledVersion": "Depends on OS OpenSSL & config",
       "capabilities": {
@@ -888,10 +1347,6 @@
         "zh": "先用 `nginx -V` 确认 OpenSSL 3.5+，配置带古典回退的 `ssl_ecdh_curve` 与 `$ssl_curve` 日志，经 `nginx -t` 校验后再手动重载。"
       },
       "verifyCommand": "nginx -V 2>&1 | grep -oE \"OpenSSL [0-9.a-z-]+\" && sudo nginx -t",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "Debian 13 / Ubuntu 26.04",
@@ -912,6 +1367,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "Nginx ngx_http_ssl_module",
         "url": "https://nginx.org/en/docs/http/ngx_http_ssl_module.html",
@@ -919,8 +1378,6 @@
         "humanVerifiedAt": "2026-12-05",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true,
       "identifiers": {
         "cpe": "cpe:2.3:a:f5:nginx:-",
         "repology": "nginx",
@@ -930,13 +1387,71 @@
           "nginx-full"
         ]
       },
-      "versionCommand": "nginx -V"
+      "versionCommand": "nginx -V",
+      "versionRanges": {
+        "productFamily": "nginx",
+        "scheme": "semver",
+        "packages": [
+          "nginx",
+          "nginx-core",
+          "nginx-full",
+          "nginx-light"
+        ],
+        "aliases": [
+          "nginx",
+          "openresty"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "Requires linking OpenSSL 3.5+ (or BoringSSL/AWS-LC) and configuring ssl_ecdh_curve."
+          }
+        ],
+        "rules": [
+          {
+            "id": "nginx-1274-conditional",
+            "min": "1.27.4",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Requires Linked OpenSSL 3.5+ & ssl_ecdh_curve Config)"
+          },
+          {
+            "id": "nginx-older-conditional",
+            "maxExclusive": "1.27.4",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Conditional (Depends on Linked TLS Library; Upgrade Nginx & OpenSSL to 3.5+)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-nginx"
+      ]
     },
     {
       "slug": "caddy",
       "name": "Caddy",
       "category": "webserver",
+      "topic": "webservers",
+      "docPath": "/docs/webservers/caddy/",
       "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": false,
       "minPqcVersion": "2.9.1 (Go 1.24 build)",
       "defaultEnabledVersion": "2.10+ (Go 1.24–1.27)",
       "capabilities": {
@@ -958,10 +1473,6 @@
         "zh": "安装官方 Caddy 2.10+ 并避免在 Caddyfile 中写死仅古典曲线。"
       },
       "verifyCommand": "caddy version && go version -m \"$(which caddy)\" | head -n 3",
-      "generatorPreset": {
-        "os": "ubuntu-2404",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "Official Caddy Repo",
@@ -982,6 +1493,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "ubuntu-2404",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "Caddy Releases",
         "url": "https://github.com/caddyserver/caddy/releases",
@@ -989,8 +1504,6 @@
         "humanVerifiedAt": "2026-12-01",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:a:caddyserver:caddy:-",
         "repology": "caddy",
@@ -998,13 +1511,60 @@
           "caddy"
         ]
       },
-      "versionCommand": "caddy version"
+      "versionCommand": "caddy version",
+      "versionRanges": {
+        "productFamily": "caddy",
+        "scheme": "semver",
+        "packages": [
+          "caddy"
+        ],
+        "aliases": [
+          "caddy"
+        ],
+        "rules": [
+          {
+            "id": "caddy-210-default",
+            "min": "2.10.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Capable (Caddy 2.10+ Built on Go 1.24+ Default X25519MLKEM768)"
+          },
+          {
+            "id": "caddy-below-210",
+            "maxExclusive": "2.10.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Legacy Caddy (< 2.10; Check Compiled Go Toolchain Version)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "go-1-27"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-caddy"
+      ]
     },
     {
       "slug": "openlitespeed",
       "name": "OpenLiteSpeed",
       "category": "webserver",
+      "topic": "webservers",
+      "docPath": "/docs/webservers/openlitespeed/",
       "status": "partial",
+      "verificationTier": "upstream_documented",
+      "runtimeTestRequired": false,
       "minPqcVersion": "1.8.3+ (Bundled BoringSSL)",
       "defaultEnabledVersion": "1.8.4+",
       "capabilities": {
@@ -1026,10 +1586,6 @@
         "zh": "直接从官方源升级 OpenLiteSpeed 至 >= 1.8.4，并用 `updatetls probe --target` 实测确认。"
       },
       "verifyCommand": "/usr/local/lsws/bin/openlitespeed -v && updatetls probe --target 127.0.0.1:443",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "openlitespeed"
-      },
       "distroRows": [
         {
           "target": "LiteSpeed Official Repo",
@@ -1050,6 +1606,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "openlitespeed"
+      },
       "evidence": {
         "source": "OpenLiteSpeed Release Log",
         "url": "https://openlitespeed.org/release-log/",
@@ -1057,18 +1617,65 @@
         "humanVerifiedAt": "2026-12-04",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "upstream_documented",
-      "runtimeTestRequired": false,
       "identifiers": {
         "cpe": "cpe:2.3:a:litespeedtech:openlitespeed:-"
       },
-      "versionCommand": "/usr/local/lsws/bin/lshttpd -v"
+      "versionCommand": "/usr/local/lsws/bin/lshttpd -v",
+      "versionRanges": {
+        "productFamily": "openlitespeed",
+        "scheme": "semver",
+        "packages": [
+          "openlitespeed"
+        ],
+        "aliases": [
+          "openlitespeed",
+          "ols",
+          "litespeed"
+        ],
+        "rules": [
+          {
+            "id": "ols-183-conditional",
+            "min": "1.8.3",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Bundled BoringSSL Build — Verify Live Negotiation)"
+          },
+          {
+            "id": "ols-older",
+            "maxExclusive": "1.8.3",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Older OpenLiteSpeed (< 1.8.3; Verify Live Handshake)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "boringssl"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-openlitespeed"
+      ]
     },
     {
       "slug": "openssh",
       "name": "OpenSSH",
       "category": "ssh-proxy",
+      "topic": "ssh-proxies",
+      "docPath": "/docs/ssh-proxies/openssh/",
       "status": "default",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
       "minPqcVersion": "9.9",
       "defaultEnabledVersion": "10.0 (mlkem768x25519-sha256 default)",
       "capabilities": {
@@ -1090,10 +1697,6 @@
         "zh": "使用 `sudo sshd -T | grep -i kexalgorithms` 核对服务端真实配置，改后先跑 `sudo sshd -t` 校验。"
       },
       "verifyCommand": "sudo sshd -T | grep -i \"^kexalgorithms\"",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "openssh"
-      },
       "distroRows": [
         {
           "target": "Debian 13 / Ubuntu 26.04",
@@ -1114,6 +1717,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "openssh"
+      },
       "evidence": {
         "source": "OpenSSH 10.0 Release Notes",
         "url": "https://www.openssh.com/txt/release-10.0",
@@ -1121,8 +1728,6 @@
         "humanVerifiedAt": "2026-12-01",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true,
       "identifiers": {
         "cpe": "cpe:2.3:a:openbsd:openssh:-",
         "repology": "openssh",
@@ -1134,29 +1739,108 @@
       "versionCommand": "ssh -V",
       "packageRules": {
         "packages": [
+          "openssh",
           "openssh-server",
-          "openssh"
+          "openssh-client",
+          "openssh-clients"
         ],
         "pqcMinMajor": 9,
         "pqcMinMinor": 9,
         "pqcAlgorithms": [
-          "mlkem768x25519-sha256"
+          "mlkem768x25519-sha256",
+          "sntrup761x25519-sha512"
         ],
-        "pqcLabel": "Package Capable (OpenSSH >= 9.9 ML-KEM)",
+        "pqcLabel": "Capable (OpenSSH 9.9 ML-KEM Supported)",
         "interimMinMajor": 9,
         "interimMinMinor": 0,
         "interimAlgorithms": [
           "sntrup761x25519-sha512"
         ],
-        "interimLabel": "Package Interim PQC (OpenSSH 9.0–9.8 sntrup761)",
-        "belowLabel": "Upstream OpenSSH < 9.0 (Verify Distro Backports / Live Probe)"
-      }
+        "interimLabel": "Interim PQC (OpenSSH 9.0–9.8 sntrup761 Hybrid; Upgrade to 9.9+ for ML-KEM)",
+        "belowLabel": "Upstream < 9.0 (Classical SSH KEX; Check Distro Backports)"
+      },
+      "versionRanges": {
+        "productFamily": "openssh",
+        "scheme": "openssh",
+        "packages": [
+          "openssh",
+          "openssh-server",
+          "openssh-client",
+          "openssh-clients"
+        ],
+        "aliases": [
+          "openssh",
+          "sshd",
+          "ssh"
+        ],
+        "rules": [
+          {
+            "id": "openssh-10-default-mlkem",
+            "min": "10.0p1",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "mlkem768x25519-sha256",
+              "sntrup761x25519-sha512"
+            ],
+            "label": "Capable (OpenSSH 10.0+ Default ML-KEM Preferred)"
+          },
+          {
+            "id": "openssh-99-mlkem",
+            "min": "9.9p1",
+            "maxExclusive": "10.0p1",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "mlkem768x25519-sha256",
+              "sntrup761x25519-sha512"
+            ],
+            "label": "Capable (OpenSSH 9.9 ML-KEM Supported)"
+          },
+          {
+            "id": "openssh-90-interim-sntrup",
+            "min": "9.0p1",
+            "maxExclusive": "9.9p1",
+            "state": "interim",
+            "evidenceState": "capable",
+            "algorithms": [
+              "sntrup761x25519-sha512"
+            ],
+            "label": "Interim PQC (OpenSSH 9.0–9.8 sntrup761 Hybrid; Upgrade to 9.9+ for ML-KEM)"
+          },
+          {
+            "id": "openssh-below-90",
+            "maxExclusive": "9.0p1",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Upstream < 9.0 (Classical SSH KEX; Check Distro Backports)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "debian-13"
+        },
+        {
+          "type": "related",
+          "target": "ubuntu-24-04"
+        }
+      ],
+      "sources": [
+        "src-openssh"
+      ]
     },
     {
       "slug": "postgresql",
       "name": "PostgreSQL (TLS)",
       "category": "runtime-db",
+      "topic": "runtimes-dbs",
+      "docPath": "/docs/runtimes-dbs/postgresql/",
       "status": "capable",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
       "minPqcVersion": "18.0 (ssl_groups + OpenSSL 3.5)",
       "defaultEnabledVersion": "Not enabled by default in 18.7 (defaults to X25519:prime256v1)",
       "capabilities": {
@@ -1178,10 +1862,6 @@
         "zh": "核对服务端 `libssl` 链接，配置 `ssl_min_protocol_version` 与 `ssl_groups`，同时核查客户端容器基础镜像。"
       },
       "verifyCommand": "updatetls probe --target \"postgres://127.0.0.1:5432?mode=sslrequest\" --target \"postgres://127.0.0.1:5432?mode=direct\"",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "postgresql"
-      },
       "distroRows": [
         {
           "target": "Debian 13 / Ubuntu 26.04",
@@ -1202,6 +1882,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "postgresql"
+      },
       "evidence": {
         "source": "PostgreSQL SSL Docs",
         "url": "https://www.postgresql.org/docs/current/runtime-config-connection.html",
@@ -1209,8 +1893,6 @@
         "humanVerifiedAt": "2026-12-03",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true,
       "identifiers": {
         "cpe": "cpe:2.3:a:postgresql:postgresql:-",
         "repology": "postgresql",
@@ -1219,13 +1901,81 @@
           "postgresql-server"
         ]
       },
-      "versionCommand": "postgres --version"
+      "versionCommand": "postgres --version",
+      "versionRanges": {
+        "productFamily": "postgresql",
+        "scheme": "semver",
+        "packages": [
+          "postgresql",
+          "postgresql-server"
+        ],
+        "aliases": [
+          "postgresql",
+          "postgres",
+          "pg"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "PostgreSQL inherits host libcrypto/libssl; requires OpenSSL 3.5+."
+          }
+        ],
+        "rules": [
+          {
+            "id": "pg-18-ssl-groups",
+            "min": "18.0.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (PG 18+ Supports Multi-Group ssl_groups; Requires OpenSSL 3.5+)"
+          },
+          {
+            "id": "pg-17-single-curve",
+            "min": "17.0.0",
+            "maxExclusive": "18.0.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (PG 17 Supports Single ssl_ecdh_curve; Requires OpenSSL 3.5+)"
+          },
+          {
+            "id": "pg-older",
+            "maxExclusive": "17.0.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Conditional (PG < 17; Upgrade to PG 17/18 + OpenSSL 3.5+)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-postgresql"
+      ]
     },
     {
       "slug": "haproxy",
       "name": "HAProxy",
       "category": "ssh-proxy",
+      "topic": "ssh-proxies",
+      "docPath": "/docs/ssh-proxies/haproxy/",
       "status": "capable",
+      "verificationTier": "live_tested_ovh_pve",
+      "runtimeTestRequired": true,
       "minPqcVersion": "3.0+ (OpenSSL 3.5 or AWS-LC)",
       "defaultEnabledVersion": "3.2 LTS (depends on TLS backend)",
       "capabilities": {
@@ -1247,10 +1997,6 @@
         "zh": "先用 `haproxy -vv` 核对 TLS 后端版本，配置带古典回退的曲线并通过 `haproxy -c` 预检。"
       },
       "verifyCommand": "haproxy -vv | grep -E \"OpenSSL|AWS-LC\" && haproxy -c -f /etc/haproxy/haproxy.cfg",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "haproxy"
-      },
       "distroRows": [
         {
           "target": "Debian 13 / RHEL 10",
@@ -1271,6 +2017,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "haproxy"
+      },
       "evidence": {
         "source": "HAProxy Documentation",
         "url": "https://www.haproxy.org/",
@@ -1278,8 +2028,6 @@
         "humanVerifiedAt": "2026-12-01",
         "upstreamCheckedAt": "2026-12-10"
       },
-      "verificationTier": "live_tested_ovh_pve",
-      "runtimeTestRequired": true,
       "identifiers": {
         "cpe": "cpe:2.3:a:haproxy:haproxy:-",
         "repology": "haproxy",
@@ -1287,12 +2035,60 @@
           "haproxy"
         ]
       },
-      "versionCommand": "haproxy -vv"
+      "versionCommand": "haproxy -vv",
+      "versionRanges": {
+        "productFamily": "haproxy",
+        "scheme": "semver",
+        "packages": [
+          "haproxy"
+        ],
+        "aliases": [
+          "haproxy"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "Requires OpenSSL 3.5+ or AWS-LC build with ssl-default-bind-curves."
+          }
+        ],
+        "rules": [
+          {
+            "id": "haproxy-31-conditional",
+            "min": "3.1.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Requires Linked OpenSSL 3.5+/AWS-LC & Curve Config)"
+          },
+          {
+            "id": "haproxy-below-31",
+            "maxExclusive": "3.1.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Older HAProxy (< 3.1; Upgrade HAProxy & Linked TLS Library)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        }
+      ],
+      "sources": [
+        "src-haproxy"
+      ]
     },
     {
       "slug": "ubuntu-22-04",
       "name": "Ubuntu 22.04 LTS (Jammy)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/ubuntu-22-04/",
       "status": "unsupported",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": false,
@@ -1303,6 +2099,13 @@
         "mlDsaSig": "Unsupported",
         "x509MlDsa": "Unsupported",
         "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "unsupported",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "OpenSSL 3.0.2 + OpenSSH 8.9; static Go 1.24+/Caddy works independently"
       },
       "summary": {
         "en": "Standard support LTS shipping OpenSSL 3.0.2 and OpenSSH 8.9p1. System-linked services lack FIPS 203 ML-KEM; requires OS upgrade to 26.04 LTS or a Go 1.24+/1.27 static TLS terminator.",
@@ -1317,10 +2120,6 @@
         "zh": "短期可通过 Caddy 2.10+（静态 Go 二进制）前置终结公网 HTTPS，中期规划升级至 Ubuntu 26.04 LTS。"
       },
       "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "ubuntu-2404",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -1350,6 +2149,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "ubuntu-2404",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "Ubuntu Jammy Packages",
         "url": "https://packages.ubuntu.com/jammy/openssl",
@@ -1362,18 +2165,30 @@
         "repology": "ubuntu_22_04"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "unsupported",
-        "openSSH": "unsupported",
-        "runtimeGoRust": "default",
-        "webServerDefault": "unsupported",
-        "distroBackports": "OpenSSL 3.0.2 + OpenSSH 8.9; static Go 1.24+/Caddy works independently"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-ubuntu-22-04"
+      ]
     },
     {
       "slug": "rocky-linux-9",
       "name": "Rocky Linux 9 (EL9)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/rocky-linux-9/",
       "status": "capable",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -1384,6 +2199,13 @@
         "mlDsaSig": "OpenSSL 3.5 backport",
         "x509MlDsa": "Policy-gated",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "capable",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "RHEL/Rocky 9.6+ backported ML-KEM into OpenSSL 3.2.2 (verify live + crypto-policies)"
       },
       "summary": {
         "en": "Live-tested on OVH-PVE: Rocky 9 late-2026 updates backported OpenSSL 3.5.9 and OpenSSH 9.9p1, yet the system `DEFAULT` crypto-policy still keeps live `sshd` on classical KEX unless policy/config is adjusted.",
@@ -1398,10 +2220,6 @@
         "zh": "使用 `updatetls probe` 实测各监听端口，评估 EL9 crypto-policies 子策略，或迁移至开箱启用 PQC 的 Rocky Linux 10。"
       },
       "verifyCommand": "cat /etc/crypto-policies/state/current && updatetls probe --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "rhel-9",
-        "service": "openssh"
-      },
       "distroRows": [
         {
           "target": "OpenSSL (OVH-PVE)",
@@ -1431,6 +2249,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "openssh"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 253)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
@@ -1443,18 +2265,30 @@
         "repology": "centos_9"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "capable",
-        "openSSH": "partial",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "RHEL/Rocky 9.6+ backported ML-KEM into OpenSSL 3.2.2 (verify live + crypto-policies)"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-rocky-linux-9"
+      ]
     },
     {
       "slug": "rocky-linux-10",
       "name": "Rocky Linux 10 (EL10)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/rocky-linux-10/",
       "status": "default",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -1465,6 +2299,13 @@
         "mlDsaSig": "OpenSSL 3.5",
         "x509MlDsa": "OpenSSL 3.5",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 + OpenSSH 9.9 ML-KEM"
       },
       "summary": {
         "en": "Live-tested on OVH-PVE: Rocky Linux 10 ships OpenSSL 3.5 and OpenSSH advertising `mlkem768x25519-sha256` out of the box under the `DEFAULT` crypto-policy.",
@@ -1479,10 +2320,6 @@
         "zh": "保持 `DEFAULT` 或 `FUTURE` 策略，清理旧曲线锁定，并用 `updatetls probe` 实测验证本机与跨机握手。"
       },
       "verifyCommand": "update-crypto-policies --show && updatetls probe --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "rhel-10",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "OpenSSL (OVH-PVE)",
@@ -1503,6 +2340,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "rhel-10",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 254)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
@@ -1515,18 +2356,30 @@
         "repology": "centos_10"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "default",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "Native OpenSSL 3.5 + OpenSSH 9.9 ML-KEM"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-rocky-linux-10"
+      ]
     },
     {
       "slug": "almalinux-9",
       "name": "AlmaLinux 9 (EL9)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/almalinux-9/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -1537,6 +2390,13 @@
         "mlDsaSig": "OpenSSL 3.5 backport",
         "x509MlDsa": "Policy-gated",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "capable",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "EL9.6+ backported ML-KEM into OpenSSL 3.2.2 (verify live + crypto-policies)"
       },
       "summary": {
         "en": "RHEL 9 ABI-compatible enterprise distro tracking EL9 OpenSSL/OpenSSH security backports and `crypto-policies` governance.",
@@ -1551,10 +2411,6 @@
         "zh": "实测现有服务协商结果，审查 `crypto-policies` 策略，或将新业务部署至 AlmaLinux 10。"
       },
       "verifyCommand": "update-crypto-policies --show && updatetls probe --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "rhel-9",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "crypto-policies",
@@ -1575,6 +2431,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "rhel-9",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "AlmaLinux 9 Release Notes",
         "url": "https://wiki.almalinux.org/release-notes/",
@@ -1587,18 +2447,30 @@
         "repology": "almalinux_9"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "capable",
-        "openSSH": "partial",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "EL9.6+ backported ML-KEM into OpenSSL 3.2.2 (verify live + crypto-policies)"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-almalinux-9"
+      ]
     },
     {
       "slug": "almalinux-10",
       "name": "AlmaLinux 10 (EL10)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/almalinux-10/",
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -1609,6 +2481,13 @@
         "mlDsaSig": "OpenSSL 3.5",
         "x509MlDsa": "OpenSSL 3.5",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Native OpenSSL 3.5 + OpenSSH 9.9 ML-KEM"
       },
       "summary": {
         "en": "EL10 enterprise platform shipping OpenSSL 3.5 and PQC-capable OpenSSH with modern `crypto-policies` defaults.",
@@ -1623,10 +2502,6 @@
         "zh": "使用 `updatetls probe` 逐一实测监听进程并导出 CycloneDX 1.7 CBOM 留存合规基线。"
       },
       "verifyCommand": "openssl version && updatetls probe --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "rhel-10",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "OpenSSL",
@@ -1647,6 +2522,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "rhel-10",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "AlmaLinux 10 Documentation",
         "url": "https://wiki.almalinux.org/release-notes/",
@@ -1659,18 +2538,30 @@
         "repology": "almalinux_10"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "default",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "Native OpenSSL 3.5 + OpenSSH 9.9 ML-KEM"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-almalinux-10"
+      ]
     },
     {
       "slug": "fedora-44",
       "name": "Fedora Linux 44",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/fedora-44/",
       "status": "default",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -1681,6 +2572,13 @@
         "mlDsaSig": "OpenSSL 3.5.9",
         "x509MlDsa": "OpenSSL 3.5.9",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "OpenSSL 3.5+ + OpenSSH 10.x; verified Caddy bypasses LEGACY crypto-policies"
       },
       "summary": {
         "en": "Live-tested on OVH-PVE: Fedora 44 ships OpenSSL 3.5.9, OpenSSH 10.2p1, and Caddy 2.10.2 (built with Go 1.26.10). Verified live `DEFAULT → LEGACY → FUTURE` crypto-policy drift detection via `updatetls diff`.",
@@ -1695,10 +2593,6 @@
         "zh": "保持 `DEFAULT` 或 `FUTURE` 策略，并使用 `updatetls probe` 同时盘点系统动态链接服务与 Go/Rust 静态服务。"
       },
       "verifyCommand": "update-crypto-policies --show && updatetls probe --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "fedora-44",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "OpenSSL (OVH-PVE)",
@@ -1728,6 +2622,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "fedora-44",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 258)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
@@ -1740,18 +2638,30 @@
         "repology": "fedora_44"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "default",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "OpenSSL 3.5+ + OpenSSH 10.x; verified Caddy bypasses LEGACY crypto-policies"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-fedora-44"
+      ]
     },
     {
       "slug": "opensuse-leap-16",
       "name": "openSUSE Leap 16.0",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/opensuse-leap-16/",
       "status": "capable",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -1762,6 +2672,13 @@
         "mlDsaSig": "OpenSSL 3.5.0",
         "x509MlDsa": "OpenSSL 3.5.0",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "capable",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "OpenSSL 3.5 / OpenSSH 10.x depending on patch level"
       },
       "summary": {
         "en": "Live-tested on OVH-PVE: openSUSE Leap 16.0 ships OpenSSL 3.5.0 (ML-KEM capable), yet under its default `crypto-policies=DEFAULT`, stock Nginx 1.27.2 and `sshd` still negotiated classical X25519/KEX out of the box!",
@@ -1776,10 +2693,6 @@
         "zh": "在 Nginx 显式配置 `ssl_ecdh_curve X25519MLKEM768:X25519;`、在 `/etc/ssh/sshd_config.d/` 调整 KEX 或切换 crypto-policies，并用 `updatetls probe` 实测。"
       },
       "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "opensuse-16",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "OpenSSL (OVH-PVE)",
@@ -1809,6 +2722,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "opensuse-16",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 259)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
@@ -1821,18 +2738,30 @@
         "repology": "opensuse_leap_16_0"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "capable",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "OpenSSL 3.5 / OpenSSH 10.x depending on patch level"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-opensuse-leap-16"
+      ]
     },
     {
       "slug": "alpine-3-24",
       "name": "Alpine Linux 3.24 (musl)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/alpine-3-24/",
       "status": "default",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -1843,6 +2772,13 @@
         "mlDsaSig": "OpenSSL 3.5+",
         "x509MlDsa": "OpenSSL 3.5+",
         "mtcSupport": "Not yet verified"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "musl + OpenSSL 3.5+ native ML-KEM"
       },
       "summary": {
         "en": "Live-tested on OVH-PVE (including true `link_down=1` air-gapped offline execution and non-root `utuser`): Alpine 3.24 pairs OpenSSL 3.5+ with lightweight musl libc for modern container base images.",
@@ -1857,10 +2793,6 @@
         "zh": "将老旧 `alpine:3.19`/`3.20`（OpenSSL 3.1/3.3）镜像升级至 `alpine:3.24`，并用离线探针复测容器暴露端口。"
       },
       "verifyCommand": "openssl version && updatetls probe --out /tmp/alpine-audit",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "OpenSSL (OVH-PVE)",
@@ -1881,6 +2813,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 255)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_suite.sh",
@@ -1893,18 +2829,30 @@
         "repology": "alpine_edge"
       },
       "versionCommand": "cat /etc/alpine-release",
-      "dimensions": {
-        "systemOpenSSL": "default",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "musl + OpenSSL 3.5+ native ML-KEM"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-alpine-3-24"
+      ]
     },
     {
       "slug": "arch-linux",
       "name": "Arch Linux (Rolling)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/arch-linux/",
       "status": "default",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -1915,6 +2863,13 @@
         "mlDsaSig": "OpenSSL 4.1.1",
         "x509MlDsa": "OpenSSL 4.1.1",
         "mtcSupport": "Tracking upstream"
+      },
+      "dimensions": {
+        "systemOpenSSL": "default",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "capable",
+        "distroBackports": "Rolling OpenSSL 3.5+/4.x + OpenSSH 10.x"
       },
       "summary": {
         "en": "Live-tested on OVH-PVE: Arch Linux rolling already ships OpenSSL 4.1.1 (`libcrypto.so.4`), OpenSSH 10.6p2 (`mlkem768x25519-sha256` default), and PostgreSQL 18.7 (`/var/lib/postgres/data`).",
@@ -1929,10 +2884,6 @@
         "zh": "核查进程映射的是 `libcrypto.so.4` 还是旧版 `.so.3`，并在 `/var/lib/postgres/data/postgresql.conf` 显式配置 `ssl_groups`。"
       },
       "verifyCommand": "openssl version && updatetls probe --target \"ssh://127.0.0.1:22\" --target \"postgres://127.0.0.1:5432?mode=auto\"",
-      "generatorPreset": {
-        "os": "arch-linux",
-        "service": "postgresql"
-      },
       "distroRows": [
         {
           "target": "OpenSSL (OVH-PVE)",
@@ -1962,6 +2913,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "arch-linux",
+        "service": "postgresql"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 260)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
@@ -1974,18 +2929,30 @@
         "repology": "arch"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "default",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "capable",
-        "distroBackports": "Rolling OpenSSL 3.5+/4.x + OpenSSH 10.x"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-arch-linux"
+      ]
     },
     {
       "slug": "openeuler-25-03",
       "name": "openEuler 25.03",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/openeuler-25-03/",
       "status": "partial",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -1996,6 +2963,13 @@
         "mlDsaSig": "Via openHiTLS / Tongsuo",
         "x509MlDsa": "Via GM/PQC plugin",
         "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "partial",
+        "openSSH": "default",
+        "runtimeGoRust": "default",
+        "webServerDefault": "partial",
+        "distroBackports": "OpenSSH 9.9+ ML-KEM verified; stock OpenSSL 3.0.12 requires Tongsuo/OpenSSL 3.5+"
       },
       "summary": {
         "en": "Live-tested on OVH-PVE: openEuler 25.03 ships OpenSSL 3.0.12, OpenSSH 9.6p1 (interim `sntrup761x25519-sha512`), and Nginx 1.26.3. Supports Chinese enterprise GM/T ecosystems via openHiTLS / Tongsuo.",
@@ -2010,10 +2984,6 @@
         "zh": "使用 `updatetls probe` 建立本地 CycloneDX 1.7 基线，公网入口可前置 Caddy/Go 1.27，同时跟踪 openEuler 后续 OpenSSL 3.5 / openHiTLS 仓库更新。"
       },
       "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "openeuler-2503",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "OpenSSL (OVH-PVE)",
@@ -2043,6 +3013,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "openeuler-2503",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 261)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
@@ -2054,18 +3028,34 @@
         "cpe": "cpe:2.3:o:openeuler:openeuler:25.03"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "partial",
-        "openSSH": "default",
-        "runtimeGoRust": "default",
-        "webServerDefault": "partial",
-        "distroBackports": "OpenSSH 9.9+ ML-KEM verified; stock OpenSSL 3.0.12 requires Tongsuo/OpenSSL 3.5+"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        },
+        {
+          "type": "related",
+          "target": "tongsuo"
+        }
+      ],
+      "sources": [
+        "src-openeuler-25-03"
+      ]
     },
     {
       "slug": "devuan-5",
       "name": "Devuan 5 (Daedalus · SysVinit)",
       "category": "distro",
+      "topic": "distros",
+      "docPath": "/docs/distros/devuan-5/",
       "status": "partial",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": false,
@@ -2076,6 +3066,13 @@
         "mlDsaSig": "Unsupported",
         "x509MlDsa": "Unsupported",
         "mtcSupport": "Unsupported"
+      },
+      "dimensions": {
+        "systemOpenSSL": "unsupported",
+        "openSSH": "partial",
+        "runtimeGoRust": "default",
+        "webServerDefault": "unsupported",
+        "distroBackports": "SysVinit Debian 12 derivative; OpenSSH 9.2 sntrup761 active, stock OpenSSL 3.0.15"
       },
       "summary": {
         "en": "Live-tested on OVH-PVE (PID 1 = `init`, zero systemd): Devuan 5 tracks Debian 12 security updates (OpenSSL 3.0.22, OpenSSH 9.2p1, Nginx 1.22.1) and proves UpdateTLS has zero dependency on systemd.",
@@ -2090,10 +3087,6 @@
         "zh": "当前可用静态 Caddy 2.10+ 终结公网 PQC TLS，中期升级至基于 Debian 13 的 Devuan 6 (Excalibur)。"
       },
       "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\" --target \"ssh://127.0.0.1:22\"",
-      "generatorPreset": {
-        "os": "debian-12",
-        "service": "caddy"
-      },
       "distroRows": [
         {
           "target": "Init System (OVH-PVE)",
@@ -2114,6 +3107,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-12",
+        "service": "caddy"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 262)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
@@ -2126,18 +3123,30 @@
         "repology": "devuan_5_0"
       },
       "versionCommand": "cat /etc/os-release",
-      "dimensions": {
-        "systemOpenSSL": "unsupported",
-        "openSSH": "partial",
-        "runtimeGoRust": "default",
-        "webServerDefault": "unsupported",
-        "distroBackports": "SysVinit Debian 12 derivative; OpenSSH 9.2 sntrup761 active, stock OpenSSL 3.0.15"
-      }
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "openssh"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
+      "sources": [
+        "src-devuan-5"
+      ]
     },
     {
       "slug": "openssl-4-1",
       "name": "OpenSSL 4.0 / 4.1 (DTLS 1.3 & SM2-MLKEM)",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/openssl-4-1/",
       "status": "default",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -2162,10 +3171,6 @@
         "zh": "升级后核查守护进程实际链接的 SONAME，并对监听端口执行实时握手验证。"
       },
       "verifyCommand": "openssl version && openssl list -kem-algorithms | grep -i ML-KEM",
-      "generatorPreset": {
-        "os": "arch-linux",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "Arch Linux (OVH-PVE)",
@@ -2177,6 +3182,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "arch-linux",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 260)",
         "url": "https://www.openssl.org/",
@@ -2194,12 +3203,27 @@
           "libcrypto4"
         ]
       },
-      "versionCommand": "openssl version"
+      "versionCommand": "openssl version",
+      "versionRanges": {
+        "productFamily": "openssl",
+        "delegatesTo": "openssl-3-5"
+      },
+      "relations": [
+        {
+          "type": "supersedes",
+          "target": "openssl-3-5"
+        }
+      ],
+      "sources": [
+        "src-openssl-4-1"
+      ]
     },
     {
       "slug": "boringssl",
       "name": "BoringSSL (Google)",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/boringssl/",
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2224,10 +3248,6 @@
         "zh": "跟随宿主软件版本（如 Envoy 1.33+、OpenLiteSpeed 1.8.4+）升级，并以实时握手结果为准。"
       },
       "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
-      "generatorPreset": {
-        "os": "debian-12",
-        "service": "openlitespeed"
-      },
       "distroRows": [
         {
           "target": "Chrome / Chromium",
@@ -2248,6 +3268,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-12",
+        "service": "openlitespeed"
+      },
       "evidence": {
         "source": "BoringSSL Upstream",
         "url": "https://boringssl.googlesource.com/boringssl/",
@@ -2258,12 +3282,46 @@
       "identifiers": {
         "cpe": "cpe:2.3:a:google:boringssl:-"
       },
-      "versionCommand": "bssl version"
+      "versionCommand": "bssl version",
+      "versionRanges": {
+        "productFamily": "boringssl",
+        "scheme": "numeric",
+        "packages": [],
+        "aliases": [
+          "boringssl"
+        ],
+        "rules": [
+          {
+            "id": "boringssl-202409-mlkem",
+            "min": "0.20240900",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Capable (BoringSSL 2024-09+ X25519MLKEM768)"
+          },
+          {
+            "id": "boringssl-older",
+            "maxExclusive": "0.20240900",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Older BoringSSL Snapshot (Verify Live Handshake)"
+          }
+        ]
+      },
+      "relations": [],
+      "sources": [
+        "src-boringssl"
+      ]
     },
     {
       "slug": "gnutls",
       "name": "GnuTLS",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/gnutls/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2324,12 +3382,54 @@
           "libgnutls30t64"
         ]
       },
-      "versionCommand": "gnutls-cli --version"
+      "versionCommand": "gnutls-cli --version",
+      "versionRanges": {
+        "productFamily": "gnutls",
+        "scheme": "semver",
+        "packages": [
+          "gnutls",
+          "libgnutls30",
+          "libgnutls30t64"
+        ],
+        "aliases": [
+          "gnutls",
+          "libgnutls"
+        ],
+        "rules": [
+          {
+            "id": "gnutls-389-mlkem",
+            "min": "3.8.9",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "ML-KEM-768",
+              "ML-KEM-1024",
+              "ML-DSA"
+            ],
+            "label": "Capable (GnuTLS 3.8.9+ ML-KEM & ML-DSA)"
+          },
+          {
+            "id": "gnutls-below-389",
+            "maxExclusive": "3.8.9",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Upstream < 3.8.9 (No Native FIPS 203 ML-KEM)"
+          }
+        ]
+      },
+      "relations": [],
+      "sources": [
+        "src-gnutls"
+      ]
     },
     {
       "slug": "nss",
       "name": "Mozilla NSS",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/nss/",
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2380,12 +3480,50 @@
           "libnss3"
         ]
       },
-      "versionCommand": "nss-config --version"
+      "versionCommand": "nss-config --version",
+      "versionRanges": {
+        "productFamily": "nss",
+        "scheme": "semver",
+        "packages": [
+          "nss",
+          "libnss3"
+        ],
+        "aliases": [
+          "nss",
+          "mozilla-nss"
+        ],
+        "rules": [
+          {
+            "id": "nss-3107-mlkem",
+            "min": "3.107.0",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Capable (NSS 3.107+ X25519MLKEM768)"
+          },
+          {
+            "id": "nss-below-3107",
+            "maxExclusive": "3.107.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Upstream < 3.107 (No Standard X25519MLKEM768)"
+          }
+        ]
+      },
+      "relations": [],
+      "sources": [
+        "src-nss"
+      ]
     },
     {
       "slug": "wolfssl",
       "name": "wolfSSL",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/wolfssl/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2435,12 +3573,52 @@
           "wolfssl"
         ]
       },
-      "versionCommand": "wolfssl-config --version"
+      "versionCommand": "wolfssl-config --version",
+      "versionRanges": {
+        "productFamily": "wolfssl",
+        "scheme": "semver",
+        "packages": [
+          "wolfssl",
+          "libwolfssl"
+        ],
+        "aliases": [
+          "wolfssl"
+        ],
+        "rules": [
+          {
+            "id": "wolfssl-576-mlkem",
+            "min": "5.7.6",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "ML-KEM-768",
+              "ML-KEM-1024",
+              "ML-DSA"
+            ],
+            "label": "Capable (wolfSSL 5.7.6+ ML-KEM & ML-DSA; Build-Flag Dependent)"
+          },
+          {
+            "id": "wolfssl-below-576",
+            "maxExclusive": "5.7.6",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Upstream < 5.7.6 (No Final FIPS 203 ML-KEM)"
+          }
+        ]
+      },
+      "relations": [],
+      "sources": [
+        "src-wolfssl"
+      ]
     },
     {
       "slug": "tongsuo",
       "name": "Tongsuo (铜锁 · GM/T + PQC)",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/tongsuo/",
       "status": "capable",
       "verificationTier": "live_tested_ci",
       "runtimeTestRequired": true,
@@ -2489,12 +3667,79 @@
           "tongsuo"
         ]
       },
-      "versionCommand": "/opt/tongsuo/bin/openssl version"
+      "versionCommand": "/opt/tongsuo/bin/openssl version",
+      "versionRanges": {
+        "productFamily": "tongsuo",
+        "scheme": "semver",
+        "packages": [
+          "tongsuo"
+        ],
+        "aliases": [
+          "tongsuo",
+          "babassl"
+        ],
+        "rules": [
+          {
+            "id": "tongsuo-850-pqc-gm",
+            "min": "8.5.0",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "curveSM2MLKEM768",
+              "ML-DSA",
+              "SLH-DSA",
+              "TLCP-1.1",
+              "TLS_SM4_GCM_SM3"
+            ],
+            "label": "Capable (Tongsuo 8.5.0 OpenSSL 3.5.4 Base: ML-KEM, curveSM2MLKEM768, TLCP 1.1 & RFC 8998)"
+          },
+          {
+            "id": "tongsuo-840-gm-only",
+            "min": "8.4.0",
+            "maxExclusive": "8.5.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "TLCP-1.1",
+              "TLS_SM4_GCM_SM3"
+            ],
+            "label": "GM/T Classical Only (Tongsuo 8.4.x Supports TLCP/RFC 8998; Upgrade to 8.5.0 for ML-KEM)"
+          },
+          {
+            "id": "tongsuo-below-840",
+            "maxExclusive": "8.4.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Legacy Tongsuo (< 8.4.0)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "openeuler-25-03"
+        },
+        {
+          "type": "compares-with",
+          "target": "openhitls"
+        },
+        {
+          "type": "compares-with",
+          "target": "gmssl"
+        }
+      ],
+      "sources": [
+        "src-tongsuo"
+      ]
     },
     {
       "slug": "openhitls",
       "name": "openHiTLS (国产开源密码库)",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/openhitls/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2540,12 +3785,56 @@
       "identifiers": {
         "purl": "pkg:github/openHiTLS/openHiTLS"
       },
-      "versionCommand": "hitls version"
+      "versionCommand": "hitls version",
+      "versionRanges": {
+        "productFamily": "openhitls",
+        "scheme": "semver",
+        "packages": [
+          "openhitls"
+        ],
+        "aliases": [
+          "openhitls"
+        ],
+        "rules": [
+          {
+            "id": "openhitls-03-pqc",
+            "min": "0.3.0",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "ML-KEM-768",
+              "ML-DSA",
+              "SLH-DSA",
+              "TLCP-1.1"
+            ],
+            "label": "Capable (openHiTLS 0.3+ Native ML-KEM, ML-DSA & GM/T)"
+          },
+          {
+            "id": "openhitls-below-03",
+            "maxExclusive": "0.3.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Early openHiTLS (< 0.3.0)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "compares-with",
+          "target": "tongsuo"
+        }
+      ],
+      "sources": [
+        "src-openhitls"
+      ]
     },
     {
       "slug": "gmssl",
       "name": "GmSSL (国密密码库)",
       "category": "library",
+      "topic": "libraries",
+      "docPath": "/docs/libraries/gmssl/",
       "status": "partial",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2594,12 +3883,55 @@
           "gmssl"
         ]
       },
-      "versionCommand": "gmssl version"
+      "versionCommand": "gmssl version",
+      "versionRanges": {
+        "productFamily": "gmssl",
+        "scheme": "semver",
+        "packages": [
+          "gmssl"
+        ],
+        "aliases": [
+          "gmssl"
+        ],
+        "rules": [
+          {
+            "id": "gmssl-31-gm-hashsig",
+            "min": "3.1.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "TLCP-1.1",
+              "LMS",
+              "XMSS"
+            ],
+            "label": "GM/T + Stateful Hash Signatures (No TLS 1.3 ML-KEM)"
+          },
+          {
+            "id": "gmssl-below-31",
+            "maxExclusive": "3.1.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Classical GM/T Only (< GmSSL 3.1)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "compares-with",
+          "target": "tongsuo"
+        }
+      ],
+      "sources": [
+        "src-gmssl"
+      ]
     },
     {
       "slug": "apache-httpd",
       "name": "Apache HTTP Server (mod_ssl)",
       "category": "webserver",
+      "topic": "webservers",
+      "docPath": "/docs/webservers/apache-httpd/",
       "status": "capable",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -2624,10 +3956,6 @@
         "zh": "确保开启 TLSv1.3，并在 OpenSSL 3.5+ 主机上配置 `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp384r1`。"
       },
       "verifyCommand": "apache2ctl -t && updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "apache-httpd"
-      },
       "distroRows": [
         {
           "target": "Debian 13 / Ubuntu 26.04",
@@ -2648,6 +3976,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "apache-httpd"
+      },
       "evidence": {
         "source": "UpdateTLS OVH-PVE Live Test (CT 256)",
         "url": "https://github.com/web-casa/updatetls/blob/main/tests/ovh-pve/run_deep_suite.sh",
@@ -2663,12 +3995,68 @@
           "httpd"
         ]
       },
-      "versionCommand": "httpd -V || apache2 -V"
+      "versionCommand": "httpd -V || apache2 -V",
+      "versionRanges": {
+        "productFamily": "apache-httpd",
+        "scheme": "semver",
+        "packages": [
+          "apache2",
+          "httpd"
+        ],
+        "aliases": [
+          "apache",
+          "apache-httpd",
+          "apache2",
+          "httpd"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "mod_ssl inherits linked OpenSSL; requires OpenSSL 3.5+ and SSLOpenSSLConfCmd Groups."
+          }
+        ],
+        "rules": [
+          {
+            "id": "apache-2462-conditional",
+            "min": "2.4.62",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Requires OpenSSL 3.5+ & SSLOpenSSLConfCmd Groups)"
+          },
+          {
+            "id": "apache-older",
+            "maxExclusive": "2.4.62",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Legacy Apache HTTPD (< 2.4.62; Upgrade httpd & Linked OpenSSL 3.5+)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-apache-httpd"
+      ]
     },
     {
       "slug": "traefik",
       "name": "Traefik Proxy",
       "category": "webserver",
+      "topic": "webservers",
+      "docPath": "/docs/webservers/traefik/",
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2715,12 +4103,57 @@
         "cpe": "cpe:2.3:a:traefik:traefik:-",
         "repology": "traefik"
       },
-      "versionCommand": "traefik version"
+      "versionCommand": "traefik version",
+      "versionRanges": {
+        "productFamily": "traefik",
+        "scheme": "semver",
+        "packages": [
+          "traefik"
+        ],
+        "aliases": [
+          "traefik"
+        ],
+        "rules": [
+          {
+            "id": "traefik-34-default",
+            "min": "3.4.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Capable (Traefik 3.4+ Built on Go 1.24+ Default X25519MLKEM768)"
+          },
+          {
+            "id": "traefik-below-34",
+            "maxExclusive": "3.4.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Older Traefik (< 3.4; Verify Embedded Go Toolchain)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "go-1-27"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-traefik"
+      ]
     },
     {
       "slug": "envoy",
       "name": "Envoy Proxy",
       "category": "webserver",
+      "topic": "webservers",
+      "docPath": "/docs/webservers/envoy/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2767,12 +4200,58 @@
         "cpe": "cpe:2.3:a:envoyproxy:envoy:-",
         "repology": "envoy"
       },
-      "versionCommand": "envoy --version"
+      "versionCommand": "envoy --version",
+      "versionRanges": {
+        "productFamily": "envoy",
+        "scheme": "semver",
+        "packages": [
+          "envoy"
+        ],
+        "aliases": [
+          "envoy",
+          "envoyproxy"
+        ],
+        "rules": [
+          {
+            "id": "envoy-133-capable",
+            "min": "1.33.0",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Capable (Envoy 1.33+ Bundled BoringSSL X25519MLKEM768)"
+          },
+          {
+            "id": "envoy-below-133",
+            "maxExclusive": "1.33.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Older Envoy (< 1.33)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "boringssl"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-envoy"
+      ]
     },
     {
       "slug": "curl",
       "name": "curl / libcurl",
       "category": "ssh-proxy",
+      "topic": "ssh-proxies",
+      "docPath": "/docs/ssh-proxies/curl/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2828,12 +4307,63 @@
         "cpe": "cpe:2.3:a:haxx:curl:-",
         "repology": "curl"
       },
-      "versionCommand": "curl --version"
+      "versionCommand": "curl --version",
+      "versionRanges": {
+        "productFamily": "curl",
+        "scheme": "semver",
+        "packages": [
+          "curl",
+          "libcurl4",
+          "libcurl4t64"
+        ],
+        "aliases": [
+          "curl",
+          "libcurl"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "curl inherits TLS backend (OpenSSL 3.5+, GnuTLS 3.8.9+, wolfSSL 5.7.6+)."
+          }
+        ],
+        "rules": [
+          {
+            "id": "curl-813-conditional",
+            "min": "8.13.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Depends on Linked TLS Backend)"
+          },
+          {
+            "id": "curl-below-813",
+            "maxExclusive": "8.13.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Conditional (Depends on Linked TLS Backend; Check curl -V)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        }
+      ],
+      "sources": [
+        "src-curl"
+      ]
     },
     {
       "slug": "strongswan",
       "name": "strongSwan (IPsec IKEv2)",
       "category": "ssh-proxy",
+      "topic": "ssh-proxies",
+      "docPath": "/docs/ssh-proxies/strongswan/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2889,12 +4419,55 @@
         "cpe": "cpe:2.3:a:strongswan:strongswan:-",
         "repology": "strongswan"
       },
-      "versionCommand": "swanctl --version"
+      "versionCommand": "swanctl --version",
+      "versionRanges": {
+        "productFamily": "strongswan",
+        "scheme": "semver",
+        "packages": [
+          "strongswan",
+          "strongswan-starter"
+        ],
+        "aliases": [
+          "strongswan"
+        ],
+        "rules": [
+          {
+            "id": "strongswan-60-mlkem",
+            "min": "6.0.0",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "ML-KEM-768",
+              "ML-KEM-1024"
+            ],
+            "label": "Capable (strongSwan 6.0+ RFC 9370 IKEv2 ML-KEM)"
+          },
+          {
+            "id": "strongswan-below-60",
+            "maxExclusive": "6.0.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Legacy strongSwan (< 6.0; No Native FIPS 203 ML-KEM)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        }
+      ],
+      "sources": [
+        "src-strongswan"
+      ]
     },
     {
       "slug": "mysql",
       "name": "MySQL 8.4 / 9.x",
       "category": "runtime-db",
+      "topic": "runtimes-dbs",
+      "docPath": "/docs/runtimes-dbs/mysql/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -2950,12 +4523,65 @@
         "cpe": "cpe:2.3:a:oracle:mysql:-",
         "repology": "mysql"
       },
-      "versionCommand": "mysqld --version"
+      "versionCommand": "mysqld --version",
+      "versionRanges": {
+        "productFamily": "mysql",
+        "scheme": "semver",
+        "packages": [
+          "mysql-server",
+          "mysql-community-server"
+        ],
+        "aliases": [
+          "mysql"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "Requires OpenSSL 3.5+ linkage and TLS 1.3."
+          }
+        ],
+        "rules": [
+          {
+            "id": "mysql-93-conditional",
+            "min": "9.3.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Requires OpenSSL 3.5+ Build)"
+          },
+          {
+            "id": "mysql-below-93",
+            "maxExclusive": "9.3.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Older MySQL (< 9.3; Usually Bundled OpenSSL 3.0)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-mysql"
+      ]
     },
     {
       "slug": "mariadb",
       "name": "MariaDB 11.x",
       "category": "runtime-db",
+      "topic": "runtimes-dbs",
+      "docPath": "/docs/runtimes-dbs/mariadb/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -3002,12 +4628,64 @@
         "cpe": "cpe:2.3:a:mariadb:mariadb:-",
         "repology": "mariadb"
       },
-      "versionCommand": "mariadbd --version"
+      "versionCommand": "mariadbd --version",
+      "versionRanges": {
+        "productFamily": "mariadb",
+        "scheme": "semver",
+        "packages": [
+          "mariadb-server"
+        ],
+        "aliases": [
+          "mariadb"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "Requires OpenSSL 3.5+ or GnuTLS 3.8.9+ linkage."
+          }
+        ],
+        "rules": [
+          {
+            "id": "mariadb-118-conditional",
+            "min": "11.8.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Requires Linked OpenSSL 3.5+ / GnuTLS 3.8.9+)"
+          },
+          {
+            "id": "mariadb-below-118",
+            "maxExclusive": "11.8.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Older MariaDB (< 11.8)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-mariadb"
+      ]
     },
     {
       "slug": "redis-valkey",
       "name": "Redis / Valkey (TLS)",
       "category": "runtime-db",
+      "topic": "runtimes-dbs",
+      "docPath": "/docs/runtimes-dbs/redis-valkey/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -3054,12 +4732,68 @@
         "cpe": "cpe:2.3:a:redis:redis:-",
         "repology": "valkey"
       },
-      "versionCommand": "redis-server --version"
+      "versionCommand": "redis-server --version",
+      "versionRanges": {
+        "productFamily": "redis-valkey",
+        "scheme": "semver",
+        "packages": [
+          "redis-server",
+          "valkey",
+          "valkey-server"
+        ],
+        "aliases": [
+          "redis",
+          "valkey",
+          "redis-valkey"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "Requires linking OpenSSL 3.5+ and TLS 1.3 enabled."
+          }
+        ],
+        "rules": [
+          {
+            "id": "redis-80-conditional",
+            "min": "8.0.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Requires Linked OpenSSL 3.5+ & TLS 1.3)"
+          },
+          {
+            "id": "redis-below-80",
+            "maxExclusive": "8.0.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Conditional (Depends on Linked OpenSSL Version)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-redis-valkey"
+      ]
     },
     {
       "slug": "nodejs",
       "name": "Node.js (v22 / v24 / v26)",
       "category": "runtime-db",
+      "topic": "runtimes-dbs",
+      "docPath": "/docs/runtimes-dbs/nodejs/",
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -3115,12 +4849,60 @@
         "cpe": "cpe:2.3:a:nodejs:node.js:-",
         "repology": "nodejs"
       },
-      "versionCommand": "node -v"
+      "versionCommand": "node -v",
+      "versionRanges": {
+        "productFamily": "nodejs",
+        "scheme": "semver",
+        "packages": [
+          "nodejs"
+        ],
+        "aliases": [
+          "node",
+          "nodejs"
+        ],
+        "rules": [
+          {
+            "id": "nodejs-24-openssl35",
+            "min": "24.0.0",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "ML-KEM-768",
+              "ML-DSA"
+            ],
+            "label": "Capable (Node.js 24+ Bundles OpenSSL 3.5+)"
+          },
+          {
+            "id": "nodejs-below-24",
+            "maxExclusive": "24.0.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Legacy Node.js (< 24; Bundles OpenSSL 3.0)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-nodejs"
+      ]
     },
     {
       "slug": "python",
       "name": "Python (ssl / cryptography)",
       "category": "runtime-db",
+      "topic": "runtimes-dbs",
+      "docPath": "/docs/runtimes-dbs/python/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -3176,12 +4958,66 @@
         "cpe": "cpe:2.3:a:python:python:-",
         "repology": "python"
       },
-      "versionCommand": "python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'"
+      "versionCommand": "python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'",
+      "versionRanges": {
+        "productFamily": "python",
+        "scheme": "semver",
+        "packages": [
+          "python3"
+        ],
+        "aliases": [
+          "python",
+          "python3",
+          "cpython"
+        ],
+        "requires": [
+          {
+            "product": "openssl",
+            "minVersion": "3.5.0",
+            "note": "Python ssl module delegates directly to linked OpenSSL."
+          }
+        ],
+        "rules": [
+          {
+            "id": "python-313-conditional",
+            "min": "3.13.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Conditional (Inherits Linked OpenSSL 3.5+)"
+          },
+          {
+            "id": "python-older-conditional",
+            "maxExclusive": "3.13.0",
+            "state": "conditional",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Conditional (Inherits Linked OpenSSL Version)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "prerequisite",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-python"
+      ]
     },
     {
       "slug": "java-jdk",
       "name": "OpenJDK / Java (JSSE)",
       "category": "runtime-db",
+      "topic": "runtimes-dbs",
+      "docPath": "/docs/runtimes-dbs/java-jdk/",
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -3237,12 +5073,71 @@
         "cpe": "cpe:2.3:a:oracle:openjdk:-",
         "repology": "openjdk"
       },
-      "versionCommand": "java -version"
+      "versionCommand": "java -version",
+      "versionRanges": {
+        "productFamily": "java-jdk",
+        "scheme": "semver",
+        "packages": [
+          "openjdk-24-jre-headless",
+          "openjdk-25-jre-headless"
+        ],
+        "aliases": [
+          "java",
+          "jdk",
+          "openjdk",
+          "java-jdk"
+        ],
+        "rules": [
+          {
+            "id": "jdk-25-default",
+            "min": "25.0.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768",
+              "ML-KEM-768",
+              "ML-DSA"
+            ],
+            "label": "Capable (JDK 25+ Native TLS ML-KEM & ML-DSA)"
+          },
+          {
+            "id": "jdk-24-jca",
+            "min": "24.0.0",
+            "maxExclusive": "25.0.0",
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "ML-KEM-768",
+              "ML-DSA"
+            ],
+            "label": "Capable (JDK 24 JEP 496/497 ML-KEM & ML-DSA Primitives)"
+          },
+          {
+            "id": "jdk-below-24",
+            "maxExclusive": "24.0.0",
+            "state": "unsupported",
+            "evidenceState": "unknown",
+            "algorithms": [],
+            "label": "Classical Only (JDK < 24 Lacks Native ML-KEM)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "debian-13"
+        }
+      ],
+      "sources": [
+        "src-java-jdk"
+      ]
     },
     {
       "slug": "cloudflare-edge",
       "name": "Cloudflare Edge & Origin Pull",
       "category": "edge-client",
+      "topic": "edge-clients",
+      "docPath": "/docs/edge-clients/cloudflare-edge/",
       "status": "default",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
@@ -3267,10 +5162,6 @@
         "zh": "开启 Full (Strict) 与源站 TLS 1.3，将源站升级至 OpenSSL 3.5+/Caddy，并在 `/chrome-2027/` 持续追踪 CA 轮换。"
       },
       "verifyCommand": "updatetls scan --host cloudflare.com",
-      "generatorPreset": {
-        "os": "debian-13",
-        "service": "nginx"
-      },
       "distroRows": [
         {
           "target": "Client → Cloudflare Edge",
@@ -3291,6 +5182,10 @@
           }
         }
       ],
+      "generatorPreset": {
+        "os": "debian-13",
+        "service": "nginx"
+      },
       "evidence": {
         "source": "Cloudflare PQC & UpdateTLS Live Scan",
         "url": "https://blog.cloudflare.com/post-quantum-cryptography-ga/",
@@ -3301,12 +5196,49 @@
       "identifiers": {
         "repology": "cloudflare"
       },
-      "versionCommand": "updatetls scan --host cloudflare.com"
+      "versionCommand": "updatetls scan --host cloudflare.com",
+      "versionRanges": {
+        "productFamily": "cloudflare-edge",
+        "scheme": "numeric",
+        "serviceManaged": true,
+        "packages": [],
+        "aliases": [
+          "cloudflare",
+          "cloudflare-edge"
+        ],
+        "rules": [
+          {
+            "id": "cloudflare-edge-default",
+            "min": "0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Default Enabled at Edge (Origin Link Must Be Verified Independently)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "boringssl"
+        }
+      ],
+      "sources": [
+        "src-cloudflare-edge"
+      ]
     },
     {
       "slug": "aws-cloudfront",
       "name": "AWS CloudFront & ALB",
       "category": "edge-client",
+      "topic": "edge-clients",
+      "docPath": "/docs/edge-clients/aws-cloudfront/",
       "status": "capable",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": true,
@@ -3352,12 +5284,49 @@
       "identifiers": {
         "repology": "aws-cloudfront"
       },
-      "versionCommand": "updatetls scan --host <cloudfront-domain>"
+      "versionCommand": "updatetls scan --host <cloudfront-domain>",
+      "versionRanges": {
+        "productFamily": "aws-cloudfront",
+        "scheme": "numeric",
+        "serviceManaged": true,
+        "packages": [],
+        "aliases": [
+          "cloudfront",
+          "aws-cloudfront"
+        ],
+        "rules": [
+          {
+            "id": "cloudfront-edge-default",
+            "min": "0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Supported at Edge (Requires Modern Security Policy; Verify Origin Independently)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "boringssl"
+        }
+      ],
+      "sources": [
+        "src-aws-cloudfront"
+      ]
     },
     {
       "slug": "chrome-chromium",
       "name": "Google Chrome / Edge (Chromium)",
       "category": "edge-client",
+      "topic": "edge-clients",
+      "docPath": "/docs/edge-clients/chrome-chromium/",
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": false,
@@ -3413,12 +5382,69 @@
         "cpe": "cpe:2.3:a:google:chrome:-",
         "repology": "chromium"
       },
-      "versionCommand": "chrome://version"
+      "versionCommand": "chrome://version",
+      "versionRanges": {
+        "productFamily": "chrome",
+        "scheme": "numeric",
+        "packages": [],
+        "aliases": [
+          "chrome",
+          "chromium",
+          "chrome-chromium",
+          "edge"
+        ],
+        "rules": [
+          {
+            "id": "chrome-131-mlkem",
+            "min": "131.0.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Default Enabled (Chrome 131+ Standard X25519MLKEM768)"
+          },
+          {
+            "id": "chrome-124-kyber",
+            "min": "124.0.0",
+            "maxExclusive": "131.0.0",
+            "state": "interim",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519Kyber768Draft00"
+            ],
+            "label": "Interim Draft (Chrome 124–130 X25519Kyber768Draft00)"
+          },
+          {
+            "id": "chrome-below-124",
+            "maxExclusive": "124.0.0",
+            "state": "unsupported",
+            "evidenceState": "classical_only",
+            "algorithms": [],
+            "label": "Classical Only (Chrome < 124)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "boringssl"
+        }
+      ],
+      "sources": [
+        "src-chrome-chromium"
+      ]
     },
     {
       "slug": "firefox",
       "name": "Mozilla Firefox",
       "category": "edge-client",
+      "topic": "edge-clients",
+      "docPath": "/docs/edge-clients/firefox/",
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": false,
@@ -3465,9 +5491,48 @@
         "cpe": "cpe:2.3:a:mozilla:firefox:-",
         "repology": "firefox"
       },
-      "versionCommand": "about:support"
+      "versionCommand": "about:support",
+      "versionRanges": {
+        "productFamily": "firefox",
+        "scheme": "numeric",
+        "packages": [],
+        "aliases": [
+          "firefox"
+        ],
+        "rules": [
+          {
+            "id": "firefox-132-mlkem",
+            "min": "132.0.0",
+            "state": "default_enabled",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Default Enabled (Firefox 132+ Standard X25519MLKEM768)"
+          },
+          {
+            "id": "firefox-below-132",
+            "maxExclusive": "132.0.0",
+            "state": "unsupported",
+            "evidenceState": "classical_only",
+            "algorithms": [],
+            "label": "Classical Only (Firefox < 132)"
+          }
+        ]
+      },
+      "relations": [
+        {
+          "type": "related",
+          "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "boringssl"
+        }
+      ],
+      "sources": [
+        "src-firefox"
+      ]
     }
-  ],
-  "humanVerifiedAt": "2026-12-10",
-  "upstreamCheckedAt": "2026-12-10"
+  ]
 }

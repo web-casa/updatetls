@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/updatetls/updatetls/engine/pkg/catalog"
 )
 
 const (
@@ -26,34 +28,8 @@ func isTrackedCryptoPkg(name string) bool {
 	if low == "" {
 		return false
 	}
-	exact := map[string]bool{
-		"openssl":        true,
-		"openssl-libs":   true,
-		"libssl3":        true,
-		"libssl3t64":     true,
-		"libssl4":        true,
-		"libssl1.1":      true,
-		"libcrypto3":     true,
-		"libcrypto4":     true,
-		"openssh-server": true,
-		"openssh":        true,
-		"nginx":          true,
-		"nginx-core":     true,
-		"nginx-full":     true,
-		"apache2":        true,
-		"httpd":          true,
-		"haproxy":        true,
-		"caddy":          true,
-		"gnutls":         true,
-		"libgnutls30":    true,
-		"libgnutls30t64": true,
-		"nss":            true,
-		"libnss3":        true,
-		"wolfssl":        true,
-		"tongsuo":        true,
-		"gmssl":          true,
-	}
-	if exact[low] {
+	// Single source of truth: tracked crypto packages derived from embedded data/pqc-matrix.json versionRanges
+	if catalog.IsTrackedPackage(low) {
 		return true
 	}
 	return isPostgresServerPkg(low)

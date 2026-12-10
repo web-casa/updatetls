@@ -1,0 +1,30 @@
+{
+  "name": "updatetls-wiki",
+  "type": "module",
+  "private": true,
+  "version": "2.10.0",
+  "description": "UpdateTLS Evidence-Graded PQC & GM/T Wiki Knowledge Base (Starlight 0.42, mounted at /[lang]/docs/)",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "astro dev --host 0.0.0.0 --port 4322",
+    "build": "astro build --force",
+    "preview": "astro preview --host 0.0.0.0 --port 4322"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.3.4",
+    "@astrojs/starlight": "0.42.7",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@fontsource/manrope": "5.3.2",
+    "astro": "7.4.14",
+    "gray-matter": "4.0.3",
+    "remark-directive": "4.0.0",
+    "unified": "11.0.5",
+    "unist-util-visit": "5.1.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@iconify-json/solar": "1.2.13"
+  }
+}

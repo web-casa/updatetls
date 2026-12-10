@@ -1,0 +1,172 @@
+---
+// Embedded interactive Version Range Checker calling same-origin GET /api/v1/check-version
+interface Props {
+	productFamily: string;
+	sampleVersion?: string;
+	locale: 'en' | 'zh';
+}
+const { productFamily, sampleVersion = '', locale } = Astro.props;
+const isZh = locale === 'zh';
+const copy = isZh
+	? {
+			title: '版本区间实时判定',
+			subtitle: '与 Go 离线探针、MCP 工具共用同一套机器可读规则（仅推断底层能力，不替代实时握手验证）',
+			versionLabel: '软件版本号',
+			versionPlaceholder: sampleVersion || '例如 3.5.0-1deb13u1',
+			distroLabel: '发行版（可选）',
+			distroPlaceholder: '例如 debian-13 / rhel-9',
+			submit: '判定版本',
+			checking: '查询中…',
+			err: '无法连接到同源判定接口，请确认服务已启动或使用 CLI `updatetls check-version`。',
+			apiHint: '同源 API',
+		}
+	: {
+			title: 'Live Version Range Checker',
+			subtitle: 'Powered by the exact same machine-readable rules as the Go probe and MCP tool (infers capability only; runtime activation stays unknown until verified).',
+			versionLabel: 'Version string',
+			versionPlaceholder: sampleVersion || 'e.g. 3.5.0-1deb13u1',
+			distroLabel: 'Distro (optional)',
+			distroPlaceholder: 'e.g. debian-13 / rhel-9',
+			submit: 'Evaluate',
+			checking: 'Checking…',
+			err: 'Could not reach same-origin /api/v1/check-version. Run `updatetls check-version` locally.',
+			apiHint: 'Same-origin API',
+		};
+---
+
+<section class="vc not-content" data-vc-widget data-product={productFamily} data-locale={locale} aria-label={copy.title}>
+	<div class="vc__head">
+		<div>
+			<h2 class="vc__title">{copy.title}</h2>
+			<p class="vc__sub">{copy.subtitle}</p>
+		</div>
+		<code class="vc__api">{copy.apiHint}: /api/v1/check-version?product={productFamily}</code>
+	</div>
+	<form class="vc__form" data-vc-form>
+		<label class="vc__field">
+			<span>{copy.versionLabel}</span>
+			<input type="text" name="version" value={sampleVersion} placeholder={copy.versionPlaceholder} required maxlength="96" autocomplete="off" spellcheck="false" />
+		</label>
+		<label class="vc__field">
+			<span>{copy.distroLabel}</span>
+			<input type="text" name="distro" placeholder={copy.distroPlaceholder} maxlength="64" autocomplete="off" spellcheck="false" />
+		</label>
+		<button type="submit" class="vc__btn" data-vc-submit data-label-idle={copy.submit} data-label-busy={copy.checking}>{copy.submit}</button>
+	</form>
+	<div class="vc__out" data-vc-out hidden aria-live="polite"></div>
+</section>
+
+<script>
+	for (const root of document.querySelectorAll<HTMLElement>('[data-vc-widget]')) {
+		const form = root.querySelector<HTMLFormElement>('[data-vc-form]');
+		const out = root.querySelector<HTMLElement>('[data-vc-out]');
+		const btn = root.querySelector<HTMLButtonElement>('[data-vc-submit]');
+		if (!form || !out || !btn) continue;
+		const product = root.dataset.product || '';
+		const isZh = root.dataset.locale === 'zh';
+
+		form.addEventListener('submit', async (ev) => {
+			ev.preventDefault();
+			const fd = new FormData(form);
+			const version = String(fd.get('version') || '').trim();
+			const distro = String(fd.get('distro') || '').trim();
+			if (!version) return;
+			btn.disabled = true;
+			btn.textContent = btn.dataset.labelBusy || 'Checking…';
+			out.hidden = false;
+			out.textContent = btn.textContent;
+
+			try {
+				const qs = new URLSearchParams({ product, version });
+				if (distro) qs.set('distro', distro);
+				const res = await fetch(`/api/v1/check-version?${qs.toString()}`, { headers: { Accept: 'application/json' } });
+				const data = await res.json();
+				out.replaceChildren();
+				if (!res.ok) {
+					const p = document.createElement('p');
+					p.className = 'vc__err';
+					p.textContent = data.error || `HTTP ${res.status}`;
+					out.append(p);
+					return;
+				}
+				const head = document.createElement('div');
+				head.className = 'vc__verdict-head';
+				const badge = document.createElement('span');
+				badge.className = `vc__state vc__state--${data.state || 'unknown'}`;
+				badge.textContent = data.state || 'unknown';
+				const lbl = document.createElement('strong');
+				lbl.textContent = data.label || '';
+				head.append(badge, lbl);
+
+				const meta = document.createElement('dl');
+				meta.className = 'vc__meta';
+				const rows: [string, string][] = [
+					[isZh ? '归一化版本' : 'Normalized', data.normalizedVersion || data.rawVersion || '—'],
+					[isZh ? '证据级别' : 'Evidence State', `${data.evidenceState} (capability: ${data.capabilityStatus}, activation: ${data.activationStatus})`],
+					[isZh ? '匹配规则' : 'Matched Rule', data.matchedRuleId || '—'],
+					[isZh ? '算法能力' : 'Algorithms', (data.algorithms && data.algorithms.length) ? data.algorithms.join(', ') : '—'],
+				];
+				for (const [k, v] of rows) {
+					const dt = document.createElement('dt');
+					dt.textContent = k;
+					const dd = document.createElement('dd');
+					dd.textContent = v;
+					meta.append(dt, dd);
+				}
+
+				const note = document.createElement('p');
+				note.className = 'vc__note';
+				note.textContent = data.limitations || '';
+				out.append(head, meta, note);
+			} catch {
+				out.replaceChildren();
+				const p = document.createElement('p');
+				p.className = 'vc__err';
+				p.textContent = isZh
+					? '无法连接到同源 /api/v1/check-version，请确认服务已运行或使用 CLI `updatetls check-version`。'
+					: 'Could not reach same-origin /api/v1/check-version. Use `updatetls check-version` locally.';
+				out.append(p);
+			} finally {
+				btn.disabled = false;
+				btn.textContent = btn.dataset.labelIdle || 'Evaluate';
+			}
+		});
+	}
+</script>
+
+<style>
+	.vc {
+		margin-block: 1.5rem 2rem;
+		padding: 1.1rem 1.25rem;
+		border: 1px solid var(--wiki-border);
+		border-radius: 14px;
+		background: var(--wiki-surface);
+	}
+	.vc__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
+	.vc__title { margin: 0; font-size: 1rem; font-weight: 650; color: var(--sl-color-white); }
+	.vc__sub { margin: 0.25rem 0 0; font-size: 0.8rem; color: var(--sl-color-gray-3); }
+	.vc__api { font-family: var(--sl-font-mono); font-size: 0.72rem; color: var(--sl-color-gray-3); background: var(--sl-color-gray-6); padding: 0.2rem 0.5rem; border-radius: 6px; }
+	.vc__form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.65rem; }
+	.vc__field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 11rem; font-size: 0.78rem; color: var(--sl-color-gray-2); }
+	.vc__field input {
+		font-family: var(--sl-font-mono); font-size: 0.85rem; padding: 0.45rem 0.7rem;
+		border: 1px solid var(--wiki-border); border-radius: 8px;
+		background: var(--sl-color-bg); color: var(--sl-color-white);
+	}
+	.vc__btn {
+		padding: 0.5rem 1.05rem; border: 0; border-radius: 8px; font: inherit; font-size: 0.85rem; font-weight: 600;
+		background: var(--casa-btn); color: var(--casa-btn-fg); cursor: pointer;
+	}
+	.vc__btn:disabled { opacity: 0.6; cursor: wait; }
+	.vc__out { margin-top: 0.9rem; padding-top: 0.85rem; border-top: 1px dashed var(--wiki-border); font-size: 0.84rem; }
+	.vc__verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; margin-bottom: 0.6rem; color: var(--sl-color-white); }
+	.vc__state { font-family: var(--sl-font-mono); font-size: 0.72rem; font-weight: 650; text-transform: uppercase; padding: 0.15rem 0.55rem; border-radius: 999px; border: 1px solid var(--wiki-border); }
+	.vc__state--default_enabled, .vc__state--capable { color: var(--wiki-live_tested); border-color: var(--wiki-live_tested); }
+	.vc__state--possible_backport, .vc__state--interim, .vc__state--conditional { color: var(--wiki-observation); border-color: var(--wiki-observation); }
+	.vc__state--unsupported { color: var(--wiki-disputed); border-color: var(--wiki-disputed); }
+	.vc__meta { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.9rem; margin: 0; font-size: 0.8rem; }
+	.vc__meta dt { color: var(--sl-color-gray-3); }
+	.vc__meta dd { margin: 0; font-family: var(--sl-font-mono); color: var(--sl-color-gray-1); overflow-wrap: anywhere; }
+	.vc__note { margin: 0.6rem 0 0; font-size: 0.78rem; color: var(--sl-color-gray-3); }
+	.vc__err { margin: 0; color: var(--wiki-disputed); }
+</style>

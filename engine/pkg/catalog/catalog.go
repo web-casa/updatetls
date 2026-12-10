@@ -3,6 +3,7 @@ package catalog
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 )
@@ -44,17 +45,29 @@ type MatrixIdentifiers struct {
 	Packages []string `json:"packages,omitempty"`
 }
 
+type MatrixEvidence struct {
+	Source            string `json:"source"`
+	URL               string `json:"url"`
+	VerifiedAt        string `json:"verifiedAt,omitempty"`
+	HumanVerifiedAt   string `json:"humanVerifiedAt,omitempty"`
+	UpstreamCheckedAt string `json:"upstreamCheckedAt,omitempty"`
+}
+
 type MatrixEntry struct {
 	Slug                  string            `json:"slug"`
 	Name                  string            `json:"name"`
 	Category              string            `json:"category"`
+	Topic                 string            `json:"topic,omitempty"`
+	DocPath               string            `json:"docPath,omitempty"`
 	Status                string            `json:"status"`
 	MinPqcVersion         string            `json:"minPqcVersion"`
 	DefaultEnabledVersion string            `json:"defaultEnabledVersion"`
 	VerificationTier      string            `json:"verificationTier"`
 	VersionCommand        string            `json:"versionCommand,omitempty"`
 	Identifiers           MatrixIdentifiers `json:"identifiers,omitempty"`
+	Evidence              MatrixEvidence    `json:"evidence,omitempty"`
 	PackageRules          *PackageRule      `json:"packageRules,omitempty"`
+	VersionRanges         *VersionRangeSpec `json:"versionRanges,omitempty"`
 	Summary               map[string]string `json:"summary"`
 	Gotcha                map[string]string `json:"gotcha"`
 	UpgradePath           map[string]string `json:"upgradePath"`
@@ -92,80 +105,31 @@ func LoadMatrix() MatrixDoc {
 	return parsedDoc
 }
 
-// EvaluatePackage evaluates an OS package (name + leading major.minor) against the embedded
-// pqc-matrix.json packageRules so CLI discovery and web Matrix share a single source of truth.
+// EvaluatePackage evaluates an OS package (name + leading major.minor) by delegating directly
+// to EvaluateVersion so legacy callers and new callers share one canonical versionRanges engine.
 func EvaluatePackage(pkgName string, major, minor int, hasVer bool) PackageVerdict {
 	low := strings.ToLower(strings.TrimSpace(pkgName))
 	if low == "" {
 		return PackageVerdict{}
 	}
-	doc := LoadMatrix()
-	for _, item := range doc.Items {
-		r := item.PackageRules
-		if r == nil {
-			continue
-		}
-		for _, lp := range r.LegacyPackages {
-			if strings.EqualFold(low, lp) {
-				return PackageVerdict{
-					Matched:          true,
-					MatrixSlug:       item.Slug,
-					EvidenceState:    "unknown",
-					CapabilityStatus: "inferred",
-					Label:            r.LegacyLabel,
-					Algorithms:       []string{},
-				}
-			}
-		}
-		matchedPkg := false
-		for _, p := range r.Packages {
-			if strings.EqualFold(low, p) {
-				matchedPkg = true
-				break
-			}
-		}
-		if !matchedPkg {
-			continue
-		}
-		if !hasVer {
-			return PackageVerdict{
-				Matched:          true,
-				MatrixSlug:       item.Slug,
-				EvidenceState:    "unknown",
-				CapabilityStatus: "unknown",
-				Label:            "Installed Package (Version Unparsed)",
-				Algorithms:       []string{},
-			}
-		}
-		if major > r.PQCMinMajor || (major == r.PQCMinMajor && minor >= r.PQCMinMinor) {
-			return PackageVerdict{
-				Matched:          true,
-				MatrixSlug:       item.Slug,
-				EvidenceState:    "capable",
-				CapabilityStatus: "inferred",
-				Label:            r.PQCLabel,
-				Algorithms:       append([]string(nil), r.PQCAlgorithms...),
-			}
-		}
-		if r.InterimMinMajor > 0 && (major > r.InterimMinMajor || (major == r.InterimMinMajor && minor >= r.InterimMinMinor)) {
-			return PackageVerdict{
-				Matched:          true,
-				MatrixSlug:       item.Slug,
-				EvidenceState:    "capable",
-				CapabilityStatus: "inferred",
-				Label:            r.InterimLabel,
-				Algorithms:       append([]string(nil), r.InterimAlgorithms...),
-			}
-		}
-		// Conservative: upstream version below threshold cannot rule out distro backports (e.g., RHEL 9.6 OpenSSL 3.2.2)
-		return PackageVerdict{
-			Matched:          true,
-			MatrixSlug:       item.Slug,
-			EvidenceState:    "unknown",
-			CapabilityStatus: "inferred",
-			Label:            r.BelowLabel,
-			Algorithms:       []string{},
-		}
+	ver := ""
+	if hasVer {
+		ver = fmt.Sprintf("%d.%d", major, minor)
 	}
-	return PackageVerdict{}
+	v := EvaluateVersion(VersionEvalRequest{
+		Product:   low,
+		Version:   ver,
+		Ecosystem: "dpkg",
+	})
+	if !v.Matched {
+		return PackageVerdict{}
+	}
+	return PackageVerdict{
+		Matched:          true,
+		MatrixSlug:       v.MatrixSlug,
+		EvidenceState:    v.EvidenceState,
+		CapabilityStatus: v.CapabilityStatus,
+		Label:            v.Label,
+		Algorithms:       v.Algorithms,
+	}
 }

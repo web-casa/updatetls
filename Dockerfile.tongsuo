@@ -2,8 +2,8 @@
 # Default official releases remain 100% pure-Go CGO_ENABLED=0 static ELFs (see Dockerfile / Dockerfile.probe).
 #
 # Build & verify:
-#   docker build -f Dockerfile.tongsuo -t updatetls-tongsuo:v2.9.0 .
-#   docker run --rm updatetls-tongsuo:v2.9.0 version
+#   docker build -f Dockerfile.tongsuo -t updatetls-tongsuo:v2.10.0 .
+#   docker run --rm updatetls-tongsuo:v2.10.0 version
 
 # Stage 1: Compile Tongsuo 8.5.0 (pinned immutable commit + SHA-256 verification)
 FROM debian:bookworm-slim AS tongsuo-builder
@@ -27,7 +27,7 @@ RUN curl --http1.1 --retry 5 --retry-delay 3 --retry-all-errors -fsSL -o tongsuo
 
 # Stage 2: Compile & run live Tongsuo 8.5.0 s_server CGO tests with -race
 FROM golang:1.27.5-bookworm AS go-builder
-ARG VERSION=v2.9.0-tongsuo
+ARG VERSION=v2.10.0-tongsuo
 ARG COMMIT=docker
 
 COPY --from=tongsuo-builder /opt/tongsuo /opt/tongsuo
@@ -35,7 +35,7 @@ WORKDIR /src/engine
 COPY engine/go.mod engine/go.sum ./
 RUN go mod download
 COPY engine/ ./
-COPY tests/fixtures/cbom /src/tests/fixtures/cbom
+COPY tests/fixtures /src/tests/fixtures
 
 RUN set -eu; \
     export CGO_ENABLED=1; \

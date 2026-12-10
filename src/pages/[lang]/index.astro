@@ -2,7 +2,7 @@
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
 import { getTurnstileSiteKey, isTurnstileEnforced } from '../../lib/scanGate';
-import { MATRIX_ITEMS, categoryLabel, statusLabel } from '../../data/pqcMatrixBilingual';
+import { MATRIX_ITEMS, categoryLabel, docHrefForItem, statusLabel } from '../../data/pqcMatrixBilingual';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
@@ -446,7 +446,7 @@ const jsonLd = {
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {featured.map((item) => (
           <a
-            href={buildCanonicalPath(lang, `matrix/${item.slug}`)}
+            href={docHrefForItem(item, lang)}
             class="ax-card rounded-[22px] p-6 hover:border-[#141414] transition-all flex flex-col justify-between"
           >
             <div>

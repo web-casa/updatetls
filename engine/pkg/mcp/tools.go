@@ -204,6 +204,20 @@ func toolDefinitions() []map[string]any {
 				},
 			},
 		},
+		{
+			"name":        "evaluate_software_version",
+			"description": "Evaluate a specific software/package version against UpdateTLS machine-readable versionRanges (supports SemVer, OpenSSL, OpenSSH, Go toolchain, and dpkg/rpm/apk packages with conservative distro backport awareness). Read-only.",
+			"inputSchema": map[string]any{
+				"type":     "object",
+				"required": []string{"product", "version"},
+				"properties": map[string]any{
+					"product":   map[string]any{"type": "string", "description": "Product name, alias, or OS package name (e.g. openssl, libssl3t64, openssh-server, go, rustls, tongsuo, nginx, postgresql)"},
+					"version":   map[string]any{"type": "string", "description": "Version string (e.g. 3.5.5, 3.2.2-6.el9_6, 1:10.0p1-5, go1.27.5, 0.23.27, 8.5.0)"},
+					"distro":    map[string]any{"type": "string", "description": "Optional OS distro identifier for backport evaluation (e.g. rocky-9, rhel-9, debian-13)"},
+					"ecosystem": map[string]any{"type": "string", "description": "Optional package ecosystem (dpkg, rpm, apk, cargo, gomod, npm, pypi)"},
+				},
+			},
+		},
 	}
 }
 
@@ -244,7 +258,7 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			if st != "" && strings.ToLower(item.Status) != st {
 				continue
 			}
-			if args.VerifiedOnly && item.VerificationTier != "live_tested_ovh_pve" {
+			if args.VerifiedOnly && item.VerificationTier != "live_tested_ovh_pve" && item.VerificationTier != "live_tested_ci" {
 				continue
 			}
 			if q != "" {
@@ -434,6 +448,26 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 			return map[string]string{"error": err.Error()}, true
 		}
 		return report.BuildFleetSummary(reps, skipped), false
+
+	case "evaluate_software_version":
+		var args struct {
+			Product   string `json:"product"`
+			Version   string `json:"version"`
+			Distro    string `json:"distro"`
+			Ecosystem string `json:"ecosystem"`
+		}
+		if err := decodeToolArgs(rawArgs, &args); err != nil || strings.TrimSpace(args.Product) == "" {
+			return map[string]string{"error": "missing or invalid required argument: product"}, true
+		}
+		if len(args.Product) > 128 || len(args.Version) > 128 || len(args.Distro) > 64 || len(args.Ecosystem) > 32 {
+			return map[string]string{"error": "argument exceeds length limit"}, true
+		}
+		return catalog.EvaluateVersion(catalog.VersionEvalRequest{
+			Product:   args.Product,
+			Version:   args.Version,
+			Distro:    args.Distro,
+			Ecosystem: args.Ecosystem,
+		}), false
 
 	default:
 		return map[string]string{"error": "unknown tool: " + name}, true
