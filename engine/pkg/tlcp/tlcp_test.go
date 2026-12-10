@@ -5,6 +5,9 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -118,5 +121,89 @@ func TestProbeTLCPWireRejectsMalformedZeroLengthServerHello(t *testing.T) {
 	obs := ProbeTLCPWire(context.Background(), "127.0.0.1", "bad.example.cn", tcpAddr.Port)
 	if obs.Status != "probe_failed" {
 		t.Fatalf("malformed zero-length ServerHello MUST be probe_failed, got %+v", obs)
+	}
+}
+
+func TestLoadCABundleSecurityAndNoPathLeak(t *testing.T) {
+	secretDir := filepath.Join(t.TempDir(), "super-secret-customer-tenant")
+	if err := os.MkdirAll(secretDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	missingPath := filepath.Join(secretDir, "missing-private-ca.pem")
+	if _, err := LoadCABundle(missingPath); err == nil {
+		t.Fatal("expected error for missing CA bundle")
+	} else if strings.Contains(err.Error(), "super-secret-customer-tenant") || strings.Contains(err.Error(), "missing-private-ca.pem") {
+		t.Fatalf("CA loader leaked filesystem path in error: %v", err)
+	}
+
+	// Directory rejected without path leak
+	if _, err := LoadCABundle(secretDir); err == nil {
+		t.Fatal("expected error for directory path")
+	} else if strings.Contains(err.Error(), "super-secret-customer-tenant") {
+		t.Fatalf("CA loader leaked directory path in error: %v", err)
+	}
+
+	// Non-PEM rejected without path leak
+	badPEM := filepath.Join(secretDir, "not-a-cert.pem")
+	if err := os.WriteFile(badPEM, []byte("hello world not a cert"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadCABundle(badPEM); err == nil {
+		t.Fatal("expected error for non-PEM file")
+	} else if strings.Contains(err.Error(), "super-secret-customer-tenant") || strings.Contains(err.Error(), "not-a-cert.pem") {
+		t.Fatalf("CA loader leaked non-PEM path in error: %v", err)
+	}
+
+	// Oversized (>2 MiB) rejected without path leak
+	hugePEM := filepath.Join(secretDir, "huge-ca.pem")
+	if err := os.WriteFile(hugePEM, make([]byte, maxCABundleBytes+16), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadCABundle(hugePEM); err == nil {
+		t.Fatal("expected error for oversized CA bundle")
+	} else if strings.Contains(err.Error(), "super-secret-customer-tenant") {
+		t.Fatalf("CA loader leaked oversized path in error: %v", err)
+	}
+
+	// Valid PEM block followed by trailing corrupt/truncated PEM must be rejected (Codex P1-3)
+	corruptTrail := filepath.Join(secretDir, "corrupt-trailing-ca.pem")
+	corruptBody := "-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nTRUNCATED"
+	if err := os.WriteFile(corruptTrail, []byte(corruptBody), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadCABundle(corruptTrail); err == nil {
+		t.Fatal("expected error for valid PEM followed by truncated PEM")
+	} else if strings.Contains(err.Error(), "super-secret-customer-tenant") || strings.Contains(err.Error(), "corrupt-trailing-ca.pem") {
+		t.Fatalf("CA loader leaked corrupt trailing path in error: %v", err)
+	}
+}
+
+func TestSanitizePeerTextAndResolveSNI(t *testing.T) {
+	got := SanitizePeerText("CN=evil\x1b[31mred\x1b[0m\nnext\r\tline\x00tail", 64)
+	if strings.Contains(got, "\x1b") || strings.Contains(got, "\n") || strings.Contains(got, "\x00") {
+		t.Fatalf("control/ANSI chars survived sanitization: %q", got)
+	}
+	if got != "CN=evilred  line tail" && got != "CN=evilred next  linetail" {
+		// Verify exact expected normalization: \n -> ' ', \r -> ' ', \t -> ' ', \x00 dropped
+		if got != "CN=evilred next  linetail" {
+			t.Fatalf("unexpected sanitized string: %q", got)
+		}
+	}
+
+	sni, verify, isIP := ResolveSNIAndVerify(ProbeOptions{DialHost: "127.0.0.1", ServerName: "127.0.0.1"})
+	if sni != "" || verify != "127.0.0.1" || !isIP {
+		t.Fatalf("IP literal must never be sent as SNI: sni=%q verify=%q isIP=%v", sni, verify, isIP)
+	}
+
+	// DNS DialHost without explicit ServerName automatically sends DNS SNI (Codex P2-7)
+	sni, verify, isIP = ResolveSNIAndVerify(ProbeOptions{DialHost: "gm.example.cn"})
+	if sni != "gm.example.cn" || verify != "gm.example.cn" || isIP {
+		t.Fatalf("DNS DialHost should default SNI and verifyName: sni=%q verify=%q isIP=%v", sni, verify, isIP)
+	}
+
+	// Explicit ServerName overrides DialHost
+	sni, verify, isIP = ResolveSNIAndVerify(ProbeOptions{DialHost: "127.0.0.1", ServerName: "gm.example.cn"})
+	if sni != "gm.example.cn" || verify != "gm.example.cn" || isIP {
+		t.Fatalf("DNS SNI resolution mismatch: sni=%q verify=%q isIP=%v", sni, verify, isIP)
 	}
 }

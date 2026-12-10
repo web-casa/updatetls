@@ -2442,45 +2442,45 @@
       "name": "Tongsuo (铜锁 · GM/T + PQC)",
       "category": "library",
       "status": "capable",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ci",
       "runtimeTestRequired": true,
-      "minPqcVersion": "8.4+ (TLCP + Hybrid PQC)",
-      "defaultEnabledVersion": "Opt-in build & TLCP/TLS1.3 config",
+      "minPqcVersion": "8.5.0 (OpenSSL 3.5.4 base · ML-KEM / curveSM2MLKEM768 / ML-DSA)",
+      "defaultEnabledVersion": "8.5.0 (`enable-ntls` for TLCP; TLS 1.3 ML-KEM & curveSM2MLKEM768 native)",
       "capabilities": {
-        "mlKemTls": "Supported (Hybrid + SM2 tracks)",
-        "mlDsaSig": "Supported (experimental/plugin)",
-        "x509MlDsa": "Dual-cert TLCP + PQC track",
+        "mlKemTls": "Live-verified X25519MLKEM768 & curveSM2MLKEM768 (8.5.0)",
+        "mlDsaSig": "Native ML-DSA & SLH-DSA (8.5.0 / OpenSSL 3.5.4 base)",
+        "x509MlDsa": "Dual-cert TLCP 1.1 + RFC 8998 + ML-DSA",
         "mtcSupport": "Unsupported"
       },
       "summary": {
-        "en": "Open-source cryptography library (formerly BabaSSL) focused on Chinese GM/T standards (SM2/SM3/SM4, TLCP RFC 8998) alongside post-quantum hybrid TLS research.",
-        "zh": "开源密码学基础库（原 BabaSSL），专注国密标准（SM2/SM3/SM4、TLCP、RFC 8998）并与后量子混合 TLS 并行演进，是国内信创场景核心选型。"
+        "en": "Open-source cryptography library (formerly BabaSSL). Tongsuo 8.5.0 migrates to OpenSSL 3.5.4 and delivers live-verified GB/T 38636 TLCP 1.1 dual-cert NTLS, IETF RFC 8998 TLS 1.3 ShangMi (TLS_SM4_GCM_SM3 + curveSM2), and native hybrid curveSM2MLKEM768 / X25519MLKEM768 PQC.",
+        "zh": "开源密码学基础库（原 BabaSSL）。Tongsuo 8.5.0 底层已迁移至 OpenSSL 3.5.4，经 UpdateTLS 实编实测验证支持 GB/T 38636 TLCP 1.1 双证书、IETF RFC 8998（TLS_SM4_GCM_SM3 + curveSM2）以及原生混合后量子 curveSM2MLKEM768 / X25519MLKEM768。"
       },
       "gotcha": {
-        "en": "Standard Go `crypto/tls` does not speak TLCP (GB/T 38636); full live TLCP probing requires a dedicated Tongsuo/CGO adapter (planned for UpdateTLS Phase 3).",
-        "zh": "标准 Go `crypto/tls` 不支持国密 TLCP 协议，真实 TLCP 在线握手检测需借助 Tongsuo/CGO 适配器（已纳入 UpdateTLS Phase 3 规划）。"
+        "en": "Tongsuo 8.5.0 strict RFC 8998 (`enable_sm_tls13_strict`) mandates `curveSM2` and rejects `curveSM2MLKEM768`; hybrid SM4 + `curveSM2MLKEM768` works in non-strict TLS 1.3 mode (Tongsuo-specific, not RFC 8998 strict or NIST IR 8547).",
+        "zh": "Tongsuo 8.5.0 的 RFC 8998 严格模式（`enable_sm_tls13_strict`）限定仅使用 `curveSM2` 并拒绝 `curveSM2MLKEM768`；非严格 TLS 1.3 模式可实测协商 `TLS_SM4_GCM_SM3 + curveSM2MLKEM768`（属 Tongsuo 国密混合后量子组合，非严格 RFC 8998 或 NIST IR 8547 合规）。"
       },
       "upgradePath": {
-        "en": "Pair Tengine/Nginx compiled against Tongsuo 8.4+ for dual-stack GM/T + international TLS 1.3 PQC compliance.",
-        "zh": "结合基于 Tongsuo 8.4+ 编译的 Tengine/Nginx 实现国密 TLCP 与国际 TLS 1.3 PQC 双栈兼容。"
+        "en": "Build Tongsuo 8.5.0 with `./config --prefix=/opt/tongsuo --libdir=lib enable-ntls no-tests` and verify endpoints via `scripts/build-tongsuo.sh --install-tongsuo --test` or `Dockerfile.tongsuo`.",
+        "zh": "使用 `./config --prefix=/opt/tongsuo --libdir=lib enable-ntls no-tests` 编译 Tongsuo 8.5.0，并通过 `scripts/build-tongsuo.sh --install-tongsuo --test` 或 `Dockerfile.tongsuo` 执行三轨实测验证。"
       },
-      "verifyCommand": "tongsuo version && tongsuo ciphers -v | head -n 10",
+      "verifyCommand": "/opt/tongsuo/bin/openssl version -a && updatetls-tongsuo tlcp-probe --target 127.0.0.1:443 --mode all --ca-file ca.pem",
       "distroRows": [
         {
-          "target": "Tengine / Nginx (GM)",
-          "version": "Tongsuo 8.4+",
+          "target": "Tongsuo 8.5.0 (OpenSSL 3.5.4 base)",
+          "version": "8.5.0 (commit 80cfbe3)",
           "status": "capable",
           "note": {
-            "en": "Supports TLCP dual-cert & TLS 1.3 RFC 8998",
-            "zh": "支持 TLCP 双证书与 TLS 1.3 RFC 8998"
+            "en": "Live-tested by UpdateTLS CGO harness: TLCP 1.1 independent dual-cert verification, RFC 8998 strict SM4+curveSM2, and TLS 1.3 SM4/AES + curveSM2MLKEM768.",
+            "zh": "UpdateTLS CGO 真机/容器实测通过：TLCP 1.1 独立双证书验签、RFC 8998 严格模式（SM4+curveSM2）及 TLS 1.3 SM4/AES + curveSM2MLKEM768 混合握手。"
           }
         }
       ],
       "evidence": {
-        "source": "Tongsuo GitHub",
-        "url": "https://github.com/Tongsuo-Project/Tongsuo",
-        "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "source": "Tongsuo 8.5.0 Release & UpdateTLS Live CGO Verification",
+        "url": "https://github.com/Tongsuo-Project/Tongsuo/releases/tag/8.5.0",
+        "verifiedAt": "2026-12-10",
+        "humanVerifiedAt": "2026-12-10",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {
@@ -2489,7 +2489,7 @@
           "tongsuo"
         ]
       },
-      "versionCommand": "tongsuo version"
+      "versionCommand": "/opt/tongsuo/bin/openssl version"
     },
     {
       "slug": "openhitls",

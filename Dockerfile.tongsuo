@@ -1,0 +1,74 @@
+# Reproducible multi-stage build & live s_server verification for UpdateTLS CGO/Tongsuo 8.5.0
+# Default official releases remain 100% pure-Go CGO_ENABLED=0 static ELFs (see Dockerfile / Dockerfile.probe).
+#
+# Build & verify:
+#   docker build -f Dockerfile.tongsuo -t updatetls-tongsuo:v2.9.0 .
+#   docker run --rm updatetls-tongsuo:v2.9.0 version
+
+# Stage 1: Compile Tongsuo 8.5.0 (pinned immutable commit + SHA-256 verification)
+FROM debian:bookworm-slim AS tongsuo-builder
+ENV LC_ALL=C
+ARG TONGSUO_COMMIT=80cfbe3eb194a4d30da90742273c305ad4d096be
+ARG TONGSUO_SHA256=00e30888f6c57b735cecc712002fc5325de1003b2c7fb62027337bdd9f52c645
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential ca-certificates curl perl && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /tmp/tongsuo-src
+RUN curl --http1.1 --retry 5 --retry-delay 3 --retry-all-errors -fsSL -o tongsuo.tar.gz "https://github.com/Tongsuo-Project/Tongsuo/archive/${TONGSUO_COMMIT}.tar.gz" && \
+    echo "${TONGSUO_SHA256}  tongsuo.tar.gz" | sha256sum -c - && \
+    tar -xzf tongsuo.tar.gz && \
+    cd "Tongsuo-${TONGSUO_COMMIT}" && \
+    ./config --prefix=/opt/tongsuo --libdir=lib enable-ntls no-tests && \
+    make -j"$(nproc)" && \
+    make install_sw install_ssldirs && \
+    rm -rf /tmp/tongsuo-src
+
+# Stage 2: Compile & run live Tongsuo 8.5.0 s_server CGO tests with -race
+FROM golang:1.27.5-bookworm AS go-builder
+ARG VERSION=v2.9.0-tongsuo
+ARG COMMIT=docker
+
+COPY --from=tongsuo-builder /opt/tongsuo /opt/tongsuo
+WORKDIR /src/engine
+COPY engine/go.mod engine/go.sum ./
+RUN go mod download
+COPY engine/ ./
+COPY tests/fixtures/cbom /src/tests/fixtures/cbom
+
+RUN set -eu; \
+    export CGO_ENABLED=1; \
+    export CGO_CFLAGS="-I/opt/tongsuo/include"; \
+    export CGO_LDFLAGS="-L/opt/tongsuo/lib -Wl,-rpath,/opt/tongsuo/lib -lssl -lcrypto"; \
+    export TONGSUO_PREFIX=/opt/tongsuo; \
+    export REQUIRE_TONGSUO_LIVE=1; \
+    go vet -tags tongsuo ./...; \
+    go test -tags tongsuo -race -count=1 ./...; \
+    go build -tags tongsuo -trimpath \
+      -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X github.com/updatetls/updatetls/engine/pkg/probe.EngineVersion=${VERSION}" \
+      -o /out/updatetls-tongsuo ./cmd/updatetls; \
+    /out/updatetls-tongsuo version; \
+    readelf -d /out/updatetls-tongsuo | grep -E "NEEDED|RUNPATH|RPATH"
+
+# Stage 3: Minimal non-root runtime image with Tongsuo 8.5.0 shared libs + updatetls-tongsuo
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd --system --uid 10001 --create-home --shell /usr/sbin/nologin updatetls
+
+COPY --from=tongsuo-builder /opt/tongsuo/lib/libssl.so* /opt/tongsuo/lib/libcrypto.so* /opt/tongsuo/lib/
+COPY --from=tongsuo-builder /opt/tongsuo/lib/ossl-modules /opt/tongsuo/lib/ossl-modules
+COPY --from=tongsuo-builder /opt/tongsuo/ssl /opt/tongsuo/ssl
+COPY --from=go-builder /out/updatetls-tongsuo /usr/local/bin/updatetls-tongsuo
+
+# Wire Debian system ca-certificates into Tongsuo's OPENSSLDIR (/opt/tongsuo/ssl) so default CA verification works (Codex P1-1)
+RUN rm -rf /opt/tongsuo/ssl/certs && \
+    ln -s /etc/ssl/certs /opt/tongsuo/ssl/certs && \
+    ln -s /etc/ssl/certs/ca-certificates.crt /opt/tongsuo/ssl/cert.pem && \
+    test -s /opt/tongsuo/ssl/cert.pem && \
+    /usr/local/bin/updatetls-tongsuo version | grep -q "Tongsuo 8.5.0"
+
+USER updatetls
+ENTRYPOINT ["/usr/local/bin/updatetls-tongsuo"]
+CMD ["tlcp-probe", "--help"]

@@ -3,7 +3,7 @@ import rawMatrixDataset from '../../data/pqc-matrix.json';
 
 export type MatrixStatus = 'default' | 'capable' | 'partial' | 'unsupported';
 export type MatrixCategory = 'distro' | 'library' | 'webserver' | 'ssh-proxy' | 'runtime-db' | 'edge-client';
-export type VerificationTier = 'live_tested_ovh_pve' | 'upstream_documented';
+export type VerificationTier = 'live_tested_ovh_pve' | 'live_tested_ci' | 'upstream_documented';
 
 export interface LocalizedText {
   en: string;
@@ -100,6 +100,9 @@ export function statusLabel(status: MatrixStatus, lang: Lang): string {
 export function verificationLabel(tier: VerificationTier, lang: Lang): string {
   if (tier === 'live_tested_ovh_pve') {
     return lang === 'zh' ? '✓ 真机实测验证' : '✓ Live-Tested (OVH-PVE)';
+  }
+  if (tier === 'live_tested_ci') {
+    return lang === 'zh' ? '✓ 实编实测验证 (CI / Docker)' : '✓ Live-Tested (CI / Docker)';
   }
   return lang === 'zh' ? '官方文档核验' : 'Upstream Documented';
 }

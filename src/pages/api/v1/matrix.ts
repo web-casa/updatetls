@@ -29,7 +29,7 @@ export const GET: APIRoute = async ({ url }) => {
         dataVersion: MATRIX_DATA_VERSION,
         updatedAt: MATRIX_UPDATED_AT,
         count: items.length,
-        liveTestedCount: items.filter((i) => i.verificationTier === 'live_tested_ovh_pve').length,
+        liveTestedCount: items.filter((i) => i.verificationTier === 'live_tested_ovh_pve' || i.verificationTier === 'live_tested_ci').length,
         data: items,
       },
       null,

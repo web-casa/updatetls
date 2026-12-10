@@ -82,7 +82,7 @@ const jsonLd = {
           </span>
           <span class:list={[
             'px-3 py-1 rounded-full font-mono text-[10px] font-bold border',
-            item.verificationTier === 'live_tested_ovh_pve'
+            item.verificationTier === 'live_tested_ovh_pve' || item.verificationTier === 'live_tested_ci'
               ? 'bg-white text-[#1D8C00] border-[#3CD600]/40'
               : 'bg-white text-[#5E5E5E] border-black/10',
           ]}>

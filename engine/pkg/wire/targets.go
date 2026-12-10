@@ -20,12 +20,13 @@ var ErrInvalidTargetSpec = errors.New("invalid target specification")
 // TargetSpec represents a validated, normalized active-probe target for offline/local host auditing.
 type TargetSpec struct {
 	Raw              string `json:"raw"`
-	Scheme           string `json:"scheme"`     // "https" | "tls" | "rediss" | "ssh" | "postgres" | "mysql" | "smtp" | "imap"
+	Scheme           string `json:"scheme"`     // "https" | "tls" | "rediss" | "ssh" | "postgres" | "mysql" | "smtp" | "imap" | "tlcp" | "gm-tls13"
 	Host             string `json:"host"`       // literal IP or hostname
 	Port             int    `json:"port"`       // 1..65535
 	Addr             string `json:"addr"`       // net.JoinHostPort(Host, Port)
 	SNI              string `json:"sni"`        // optional explicit SNI; never auto-set to "localhost" for IPs
 	PGMode           string `json:"pgMode"`     // for postgres: "sslrequest" | "direct" | "auto"
+	GMMode           string `json:"gmMode"`     // for gm-tls13: "rfc8998" | "sm2-pqc"
 	VerifyMode       string `json:"verifyMode"` // "diagnostic" | "strict"
 	IsLoopback       bool   `json:"isLoopback"`
 	AllowNonLoopback bool   `json:"-"`
@@ -130,8 +131,10 @@ func parseOneTarget(raw string, legacySNI string, allowNonLoopback bool) (Target
 		defaultPort = 587
 	case "imap":
 		defaultPort = 143
+	case "tlcp", "gm-tls13":
+		defaultPort = 443
 	default:
-		return TargetSpec{}, fmt.Errorf("unsupported scheme %q (supported: https, tls, rediss, ssh, postgres, mysql, smtp, imap)", scheme)
+		return TargetSpec{}, fmt.Errorf("unsupported scheme %q (supported: https, tls, rediss, ssh, postgres, mysql, smtp, imap, tlcp, gm-tls13)", scheme)
 	}
 
 	host := u.Hostname()
@@ -160,6 +163,7 @@ func parseOneTarget(raw string, legacySNI string, allowNonLoopback bool) (Target
 		Port:             port,
 		Addr:             net.JoinHostPort(host, strconv.Itoa(port)),
 		PGMode:           "sslrequest",
+		GMMode:           "rfc8998",
 		VerifyMode:       "diagnostic",
 		IsLoopback:       isLoopbackHost(host),
 		AllowNonLoopback: allowNonLoopback,
@@ -183,14 +187,21 @@ func parseOneTarget(raw string, legacySNI string, allowNonLoopback bool) (Target
 			}
 			spec.SNI = val
 		case "mode", "tls":
-			if scheme != "postgres" {
-				return TargetSpec{}, fmt.Errorf("parameter %q is only valid for postgres targets", key)
+			if scheme == "postgres" {
+				m := strings.ToLower(val)
+				if m != "sslrequest" && m != "direct" && m != "auto" {
+					return TargetSpec{}, fmt.Errorf("invalid postgres mode %q (allowed: sslrequest, direct, auto)", val)
+				}
+				spec.PGMode = m
+			} else if scheme == "gm-tls13" && key == "mode" {
+				m := strings.ToLower(val)
+				if m != "rfc8998" && m != "sm2-pqc" {
+					return TargetSpec{}, fmt.Errorf("invalid gm-tls13 mode %q (allowed: rfc8998, sm2-pqc)", val)
+				}
+				spec.GMMode = m
+			} else {
+				return TargetSpec{}, fmt.Errorf("parameter %q is not valid for %s targets", key, scheme)
 			}
-			m := strings.ToLower(val)
-			if m != "sslrequest" && m != "direct" && m != "auto" {
-				return TargetSpec{}, fmt.Errorf("invalid postgres mode %q (allowed: sslrequest, direct, auto)", val)
-			}
-			spec.PGMode = m
 		case "verify":
 			if scheme == "ssh" {
 				return TargetSpec{}, errors.New("parameter verify is not valid for ssh targets")

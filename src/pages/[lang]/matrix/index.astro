@@ -135,7 +135,7 @@ const copy =
               <div>
                 <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#787878]">
                   <span>{categoryLabel(item.category, lang)} · {item.evidence.verifiedAt}</span>
-                  {item.verificationTier === 'live_tested_ovh_pve' && (
+                  {(item.verificationTier === 'live_tested_ovh_pve' || item.verificationTier === 'live_tested_ci') && (
                     <span class="px-2 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[10px] font-bold">
                       {verificationLabel(item.verificationTier, lang)}
                     </span>

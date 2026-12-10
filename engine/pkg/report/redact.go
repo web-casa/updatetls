@@ -12,8 +12,9 @@ var (
 	ipv4Pattern            = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 	underscoredIPv4Pattern = regexp.MustCompile(`\b(?:\d{1,3}_){3}\d{1,3}\b`)
 	ipv6Pattern            = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b`)
-	// subject= is always the final field in EvidenceDetail; match to end-of-line so spaces inside CN/O/OU never leak (Pi P1-2).
-	certSubjectPattern = regexp.MustCompile(`subject=[^\r\n]*`)
+	// subject= / sign_subject= / enc_subject= / leaf_subject= / issuer= tail in EvidenceDetail (Pi P1-2 + Codex P1-8).
+	// Matches to end-of-line so crafted semicolons or spaces inside CN/O/OU can never escape redaction.
+	certSubjectPattern = regexp.MustCompile(`(?i)\b((?:sign_|enc_|leaf_)?(?:subject|issuer))=[^\r\n]*`)
 	// Scrub local OS user home directory names (/home/<user>, /Users/<user>, C:\Users\<user>) in full redaction mode (v2.6 P0/P2).
 	// Two RE2-safe patterns: first captures multi-word macOS/Windows usernames followed by a path separator,
 	// second captures single-token bare home paths without over-consuming trailing tokens.
@@ -265,7 +266,7 @@ func scrubIDLiteral(r *HostAuditReport, needle, replacement string) {
 }
 
 func redactCertSubjects(s string) string {
-	return certSubjectPattern.ReplaceAllString(s, "subject=[REDACTED-CERT]")
+	return certSubjectPattern.ReplaceAllString(s, "${1}=[REDACTED-CERT]")
 }
 
 func redactUserHomePaths(s string) string {

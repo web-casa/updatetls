@@ -9,7 +9,7 @@ const policies = JSON.parse(fs.readFileSync(path.join(root, 'data/tls-policies.j
 
 const validCats = new Set(['distro', 'library', 'webserver', 'ssh-proxy', 'runtime-db', 'edge-client']);
 const validStatuses = new Set(['default', 'capable', 'partial', 'unsupported']);
-const validTiers = new Set(['live_tested_ovh_pve', 'upstream_documented']);
+const validTiers = new Set(['live_tested_ovh_pve', 'live_tested_ci', 'upstream_documented']);
 const validOsIds = new Set(policies.osProfiles.map((o) => o.id));
 const validServices = new Set(['nginx', 'caddy', 'apache-httpd', 'openssh', 'postgresql', 'haproxy', 'openlitespeed']);
 
@@ -92,5 +92,5 @@ for (const file of ['pqc-matrix.json', 'tls-policies.json', 'standards.json', 'v
 }
 
 console.log(
-  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${standards.standards.length} standards, ${verified.entries.length} Lab-verified recipes, CQRP v${cqrp.version} (${cqrp.operators.length} operators) — Go catalog embed parity verified.`
+  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve' || i.verificationTier === 'live_tested_ci').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${standards.standards.length} standards, ${verified.entries.length} Lab-verified recipes, CQRP v${cqrp.version} (${cqrp.operators.length} operators) — Go catalog embed parity verified.`
 );

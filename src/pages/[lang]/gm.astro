@@ -19,8 +19,8 @@ const copy = lang === 'zh'
       sub: '区别于国际纯 TLS 1.3 + ML-KEM 路线，政企与金融信创基础设施需要同时应对 GB/T 38636 (TLCP 1.1 双证书)、RFC 8998 (TLS 1.3 商密套件) 与中国下一代商用密码 (NGCC) 后量子演进。',
       protoTitle: '三大核心协议与标准路线对比',
       ecoTitle: '信创操作系统与国产密码库知识库（实时同步 data/pqc-matrix.json）',
-      cliTitle: 'UpdateTLS TLCP 1.1 双模式实测（纯 Go 零依赖线缆探测 + 可选 CGO/Tongsuo 完整握手）',
-      cliSub: '默认官方发行版保持 100% CGO_ENABLED=0 静态单二进制，内置 GB/T 38636 TLCP 1.1 (0x0101) ClientHello 线缆探测与双证书计数；如需完整 SM2 双证书密码学握手验证，可使用内置 scripts/build-tongsuo.sh 启用 -tags tongsuo 编译。',
+      cliTitle: 'UpdateTLS 国密三轨实测（纯 Go 零依赖线缆探测 + Tongsuo 8.5.0 CGO 完整握手）',
+      cliSub: '默认官方发行版保持 100% CGO_ENABLED=0 静态单二进制，内置 GB/T 38636 TLCP 1.1 (0x0101) ClientHello 线缆探测与双证书计数；如需完整 SM2 双证书独立验签、RFC 8998 与 curveSM2MLKEM768 混合后量子握手，可使用内置 scripts/build-tongsuo.sh 或 Dockerfile.tongsuo 启用 Tongsuo 8.5.0 (-tags tongsuo) 构建。',
     }
   : {
       title: 'Chinese Commercial Crypto (GM/T), TLCP 1.1 & Xinchuang Hub',
@@ -30,8 +30,8 @@ const copy = lang === 'zh'
       sub: 'Beyond international TLS 1.3 + NIST ML-KEM, Chinese enterprise and financial stacks navigate GB/T 38636 (TLCP 1.1 dual-cert SM2/SM4/SM3), RFC 8998 (TLS 1.3 ShangMi suites), and China NGCC post-quantum standardization.',
       protoTitle: 'Three Parallel Protocol & Standardization Tracks',
       ecoTitle: 'Tracked Chinese OS & Crypto Libraries (Synced from data/pqc-matrix.json)',
-      cliTitle: 'Dual-Mode TLCP 1.1 Probing (Pure-Go Wire Probe + Optional CGO/Tongsuo NTLS)',
-      cliSub: 'Default release binaries stay 100% static CGO_ENABLED=0 with a built-in GB/T 38636 TLCP 1.1 (0x0101) ClientHello wire detector and dual-cert counter. For full SM2 dual-certificate cryptographic handshake verification, compile opt-in CGO/Tongsuo via scripts/build-tongsuo.sh.',
+      cliTitle: 'Three-Track GM/T Probing (Pure-Go Wire Probe + Live-Verified Tongsuo 8.5.0 CGO)',
+      cliSub: 'Default release binaries stay 100% static CGO_ENABLED=0 with a built-in GB/T 38636 TLCP 1.1 (0x0101) wire detector. For independent SM2 dual-certificate verification, RFC 8998 (TLS_SM4_GCM_SM3 + curveSM2), and curveSM2MLKEM768 hybrid PQC handshakes, build opt-in Tongsuo 8.5.0 via scripts/build-tongsuo.sh or Dockerfile.tongsuo.',
     };
 
 const tracks = [
@@ -136,15 +136,18 @@ updatetls tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn
 
         <div class="p-4 rounded-2xl bg-black/45 border border-white/10">
           <div class="font-mono text-[11px] text-[#A5FD02] font-bold mb-2">
-            {lang === 'zh' ? '模式 B：可选 CGO/Tongsuo NTLS 完整 SM2 双证书握手验证' : 'Mode B: Opt-in CGO/Tongsuo NTLS Full Dual-Cert Handshake'}
+            {lang === 'zh' ? '模式 B：Tongsuo 8.5.0 CGO 三轨实测（TLCP 双证书独立验签 + RFC 8998 + curveSM2MLKEM768）' : 'Mode B: Live-Verified Tongsuo 8.5.0 CGO (TLCP Dual-Cert + RFC 8998 + curveSM2MLKEM768)'}
           </div>
-          <pre class="font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Install Tongsuo 8.4+ with enable-ntls to /opt/tongsuo
-./scripts/build-tongsuo.sh
+          <pre class="font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Build Tongsuo 8.5.0 + run live s_server verification suite (or use Dockerfile.tongsuo)
+./scripts/build-tongsuo.sh --install-tongsuo --test
 
-# 2. Run full NTLS_client_method() cryptographic handshake
-./bin/updatetls-tongsuo tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn
-# adapterMode: "cgo-tongsuo-ntls"
-# status:      "tlcp_full_handshake_verified"`}</pre>
+# 2. Probe all three GM/T & hybrid PQC tracks with private enterprise SM2 CA
+./bin/updatetls-tongsuo tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn --mode all --ca-file ./sm2-ca.pem
+
+# 3. Integrate directly into offline host audit reports (with --redact full scrubbing)
+./bin/updatetls-tongsuo probe --target 'tlcp://127.0.0.1:443?sni=gm.example.cn' \\
+  --target 'gm-tls13://127.0.0.1:8443?sni=gm.example.cn&mode=sm2-pqc' \\
+  --gm-ca-file ./sm2-ca.pem --out ./gm-audit --redact`}</pre>
         </div>
       </div>
     </div>

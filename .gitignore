@@ -4,6 +4,7 @@ dist/
 dist-release/
 .astro/
 bin/updatetls
+bin/updatetls-tongsuo
 
 # Environment & secrets
 .env

@@ -1,0 +1,116 @@
+name: Tongsuo 8.5.0 CGO Live Verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'engine/pkg/tlcp/**'
+      - 'engine/pkg/wire/**'
+      - 'engine/pkg/probe/**'
+      - 'engine/pkg/report/**'
+      - 'engine/cmd/**'
+      - 'scripts/build-tongsuo.sh'
+      - 'Dockerfile.tongsuo'
+      - '.github/workflows/tongsuo-cgo.yml'
+  pull_request:
+    paths:
+      - 'engine/pkg/tlcp/**'
+      - 'engine/pkg/wire/**'
+      - 'engine/pkg/probe/**'
+      - 'engine/pkg/report/**'
+      - 'engine/cmd/**'
+      - 'scripts/build-tongsuo.sh'
+      - 'Dockerfile.tongsuo'
+      - '.github/workflows/tongsuo-cgo.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tongsuo-cgo-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TONGSUO_VERSION: '8.5.0'
+  TONGSUO_COMMIT: '80cfbe3eb194a4d30da90742273c305ad4d096be'
+  TONGSUO_SHA256: '00e30888f6c57b735cecc712002fc5325de1003b2c7fb62027337bdd9f52c645'
+  TONGSUO_PREFIX: '/tmp/opt-tongsuo-8.5.0'
+
+jobs:
+  tongsuo-cgo-live:
+    name: Tongsuo 8.5.0 CGO Live s_server & Race Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: engine/go.mod
+
+      - name: Cache compiled Tongsuo 8.5.0 prefix (keyed by commit + SHA-256 + runner OS/arch + flags)
+        id: tongsuo-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/opt-tongsuo-8.5.0
+          key: tongsuo-${{ env.TONGSUO_VERSION }}-${{ env.TONGSUO_SHA256 }}-${{ runner.os }}-${{ runner.arch }}-ntls-libdir-v1
+
+      - name: Compile & install Tongsuo 8.5.0 (on cache miss)
+        if: steps.tongsuo-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          WORK="$(mktemp -d)"
+          trap 'rm -rf "$WORK"' EXIT
+          curl --http1.1 --retry 5 --retry-delay 3 --retry-all-errors -fsSL -o "$WORK/tongsuo.tar.gz" "https://github.com/Tongsuo-Project/Tongsuo/archive/${TONGSUO_COMMIT}.tar.gz"
+          echo "${TONGSUO_SHA256}  $WORK/tongsuo.tar.gz" | sha256sum -c -
+          tar -xzf "$WORK/tongsuo.tar.gz" -C "$WORK"
+          cd "$WORK/Tongsuo-${TONGSUO_COMMIT}"
+          ./config --prefix="$TONGSUO_PREFIX" --libdir=lib enable-ntls no-tests
+          make -j"$(nproc)"
+          make install_sw install_ssldirs
+          sha256sum "$TONGSUO_PREFIX/bin/openssl" "$TONGSUO_PREFIX/lib/libssl.so.3" "$TONGSUO_PREFIX/lib/libcrypto.so.3" > "$TONGSUO_PREFIX/.build-manifest.sha256"
+
+      - name: Verify Tongsuo 8.5.0 cache manifest, library & curveSM2MLKEM768 availability
+        run: |
+          sha256sum -c "${TONGSUO_PREFIX}/.build-manifest.sha256"
+          LD_LIBRARY_PATH="${TONGSUO_PREFIX}/lib" "${TONGSUO_PREFIX}/bin/openssl" version -a | grep -q "Tongsuo 8.5.0"
+          LD_LIBRARY_PATH="${TONGSUO_PREFIX}/lib" "${TONGSUO_PREFIX}/bin/openssl" list -tls-groups | grep -q "curveSM2MLKEM768"
+
+      - name: Run full CGO/Tongsuo live s_server & race test suite (fail-closed)
+        working-directory: engine
+        env:
+          CGO_ENABLED: '1'
+          CGO_CFLAGS: '-I/tmp/opt-tongsuo-8.5.0/include'
+          CGO_LDFLAGS: '-L/tmp/opt-tongsuo-8.5.0/lib -Wl,-rpath,/tmp/opt-tongsuo-8.5.0/lib -lssl -lcrypto'
+          REQUIRE_TONGSUO_LIVE: '1'
+        run: |
+          go vet -tags tongsuo ./...
+          go test -tags tongsuo -race -count=1 -v ./pkg/tlcp/...
+          go test -tags tongsuo -race -count=1 -v ./pkg/probe/... -run 'TestHostAudit_LiveTongsuo'
+          go test -tags tongsuo -race -count=1 ./...
+
+      - name: Build updatetls-tongsuo via scripts/build-tongsuo.sh & verify ELF/runtime
+        run: |
+          chmod +x scripts/build-tongsuo.sh
+          VERSION="ci-${GITHUB_SHA::7}-tongsuo" ./scripts/build-tongsuo.sh
+          ./bin/updatetls-tongsuo version | grep -q "Tongsuo 8.5.0"
+
+  tongsuo-docker-smoke:
+    name: Dockerfile.tongsuo Multi-Stage Build & Runtime Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build & smoke-test Dockerfile.tongsuo runtime image (version + CA store + strict exit gate)
+        run: |
+          docker build -f Dockerfile.tongsuo --build-arg VERSION="ci-${GITHUB_SHA::7}-tongsuo" -t updatetls-tongsuo:ci .
+          docker run --rm updatetls-tongsuo:ci version | grep -q "Tongsuo 8.5.0"
+          docker run --rm --entrypoint sh updatetls-tongsuo:ci -c 'test -s /opt/tongsuo/ssl/cert.pem && test -d /opt/tongsuo/ssl/certs'
+          # Verify strict mode exits non-zero on unreachable/unverified endpoint
+          if docker run --rm updatetls-tongsuo:ci tlcp-probe --target 127.0.0.1:1 --strict --timeout 2 >/dev/null 2>&1; then
+            echo "FAIL: tlcp-probe --strict returned exit code 0 on failed probe" >&2
+            exit 1
+          fi
+          echo "PASS: Dockerfile.tongsuo runtime image, system CA symlink, and --strict exit code verified!"

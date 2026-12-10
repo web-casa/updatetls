@@ -592,3 +592,60 @@ func TestSARIF210AndExplicitPolicyEvaluator(t *testing.T) {
 		t.Fatalf("expected policy non_compliant finding to emit SARIF error/fail, got %+v", results)
 	}
 }
+
+func TestPolicy_ExactCanonicalAllowlistExcludesCurveSM2MLKEM768(t *testing.T) {
+	makeRep := func() *HostAuditReport {
+		return &HostAuditReport{
+			Findings: []AuditFinding{
+				{
+					ID:               "live-gm-tls13-sm2-pqc-1-127_0_0_1-443",
+					Category:         "Live Endpoint (GM/T SM2+PQC)",
+					Name:             "GM/T Endpoint 127.0.0.1:443 (sm2-pqc)",
+					EvidenceState:    "observed_live",
+					EvidenceKind:     "negotiated",
+					Chrome2027Status: "unknown",
+					AlgorithmsFound:  []string{"curveSM2MLKEM768", "TLS_SM4_GCM_SM3"},
+				},
+				{
+					ID:               "live-tls-2-127_0_0_1-443",
+					Category:         "Live Endpoint (TLS)",
+					Name:             "TLS Endpoint",
+					EvidenceState:    "observed_live",
+					EvidenceKind:     "negotiated",
+					Chrome2027Status: "not_affected_verified",
+					AlgorithmsFound:  []string{"X25519MLKEM768"},
+				},
+			},
+		}
+	}
+
+	rNIST := makeRep()
+	if err := ApplyPolicy(rNIST, "nist-ir-8547"); err != nil {
+		t.Fatal(err)
+	}
+	if rNIST.Findings[0].EvidenceModel.PolicyResult != "unknown" {
+		t.Fatalf("curveSM2MLKEM768 MUST be unknown under nist-ir-8547, got %q", rNIST.Findings[0].EvidenceModel.PolicyResult)
+	}
+	if rNIST.Findings[1].EvidenceModel.PolicyResult != "compliant" {
+		t.Fatalf("X25519MLKEM768 MUST be compliant under nist-ir-8547, got %q", rNIST.Findings[1].EvidenceModel.PolicyResult)
+	}
+
+	rCNSA := makeRep()
+	if err := ApplyPolicy(rCNSA, "cnsa-2.0"); err != nil {
+		t.Fatal(err)
+	}
+	if rCNSA.Findings[0].EvidenceModel.PolicyResult != "unknown" {
+		t.Fatalf("curveSM2MLKEM768 MUST be unknown under cnsa-2.0, got %q", rCNSA.Findings[0].EvidenceModel.PolicyResult)
+	}
+	if rCNSA.Findings[1].EvidenceModel.PolicyResult != "non_compliant" {
+		t.Fatalf("X25519MLKEM768 MUST be non_compliant under cnsa-2.0, got %q", rCNSA.Findings[1].EvidenceModel.PolicyResult)
+	}
+
+	rChrome := makeRep()
+	if err := ApplyPolicy(rChrome, "chrome-2027"); err != nil {
+		t.Fatal(err)
+	}
+	if rChrome.Findings[0].EvidenceModel.PolicyResult != "unknown" {
+		t.Fatalf("GM finding MUST stay unknown under chrome-2027, got %q", rChrome.Findings[0].EvidenceModel.PolicyResult)
+	}
+}

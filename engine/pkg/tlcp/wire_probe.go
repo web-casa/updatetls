@@ -75,17 +75,30 @@ func buildTLCPClientHello(serverName string) []byte {
 // ProbeTLCPWire sends a read-only GB/T 38636 TLCP 1.1 ClientHello over TCP and parses the
 // server's ServerHello record without requiring CGO or external C libraries.
 func ProbeTLCPWire(ctx context.Context, dialHost string, serverName string, port int) TLCPObservation {
-	addr := net.JoinHostPort(dialHost, strconv.Itoa(port))
-	base := TLCPObservation{
-		Schema:      "updatetls.tlcp.v1",
-		Target:      addr,
-		Host:        serverName,
-		Port:        port,
-		AdapterMode: "wire-probe-pure-go",
+	return ProbeTLCPWireWithOptions(ctx, ProbeOptions{
+		DialHost:   dialHost,
+		ServerName: serverName,
+		Port:       port,
+		Mode:       ModeTLCP,
+	})
+}
+
+// ProbeTLCPWireWithOptions performs the pure-Go TLCP 1.1 wire probe honoring PinnedIP and separated SNI.
+func ProbeTLCPWireWithOptions(ctx context.Context, opts ProbeOptions) TLCPObservation {
+	dialHost := opts.DialHost
+	if opts.PinnedIP.IsValid() {
+		dialHost = opts.PinnedIP.String()
 	}
-	if serverName == "" {
-		serverName = dialHost
-		base.Host = serverName
+	sni, verifyName, _ := ResolveSNIAndVerify(opts)
+	addr := net.JoinHostPort(dialHost, strconv.Itoa(opts.Port))
+	base := TLCPObservation{
+		Schema:       "updatetls.tlcp.v1",
+		Mode:         ModeTLCP,
+		Target:       addr,
+		Host:         verifyName,
+		Port:         opts.Port,
+		AdapterMode:  "wire-probe-pure-go",
+		StrictVerify: opts.StrictVerify,
 	}
 
 	// Enforce the earlier of ctx.Deadline() and the 4s adapter bound on ALL TCP I/O (Codex P1-2)
@@ -105,8 +118,13 @@ func ProbeTLCPWire(ctx context.Context, dialHost string, serverName string, port
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(deadline)
+	// Ensure context cancellation without a short deadline interrupts blocking I/O immediately (Codex P2-6)
+	stopCancel := context.AfterFunc(ctx, func() {
+		_ = conn.SetDeadline(time.Now())
+	})
+	defer stopCancel()
 
-	ch := buildTLCPClientHello(serverName)
+	ch := buildTLCPClientHello(sni)
 	if _, err := conn.Write(ch); err != nil {
 		base.Status = "probe_failed"
 		base.HandshakeMs = time.Since(start).Milliseconds()

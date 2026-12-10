@@ -276,3 +276,37 @@ func TestProbeLocalTLSAndPostgresModes(t *testing.T) {
 		t.Fatalf("expected declined 'N', got %+v err=%v", pgNoObs, err)
 	}
 }
+
+func TestParseTargets_GMSchemes(t *testing.T) {
+	specs, err := ParseTargets([]string{
+		"tlcp://127.0.0.1:4433?sni=gm.example.cn&verify=strict",
+		"gm-tls13://127.0.0.1:4434?sni=gm.example.cn&mode=sm2-pqc",
+		"gm-tls13://127.0.0.1",
+	}, "", false)
+	if err != nil {
+		t.Fatalf("ParseTargets GM schemes failed: %v", err)
+	}
+	if len(specs) != 3 {
+		t.Fatalf("expected 3 specs, got %d", len(specs))
+	}
+	if specs[0].Scheme != "tlcp" || specs[0].Port != 4433 || specs[0].VerifyMode != "strict" || specs[0].SNI != "gm.example.cn" {
+		t.Fatalf("unexpected tlcp spec: %+v", specs[0])
+	}
+	if specs[1].Scheme != "gm-tls13" || specs[1].GMMode != "sm2-pqc" {
+		t.Fatalf("unexpected gm-tls13 sm2-pqc spec: %+v", specs[1])
+	}
+	if specs[2].Scheme != "gm-tls13" || specs[2].Port != 443 || specs[2].GMMode != "rfc8998" {
+		t.Fatalf("unexpected gm-tls13 default spec: %+v", specs[2])
+	}
+
+	// Reject invalid mode on gm-tls13, mode on tlcp, and non-loopback without opt-in
+	for _, bad := range []string{
+		"gm-tls13://127.0.0.1:443?mode=invalid",
+		"tlcp://127.0.0.1:443?mode=rfc8998",
+		"tlcp://10.0.0.5:443",
+	} {
+		if _, err := ParseTargets([]string{bad}, "", false); err == nil {
+			t.Fatalf("expected ParseTargets to reject %q", bad)
+		}
+	}
+}

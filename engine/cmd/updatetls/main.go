@@ -61,7 +61,11 @@ func main() {
 				}
 			}
 		}
-		fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=%s, tongsuo=%v unified PQC engine)\n", version, commit, buildDate, cgoState, tlcp.TongsuoCGOEnabled())
+		if tlcp.TongsuoCGOEnabled() {
+			fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=%s, tongsuo=true, lib=%s unified PQC+GM engine)\n", version, commit, buildDate, cgoState, tlcp.TongsuoLibraryVersion())
+		} else {
+			fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=%s, tongsuo=false unified PQC engine)\n", version, commit, buildDate, cgoState)
+		}
 
 	case "scan":
 		fs := flag.NewFlagSet("scan", flag.ContinueOnError)
@@ -98,9 +102,10 @@ func main() {
 		outDir := fs.String("out", "./updatetls-report", "Local output directory (0700; pass empty string to skip disk write with --json)")
 		overwrite := fs.Bool("overwrite", false, "Allow overwriting existing report artifacts in --out")
 		var targets multiStringFlag
-		fs.Var(&targets, "target", "Repeatable local target URL (https/tls/rediss/ssh/postgres/mysql/smtp/imap://127.0.0.1:port)")
+		fs.Var(&targets, "target", "Repeatable local target URL (https/tls/rediss/ssh/postgres/mysql/smtp/imap/tlcp/gm-tls13://127.0.0.1:port)")
 		sni := fs.String("sni", "", "Legacy single-target SNI (use ?sni= in --target URL for multiple targets)")
 		allowNonLoopback := fs.Bool("allow-non-loopback", false, "Explicitly permit probing non-loopback addresses")
+		gmCAFile := fs.String("gm-ca-file", "", "Optional PEM CA bundle for tlcp:// and gm-tls13:// targets (loaded into memory, path never emitted)")
 		noExec := fs.Bool("no-exec", false, "Disable external read-only helper commands (openssl/ssh)")
 		redactHost := fs.Bool("redact-host", false, "Redact OS hostname only")
 		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects, user paths)")
@@ -132,6 +137,7 @@ func main() {
 			Targets:          targets,
 			TargetSNI:        *sni,
 			AllowNonLoopback: *allowNonLoopback,
+			GMCAFile:         *gmCAFile,
 			NoExec:           *noExec,
 			RedactHost:       *redactHost,
 			RedactFull:       *redactFull,
@@ -196,8 +202,11 @@ func main() {
 
 	case "tlcp-probe":
 		fs := flag.NewFlagSet("tlcp-probe", flag.ContinueOnError)
-		target := fs.String("target", "", "Target host:port for GB/T 38636 TLCP 1.1 probe (e.g. 127.0.0.1:443)")
-		sni := fs.String("sni", "", "Optional SNI hostname")
+		target := fs.String("target", "", "Target host:port for GB/T 38636 TLCP 1.1 / RFC 8998 / SM2+PQC probe (e.g. 127.0.0.1:443)")
+		sni := fs.String("sni", "", "Optional SNI / verification hostname")
+		mode := fs.String("mode", tlcp.ModeTLCP, "Probe mode: tlcp | rfc8998 | sm2-pqc | all")
+		caFile := fs.String("ca-file", "", "Optional PEM CA bundle for enterprise SM2 CA trust verification (path never emitted in output)")
+		strict := fs.Bool("strict", false, "Enforce strict SSL_VERIFY_PEER and NTLS keyUsage during handshake")
 		timeoutSec := fs.Int("timeout", 8, "Probe timeout in seconds (1-60)")
 		if err := fs.Parse(os.Args[2:]); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
@@ -213,6 +222,13 @@ func main() {
 			fmt.Fprintln(os.Stderr, `{"error":"--timeout must be between 1 and 60 seconds"}`)
 			os.Exit(2)
 		}
+		normMode := strings.ToLower(strings.TrimSpace(*mode))
+		if normMode != tlcp.ModeAll {
+			if _, ok := tlcp.NormalizeMode(normMode); !ok {
+				fmt.Fprintln(os.Stderr, `{"error":"invalid --mode (allowed: tlcp, rfc8998, sm2-pqc, all)"}`)
+				os.Exit(2)
+			}
+		}
 		h, portStr, err := net.SplitHostPort(strings.TrimSpace(*target))
 		if err != nil {
 			h = strings.TrimSpace(*target)
@@ -223,13 +239,77 @@ func main() {
 			fmt.Fprintln(os.Stderr, `{"error":"invalid port in --target"}`)
 			os.Exit(2)
 		}
+		var caPEM []byte
+		if strings.TrimSpace(*caFile) != "" {
+			caPEM, err = tlcp.LoadCABundle(strings.TrimSpace(*caFile))
+			if err != nil {
+				b, _ := json.Marshal(map[string]string{"error": err.Error()})
+				fmt.Fprintln(os.Stderr, string(b))
+				os.Exit(2)
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(*timeoutSec)*time.Second)
 		defer cancel()
-		obs := tlcp.ProbeTLCP(ctx, h, strings.TrimSpace(*sni), portNum)
+
+		// Resolve & pin target IP once so --mode all hits one consistent endpoint (Codex P1-3)
+		pinnedIP, _, resolveErr := wire.ResolvePinnedTarget(ctx, wire.TargetSpec{
+			Host:             h,
+			Port:             portNum,
+			AllowNonLoopback: true, // standalone diagnostic tlcp-probe explicitly dials user-supplied --target
+		})
+		if resolveErr != nil {
+			b, _ := json.Marshal(map[string]string{"error": resolveErr.Error()})
+			fmt.Fprintln(os.Stderr, string(b))
+			os.Exit(1)
+		}
+
+		opts := tlcp.ProbeOptions{
+			DialHost:     h,
+			PinnedIP:     pinnedIP,
+			ServerName:   strings.TrimSpace(*sni),
+			Port:         portNum,
+			Mode:         normMode,
+			CAPEM:        caPEM,
+			StrictVerify: *strict,
+		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		_ = enc.Encode(obs)
+		if normMode == tlcp.ModeAll {
+			bundle := tlcp.ProbeAllModes(ctx, opts)
+			_ = enc.Encode(bundle)
+			tracks := []*tlcp.TLCPObservation{bundle.TLCP, bundle.RFC8998, bundle.SM2PQC}
+			anyFailed := false
+			anyVerified := false
+			anyUnverified := false
+			for _, tr := range tracks {
+				if tr == nil {
+					continue
+				}
+				if tr.Status == "probe_failed" || tr.Status == "adapter_required" {
+					anyFailed = true
+				}
+				if tr.CertVerified {
+					anyVerified = true
+				}
+				if strings.HasSuffix(tr.Status, "_unverified_cert") {
+					anyUnverified = true
+				}
+			}
+			// Exit code contract (Codex P1-4): non-zero on probe_failed, or in --strict mode unless >=1 track verified with 0 unverified certs
+			if anyFailed || (*strict && (!anyVerified || anyUnverified)) {
+				os.Exit(1)
+			}
+		} else {
+			obs := tlcp.ProbeWithOptions(ctx, opts)
+			_ = enc.Encode(obs)
+			if obs.Status == "probe_failed" {
+				os.Exit(1)
+			}
+			if *strict && !obs.CertVerified {
+				os.Exit(1)
+			}
+		}
 
 	case "image-scan":
 		fs := flag.NewFlagSet("image-scan", flag.ContinueOnError)

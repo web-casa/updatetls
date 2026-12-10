@@ -38,19 +38,50 @@ func ApplyPolicy(r *HostAuditReport, policyName string) error {
 	return nil
 }
 
+// canonicalFIPSMLKEM768OrHigher matches exact canonical FIPS 203 ML-KEM groups/algorithms
+// (deliberately excluding non-NIST hybrid constructions such as curveSM2MLKEM768 or sntrup761 — Codex P1-6).
+var canonicalFIPSMLKEM768OrHigher = map[string]bool{
+	"X25519MLKEM768":     true,
+	"SECP256R1MLKEM768":  true,
+	"SECP384R1MLKEM1024": true,
+	"MLKEM768":           true,
+	"ML-KEM-768":         true,
+	"MLKEM1024":          true,
+	"ML-KEM-1024":        true,
+}
+
+// canonicalCNSAMLKEM1024 matches exact CNSA 2.0 Category 5 ML-KEM-1024 groups/algorithms.
+var canonicalCNSAMLKEM1024 = map[string]bool{
+	"SECP384R1MLKEM1024": true,
+	"MLKEM1024":          true,
+	"ML-KEM-1024":        true,
+}
+
+func hasExactCanonicalAlgorithm(algs []string, allow map[string]bool) bool {
+	for _, raw := range algs {
+		tok := strings.ToUpper(strings.TrimSpace(raw))
+		if allow[tok] {
+			return true
+		}
+		// Handle optional parenthetical suffix like "X25519MLKEM768 (hybrid)" or "ML-KEM-768/1024"
+		if idx := strings.IndexByte(tok, ' '); idx > 0 {
+			if allow[strings.TrimSpace(tok[:idx])] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func evaluateFindingPolicy(f *AuditFinding, policy string) string {
-	algsUpper := strings.ToUpper(strings.Join(f.AlgorithmsFound, " "))
-	hasMLKEM768OrHigher := strings.Contains(algsUpper, "MLKEM768") ||
-		strings.Contains(algsUpper, "ML-KEM-768") ||
-		strings.Contains(algsUpper, "MLKEM1024") ||
-		strings.Contains(algsUpper, "ML-KEM-1024")
-	hasCNSA1024 := strings.Contains(algsUpper, "MLKEM1024") || strings.Contains(algsUpper, "ML-KEM-1024")
+	hasMLKEM768OrHigher := hasExactCanonicalAlgorithm(f.AlgorithmsFound, canonicalFIPSMLKEM768OrHigher)
+	hasCNSA1024 := hasExactCanonicalAlgorithm(f.AlgorithmsFound, canonicalCNSAMLKEM1024)
 
 	switch policy {
 	case "nist-ir-8547":
 		// Scoped KEX evaluation for NIST IR 8547 (Oct 2026):
-		// Only a completed live negotiation (`EvidenceKind == "negotiated"`) observing FIPS 203 ML-KEM
-		// earns "compliant" (SSH unauthenticated KEXINIT advertisements stay "unknown" — Codex P1-2).
+		// Only a completed live negotiation (`EvidenceKind == "negotiated"`) observing an exact
+		// FIPS 203 ML-KEM group (excluding curveSM2MLKEM768 / sntrup761) earns "compliant".
 		if f.EvidenceKind == "negotiated" && f.EvidenceState == "observed_live" && hasMLKEM768OrHigher {
 			return "compliant"
 		}
@@ -61,12 +92,15 @@ func evaluateFindingPolicy(f *AuditFinding, policy string) string {
 
 	case "cnsa-2.0":
 		// Scoped KEX evaluation for NSA CNSA 2.0 (mandates ML-KEM-1024 / Category 5).
-		// Only live negotiated ML-KEM-1024 earns "compliant"; negotiated non-1024 or classical fails.
+		// Only live negotiated FIPS ML-KEM-1024 earns "compliant"; non-NIST hybrids like curveSM2MLKEM768 stay "unknown".
 		if f.EvidenceKind == "negotiated" {
 			if f.EvidenceState == "observed_live" && hasCNSA1024 {
 				return "compliant"
 			}
-			if f.EvidenceState == "observed_live" || f.EvidenceState == "classical_only" {
+			if f.EvidenceState == "observed_live" && hasMLKEM768OrHigher {
+				return "non_compliant"
+			}
+			if f.EvidenceState == "classical_only" {
 				return "non_compliant"
 			}
 		}

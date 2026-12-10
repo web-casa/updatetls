@@ -25,6 +25,7 @@ import (
 	"github.com/updatetls/updatetls/engine/pkg/host"
 	"github.com/updatetls/updatetls/engine/pkg/host/cfgparse"
 	"github.com/updatetls/updatetls/engine/pkg/report"
+	"github.com/updatetls/updatetls/engine/pkg/tlcp"
 	"github.com/updatetls/updatetls/engine/pkg/wire"
 )
 
@@ -54,6 +55,7 @@ type ProbeOptions struct {
 	TargetAddr       string        // Legacy single target field (appended to Targets if non-empty)
 	TargetSNI        string        // Legacy --sni (valid only with single bare target)
 	AllowNonLoopback bool          // Explicit opt-in to dial non-loopback addresses
+	GMCAFile         string        // Optional PEM CA bundle for tlcp:// and gm-tls13:// targets (loaded into memory, never echoed)
 	NoExec           bool          // Disable external read-only helper commands (openssl/ssh/rpm)
 	RedactHost       bool          // Redact OS hostname only
 	RedactFull       bool          // Redact hostname, IPs, SNIs, cert subjects, user paths across all artifacts
@@ -240,6 +242,15 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		return nil, err
 	}
 
+	var gmCAPEM []byte
+	if strings.TrimSpace(opts.GMCAFile) != "" {
+		var caErr error
+		gmCAPEM, caErr = tlcp.LoadCABundle(strings.TrimSpace(opts.GMCAFile))
+		if caErr != nil {
+			return nil, fmt.Errorf("%w: %v", wire.ErrInvalidTargetSpec, caErr)
+		}
+	}
+
 	hostRoot := strings.TrimSpace(opts.HostRoot)
 	var hostRootHandle *os.Root
 	var earlyWarnings []string
@@ -415,6 +426,7 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 
 	// 4. Bounded concurrent active local/explicit --target handshakes
 	// Dynamic global timeout ensures up to MaxProbeTargets (32) all get a fair dial budget unless overridden.
+	var gmCertRedactTerms []string
 	if len(specs) > 0 {
 		timeout := opts.GlobalTimeout
 		if timeout <= 0 {
@@ -427,8 +439,9 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		}
 		globalCtx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		activeFindings := runBoundedTargetProbes(globalCtx, specs)
+		activeFindings, gmCertTerms := runBoundedTargetProbes(globalCtx, specs, gmCAPEM)
 		rep.Findings = append(rep.Findings, activeFindings...)
+		gmCertRedactTerms = append(gmCertRedactTerms, gmCertTerms...)
 	}
 
 	// 5. Explicit Docker boundary disclosure
@@ -482,6 +495,26 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	}
 	if opts.RedactFull {
 		report.ApplyRedaction(rep, "full", redactionTerms)
+		// Scrub GM/T certificate subject/issuer literals with [REDACTED-CERT] across all rendered fields (Codex P1-8)
+		sort.SliceStable(gmCertRedactTerms, func(i, j int) bool {
+			return len(gmCertRedactTerms[i]) > len(gmCertRedactTerms[j])
+		})
+		for _, ct := range gmCertRedactTerms {
+			ct = strings.TrimSpace(ct)
+			if ct == "" {
+				continue
+			}
+			for i := range rep.Findings {
+				f := &rep.Findings[i]
+				f.Name = strings.ReplaceAll(f.Name, ct, "[REDACTED-CERT]")
+				f.Summary = strings.ReplaceAll(f.Summary, ct, "[REDACTED-CERT]")
+				f.EvidenceDetail = strings.ReplaceAll(f.EvidenceDetail, ct, "[REDACTED-CERT]")
+				f.Limitations = strings.ReplaceAll(f.Limitations, ct, "[REDACTED-CERT]")
+				if f.EvidenceModel != nil {
+					f.EvidenceModel.Asset.Product = strings.ReplaceAll(f.EvidenceModel.Asset.Product, ct, "[REDACTED-CERT]")
+				}
+			}
+		}
 	} else if opts.RedactHost {
 		report.ApplyRedaction(rep, "host", nil)
 	}
@@ -1348,8 +1381,9 @@ func discoverPostgresDirAt(hostRootHandle *os.Root, hostRoot string, warnings *[
 	return ""
 }
 
-func runBoundedTargetProbes(ctx context.Context, specs []wire.TargetSpec) []AuditFinding {
+func runBoundedTargetProbes(ctx context.Context, specs []wire.TargetSpec, gmCAPEM []byte) ([]AuditFinding, []string) {
 	results := make([]AuditFinding, len(specs))
+	certTermsByIdx := make([][]string, len(specs))
 	sem := make(chan struct{}, probeConcurrencyLimit)
 	var wg sync.WaitGroup
 
@@ -1383,13 +1417,21 @@ func runBoundedTargetProbes(ctx context.Context, specs []wire.TargetSpec) []Audi
 				results[idx] = executeStartTLSTarget(tCtx, idx, sp, "smtp")
 			case "imap":
 				results[idx] = executeStartTLSTarget(tCtx, idx, sp, "imap")
+			case "tlcp", "gm-tls13":
+				f, ct := executeGMTarget(tCtx, idx, sp, gmCAPEM)
+				results[idx] = f
+				certTermsByIdx[idx] = ct
 			default:
 				results[idx] = executeTLSTarget(tCtx, idx, sp)
 			}
 		}(i, spec)
 	}
 	wg.Wait()
-	return results
+	var allCertTerms []string
+	for _, list := range certTermsByIdx {
+		allCertTerms = append(allCertTerms, list...)
+	}
+	return results, allCertTerms
 }
 
 func buildBudgetSkippedFinding(idx int, sp wire.TargetSpec) AuditFinding {
@@ -1414,6 +1456,12 @@ func buildBudgetSkippedFinding(idx int, sp wire.TargetSpec) AuditFinding {
 	case "rediss":
 		prefix = "live-redis"
 		cat = "Live Endpoint (Redis TLS)"
+	case "tlcp":
+		prefix = "live-tlcp"
+		cat = "Live Endpoint (GM/T TLCP)"
+	case "gm-tls13":
+		prefix = "live-gm-tls13-" + sp.GMMode
+		cat = "Live Endpoint (GM/T TLS 1.3)"
 	}
 	return AuditFinding{
 		ID:               sanitizeID(fmt.Sprintf("%s-%d-%s", prefix, idx+1, sp.Addr)),
@@ -1969,6 +2017,206 @@ func executeStartTLSTarget(ctx context.Context, idx int, sp wire.TargetSpec, pro
 		AlgorithmsFound:  []string{obs.NegotiatedGroup},
 		Remediation:      fmt.Sprintf("Upgrade %s mail server OpenSSL to 3.5+ and enable TLS 1.3 hybrid ML-KEM groups.", upperProto),
 	}
+}
+
+func executeGMTarget(ctx context.Context, idx int, sp wire.TargetSpec, gmCAPEM []byte) (AuditFinding, []string) {
+	mode := tlcp.ModeTLCP
+	idPrefix := "live-tlcp"
+	cat := "Live Endpoint (GM/T TLCP)"
+	if sp.Scheme == "gm-tls13" {
+		mode = sp.GMMode
+		if mode == "" {
+			mode = tlcp.ModeRFC8998
+		}
+		idPrefix = "live-gm-tls13-" + mode
+		if mode == tlcp.ModeSM2PQC {
+			cat = "Live Endpoint (GM/T SM2+PQC)"
+		} else {
+			cat = "Live Endpoint (GM/T RFC 8998)"
+		}
+	}
+	id := sanitizeID(fmt.Sprintf("%s-%d-%s", idPrefix, idx+1, sp.Addr))
+
+	pinnedIP, port, err := wire.ResolvePinnedTarget(ctx, sp)
+	if err != nil {
+		return AuditFinding{
+			ID:               id,
+			Category:         cat,
+			Name:             fmt.Sprintf("GM/T Endpoint %s (%s)", sp.Addr, mode),
+			Version:          "probe_failed",
+			EvidenceState:    "unknown",
+			EvidenceKind:     "unknown",
+			EvidenceLabel:    "GM/T Probe Blocked/Failed",
+			Method:           fmt.Sprintf("Resolved-IP pinned GM/T %s probe", mode),
+			Source:           sp.Addr,
+			Endpoint:         sp.Raw,
+			CertVerifyStatus: "not_attempted",
+			Chrome2027Status: "unknown",
+			Confidence:       "low",
+			Summary:          fmt.Sprintf("GM/T %s probe to %s failed before handshake: %v", mode, sp.Addr, err),
+			EvidenceDetail:   err.Error(),
+			Limitations:      "No handshake completed.",
+			AlgorithmsFound:  []string{},
+			Remediation:      "Verify the target address, loopback boundary (--allow-non-loopback if remote), and service listener.",
+		}, nil
+	}
+
+	verifyName := sp.SNI
+	if verifyName == "" {
+		verifyName = sp.Host
+	}
+	obs := tlcp.ProbeWithOptions(ctx, tlcp.ProbeOptions{
+		DialHost:     sp.Host,
+		PinnedIP:     pinnedIP,
+		ServerName:   sp.SNI,
+		VerifyName:   verifyName,
+		Port:         port,
+		Mode:         mode,
+		CAPEM:        gmCAPEM,
+		StrictVerify: sp.VerifyMode == "strict",
+	})
+
+	var certTerms []string
+	collectCert := func(c *tlcp.CertSummary) {
+		if c == nil {
+			return
+		}
+		if c.Subject != "" {
+			certTerms = append(certTerms, c.Subject)
+		}
+		if c.Issuer != "" {
+			certTerms = append(certTerms, c.Issuer)
+		}
+	}
+	collectCert(obs.SignCert)
+	collectCert(obs.EncCert)
+	collectCert(obs.LeafCert)
+
+	certVerifyStatus := "not_attempted"
+	if obs.AdapterMode == "cgo-tongsuo-ntls" {
+		if obs.CertVerified {
+			certVerifyStatus = "verified"
+		} else if obs.Status != "probe_failed" && obs.Status != "not_tlcp" && obs.Status != "not_rfc8998" && obs.Status != "not_sm2_pqc" {
+			certVerifyStatus = "unverified"
+		}
+	}
+
+	// Build structured detail with cert subjects at the end so regex + literal redaction both cover them (Codex P1-8)
+	detailParts := []string{
+		fmt.Sprintf("mode=%s", mode),
+		fmt.Sprintf("adapter=%s", obs.AdapterMode),
+		fmt.Sprintf("status=%s", obs.Status),
+	}
+	if obs.TongsuoVersion != "" {
+		detailParts = append(detailParts, "tongsuo="+obs.TongsuoVersion)
+	}
+	if obs.CipherSuite != "" {
+		detailParts = append(detailParts, "cipher="+obs.CipherSuite)
+	}
+	if obs.NegotiatedGroup != "" {
+		detailParts = append(detailParts, "group="+obs.NegotiatedGroup)
+	}
+	if obs.PeerSignatureAlg != "" {
+		detailParts = append(detailParts, "sig="+obs.PeerSignatureAlg)
+	}
+	detailParts = append(detailParts, "certVerify="+certVerifyStatus)
+	if obs.CertVerifyError != "" {
+		detailParts = append(detailParts, "verifyErr="+obs.CertVerifyError)
+	}
+	if obs.SignCert != nil && obs.SignCert.Subject != "" {
+		detailParts = append(detailParts, "sign_subject="+obs.SignCert.Subject)
+	}
+	if obs.EncCert != nil && obs.EncCert.Subject != "" {
+		detailParts = append(detailParts, "enc_subject="+obs.EncCert.Subject)
+	}
+	if obs.LeafCert != nil && obs.LeafCert.Subject != "" {
+		detailParts = append(detailParts, "leaf_subject="+obs.LeafCert.Subject)
+	}
+	detail := strings.Join(detailParts, " ")
+
+	base := AuditFinding{
+		ID:               id,
+		Category:         cat,
+		Name:             fmt.Sprintf("GM/T Endpoint %s (%s)", sp.Addr, mode),
+		Version:          obs.ProtocolVersion,
+		Source:           sp.Addr,
+		Endpoint:         sp.Raw,
+		CertVerifyStatus: certVerifyStatus,
+		Chrome2027Status: "unknown", // Never infer Chrome Root Store trust from SM2/private CA verification (Codex P2-12)
+		EvidenceDetail:   detail,
+		Summary:          obs.Summary,
+		AlgorithmsFound:  []string{},
+	}
+
+	switch obs.Status {
+	case "sm2_pqc_handshake_verified", "sm2_pqc_handshake_unverified_cert":
+		base.EvidenceState = "observed_live"
+		base.EvidenceKind = "negotiated"
+		base.EvidenceLabel = fmt.Sprintf("Observed Live GM+PQC (%s)", obs.NegotiatedGroup)
+		base.Method = fmt.Sprintf("Live Tongsuo TLS 1.3 handshake (%dms, mode=%s)", obs.HandshakeMs, mode)
+		base.Confidence = "high"
+		base.AlgorithmsFound = []string{obs.NegotiatedGroup, obs.CipherSuite}
+		base.Limitations = "Tongsuo 8.5.0 hybrid GM+PQC (curveSM2MLKEM768) is NOT RFC 8998 strict and NOT NIST IR 8547 / CNSA 2.0 compliant (SM2 is outside FIPS 203 classical pairings)."
+		base.Remediation = "No KEX upgrade needed for Tongsuo GM+PQC interoperability; ensure certificate trust passes with --gm-ca-file if unverified."
+		if obs.Status == "sm2_pqc_handshake_unverified_cert" {
+			base.EvidenceLabel = fmt.Sprintf("Observed Live GM+PQC (%s · Unverified Cert)", obs.NegotiatedGroup)
+			base.Confidence = "medium"
+		}
+
+	case "tlcp_full_handshake_verified", "tlcp_handshake_unverified_cert":
+		base.EvidenceState = "classical_only"
+		base.EvidenceKind = "negotiated"
+		base.EvidenceLabel = fmt.Sprintf("Observed Live TLCP 1.1 (%s · Classical SM2)", obs.CipherSuite)
+		base.Method = fmt.Sprintf("Live Tongsuo NTLS dual-cert handshake (%dms)", obs.HandshakeMs)
+		base.Confidence = "high"
+		base.AlgorithmsFound = []string{"TLCP-1.1", obs.CipherSuite, "SM2-DualCert"}
+		base.Limitations = "GB/T 38636 TLCP 1.1 uses classical SM2 dual certificates (GM/T compliant, not quantum-resistant)."
+		base.Remediation = "Keep TLCP 1.1 for domestic GM/T compliance where mandated; evaluate Tongsuo 8.5.0 TLS 1.3 curveSM2MLKEM768 or international X25519MLKEM768 for post-quantum transition."
+
+	case "tlcp_server_hello_observed":
+		base.EvidenceState = "classical_only"
+		base.EvidenceKind = "advertised"
+		base.EvidenceLabel = fmt.Sprintf("TLCP 1.1 ServerHello Observed (%s · Wire Probe)", obs.CipherSuite)
+		base.Method = fmt.Sprintf("Pure-Go TLCP 1.1 ClientHello wire probe (%dms)", obs.HandshakeMs)
+		base.Confidence = "medium"
+		base.AlgorithmsFound = []string{"TLCP-1.1", obs.CipherSuite}
+		base.Limitations = "Wire probe observed ServerHello and certificate count without completing SM2 cryptographic key exchange or trust validation."
+		base.Remediation = "Build with `-tags tongsuo` (`scripts/build-tongsuo.sh` or `Dockerfile.tongsuo`) for full SM2 dual-certificate handshake and trust verification."
+
+	case "rfc8998_handshake_verified", "rfc8998_handshake_unverified_cert":
+		base.EvidenceState = "classical_only"
+		base.EvidenceKind = "negotiated"
+		base.EvidenceLabel = fmt.Sprintf("Observed Live RFC 8998 (%s · Classical SM2)", obs.CipherSuite)
+		base.Method = fmt.Sprintf("Live Tongsuo RFC 8998 TLS 1.3 handshake (%dms)", obs.HandshakeMs)
+		base.Confidence = "high"
+		base.AlgorithmsFound = []string{"TLSv1.3", obs.CipherSuite, obs.NegotiatedGroup}
+		base.Limitations = "IETF RFC 8998 uses classical curveSM2 key exchange (GM/T TLS 1.3 compliant, not quantum-resistant)."
+		base.Remediation = "RFC 8998 satisfies modern single-cert GM/T TLS 1.3; enable curveSM2MLKEM768 (Tongsuo 8.5.0+) when peer support for hybrid PQC is ready."
+
+	case "adapter_required":
+		base.Version = "adapter_required"
+		base.EvidenceState = "unknown"
+		base.EvidenceKind = "unknown"
+		base.EvidenceLabel = "Tongsuo CGO Adapter Required"
+		base.Method = "Pure-Go static build (no CGO/Tongsuo linked)"
+		base.Confidence = "low"
+		base.Limitations = "Default CGO_ENABLED=0 static binary does not link libtongsuo."
+		base.Remediation = "Build opt-in Tongsuo 8.5.0 binary via `./scripts/build-tongsuo.sh` or `docker build -f Dockerfile.tongsuo`."
+
+	default:
+		if base.Version == "" {
+			base.Version = obs.Status
+		}
+		base.EvidenceState = "unknown"
+		base.EvidenceKind = "unknown"
+		base.EvidenceLabel = fmt.Sprintf("GM/T Probe Result: %s", obs.Status)
+		base.Method = fmt.Sprintf("GM/T %s probe (%dms)", mode, obs.HandshakeMs)
+		base.Confidence = "medium"
+		base.Limitations = "Endpoint did not complete the requested GM/T handshake."
+		base.Remediation = "Verify server listener protocol (TLCP 1.1 vs RFC 8998 vs curveSM2MLKEM768) and certificates."
+	}
+
+	return base, certTerms
 }
 
 func buildKernelCryptoFinding(kc *host.KernelCryptoObservation) AuditFinding {

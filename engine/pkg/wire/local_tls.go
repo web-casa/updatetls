@@ -80,9 +80,9 @@ func hybridCurvePreferences() []tls.CurveID {
 	}
 }
 
-// dialPinnedTarget resolves spec.Host, enforces the loopback gate on the ACTUAL resolved IP(s)
-// (preventing DNS rebinding or /etc/hosts bypasses), and dials the pinned IP directly (Codex P1-6).
-func dialPinnedTarget(ctx context.Context, spec TargetSpec) (net.Conn, error) {
+// ResolvePinnedTarget resolves spec.Host and enforces the loopback gate on EVERY resolved IP
+// (preventing DNS rebinding or /etc/hosts bypasses) before returning the validated numeric IP.
+func ResolvePinnedTarget(ctx context.Context, spec TargetSpec) (netip.Addr, int, error) {
 	host := spec.Host
 	port := spec.Port
 	if host == "" && spec.Addr != "" {
@@ -97,27 +97,45 @@ func dialPinnedTarget(ctx context.Context, spec TargetSpec) (net.Conn, error) {
 	if parsed, err := netip.ParseAddr(host); err == nil {
 		unmapped := parsed.Unmap()
 		if !spec.AllowNonLoopback && !unmapped.IsLoopback() {
-			return nil, fmt.Errorf("resolved target %s is non-loopback (pass --allow-non-loopback to opt in)", unmapped)
+			return netip.Addr{}, 0, fmt.Errorf("resolved target %s is non-loopback (pass --allow-non-loopback to opt in)", unmapped)
 		}
 		targetIP = unmapped
 	} else {
 		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 		if err != nil || len(ips) == 0 {
-			return nil, fmt.Errorf("failed resolving target host %q: %w", host, err)
+			return netip.Addr{}, 0, fmt.Errorf("failed resolving target host %q: %w", host, err)
 		}
 		for _, ip := range ips {
 			u := ip.Unmap()
 			if !spec.AllowNonLoopback && !u.IsLoopback() {
-				return nil, fmt.Errorf("target %q resolved to non-loopback IP %s (pass --allow-non-loopback to opt in)", host, u)
+				return netip.Addr{}, 0, fmt.Errorf("target %q resolved to non-loopback IP %s (pass --allow-non-loopback to opt in)", host, u)
 			}
 			if !targetIP.IsValid() {
 				targetIP = u
 			}
 		}
 	}
-	dialAddr := net.JoinHostPort(targetIP.String(), strconv.Itoa(port))
+	return targetIP, port, nil
+}
+
+// DialPinnedAddr dials a previously validated numeric IP directly under ctx's deadline.
+func DialPinnedAddr(ctx context.Context, ip netip.Addr, port int) (net.Conn, error) {
+	if !ip.IsValid() {
+		return nil, fmt.Errorf("invalid pinned target IP")
+	}
+	dialAddr := net.JoinHostPort(ip.String(), strconv.Itoa(port))
 	dialer := &net.Dialer{Timeout: 4 * time.Second}
 	return dialer.DialContext(ctx, "tcp", dialAddr)
+}
+
+// dialPinnedTarget resolves spec.Host, enforces the loopback gate on the ACTUAL resolved IP(s)
+// (preventing DNS rebinding or /etc/hosts bypasses), and dials the pinned IP directly (Codex P1-6).
+func dialPinnedTarget(ctx context.Context, spec TargetSpec) (net.Conn, error) {
+	targetIP, port, err := ResolvePinnedTarget(ctx, spec)
+	if err != nil {
+		return nil, err
+	}
+	return DialPinnedAddr(ctx, targetIP, port)
 }
 
 // buildTargetTLSConfig separates TLS SNI (never sending raw IP literals as SNI) from
