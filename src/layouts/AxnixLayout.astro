@@ -36,7 +36,6 @@ const canonicalUrl = `${siteBase}${buildCanonicalPath(lang, subPath)}`;
 const hreflangs = buildHreflangLinks(siteBase, subPath);
 const switchPath = buildCanonicalPath(otherLang, subPath);
 
-// Clean 5-group top-level navigation (Check · Knowledge · Upgrade · Audit · Developers)
 const checkActive = activeNav === 'diagnostics' || activeNav === 'chrome2027' || activeNav === 'browser';
 const knowledgeActive = activeNav === 'matrix' || activeNav === 'roadmap' || activeNav === 'gm';
 const upgradeActive = activeNav === 'generator';
@@ -86,11 +85,11 @@ const navGroups = [
     label: t.nav.groups.developers,
     active: false,
     items: [
-      { id: 'mcp', href: `${buildCanonicalPath(lang, 'roadmap')}#mcp-server`, label: lang === 'zh' ? 'MCP Server & Skill' : 'MCP Server & Skill' },
+      { id: 'mcp', href: `${buildCanonicalPath(lang, 'roadmap')}#mcp-server`, label: 'MCP Server & Skill' },
       { id: 'api', href: '/api/v1/matrix', label: 'JSON API (/api/v1/matrix)' },
       { id: 'check-version', href: '/api/v1/check-version?product=openssl&version=3.5.0', label: 'Version API (/api/v1/check-version)' },
       { id: 'feeds', href: '/feeds/standards.json', label: 'Standards Feeds (Atom/RSS/JSON)' },
-      { id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository ↗', external: true },
+      { id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository', external: true },
     ],
   },
 ] as const;
@@ -108,6 +107,11 @@ const flatMobileNav = [
   { id: 'gm', href: buildCanonicalPath(lang, 'gm'), label: t.nav.gm },
   { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
 ] as const;
+
+const compactAlert =
+  lang === 'zh'
+    ? 'Chrome 164+ 计划停信 ECDSA P-256 CA 密钥（内置 Chrome Root Store v45 实测）'
+    : 'Chrome 164+ plans to distrust ECDSA P-256 CA keys (verified via Chrome Root Store v45)';
 ---
 
 <!doctype html>
@@ -135,42 +139,51 @@ const flatMobileNav = [
       <script type="application/ld+json" set:html={safeJsonForScript(jsonLd)} />
     )}
   </head>
-  <body class="ax-body min-h-screen flex flex-col bg-[#F6F6F6] text-[#141414] antialiased selection:bg-[#A5FD02] selection:text-[#111111]">
-    <!-- Top Chrome 2027 Policy Notice Strip -->
-    <div class="bg-[#111111] text-[#C8C8C8] border-b border-white/10">
-      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-[#40E910] shrink-0"></span>
-          <span>
-            <strong class="text-[#A5FD02]">{t.alert.prefix}</strong> {t.alert.body}
+  <body class="ax-body min-h-screen flex flex-col bg-[#F8F9F7] text-[#101210] antialiased">
+    <!-- Single-line Chrome 2027 Policy Strip (no orphan colon on mobile) -->
+    <div class="ax-strip bg-[#101210] text-[#D0D5D0] border-b border-white/8">
+      <div class="max-w-[1240px] mx-auto px-4 sm:px-8 h-9 flex items-center justify-between gap-3 text-[11px] font-mono">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="ut-dot ut-dot--ok" aria-hidden="true"></span>
+          <span class="truncate">
+            <strong class="text-[#98F514] font-semibold">{t.alert.prefix.replace(/[：:]\s*$/, '')}</strong>
+            <span class="hidden md:inline text-[#C8CEC8]"> · {compactAlert}</span>
           </span>
         </div>
-        <a href={buildCanonicalPath(lang, 'chrome-2027')} class="text-[#A5FD02] hover:text-white underline underline-offset-4 shrink-0">
-          {t.alert.link}
+        <a
+          href={buildCanonicalPath(lang, 'chrome-2027')}
+          class="text-[#98F514] hover:text-white transition-colors shrink-0 inline-flex items-center gap-1 whitespace-nowrap"
+        >
+          <span>{t.alert.link.replace(/\s*→\s*$/, '')}</span>
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+            <path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </a>
       </div>
     </div>
 
-    <!-- Axnix Clean 5-Group Top Navbar (Zero External Fonts) -->
-    <header class="sticky top-0 z-40 bg-[#F6F6F6]/90 backdrop-blur-md border-b border-black/6">
-      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 h-[72px] flex items-center justify-between gap-4">
-        <a href={buildCanonicalPath(lang, '')} class="flex items-center gap-2.5 shrink-0">
-          <span class="w-8 h-8 rounded-full bg-[#3CD600] text-white flex items-center justify-center font-bold text-base shadow-xs">↗</span>
-          <span class="text-[20px] font-extrabold tracking-tight text-[#141414]">UpdateTLS</span>
-          <span class="hidden xl:inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-black/8 font-mono text-[10px] font-semibold text-[#3B3B3B]">
-            {t.brandTag}
+    <!-- Swiss Precision Sticky 64px Header -->
+    <header class="sticky top-0 z-40 bg-[#F8F9F7]/90 backdrop-blur-md border-b border-black/8">
+      <div class="max-w-[1240px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+        <a href={buildCanonicalPath(lang, '')} class="flex items-center gap-2.5 shrink-0 group">
+          <span class="w-7 h-7 rounded-[7px] bg-[#101210] text-[#98F514] flex items-center justify-center transition-transform duration-200 group-hover:scale-[1.04]" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M3 4.5L8 2l5 2.5v3.75c0 2.95-2.05 5.15-5 5.75-2.95-.6-5-2.8-5-5.75V4.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+              <path d="M6 8.2L7.45 9.65 10.4 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
           </span>
+          <span class="text-[18px] font-extrabold tracking-[-0.03em] text-[#101210]">UpdateTLS</span>
         </a>
 
-        <!-- Desktop 5-Group Nav -->
-        <nav aria-label="Primary" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-white/90 border border-black/8 shadow-2xs">
+        <!-- Desktop 5-Group Segmented Nav -->
+        <nav aria-label="Primary" class="ax-nav-pill hidden lg:flex items-center gap-0.5 p-1 rounded-full bg-white border border-black/8">
           {navGroups.map((g) =>
             'href' in g ? (
               <a
                 href={g.href}
                 class:list={[
-                  'px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors whitespace-nowrap',
-                  g.active ? 'bg-[#111111] text-white' : 'text-[#525252] hover:text-[#111111]',
+                  'px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors whitespace-nowrap',
+                  g.active ? 'bg-[#101210] text-white' : 'text-[#4A4F4A] hover:text-[#101210] hover:bg-[#F1F3EE]',
                 ]}
               >
                 {g.label}
@@ -180,28 +193,35 @@ const flatMobileNav = [
                 <button
                   type="button"
                   class:list={[
-                    'px-4 py-1.5 rounded-full text-[13px] font-semibold transition-colors whitespace-nowrap flex items-center gap-1 cursor-pointer',
-                    g.active ? 'bg-[#111111] text-white' : 'text-[#525252] hover:text-[#111111]',
+                    'px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer',
+                    g.active ? 'bg-[#101210] text-white' : 'text-[#4A4F4A] hover:text-[#101210] hover:bg-[#F1F3EE]',
                   ]}
                 >
                   <span>{g.label}</span>
-                  <span class="text-[10px] opacity-60">▾</span>
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" class="opacity-55 transition-transform duration-150 group-hover:rotate-180" aria-hidden="true">
+                    <path d="M2.25 3.75L5 6.5l2.75-2.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
                 </button>
-                <div class="invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-all duration-150 absolute left-0 top-full pt-2 w-56 z-50">
-                  <div class="rounded-2xl bg-white border border-black/10 shadow-[0_14px_34px_rgba(0,0,0,0.08)] p-1.5 space-y-0.5">
+                <div class="invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-150 absolute left-0 top-full pt-2 w-56 z-50">
+                  <div class="rounded-xl bg-white border border-black/10 shadow-[0_14px_32px_-8px_rgba(16,18,16,0.12)] p-1.5 space-y-0.5">
                     {g.items.map((sub) => (
                       <a
                         href={sub.href}
                         target={'external' in sub && sub.external ? '_blank' : undefined}
                         rel={'external' in sub && sub.external ? 'noopener noreferrer' : undefined}
                         class:list={[
-                          'block px-3 py-2 rounded-xl text-xs font-semibold transition-colors',
+                          'flex items-center justify-between px-3 py-2 rounded-lg text-[12.5px] font-medium transition-colors',
                           sub.id === activeNav
-                            ? 'bg-[#111111] text-white'
-                            : 'text-[#404040] hover:bg-[#F4F5F6] hover:text-[#111111]',
+                            ? 'bg-[#101210] text-white font-semibold'
+                            : 'text-[#3D423D] hover:bg-[#F1F3EE] hover:text-[#101210]',
                         ]}
                       >
-                        {sub.label}
+                        <span>{sub.label}</span>
+                        {'external' in sub && sub.external && (
+                          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" class="opacity-55" aria-hidden="true">
+                            <path d="M4.5 2.5h5v5M9.5 2.5L3 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                          </svg>
+                        )}
                       </a>
                     ))}
                   </div>
@@ -211,32 +231,32 @@ const flatMobileNav = [
           )}
         </nav>
 
-        <div class="flex items-center gap-2.5 shrink-0">
+        <div class="flex items-center gap-2 shrink-0">
           <a
             href={switchPath}
             hreflang={otherLang === 'en' ? 'en' : 'zh-Hans'}
-            class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-mono text-xs font-semibold text-[#141414] transition-colors"
+            class="ut-press px-3 py-1.5 rounded-full bg-white hover:bg-[#F1F3EE] border border-black/10 font-mono text-[11px] font-semibold text-[#101210]"
           >
             {t.nav.switchLabel}
           </a>
           <a
             href={buildCanonicalPath(lang, 'audit')}
-            class="hidden sm:inline-flex px-4 py-2 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white text-xs font-bold transition-colors"
+            class="ut-press hidden sm:inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#101210] hover:bg-[#167800] text-white text-[12px] font-semibold"
           >
-            {t.nav.cta}
+            <span>{t.nav.cta}</span>
           </a>
         </div>
       </div>
 
-      <!-- Mobile nav -->
-      <div class="lg:hidden border-t border-black/6 bg-white/80 overflow-x-auto">
-        <div class="max-w-[1260px] mx-auto px-4 py-2 flex items-center gap-1.5 min-w-max">
+      <!-- Mobile horizontal nav -->
+      <div class="lg:hidden border-t border-black/6 bg-[#F8F9F7]/95 overflow-x-auto">
+        <div class="max-w-[1240px] mx-auto px-4 py-2 flex items-center gap-1 min-w-max">
           {flatMobileNav.map((item) => (
             <a
               href={item.href}
               class:list={[
-                'px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap',
-                item.id === activeNav ? 'bg-[#111111] text-white' : 'text-[#525252] hover:bg-black/5',
+                'px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors',
+                item.id === activeNav ? 'bg-[#101210] text-white' : 'text-[#4A4F4A] hover:bg-black/5',
               ]}
             >
               {item.label}
@@ -250,38 +270,59 @@ const flatMobileNav = [
       <slot />
     </main>
 
-    <!-- Axnix Minimal Footer with Explicit Privacy Boundaries -->
-    <footer class="mt-20 border-t border-black/8 bg-white">
-      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 py-12 grid grid-cols-1 md:grid-cols-12 gap-8 text-sm">
-        <div class="md:col-span-5 space-y-3">
-          <div class="flex items-center gap-2">
-            <span class="w-6 h-6 rounded-full bg-[#3CD600] text-white flex items-center justify-center font-bold text-xs">↗</span>
-            <span class="font-extrabold text-base text-[#141414]">UpdateTLS</span>
-            <span class="font-mono text-[10px] text-[#787878]">v2.10.0</span>
+    <!-- Architectural Minimal Footer -->
+    <footer class="ax-footer mt-24 border-t border-black/8 bg-white">
+      <div class="max-w-[1240px] mx-auto px-4 sm:px-8 py-14 grid grid-cols-1 md:grid-cols-12 gap-10 text-sm">
+        <div class="md:col-span-5 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-[6px] bg-[#101210] text-[#98F514] flex items-center justify-center" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                <path d="M3 4.5L8 2l5 2.5v3.75c0 2.95-2.05 5.15-5 5.75-2.95-.6-5-2.8-5-5.75V4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M6 8.2L7.45 9.65 10.4 6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="font-extrabold text-[15px] tracking-[-0.02em] text-[#101210]">UpdateTLS</span>
+            <span class="font-mono text-[11px] text-[#707670]">v2.14.0</span>
           </div>
-          <p class="text-[#5E5E5E] leading-relaxed text-xs sm:text-sm">{t.footer.desc}</p>
-          <p class="text-[11px] font-mono text-[#737373] leading-relaxed p-3 rounded-xl bg-[#F6F6F6] border border-black/6">
+          <p class="text-[#4A4F4A] leading-relaxed text-[13px] max-w-md">{t.footer.desc}</p>
+          <p class="text-[11px] font-mono text-[#707670] leading-relaxed pt-3 border-t border-black/8 max-w-md">
             {t.footer.privacy}
           </p>
         </div>
 
-        <div class="md:col-span-3 space-y-2">
-          <div class="font-mono text-[11px] uppercase tracking-wider text-[#737373] font-semibold">{t.footer.modules}</div>
-          <ul class="space-y-1.5 text-xs text-[#525252]">
+        <div class="md:col-span-3 space-y-3">
+          <div class="font-mono text-[11px] uppercase tracking-[0.08em] text-[#707670] font-semibold">{t.footer.modules}</div>
+          <ul class="grid grid-cols-2 md:grid-cols-1 gap-y-2 gap-x-4 text-[12.5px] text-[#4A4F4A]">
             {flatMobileNav.map((item) => (
-              <li><a href={item.href} class="hover:text-[#111111] font-medium">{item.label}</a></li>
+              <li><a href={item.href} class="hover:text-[#101210] transition-colors font-medium">{item.label}</a></li>
             ))}
           </ul>
         </div>
 
-        <div class="md:col-span-4 space-y-2">
-          <div class="font-mono text-[11px] uppercase tracking-wider text-[#737373] font-semibold">{t.footer.endpoints}</div>
-          <div class="space-y-1.5 font-mono text-[11px] text-[#525252]">
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6">POST /api/scan (Go 1.27.5 TCP + UDP QUIC)</div>
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/api/v1/matrix" class="hover:underline">GET /api/v1/matrix</a> · <a href="/api/v1/check-version?product=openssl&version=3.5.0" class="hover:underline">/check-version</a> · <a href="/api/v1/policies" class="hover:underline">/policies</a></div>
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/feeds/standards.xml" class="hover:underline">Atom</a> · <a href="/feeds/standards.rss" class="hover:underline">RSS</a> · <a href="/feeds/standards.json" class="hover:underline">JSON Feed</a></div>
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="/llms.txt" class="hover:underline">GET /llms.txt</a> · <a href="/robots.txt" class="hover:underline">robots.txt</a> · <a href="/sitemap-index.xml" class="hover:underline">sitemap</a></div>
-            <div class="p-2 rounded-lg bg-[#F6F6F6] border border-black/6"><a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener" class="hover:underline">GitHub: web-casa/updatetls ↗</a></div>
+        <div class="md:col-span-4 space-y-3">
+          <div class="font-mono text-[11px] uppercase tracking-[0.08em] text-[#707670] font-semibold">{t.footer.endpoints}</div>
+          <div class="divide-y divide-black/8 border-y border-black/8 font-mono text-[11.5px] text-[#4A4F4A]">
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <span class="text-[#101210] font-medium">POST /api/scan</span>
+              <span class="text-[#707670]">8 protocols · Go 1.27.5</span>
+            </div>
+            <div class="py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <a href="/api/v1/matrix" class="hover:text-[#167800] transition-colors">/api/v1/matrix</a>
+              <a href="/api/v1/check-version?product=openssl&version=3.5.0" class="hover:text-[#167800] transition-colors">/check-version</a>
+              <a href="/api/v1/policies" class="hover:text-[#167800] transition-colors">/policies</a>
+            </div>
+            <div class="py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <a href="/feeds/standards.xml" class="hover:text-[#167800] transition-colors">Atom</a>
+              <a href="/feeds/standards.rss" class="hover:text-[#167800] transition-colors">RSS</a>
+              <a href="/feeds/standards.json" class="hover:text-[#167800] transition-colors">JSON Feed</a>
+              <a href="/llms.txt" class="hover:text-[#167800] transition-colors">llms.txt</a>
+            </div>
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <a href="/sitemap-index.xml" class="hover:text-[#167800] transition-colors">sitemap-index.xml</a>
+              <a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener noreferrer" class="text-[#101210] hover:text-[#167800] font-semibold transition-colors">
+                web-casa/updatetls
+              </a>
+            </div>
           </div>
         </div>
       </div>

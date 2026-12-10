@@ -1,4 +1,4 @@
-/* Design tokens for UpdateTLS Knowledge Base — aligned 1:1 with the main UpdateTLS Axnix palette.
+/* Design tokens for UpdateTLS Knowledge Base — aligned 1:1 with the v2.14.0 Swiss Precision Paper palette.
    Self-hosted Manrope (400–800) & JetBrains Mono (400–600) via @fontsource — zero external fonts. */
 @import '@fontsource/manrope/400.css';
 @import '@fontsource/manrope/500.css';
@@ -11,116 +11,116 @@
 
 @layer obsidian {
 	:root {
-		--sl-font: 'Manrope', 'PingFang SC', 'Noto Sans SC', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+		--sl-font: 'Manrope', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--sl-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-		--sl-color-bg-nav: #f6f6f6;
+		--sl-color-bg-nav: rgba(248, 249, 247, 0.9);
 		--sl-color-bg-sidebar: transparent;
-		--sl-border-radius-sm: 8px;
-		--sl-border-radius-md: 12px;
-		--sl-border-radius-lg: 20px;
-		--sl-content-width: 50rem;
-		--sl-sidebar-width: 17.5rem;
-		--wiki-radius: 14px;
-		--casa-radius-card: 24px;
-		--casa-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+		--sl-border-radius-sm: 6px;
+		--sl-border-radius-md: 10px;
+		--sl-border-radius-lg: 14px;
+		--sl-content-width: 48rem;
+		--sl-sidebar-width: 17rem;
+		--wiki-radius: 12px;
+		--casa-radius-card: 16px;
+		--casa-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-		/* UpdateTLS Brand Axnix Accent Tokens */
-		--ax-lime: #3cd600;
-		--ax-lime-glow: #40e910;
-		--ax-lime-bright: #a5fd02;
-		--ax-lime-deep: #1d8c00;
-		--ax-lime-soft: #e8fde0;
-		--ax-ink: #141414;
-		--ax-ink-black: #111111;
+		/* Calibrated Signal Lime & Obsidian */
+		--ax-lime: #2bc400;
+		--ax-lime-glow: #2bc400;
+		--ax-lime-bright: #98f514;
+		--ax-lime-deep: #167800;
+		--ax-lime-soft: #ecf8e5;
+		--ax-ink: #101210;
+		--ax-ink-black: #101210;
 	}
 
-	/* Default Light Mode — 1:1 match with main UpdateTLS website (#F6F6F6 canvas, #FFFFFF cards, Acid Lime accent) */
+	/* Default Light Mode — Warm Architectural Paper (#F8F9F7) + Crisp White Sheet */
 	:root,
 	:root[data-theme='light'] {
-		--sl-color-white: #141414;
-		--sl-color-gray-1: #262626;
-		--sl-color-gray-2: #4a4a4a;
-		--sl-color-gray-3: #666666;
-		--sl-color-gray-4: #9a9a9a;
-		--sl-color-gray-5: #e5e5e5;
-		--sl-color-gray-6: #efefef;
-		--sl-color-gray-7: #f6f6f6;
+		--sl-color-white: #101210;
+		--sl-color-gray-1: #242824;
+		--sl-color-gray-2: #4a4f4a;
+		--sl-color-gray-3: #707670;
+		--sl-color-gray-4: #9ba29b;
+		--sl-color-gray-5: #e3e6e1;
+		--sl-color-gray-6: #f1f3ee;
+		--sl-color-gray-7: #f8f9f7;
 		--sl-color-black: #ffffff;
-		--sl-color-bg: #f6f6f6;
-		--sl-color-bg-nav: rgba(246, 246, 246, 0.92);
-		--sl-color-bg-sidebar: #f6f6f6;
-		--sl-color-hairline: rgba(20, 20, 20, 0.08);
-		--sl-color-hairline-light: rgba(20, 20, 20, 0.06);
-		--sl-color-hairline-shade: rgba(20, 20, 20, 0.12);
-		--sl-color-accent-low: #e8fde0;
-		--sl-color-accent: #1d8c00;
-		--sl-color-accent-high: #146600;
-		--sl-color-text-accent: #1d8c00;
+		--sl-color-bg: #f8f9f7;
+		--sl-color-bg-nav: rgba(248, 249, 247, 0.9);
+		--sl-color-bg-sidebar: #f8f9f7;
+		--sl-color-hairline: rgba(16, 18, 16, 0.085);
+		--sl-color-hairline-light: rgba(16, 18, 16, 0.06);
+		--sl-color-hairline-shade: rgba(16, 18, 16, 0.13);
+		--sl-color-accent-low: #ecf8e5;
+		--sl-color-accent: #167800;
+		--sl-color-accent-high: #115c00;
+		--sl-color-text-accent: #167800;
 		--sl-color-text-invert: #ffffff;
 
 		--wiki-surface: #ffffff;
-		--wiki-border: rgba(20, 20, 20, 0.09);
+		--wiki-border: rgba(16, 18, 16, 0.09);
 		--casa-card: #ffffff;
-		--casa-heading: #141414;
-		--casa-btn: #111111;
+		--casa-heading: #101210;
+		--casa-btn: #101210;
 		--casa-btn-fg: #ffffff;
-		--casa-soft: #e8fde0;
-		--casa-shadow: 0 8px 28px rgba(0, 0, 0, 0.03);
+		--casa-soft: #ecf8e5;
+		--casa-shadow: none;
 
-		--wiki-live_tested: #1d8c00;
+		--wiki-live_tested: #167800;
 		--wiki-official: #0369a1;
 		--wiki-research: #5b21b6;
-		--wiki-observation: #b45309;
-		--wiki-hypothesis: #525252;
-		--wiki-disputed: #c81e1e;
+		--wiki-observation: #9a5708;
+		--wiki-hypothesis: #525752;
+		--wiki-disputed: #b91c1c;
 
-		--wiki-topic-distros: #1d8c00;
+		--wiki-topic-distros: #167800;
 		--wiki-topic-libraries: #0369a1;
 		--wiki-topic-webservers: #0f766e;
 		--wiki-topic-ssh-proxies: #6d28d9;
-		--wiki-topic-runtimes-dbs: #b45309;
-		--wiki-topic-edge-clients: #c81e1e;
+		--wiki-topic-runtimes-dbs: #9a5708;
+		--wiki-topic-edge-clients: #b91c1c;
 	}
 
-	/* Optional Dark Mode — matches UpdateTLS .ax-terminal (#111111 / #141414 + #A5FD02 neon lime) */
+	/* Optional Dark Mode — Deep Obsidian (#0D0F0D) + Restrained Lime Accent */
 	:root[data-theme='dark'] {
-		--sl-color-white: #f4f4f4;
-		--sl-color-gray-1: #e4e4e4;
-		--sl-color-gray-2: #c4c4c4;
-		--sl-color-gray-3: #969696;
-		--sl-color-gray-4: #606060;
-		--sl-color-gray-5: #2c2c2c;
-		--sl-color-gray-6: #1e1e1e;
-		--sl-color-black: #0e0e0e;
-		--sl-color-bg: #0e0e0e;
-		--sl-color-bg-nav: rgba(17, 17, 17, 0.92);
-		--sl-color-bg-sidebar: #0e0e0e;
-		--sl-color-hairline: rgba(255, 255, 255, 0.1);
-		--sl-color-hairline-light: rgba(255, 255, 255, 0.07);
+		--sl-color-white: #f2f5f2;
+		--sl-color-gray-1: #dfe4df;
+		--sl-color-gray-2: #b4bcb4;
+		--sl-color-gray-3: #879087;
+		--sl-color-gray-4: #565e56;
+		--sl-color-gray-5: #262b26;
+		--sl-color-gray-6: #191d19;
+		--sl-color-black: #0d0f0d;
+		--sl-color-bg: #0d0f0d;
+		--sl-color-bg-nav: rgba(13, 15, 13, 0.9);
+		--sl-color-bg-sidebar: #0d0f0d;
+		--sl-color-hairline: rgba(255, 255, 255, 0.09);
+		--sl-color-hairline-light: rgba(255, 255, 255, 0.06);
 		--sl-color-hairline-shade: rgba(255, 255, 255, 0.14);
-		--sl-color-accent-low: rgba(165, 253, 2, 0.14);
-		--sl-color-accent: #a5fd02;
-		--sl-color-accent-high: #d6ff80;
-		--sl-color-text-accent: #a5fd02;
-		--sl-color-text-invert: #111111;
+		--sl-color-accent-low: rgba(152, 245, 20, 0.12);
+		--sl-color-accent: #98f514;
+		--sl-color-accent-high: #ccf98a;
+		--sl-color-text-accent: #98f514;
+		--sl-color-text-invert: #101210;
 
-		--wiki-surface: #141414;
-		--wiki-border: rgba(255, 255, 255, 0.1);
-		--casa-card: #141414;
-		--casa-heading: #f4f4f4;
-		--casa-btn: #a5fd02;
-		--casa-btn-fg: #111111;
-		--casa-soft: rgba(165, 253, 2, 0.12);
-		--casa-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 34px -18px rgba(0, 0, 0, 0.8);
+		--wiki-surface: #131613;
+		--wiki-border: rgba(255, 255, 255, 0.09);
+		--casa-card: #131613;
+		--casa-heading: #f2f5f2;
+		--casa-btn: #98f514;
+		--casa-btn-fg: #101210;
+		--casa-soft: rgba(152, 245, 20, 0.1);
+		--casa-shadow: none;
 
-		--wiki-live_tested: #40e910;
+		--wiki-live_tested: #4ade80;
 		--wiki-official: #38bdf8;
 		--wiki-research: #a78bfa;
 		--wiki-observation: #fbbf24;
-		--wiki-hypothesis: #a3a3a3;
+		--wiki-hypothesis: #a3aba3;
 		--wiki-disputed: #f87171;
 
-		--wiki-topic-distros: #a5fd02;
+		--wiki-topic-distros: #98f514;
 		--wiki-topic-libraries: #38bdf8;
 		--wiki-topic-webservers: #2dd4bf;
 		--wiki-topic-ssh-proxies: #a78bfa;

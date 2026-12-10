@@ -18,9 +18,20 @@ const mdHref = isWiki && !isPortal ? markdownHref(Astro.url.pathname) : undefine
 {isWiki && (
 	<div class="entry-meta">
 		{topic && <span class="entry-meta__topic" data-pagefind-filter="topic">{topic.label[locale] ?? topic.label.en}</span>}
-		{data.kind && <span class="badge badge--kind" data-kind={data.kind} data-pagefind-filter="type">{t.kind[data.kind] ?? data.kind}</span>}
-		{data.evidence && <span class="badge badge--evidence" data-level={data.evidence} data-pagefind-filter="evidence">{t.evidence[data.evidence] ?? data.evidence}</span>}
-		{data.pqcStatus && <span class="badge badge--pqc" data-pqc={data.pqcStatus}>{t.pqcStatus[data.pqcStatus] ?? data.pqcStatus}</span>}
+		{data.evidence && (
+			<>
+				<span class="entry-meta__sep" aria-hidden="true">/</span>
+				<span class="badge badge--evidence" data-level={data.evidence} data-pagefind-filter="evidence">
+					{t.evidence[data.evidence] ?? data.evidence}
+				</span>
+			</>
+		)}
+		{data.pqcStatus && (
+			<>
+				<span class="entry-meta__sep" aria-hidden="true">·</span>
+				<span class="badge badge--pqc" data-pqc={data.pqcStatus}>{t.pqcStatus[data.pqcStatus] ?? data.pqcStatus}</span>
+			</>
+		)}
 		{reviewed && <span class="entry-meta__reviewed">{t.reviewed} <time datetime={reviewed}>{reviewed}</time></span>}
 		{mdHref && <a class="entry-meta__md" href={mdHref} title={t.markdownTwin}>.md</a>}
 	</div>
@@ -36,6 +47,7 @@ const mdHref = isWiki && !isPortal ? markdownHref(Astro.url.pathname) : undefine
 )}
 
 <style>
+	.entry-meta__sep { opacity: 0.35; }
 	.entry-meta__md {
 		font-family: var(--sl-font-mono);
 		font-size: 0.72rem;
@@ -44,6 +56,7 @@ const mdHref = isWiki && !isPortal ? markdownHref(Astro.url.pathname) : undefine
 		border: 1px solid var(--wiki-border);
 		color: var(--sl-color-gray-3);
 		text-decoration: none;
+		transition: border-color 0.15s, color 0.15s;
 	}
 	.entry-meta__md:hover {
 		border-color: var(--sl-color-accent);

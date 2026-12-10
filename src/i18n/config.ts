@@ -70,9 +70,9 @@ export const UI_COPY = {
     brandTag: '免费开源 · 免登录',
     nav: {
       groups: {
-        check: '检测 Check',
+        check: '在线检测',
         knowledge: '知识库',
-        upgrade: '升级配置',
+        upgrade: '配置生成',
         audit: '离线审计',
         developers: '开发者',
       },

@@ -64,33 +64,30 @@ const copy =
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="generator" activeNav="generator">
-  <section class="ax-sub-bloom border-b border-black/6 py-12">
-    <div class="max-w-[1260px] mx-auto px-4 sm:px-8">
+  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
+    <div class="max-w-[1240px] mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
-          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
-          <span>{copy.pill}</span>
-        </div>
-        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
-        <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
-        <div class="mt-4 flex flex-wrap gap-2 text-xs font-mono">
-          <span class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-bold">
-            ✓ {LAB_VERIFIED_ENTRIES.length} {lang === 'zh' ? '组实测证据' : 'Verified Recipes'} ({containerLabCount} Docker Lab + {systemdLabCount} OVH-PVE Systemd)
+        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#101210] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
+        <p class="mt-3 text-[15px] text-[#4A4F4A] leading-[1.75]">{copy.sub}</p>
+        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-mono">
+          <span class="inline-flex items-center gap-1.5 text-[#167800] font-semibold">
+            <span class="ut-dot ut-dot--ok" aria-hidden="true"></span>
+            {LAB_VERIFIED_ENTRIES.length} {lang === 'zh' ? '组实测证据' : 'Verified Recipes'} ({containerLabCount} Docker Lab + {systemdLabCount} OVH-PVE Systemd)
           </span>
-          <a href={`/${lang}/docs/`} class="px-3 py-1 rounded-full bg-white border border-black/10 text-[#141414] hover:border-[#1D8C00] font-semibold">
-            {lang === 'zh' ? `查阅 ${MATRIX_ITEMS.length} 项 PQC 知识库 ↗` : `Browse ${MATRIX_ITEMS.length}-Entry PQC Wiki ↗`}
+          <a href={`/${lang}/docs/`} class="text-[#101210] hover:text-[#167800] font-semibold transition-colors">
+            {lang === 'zh' ? `查阅 ${MATRIX_ITEMS.length} 项 PQC 知识库 →` : `Browse ${MATRIX_ITEMS.length}-Entry PQC Wiki →`}
           </a>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="max-w-[1260px] mx-auto px-4 sm:px-8 py-10">
+  <section class="max-w-[1240px] mx-auto px-4 sm:px-8 py-10">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- Left Environment & Policy Selectors -->
-      <div class="lg:col-span-4 space-y-5">
+      <div class="lg:col-span-4 space-y-4">
         <!-- 1. Security Policy (Dual-Track: International 4 tiers + GM/T 3 tiers) -->
-        <div class="ax-card rounded-[24px] p-5">
+        <div class="ax-card rounded-2xl p-5">
           <div class="flex items-center justify-between mb-3">
             <span class="font-mono text-[11px] uppercase text-[#787878] font-semibold">
               {lang === 'zh' ? '1. 安全策略轨道与档位' : '1. Security Track & Policy'}
@@ -143,9 +140,9 @@ const copy =
           </p>
         </div>
 
-        <!-- 2. Service / Terminator (9 daemons) -->
-        <div class="ax-card rounded-[24px] p-5">
-          <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
+        <!-- 2. Service / Terminator -->
+        <div class="ax-card rounded-2xl p-5">
+          <div class="font-mono text-[11px] uppercase text-[#707670] font-semibold mb-3">
             {lang === 'zh' ? `2. 服务 / 终结器（${GENERATOR_SERVICE_OPTIONS.length} 款）` : `2. Service / Terminator (${GENERATOR_SERVICE_OPTIONS.length})`}
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -154,19 +151,19 @@ const copy =
                 type="button"
                 data-svc-opt={svc.id}
                 class:list={[
-                  'svc-opt-btn px-3 py-2.5 rounded-xl border text-xs font-bold text-left transition-all cursor-pointer',
-                  svc.id === selSvc ? 'bg-[#3CD600] text-[#111111] border-[#3CD600]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]',
+                  'svc-opt-btn ut-press px-3 py-2.5 rounded-xl border text-xs font-bold text-left cursor-pointer',
+                  svc.id === selSvc ? 'bg-[#101210] text-white border-[#101210]' : 'bg-[#F8F9F7] text-[#101210] border-black/8 hover:border-[#101210]',
                 ]}
               >
                 <div>{svc.labelBilingual[lang]}</div>
-                <div class="font-mono text-[10px] font-normal opacity-75 mt-0.5">{svc.tlsStack}</div>
+                <div class:list={['font-mono text-[10px] font-normal mt-0.5', svc.id === selSvc ? 'text-[#98F514]' : 'text-[#707670]']}>{svc.tlsStack}</div>
               </button>
             ))}
           </div>
         </div>
 
-        <!-- 3. Operating System (19 maintained distros grouped by family) -->
-        <div class="ax-card rounded-[24px] p-5">
+        <!-- 3. Operating System -->
+        <div class="ax-card rounded-2xl p-5">
           <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
             {lang === 'zh' ? `3. Linux 发行版（${GENERATOR_OS_OPTIONS.length} 个维护中发行版）` : `3. Operating System (${GENERATOR_OS_OPTIONS.length} Maintained Distros)`}
           </div>
@@ -211,7 +208,7 @@ const copy =
         </div>
 
         <!-- 4. Edge / CDN Topology -->
-        <div class="ax-card rounded-[24px] p-5">
+        <div class="ax-card rounded-2xl p-5">
           <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
             {lang === 'zh' ? '4. 边缘 / CDN 拓扑' : '4. Edge / CDN Topology'}
           </div>
@@ -237,80 +234,89 @@ const copy =
         <div
           id="gen-verdict-card"
           class:list={[
-            'rounded-[24px] p-6 border',
+            'rounded-2xl bg-white border overflow-hidden',
             initialRecipe.verdict === 'crash-risk-upgrade-needed'
-              ? 'bg-[#FEF2F2] border-[#C81E1E]/30'
+              ? 'border-[#B91C1C]/35'
               : initialRecipe.verdict === 'workaround-available'
-                ? 'bg-[#FFFBEB] border-[#B45309]/30'
-                : 'bg-[#E8FDE0] border-[#1D8C00]/30',
+                ? 'border-[#9A5708]/35'
+                : 'border-black/10',
           ]}
         >
-          <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
-            <span id="gen-verdict-tag" class="font-bold uppercase">
-              {initialRecipe.verdict === 'crash-risk-upgrade-needed'
-                ? (lang === 'zh' ? '⚠ 兼容性防崩护栏' : '⚠ VERSION INCOMPATIBILITY GUARD')
-                : initialRecipe.verdict === 'workaround-available'
-                  ? (lang === 'zh' ? '⚡ 独立内置 TLS 栈' : '⚡ BUNDLED TLS STACK')
-                  : (lang === 'zh' ? `✓ 声明式安全配方 (${initialRecipe.policyBadge})` : `✓ DECLARATIVE RECIPE (${initialRecipe.policyBadge})`)}
-            </span>
-            <span id="gen-crumb" class="text-[#5E5E5E]">{selOs} · {selSvc} · {selPol} · {selTopo}</span>
+          <div class="p-6 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+              <span id="gen-verdict-tag" class:list={[
+                'font-bold uppercase',
+                initialRecipe.verdict === 'crash-risk-upgrade-needed'
+                  ? 'text-[#B91C1C]'
+                  : initialRecipe.verdict === 'workaround-available'
+                    ? 'text-[#9A5708]'
+                    : 'text-[#167800]',
+              ]}>
+                {initialRecipe.verdict === 'crash-risk-upgrade-needed'
+                  ? (lang === 'zh' ? '兼容性防崩护栏' : 'VERSION INCOMPATIBILITY GUARD')
+                  : initialRecipe.verdict === 'workaround-available'
+                    ? (lang === 'zh' ? '独立内置 TLS 栈' : 'BUNDLED TLS STACK')
+                    : (lang === 'zh' ? `声明式安全配方 (${initialRecipe.policyBadge})` : `DECLARATIVE RECIPE (${initialRecipe.policyBadge})`)}
+              </span>
+              <span id="gen-crumb" class="text-[#707670]">{selOs} · {selSvc} · {selPol} · {selTopo}</span>
+            </div>
+            <h2 id="gen-verdict-title" class="text-xl font-extrabold text-[#101210]">{initialRecipe.verdictTitle}</h2>
+            <p id="gen-verdict-summary" class="text-sm text-[#4A4F4A] leading-relaxed">{initialRecipe.verdictSummary}</p>
           </div>
-          <h2 id="gen-verdict-title" class="text-xl font-extrabold text-[#141414] mt-2">{initialRecipe.verdictTitle}</h2>
-          <p id="gen-verdict-summary" class="mt-2 text-sm text-[#4A4A4A] leading-relaxed">{initialRecipe.verdictSummary}</p>
 
-          <!-- UpdateTLS Lab Multi-Entry Evidence Box -->
-          <div id="gen-lab-box" class="mt-4 p-4 rounded-xl bg-white/95 border border-black/10 space-y-2.5 text-xs font-mono">
+          <!-- UpdateTLS Lab Multi-Entry Evidence Band (Hairline separated, zero nested card!) -->
+          <div id="gen-lab-box" class="px-6 py-4 bg-[#FAFBFA] border-t border-black/8 space-y-2.5 text-xs font-mono">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span id="gen-lab-pill" class="px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#F4F5F6] text-[#5E5E5E]">
+              <span id="gen-lab-pill" class="px-2 py-0.5 rounded-md font-semibold text-[11px] bg-[#ECF8E5] text-[#167800]">
                 {initialRecipe.labVerified.length > 0
                   ? (initialRecipe.labVerified[0].artifactHash && initialRecipe.labVerified[0].artifactMatches === false
                       ? (initialRecipe.labVerified[0].outcome === 'verified_crash_guard'
-                          ? '◷ LAB VERIFIED CRASH GUARD (HISTORICAL ARTIFACT)'
+                          ? 'LAB VERIFIED CRASH GUARD (HISTORICAL ARTIFACT)'
                           : initialRecipe.labVerified[0].scope === 'distro_systemd'
-                            ? '◷ DISTRO SYSTEMD VERIFIED (HISTORICAL ARTIFACT)'
-                            : '◷ CONTAINER IMAGE LAB VERIFIED (HISTORICAL ARTIFACT)')
+                            ? 'DISTRO SYSTEMD VERIFIED (HISTORICAL ARTIFACT)'
+                            : 'CONTAINER IMAGE LAB VERIFIED (HISTORICAL ARTIFACT)')
                       : initialRecipe.labVerified[0].outcome === 'verified_crash_guard'
-                        ? '✓ LAB VERIFIED CRASH GUARD'
+                        ? 'LAB VERIFIED CRASH GUARD'
                         : initialRecipe.labVerified[0].scope === 'distro_systemd'
-                          ? '✓ DISTRO SYSTEMD VERIFIED'
-                          : '✓ CONTAINER IMAGE LAB VERIFIED')
+                          ? 'DISTRO SYSTEMD VERIFIED'
+                          : 'CONTAINER IMAGE LAB VERIFIED')
                   : (lang === 'zh' ? '文档规则推断（尚未进入自动实测矩阵）' : 'DOCUMENTED RULE (NOT YET LAB-VERIFIED)')}
               </span>
-              <span id="gen-lab-meta" class="text-[11px] text-[#5E5E5E]">
+              <span id="gen-lab-meta" class="text-[11px] text-[#707670]">
                 {initialRecipe.labVerified.length > 0
                   ? `${initialRecipe.labVerified[0].runner}${initialRecipe.labVerified[0].imageRef ? ` (${initialRecipe.labVerified[0].imageRef})` : ''} · ${initialRecipe.labVerified[0].testedAt.slice(0, 10)}`
                   : ''}
               </span>
             </div>
-            <div id="gen-lab-checks" class="flex flex-wrap gap-1.5 text-[10px]"></div>
-            <div id="gen-lab-detail" class="text-[11px] text-[#4A4A4A] leading-relaxed"></div>
-            <div id="gen-lab-extra" class="space-y-2 pt-2 border-t border-black/8 hidden"></div>
+            <div id="gen-lab-checks" class="flex flex-wrap gap-x-3.5 gap-y-1 text-[11px]"></div>
+            <div id="gen-lab-detail" class="text-[11px] text-[#4A4F4A] leading-relaxed"></div>
+            <div id="gen-lab-extra" class="space-y-2.5 pt-2.5 border-t border-black/8 hidden"></div>
           </div>
 
-          <!-- Real-Distro Empirical Verification Evidence Strip + Wiki Link -->
-          <div class="mt-4 p-3.5 rounded-xl bg-white/90 border border-black/8 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-            <div>
-              <span class="px-2 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-bold mr-2">✓ EVIDENCE</span>
-              <span id="gen-evidence-badge" class="text-[#141414] font-semibold">{initialRecipe.evidenceBadge}</span>
+          <!-- Real-Distro Empirical Verification Footer Strip -->
+          <div class="px-6 py-3.5 border-t border-black/8 flex flex-wrap items-center justify-between gap-2 text-xs font-mono bg-white">
+            <div class="min-w-0">
+              <span class="text-[#167800] font-semibold mr-2">EVIDENCE</span>
+              <span id="gen-evidence-badge" class="text-[#101210] font-medium">{initialRecipe.evidenceBadge}</span>
             </div>
-            <div class="flex items-center gap-3">
-              <a id="gen-wiki-link" href={`/${lang}/docs/distros/${initialRecipe.osWikiSlug}/`} class="text-[#141414] hover:underline font-bold">
-                {lang === 'zh' ? '发行版文档 ↗' : 'Distro Wiki ↗'}
+            <div class="flex items-center gap-4 shrink-0">
+              <a id="gen-wiki-link" href={`/${lang}/docs/distros/${initialRecipe.osWikiSlug}/`} class="text-[#101210] hover:text-[#167800] font-semibold">
+                {lang === 'zh' ? '发行版文档 →' : 'Distro Wiki →'}
               </a>
-              <a id="gen-evidence-link" href={initialRecipe.evidenceUrl} target="_blank" rel="noopener" class="text-[#1D8C00] hover:underline font-bold">
-                {lang === 'zh' ? '查看实测源码 ↗' : 'View Lab Harness ↗'}
+              <a id="gen-evidence-link" href={initialRecipe.evidenceUrl} target="_blank" rel="noopener" class="text-[#167800] hover:underline font-semibold">
+                {lang === 'zh' ? '实测源码' : 'Lab Harness'}
               </a>
             </div>
           </div>
-          <div id="gen-os-note" class="mt-2 font-mono text-[11px] text-[#4A4A4A]">{initialRecipe.osNote}</div>
+          <div id="gen-os-note" class="px-6 py-2.5 bg-[#F8F9F7] border-t border-black/8 font-mono text-[11px] text-[#5A605A]">{initialRecipe.osNote}</div>
 
-          <div id="gen-crash-warn" class:list={['mt-3 p-3.5 rounded-xl bg-white border border-[#C81E1E]/30 font-mono text-xs text-[#C81E1E]', !initialRecipe.crashWarning && 'hidden']}>
+          <div id="gen-crash-warn" class:list={['px-6 py-3.5 bg-[#FEF2F2] border-t border-[#B91C1C]/20 font-mono text-xs text-[#B91C1C]', !initialRecipe.crashWarning && 'hidden']}>
             {initialRecipe.crashWarning ?? ''}
           </div>
         </div>
 
         <!-- Canonical Deployable Artifact + CLI Equivalent -->
-        <div id="gen-artifact-box" class="ax-terminal rounded-[24px] overflow-hidden">
+        <div id="gen-artifact-box" class="ax-terminal rounded-2xl overflow-hidden">
           <div class="px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
             <div>
               <span class="font-mono text-xs text-[#A5FD02]">CANONICAL ARTIFACT // EXACT LAB-TESTED BYTES</span>
@@ -448,13 +454,13 @@ const copy =
           const label = CHECK_LABELS[key]?.[curLang] ?? key;
           const sp = document.createElement('span');
           if (val.status === 'pass') {
-            sp.className = 'px-2 py-0.5 rounded-md bg-[#E8FDE0] text-[#1D8C00] font-bold';
+            sp.className = 'text-[#167800] font-semibold';
             sp.textContent = `✓ ${label}`;
           } else if (val.status === 'fail') {
-            sp.className = 'px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#C81E1E] font-bold';
+            sp.className = 'text-[#B91C1C] font-semibold';
             sp.textContent = `✗ ${label}`;
           } else {
-            sp.className = 'px-2 py-0.5 rounded-md bg-[#F4F5F6] text-[#5E5E5E]';
+            sp.className = 'text-[#707670]';
             sp.textContent = `· ${label} (${curLang === 'zh' ? '未测' : 'not run'})`;
           }
           container.appendChild(sp);
@@ -522,12 +528,22 @@ const copy =
       const set = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       const card = document.getElementById('gen-verdict-card');
       if (card) {
-        card.className = `rounded-[24px] p-6 border ${
+        card.className = `rounded-2xl bg-white border overflow-hidden ${
           r.verdict === 'crash-risk-upgrade-needed'
-            ? 'bg-[#FEF2F2] border-[#C81E1E]/30'
+            ? 'border-[#B91C1C]/35'
             : r.verdict === 'workaround-available'
-              ? 'bg-[#FFFBEB] border-[#B45309]/30'
-              : 'bg-[#E8FDE0] border-[#1D8C00]/30'
+              ? 'border-[#9A5708]/35'
+              : 'border-black/10'
+        }`;
+      }
+      const vTag = document.getElementById('gen-verdict-tag');
+      if (vTag) {
+        vTag.className = `font-bold uppercase ${
+          r.verdict === 'crash-risk-upgrade-needed'
+            ? 'text-[#B91C1C]'
+            : r.verdict === 'workaround-available'
+              ? 'text-[#9A5708]'
+              : 'text-[#167800]'
         }`;
       }
       set(
@@ -655,9 +671,11 @@ const copy =
       });
       document.querySelectorAll<HTMLButtonElement>('.svc-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-svc-opt') === curSvc;
-        b.className = `svc-opt-btn px-3 py-2.5 rounded-xl border text-xs font-bold text-left transition-all cursor-pointer ${
-          sel ? 'bg-[#3CD600] text-[#111111] border-[#3CD600]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]'
+        b.className = `svc-opt-btn ut-press px-3 py-2.5 rounded-xl border text-xs font-bold text-left cursor-pointer ${
+          sel ? 'bg-[#101210] text-white border-[#101210]' : 'bg-[#F8F9F7] text-[#101210] border-black/8 hover:border-[#101210]'
         }`;
+        const sub = b.children[1] as HTMLElement | undefined;
+        if (sub) sub.className = `font-mono text-[10px] font-normal mt-0.5 ${sel ? 'text-[#98F514]' : 'text-[#707670]'}`;
       });
       document.querySelectorAll<HTMLButtonElement>('.topo-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-topo-opt') === curTopo;

@@ -15,14 +15,14 @@ const copy = locale === 'zh'
 	? {
 			brandTag: '免费开源 · 免登录',
 			alertPrefix: 'CHROME 计划政策（2027-03-15）：',
-			alertBody: 'Chrome 164+ 计划停信 ECDSA P-256 CA 密钥（影响约 25% 未过期链）· 基于内置 Chrome Root Store v45 实测信任路径',
-			alertLink: '立即检测证书链 →',
+			alertBody: 'Chrome 164+ 计划停信 ECDSA P-256 CA 密钥（内置 Chrome Root Store v45 实测）',
+			alertLink: '立即检测证书链',
 			switchLabel: 'EN',
 			cta: '离线探针',
 			groups: [
 				{
 					id: 'check',
-					label: '检测 Check',
+					label: '在线检测',
 					active: false,
 					items: [
 						{ id: 'diagnostics', href: '/zh/', label: '在线 TLS & QUIC' },
@@ -43,7 +43,7 @@ const copy = locale === 'zh'
 				},
 				{
 					id: 'upgrade',
-					label: '升级配置',
+					label: '配置生成',
 					active: false,
 					href: '/zh/generator/',
 				},
@@ -87,8 +87,8 @@ const copy = locale === 'zh'
 	: {
 			brandTag: 'Free · Open-Source · No Login',
 			alertPrefix: 'CHROME POLICY (MAR 15, 2027):',
-			alertBody: 'Chrome 164+ plans to distrust ECDSA P-256 CA keys (~25% of unexpired chains) · Verify against Chrome Root Store v45',
-			alertLink: 'Check Your Chain →',
+			alertBody: 'Chrome 164+ plans to distrust ECDSA P-256 CA keys (verified via Chrome Root Store v45)',
+			alertLink: 'Check Your Chain',
 			switchLabel: '中文',
 			cta: 'Offline CLI',
 			groups: [
@@ -158,26 +158,36 @@ const copy = locale === 'zh'
 		};
 ---
 
-<!-- Top Chrome 2027 Policy Notice Strip (1:1 match with homepage) -->
+<!-- Single-line Chrome 2027 Policy Notice Strip (1:1 match with homepage) -->
 <div class="ax-strip print:hidden">
 	<div class="ax-strip__inner">
 		<div class="ax-strip__msg">
 			<span class="ax-strip__dot" aria-hidden="true"></span>
-			<span>
-				<strong class="ax-strip__prefix">{copy.alertPrefix}</strong> {copy.alertBody}
+			<span class="ax-strip__text">
+				<strong class="ax-strip__prefix">{copy.alertPrefix.replace(/[：:]\s*$/, '')}</strong>
+				<span class="ax-strip__body"> · {copy.alertBody}</span>
 			</span>
 		</div>
-		<a href={`/${locale}/chrome-2027/`} class="ax-strip__link">{copy.alertLink}</a>
+		<a href={`/${locale}/chrome-2027/`} class="ax-strip__link">
+			<span>{copy.alertLink}</span>
+			<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+				<path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+			</svg>
+		</a>
 	</div>
 </div>
 
-<!-- Sticky 72px Main Site Header (1:1 match with homepage) -->
+<!-- Sticky 64px Main Site Header (1:1 match with homepage) -->
 <header class="ax-nav-header print:hidden">
 	<div class="ax-nav-header__inner">
 		<a href={`/${locale}/`} class="ax-brand">
-			<span class="ax-brand__mark" aria-hidden="true">↗</span>
+			<span class="ax-brand__mark" aria-hidden="true">
+				<svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+					<path d="M3 4.5L8 2l5 2.5v3.75c0 2.95-2.05 5.15-5 5.75-2.95-.6-5-2.8-5-5.75V4.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+					<path d="M6 8.2L7.45 9.65 10.4 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+				</svg>
+			</span>
 			<span class="ax-brand__name">UpdateTLS</span>
-			<span class="ax-brand__tag">{copy.brandTag}</span>
 		</a>
 
 		<nav aria-label="Primary" class="ax-nav-pill">
@@ -196,7 +206,9 @@ const copy = locale === 'zh'
 							data-ax-dd-btn
 						>
 							<span>{g.label}</span>
-							<span class="ax-nav-dd__caret" aria-hidden="true">▾</span>
+							<svg class="ax-nav-dd__caret" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+								<path d="M2.25 3.75L5 6.5l2.75-2.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+							</svg>
 						</button>
 						<div class="ax-nav-dd__menu" id={`ax-dd-${g.id}`}>
 							<div class="ax-nav-dd__card">
@@ -247,32 +259,37 @@ const copy = locale === 'zh'
 <style>
 	/* Chrome 2027 Policy Strip */
 	.ax-strip {
-		background: #111111;
-		color: #c8c8c8;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+		background: #101210;
+		color: #d0d5d0;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 		font-family: var(--sl-font-mono);
-		font-size: 0.75rem;
+		font-size: 11px;
 	}
 	.ax-strip__inner {
-		max-width: 1260px;
+		max-width: 1240px;
 		margin-inline: auto;
-		padding: 0.5rem 1rem;
+		padding-inline: 1rem;
+		height: 36px;
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
+		gap: 0.75rem;
 	}
 	@media (min-width: 40rem) {
 		.ax-strip__inner { padding-inline: 2rem; }
 	}
-	.ax-strip__msg { display: flex; align-items: center; gap: 0.5rem; }
-	.ax-strip__dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: #40e910; flex-shrink: 0; }
-	.ax-strip__prefix { color: #a5fd02; font-weight: 700; }
-	.ax-strip__link { color: #a5fd02; text-decoration: underline; text-underline-offset: 4px; flex-shrink: 0; }
+	.ax-strip__msg { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+	.ax-strip__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.ax-strip__body { display: none; color: #c8cec8; }
+	@media (min-width: 48rem) {
+		.ax-strip__body { display: inline; }
+	}
+	.ax-strip__dot { width: 7px; height: 7px; border-radius: 999px; background: #2bc400; flex-shrink: 0; }
+	.ax-strip__prefix { color: #98f514; font-weight: 600; }
+	.ax-strip__link { color: #98f514; text-decoration: none; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; transition: color 0.15s; }
 	.ax-strip__link:hover { color: #ffffff; }
 
-	/* Main Sticky 72px Header */
+	/* Main Sticky 64px Header */
 	.ax-nav-header {
 		position: sticky;
 		top: 0;
@@ -283,10 +300,10 @@ const copy = locale === 'zh'
 		border-bottom: 1px solid var(--sl-color-hairline);
 	}
 	.ax-nav-header__inner {
-		max-width: 1260px;
+		max-width: 1240px;
 		margin-inline: auto;
 		padding-inline: 1rem;
-		height: 72px;
+		height: 64px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -304,38 +321,26 @@ const copy = locale === 'zh'
 		flex-shrink: 0;
 	}
 	.ax-brand__mark {
-		width: 2rem;
-		height: 2rem;
-		border-radius: 999px;
-		background: #3cd600;
-		color: #ffffff;
+		width: 1.75rem;
+		height: 1.75rem;
+		border-radius: 7px;
+		background: #101210;
+		color: #98f514;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		font-weight: 700;
-		font-size: 1rem;
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+		transition: transform 0.2s var(--casa-ease);
+	}
+	.ax-brand:hover .ax-brand__mark { transform: scale(1.04); }
+	:global([data-theme='dark']) .ax-brand__mark {
+		background: #98f514;
+		color: #101210;
 	}
 	.ax-brand__name {
-		font-size: 20px;
+		font-size: 18px;
 		font-weight: 800;
-		letter-spacing: -0.025em;
+		letter-spacing: -0.03em;
 		color: var(--sl-color-white);
-	}
-	.ax-brand__tag {
-		display: none;
-		align-items: center;
-		padding: 0.15rem 0.625rem;
-		border-radius: 999px;
-		background: var(--casa-card);
-		border: 1px solid var(--wiki-border);
-		font-family: var(--sl-font-mono);
-		font-size: 10px;
-		font-weight: 600;
-		color: var(--sl-color-gray-2);
-	}
-	@media (min-width: 80rem) {
-		.ax-brand__tag { display: inline-flex; }
 	}
 
 	/* 5-Group Center Pill Nav */

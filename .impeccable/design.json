@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "brand": "UpdateTLS",
+  "version": "2.14.0",
+  "direction": "Swiss Precision Paper + Obsidian Terminal + Calibrated Signal Lime",
+  "fonts": {
+    "display": "Manrope",
+    "sans": "Manrope",
+    "mono": "JetBrains Mono",
+    "source": "self-hosted (@fontsource)"
+  },
+  "colors": {
+    "canvas": "#F8F9F7",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F1F3EE",
+    "obsidian": "#101210",
+    "ink": "#101210",
+    "inkMuted": "#4A4F4A",
+    "inkSubtle": "#707670",
+    "border": "rgba(16, 18, 16, 0.085)",
+    "borderStrong": "rgba(16, 18, 16, 0.16)",
+    "lime": "#2BC400",
+    "limeDeep": "#167800",
+    "limeBrightDarkOnly": "#98F514",
+    "verifiedBg": "#ECF8E5",
+    "amber": "#9A5708",
+    "amberBg": "#FDF6EA",
+    "danger": "#B91C1C",
+    "dangerBg": "#FEF2F2"
+  },
+  "motion": {
+    "easeExpo": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "reducedMotionRespect": true
+  },
+  "surfaces": {
+    "mainSite": "src/styles/global.css",
+    "wiki": "wiki/src/theme/styles/tokens.css"
+  }
+}

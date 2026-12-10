@@ -6,16 +6,21 @@
 		background: var(--sl-color-bg);
 		color: var(--sl-color-white);
 		-webkit-font-smoothing: antialiased;
+		caret-color: var(--sl-color-accent);
 	}
 
 	::selection {
-		background: #a5fd02;
-		color: #111111;
+		background: #d8f9b8;
+		color: #101210;
 	}
 
 	:focus-visible {
 		outline: 2px solid var(--ax-lime);
 		outline-offset: 2px;
+	}
+
+	table, dd, .font-mono {
+		font-variant-numeric: tabular-nums;
 	}
 
 	/* ---------- Search trigger (Pagefind) ---------- */
@@ -90,13 +95,12 @@
 		border-top: 1px dashed var(--sl-color-hairline-shade);
 	}
 
-	/* ---------- Floating white Axnix reading card ---------- */
+	/* ---------- Editorial Reading Sheet (Single elevation, generous air) ---------- */
 	.ax-body-grid:not(.ax-body-grid--splash) .main-pane {
 		background: var(--casa-card);
 		border: 1px solid var(--wiki-border);
 		border-radius: var(--casa-radius-card);
-		box-shadow: var(--casa-shadow);
-		padding-block: 0.35rem 1.25rem;
+		padding-block: 0.75rem 2rem;
 	}
 
 	.ax-body-grid--splash .main-pane {
@@ -118,31 +122,36 @@
 	/* ---------- Typography ---------- */
 	h1#_top {
 		color: var(--sl-color-white);
-		letter-spacing: -0.03em;
+		letter-spacing: -0.032em;
 		font-weight: 800;
-		line-height: 1.15;
+		line-height: 1.14;
+		text-wrap: balance;
+		margin-top: 0.5rem;
 	}
 
 	.sl-markdown-content h2 {
-		font-size: 1.4rem;
+		font-size: 1.35rem;
 		font-weight: 800;
 		letter-spacing: -0.025em;
 		line-height: 1.3;
-		margin-top: 2.2rem;
+		margin-top: 2.6rem;
+		margin-bottom: 0.75rem;
+		padding-top: 1.25rem;
+		border-top: 1px solid var(--sl-color-hairline-light);
 		color: var(--sl-color-white);
 	}
 
 	.sl-markdown-content h3 {
-		font-size: 1.1rem;
+		font-size: 1.06rem;
 		font-weight: 700;
 		letter-spacing: -0.015em;
 		line-height: 1.4;
-		margin-top: 1.6rem;
+		margin-top: 1.8rem;
 		color: var(--sl-color-white);
 	}
 
 	:lang(zh) .sl-markdown-content :is(p, li, td) {
-		line-height: 1.85;
+		line-height: 1.88;
 	}
 
 	.sl-markdown-content a:not(.not-content *) {
@@ -179,65 +188,74 @@
 		border: 1px solid rgba(255, 255, 255, 0.1);
 	}
 
-	/* ---------- Entry meta & Short Answer ---------- */
+	/* ---------- Entry meta & Editorial Lead Summary (Zero side-bar stripe!) ---------- */
+	.entry-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		padding-bottom: 0.85rem;
+		border-bottom: 1px solid var(--sl-color-hairline);
+		font-family: var(--sl-font-mono);
+		font-size: 0.73rem;
+		color: var(--sl-color-gray-3);
+	}
+
 	.entry-meta__topic {
 		color: var(--sl-color-accent);
-		font-family: var(--sl-font-mono);
 		font-weight: 700;
-		letter-spacing: 0.04em;
+		letter-spacing: 0.03em;
 	}
 
 	.badge {
-		background: var(--sl-color-bg);
-		border-color: var(--wiki-border);
+		background: transparent;
+		border: 0;
+		padding: 0;
 		font-family: var(--sl-font-mono);
 		font-weight: 600;
-		font-size: 0.72rem;
+		font-size: 0.73rem;
+		color: var(--sl-color-gray-2);
 	}
 
 	.badge--pqc[data-pqc='default'],
 	.badge--evidence[data-level='live_tested'] {
-		background: var(--casa-soft);
-		border-color: color-mix(in srgb, var(--ax-lime) 45%, transparent);
+		background: transparent;
+		border: 0;
 		color: var(--sl-color-accent);
 	}
 
 	.entry-meta__reviewed {
+		margin-inline-start: auto;
 		font-family: var(--sl-font-mono);
 		font-size: 0.72rem;
+		color: var(--sl-color-gray-3);
 	}
 
 	.entry-summary {
-		position: relative;
-		border: 1px solid color-mix(in srgb, var(--ax-lime) 35%, var(--wiki-border));
-		border-inline-start-width: 1px;
-		border-radius: 16px;
-		background: color-mix(in srgb, var(--casa-soft) 55%, var(--casa-card));
-		padding: 1rem 1.25rem 1.1rem;
+		margin-top: 1.25rem;
+		border: 1px solid var(--wiki-border);
+		border-radius: 12px;
+		background: var(--sl-color-gray-6);
+		padding: 1.05rem 1.25rem;
 	}
 
 	.entry-summary::before {
-		content: '';
-		position: absolute;
-		inset-block: 0.85rem;
-		inset-inline-start: -1px;
-		width: 3px;
-		border-radius: 3px;
-		background: var(--ax-lime);
+		content: none;
 	}
 
 	.entry-summary .entry-summary__label {
 		font-family: var(--sl-font-mono);
 		color: var(--sl-color-accent);
-		font-size: 0.72rem;
+		font-size: 0.7rem;
 		font-weight: 700;
 		letter-spacing: 0.06em;
+		text-transform: uppercase;
 		margin-bottom: 0.35rem;
 	}
 
 	.entry-summary p {
-		font-size: 0.98rem;
-		line-height: 1.7;
+		font-size: 0.96rem;
+		line-height: 1.75;
 		color: var(--sl-color-white);
 	}
 

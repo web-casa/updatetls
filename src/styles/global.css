@@ -9,72 +9,197 @@
 @import "@fontsource/jetbrains-mono/600.css";
 
 @theme {
-  --font-display: "Manrope", "PingFang SC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Manrope", "PingFang SC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #F6F6F6;
+  /* Swiss Precision Paper + Obsidian + Calibrated Signal Lime */
+  --color-canvas: #F8F9F7;
   --color-surface: #FFFFFF;
-  --color-surface-alt: #EFEFEF;
-  --color-ink: #141414;
-  --color-ink-muted: #5E5E5E;
-  --color-ink-subtle: #787878;
-  --color-border: #E5E5E5;
-  --color-border-strong: #CCCCCC;
+  --color-surface-alt: #F1F3EE;
+  --color-ink: #101210;
+  --color-ink-muted: #4A4F4A;
+  --color-ink-subtle: #707670;
+  --color-border: rgba(16, 18, 16, 0.085);
+  --color-border-strong: rgba(16, 18, 16, 0.16);
 
-  --color-lime: #40E910;
-  --color-lime-bright: #A5FD02;
-  --color-lime-deep: #248F00;
-  --color-verified: #1D8C00;
-  --color-verified-bg: #E8FDE0;
-  --color-amber: #B45309;
-  --color-amber-bg: #FFFBEB;
-  --color-danger: #C81E1E;
+  --color-lime: #2BC400;
+  --color-lime-bright: #98F514;
+  --color-lime-deep: #167800;
+  --color-verified: #167800;
+  --color-verified-bg: #ECF8E5;
+  --color-amber: #9A5708;
+  --color-amber-bg: #FDF6EA;
+  --color-danger: #B91C1C;
   --color-danger-bg: #FEF2F2;
+}
+
+:root {
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ut-hairline: rgba(16, 18, 16, 0.085);
+  --ut-hairline-strong: rgba(16, 18, 16, 0.16);
 }
 
 @layer base {
   html {
-    background-color: #F6F6F6;
-    color: #141414;
+    background-color: #F8F9F7;
+    color: #101210;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    caret-color: #167800;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.028em;
+    text-wrap: balance;
   }
 
-  code, pre, kbd, samp {
+  p {
+    text-wrap: pretty;
+  }
+
+  code, pre, kbd, samp, .font-mono {
     font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  table, dd {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: #D8F9B8;
+    color: #101210;
+  }
+
+  :focus-visible {
+    outline: 2px solid #2BC400;
+    outline-offset: 2px;
+  }
+
+  /* Custom quiet browser scrollbars */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(16, 18, 16, 0.16);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 18, 16, 0.3);
   }
 }
 
+/* Whisper-subtle architectural light wash — replaces blinding neon blob */
 .ax-hero-bloom {
   background:
-    radial-gradient(62% 110% at 96% 42%, #3CD600 0%, #86F716 32%, rgba(165, 253, 2, 0.24) 56%, rgba(246, 246, 246, 0) 76%),
-    #F6F6F6;
+    radial-gradient(54% 62% at 86% 6%, rgba(43, 196, 0, 0.08) 0%, rgba(152, 245, 20, 0.03) 44%, rgba(248, 249, 247, 0) 74%),
+    #F8F9F7;
 }
 
 .ax-sub-bloom {
   background:
-    radial-gradient(48% 120% at 95% 30%, rgba(134, 247, 22, 0.45) 0%, rgba(165, 253, 2, 0.12) 48%, rgba(246, 246, 246, 0) 76%),
-    #F6F6F6;
+    radial-gradient(46% 80% at 92% 0%, rgba(43, 196, 0, 0.06) 0%, rgba(248, 249, 247, 0) 70%),
+    #F8F9F7;
 }
 
+/* Precision obsidian panel with restrained lime edge refraction */
 .ax-card-green {
-  background: radial-gradient(85% 95% at 72% 35%, #A5FD02 0%, #4CD900 62%, #29A300 100%);
+  background:
+    radial-gradient(75% 85% at 88% 12%, rgba(43, 196, 0, 0.22) 0%, rgba(16, 18, 16, 0) 64%),
+    #101210;
 }
 
+/* Single-elevation architectural surface (border only — never ghost double-elevation) */
 .ax-card {
   background: #FFFFFF;
-  border: 1px solid rgba(20, 20, 20, 0.08);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.03);
+  border: 1px solid var(--ut-hairline);
+  transition: border-color 200ms var(--ease-expo), transform 220ms var(--ease-expo);
+}
+
+.ax-card:hover {
+  border-color: var(--ut-hairline-strong);
 }
 
 .ax-terminal {
-  background: #141414;
-  color: #EAEAEA;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #101210;
+  color: #E8ECE8;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Precision scanning beam animation for live probe execution */
+@keyframes ut-scan-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+
+.ut-scan-beam {
+  position: relative;
+  overflow: hidden;
+}
+
+.ut-scan-beam::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, #2BC400, #98F514, transparent);
+  animation: ut-scan-sweep 1.25s var(--ease-expo) infinite;
+}
+
+/* Smooth panel reveal on scan completion */
+@keyframes ut-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ut-reveal {
+  animation: ut-panel-in 260ms var(--ease-expo) both;
+}
+
+/* Status indicator dot (replaces noisy multi-line pills) */
+.ut-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.ut-dot--ok { background: #2BC400; }
+.ut-dot--warn { background: #D97706; }
+.ut-dot--err { background: #DC2626; }
+.ut-dot--muted { background: #9CA39C; }
+
+/* Subtle interactive tactile press */
+.ut-press {
+  transition: background-color 180ms var(--ease-expo), color 180ms var(--ease-expo), border-color 180ms var(--ease-expo), transform 140ms var(--ease-expo);
+}
+
+.ut-press:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ut-scan-beam::after,
+  .ut-reveal {
+    animation: none;
+  }
+  .ut-press:active {
+    transform: none;
+  }
 }

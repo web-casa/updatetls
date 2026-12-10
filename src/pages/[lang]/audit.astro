@@ -133,97 +133,111 @@ const copy =
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="audit" activeNav="audit">
-  <section class="ax-sub-bloom border-b border-black/6 py-12">
-    <div class="max-w-[1260px] mx-auto px-4 sm:px-8">
+  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
+    <div class="max-w-[1240px] mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
-          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
-          <span>{copy.pill}</span>
-        </div>
-        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
-        <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#101210] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
+        <p class="mt-3 text-[15px] text-[#4A4F4A] leading-[1.75]">{copy.sub}</p>
       </div>
 
       <!-- Go 1.27 Single Binary Commands + Local FileReader Import -->
-      <div class="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-7 ax-terminal rounded-[24px] p-6 flex flex-col justify-between">
-          <div>
+      <div class="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div class="lg:col-span-7 ax-terminal rounded-2xl p-5 sm:p-6 flex flex-col justify-between min-w-0">
+          <div class="min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-              <span class="font-mono text-xs text-[#A5FD02] font-bold">GO 1.27 STATIC BINARY · CGO_ENABLED=0</span>
-              <span class="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-white/10 text-white/80">linux/amd64 · linux/arm64</span>
+              <span class="font-mono text-[11px] text-[#98F514] font-semibold">GO 1.27.5 STATIC BINARY · CGO_ENABLED=0</span>
+              <span class="font-mono text-[10.5px] text-white/60">amd64 · arm64 · loong64</span>
             </div>
-            <pre id="cli-go-cmd" class="mt-4 p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-[#A5FD02] overflow-x-auto leading-relaxed">{`# 1. Download & verify static Go 1.27.5 binary (Rocky 8 / Ubuntu 20.04 / Debian 11–13 / Alpine)
-VER="v2.10.0" # check latest tag at https://github.com/web-casa/updatetls/releases
-ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
-curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/updatetls_\${VER}_linux_\${ARCH}.tar.gz"
-curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/SHA256SUMS"
+            <pre id="cli-go-cmd" class="mt-4 p-4 rounded-xl bg-black/45 border border-white/8 font-mono text-[11.5px] text-[#DDF8B4] overflow-x-auto leading-[1.7] whitespace-pre">{`# 1. Download & verify static Go 1.27.5 binary (Rocky 8 / Ubuntu 20.04 / Debian 11-13)
+VER="v2.14.0"
+ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/;s/loongarch64/loong64/')"
+BASE="https://github.com/web-casa/updatetls/releases/download/\${VER}"
+curl -fsSLO "\${BASE}/updatetls_\${VER}_linux_\${ARCH}.tar.gz"
+curl -fsSLO "\${BASE}/SHA256SUMS"
 grep "updatetls_\${VER}_linux_\${ARCH}.tar.gz" SHA256SUMS | sha256sum -c -
 tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 
-# 2. Run offline discovery + loopback TLS / SSH / PostgreSQL / MySQL / SMTP / IMAP / Redis probe (0B uploaded)
+# 2. Offline discovery + loopback TLS/SSH/PG/MySQL/SMTP probe (0B uploaded)
 ./updatetls probe \\
   --target 'https://127.0.0.1:443?sni=api.example.com' \\
   --target 'ssh://127.0.0.1:22' \\
   --target 'postgres://127.0.0.1:5432?mode=auto' \\
-  --target 'mysql://127.0.0.1:3306' \\
-  --target 'smtp://127.0.0.1:587' \\
   --out ./before-fix --redact
 
-# 3. Unify external Trivy/CBOMkit CBOMs with host report & SARIF 2.1.0, or re-probe & diff offline:
-./updatetls import-cbom --cbom ./trivy-cbom.json --base ./before-fix/report.json --policy nist-ir-8547 --out ./unified --redact
-./updatetls probe --target 'https://127.0.0.1:443?sni=api.example.com' --out ./after-fix --redact
+# 3. Unify Trivy/CBOMkit CBOM or compare Before/After offline
+./updatetls import-cbom --cbom ./trivy-cbom.json --base ./before-fix/report.json \\
+  --policy nist-ir-8547 --out ./unified --redact
 ./updatetls diff ./before-fix/report.json ./after-fix/report.json`}</pre>
-            <div class="mt-3 text-[11px] font-mono text-white/65 leading-relaxed">
+            <div class="mt-3 text-[11px] font-mono text-white/60 leading-relaxed">
               {lang === 'zh'
-                ? '只读边界：不改配置、不自动重启、默认不碰 Docker socket；本地写入 0700 目录与 0600 权限报告（JSON / MD / HTML / CycloneDX 1.7 CBOM / SARIF 2.1.0，支持 --host-root 与 --policy）。'
-                : 'Read-only boundary: Never edits configs, never restarts daemons, Docker checks disabled by default; writes 0700 dir / 0600 artifacts locally (JSON / MD / HTML / CycloneDX 1.7 CBOM / SARIF 2.1.0; supports --host-root & --policy).'}
+                ? '只读边界：不改配置、不重启服务、默认不碰 Docker socket；本地写入 0700 目录与 0600 报告（JSON / MD / HTML / CycloneDX 1.7 / SARIF 2.1.0）。'
+                : 'Read-only boundary: Never edits configs or restarts daemons; writes 0700 dir / 0600 artifacts locally (JSON / MD / HTML / CycloneDX 1.7 / SARIF 2.1.0).'}
             </div>
           </div>
           <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-            <a href="https://github.com/web-casa/updatetls/releases" target="_blank" rel="noopener" class="text-white/80 hover:text-[#A5FD02] underline">
-              {lang === 'zh' ? 'GitHub Releases（linux/darwin · SHA256SUMS）↗' : 'GitHub Releases (linux/darwin · SHA256SUMS) ↗'}
+            <a href="https://github.com/web-casa/updatetls/releases" target="_blank" rel="noopener" class="text-white/75 hover:text-[#98F514] transition-colors">
+              {lang === 'zh' ? 'GitHub Releases (SHA256SUMS) →' : 'GitHub Releases (SHA256SUMS) →'}
             </a>
-            <button type="button" id="copy-go-cli" class="px-3 py-1 rounded-full bg-[#A5FD02] text-[#111111] font-bold cursor-pointer">
+            <button type="button" id="copy-go-cli" class="ut-press px-3.5 py-1.5 rounded-lg bg-[#98F514] hover:bg-white text-[#101210] font-bold text-[11.5px] cursor-pointer">
               Copy Commands
             </button>
           </div>
         </div>
 
         <!-- 100% Browser-Local FileReader + IndexedDB Import Box (Zero Network Upload!) -->
-        <div class="lg:col-span-5 ax-card rounded-[24px] p-6 flex flex-col justify-between">
+        <div class="lg:col-span-5 ax-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-[11px] uppercase text-[#1D8C00] font-bold">BROWSER-LOCAL VIEWER &amp; DIFF</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[10px] font-bold">0B UPLOADED</span>
+            <div class="flex items-center justify-between pb-3 border-b border-black/8">
+              <span class="font-mono text-[11px] uppercase text-[#101210] font-semibold">BROWSER-LOCAL VIEWER &amp; DIFF</span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-[#167800]">
+                <span class="ut-dot ut-dot--ok" aria-hidden="true"></span>
+                0B UPLOADED
+              </span>
             </div>
 
-            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label class="block rounded-2xl border-2 border-dashed border-black/15 hover:border-[#3CD600] bg-[#F6F6F6] p-4 text-center cursor-pointer transition-colors">
+            <div class="mt-4 space-y-3">
+              <label class="block rounded-xl border border-dashed border-black/18 hover:border-[#167800] bg-[#F8F9F7] hover:bg-white p-4 cursor-pointer transition-colors">
                 <input id="file-before" type="file" accept=".json,application/json" class="hidden" />
-                <div class="font-mono text-xs font-bold text-[#141414]">{copy.dropA}</div>
-                <div id="label-before" class="font-mono text-[10px] text-[#787878] mt-1">report.json or CBOM 1.6/1.7 (Trivy/CBOMkit) · ≤ 5MB</div>
+                <div class="font-mono text-xs font-bold text-[#101210]">{copy.dropA}</div>
+                <div id="label-before" class="font-mono text-[11px] text-[#707670] mt-1">report.json or CBOM 1.6/1.7 (Trivy/CBOMkit) · ≤ 5MB</div>
               </label>
 
-              <label class="block rounded-2xl border-2 border-dashed border-black/15 hover:border-[#3CD600] bg-[#F6F6F6] p-4 text-center cursor-pointer transition-colors">
+              <label class="block rounded-xl border border-dashed border-black/18 hover:border-[#167800] bg-[#F8F9F7] hover:bg-white p-4 cursor-pointer transition-colors">
                 <input id="file-after" type="file" accept=".json,application/json" class="hidden" />
-                <div class="font-mono text-xs font-bold text-[#141414]">{copy.dropB}</div>
-                <div id="label-after" class="font-mono text-[10px] text-[#787878] mt-1">Optional report.json / CBOM compare target</div>
+                <div class="font-mono text-xs font-bold text-[#101210]">{copy.dropB}</div>
+                <div id="label-after" class="font-mono text-[11px] text-[#707670] mt-1">Optional report.json / CBOM compare target</div>
               </label>
             </div>
 
-            <div id="import-msg" class="hidden mt-3 font-mono text-xs p-2.5 rounded-xl"></div>
-            <p class="mt-3 text-[11px] text-[#787878] leading-relaxed">
+            <div id="import-msg" class="hidden mt-3 font-mono text-xs p-2.5 rounded-lg"></div>
+            <p class="mt-3.5 text-[11.5px] text-[#707670] leading-relaxed">
               {lang === 'zh'
-                ? '安全提醒：本地历史仅存于本机浏览器 IndexedDB（0 上传），在公共或共享电脑上使用后请点击下方清除。'
-                : 'Local storage notice: Imported snapshots stay in your browser IndexedDB (0 bytes uploaded). Clear below when using shared machines.'}
+                ? '安全提醒：导入记录仅存于本机浏览器 IndexedDB（0 字节上传），公共设备使用后请点击下方清除。'
+                : 'Local storage notice: Imported snapshots stay in your browser IndexedDB (0 bytes uploaded). Clear below on shared machines.'}
             </p>
+
+            <!-- Supported Local Artifact Formats Ledger (balances vertical rhythm with CLI terminal) -->
+            <dl class="mt-4 divide-y divide-black/6 border-y border-black/8 font-mono text-[11px]">
+              <div class="py-2 flex items-center justify-between gap-2">
+                <dt class="text-[#707670]">UpdateTLS Probe</dt>
+                <dd class="text-[#101210] font-medium">report.json · Before/After Diff</dd>
+              </div>
+              <div class="py-2 flex items-center justify-between gap-2">
+                <dt class="text-[#707670]">CycloneDX CBOM</dt>
+                <dd class="text-[#101210] font-medium">1.7 (default) &amp; 1.6 · Trivy / CBOMkit</dd>
+              </div>
+              <div class="py-2 flex items-center justify-between gap-2">
+                <dt class="text-[#707670]">{lang === 'zh' ? '本地脱敏导出' : 'Local Export'}</dt>
+                <dd class="text-[#167800] font-semibold">CBOM · SARIF · Print PDF</dd>
+              </div>
+            </dl>
           </div>
 
-          <div class="mt-4 pt-3 border-t border-black/8 flex flex-wrap gap-2">
-            <button type="button" id="btn-demo-diff" class="flex-1 py-2 px-3 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold transition-colors cursor-pointer">
+          <div class="mt-5 pt-4 border-t border-black/8 flex flex-wrap gap-2">
+            <button type="button" id="btn-demo-diff" class="ut-press flex-1 py-2.5 px-3.5 rounded-lg bg-[#101210] hover:bg-[#167800] text-white font-mono text-xs font-semibold cursor-pointer">
               {copy.loadDemoDiff}
             </button>
-            <button type="button" id="btn-clear-idb" class="py-2 px-3 rounded-full bg-[#F4F5F6] hover:bg-[#FEF2F2] hover:text-[#C81E1E] font-mono text-xs text-[#5E5E5E] transition-colors cursor-pointer">
+            <button type="button" id="btn-clear-idb" class="ut-press py-2.5 px-3.5 rounded-lg bg-[#F1F3EE] hover:bg-[#FEF2F2] hover:text-[#B91C1C] font-mono text-xs text-[#4A4F4A] cursor-pointer">
               {copy.clearDb}
             </button>
           </div>
@@ -233,9 +247,8 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
   </section>
 
   <!-- Main Evidence Coverage + Before/After Diff + Detail Inspector -->
-  <section class="max-w-[1260px] mx-auto px-4 sm:px-8 py-10 space-y-6">
-    <!-- Coverage Summary Bar (Replaces Misleading Average Score!) -->
-    <div class="ax-card rounded-[24px] p-6">
+  <section class="max-w-[1240px] mx-auto px-4 sm:px-8 py-10 space-y-6">
+    <div class="ax-card rounded-2xl p-6">
       <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/6">
         <div>
           <span id="audit-source-tag" class="px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[10px] font-bold">

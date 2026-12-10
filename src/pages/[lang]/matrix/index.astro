@@ -51,26 +51,19 @@ const copy =
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="matrix" activeNav="matrix">
-  <section class="ax-sub-bloom border-b border-black/6 py-12">
-    <div class="max-w-[1260px] mx-auto px-4 sm:px-8">
+  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
+    <div class="max-w-[1240px] mx-auto px-4 sm:px-8">
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div class="max-w-3xl">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
-            <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
-            <span>{copy.pill}</span>
-          </div>
-          <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
-          <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
-          <div class="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#5E5E5E]">
-            <span class="px-2.5 py-1 rounded-full bg-white border border-black/10">
-              {lang === 'zh' ? `人工核验：${MATRIX_HUMAN_VERIFIED_AT}` : `Human verified: ${MATRIX_HUMAN_VERIFIED_AT}`}
-            </span>
-            <span class="px-2.5 py-1 rounded-full bg-white border border-black/10">
-              {lang === 'zh' ? `上游版本同步：${MATRIX_UPSTREAM_CHECKED_AT}` : `Upstream checked: ${MATRIX_UPSTREAM_CHECKED_AT}`}
-            </span>
+          <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#101210] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
+          <p class="mt-3 text-[15px] text-[#4A4F4A] leading-[1.75]">{copy.sub}</p>
+          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11.5px] text-[#707670]">
+            <span>{lang === 'zh' ? `人工核验：${MATRIX_HUMAN_VERIFIED_AT}` : `Human verified: ${MATRIX_HUMAN_VERIFIED_AT}`}</span>
+            <span>·</span>
+            <span>{lang === 'zh' ? `上游版本同步：${MATRIX_UPSTREAM_CHECKED_AT}` : `Upstream checked: ${MATRIX_UPSTREAM_CHECKED_AT}`}</span>
             {isDataStale && (
-              <span class="px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#B45309]/40 text-[#B45309] font-bold">
-                {lang === 'zh' ? `⚠ 数据已超过 ${daysSinceCheck} 天未复核` : `⚠ Data notice: last check ${daysSinceCheck}d ago`}
+              <span class="text-[#9A5708] font-semibold">
+                {lang === 'zh' ? `· 数据已超过 ${daysSinceCheck} 天未复核` : `· Last check ${daysSinceCheck}d ago`}
               </span>
             )}
           </div>

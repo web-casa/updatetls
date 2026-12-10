@@ -35,32 +35,28 @@ const copy =
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="browser" activeNav="browser">
-  <section class="ax-sub-bloom border-b border-black/6 py-12">
+  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
     <div class="max-w-5xl mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
-          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
-          <span>{copy.pill}</span>
-        </div>
-        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
-        <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#101210] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
+        <p class="mt-3 text-[15px] text-[#4A4F4A] leading-[1.75]">{copy.sub}</p>
       </div>
     </div>
   </section>
 
   <section class="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
     <!-- Live Server-Side Evidence Card -->
-    <div id="br-card" class="rounded-[26px] bg-white border border-black/10 p-6 sm:p-8 shadow-xs">
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/6">
+    <div id="br-card" class="rounded-2xl bg-white border border-black/10 p-6 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8">
         <div>
-          <span id="br-state-pill" class="px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#F4F5F6] text-[#4A4A4A]">
+          <span id="br-state-pill" class="px-2.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-[#F1F3EE] text-[#4A4F4A]">
             QUERYING /api/v1/browser-tls ...
           </span>
-          <h2 id="br-headline" class="mt-2 text-2xl font-extrabold text-[#141414]">
+          <h2 id="br-headline" class="mt-2 text-2xl font-extrabold text-[#101210]">
             {lang === 'zh' ? '正在查询当前连接的真实 TLS 协商证据...' : 'Querying server-side TLS negotiation evidence...'}
           </h2>
         </div>
-        <button id="br-recheck" type="button" class="px-4 py-2 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
+        <button id="br-recheck" type="button" class="ut-press px-4 py-2 rounded-lg bg-[#101210] hover:bg-[#167800] text-white font-mono text-xs font-semibold cursor-pointer">
           {copy.recheckBtn}
         </button>
       </div>

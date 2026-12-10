@@ -9,71 +9,77 @@ if (!lang) return new Response('Not Found', { status: 404 });
 
 const turnstileSiteKey = getTurnstileSiteKey();
 const turnstileEnforced = isTurnstileEnforced();
-
 const featured = MATRIX_ITEMS.slice(0, 6);
+const isZh = lang === 'zh';
 
-const copy =
-  lang === 'zh'
-    ? {
-        title: '开源密码学安全检测与后量子迁移平台',
-        desc: 'UpdateTLS 是开源密码学安全检测与后量子迁移平台：由统一 Go 1.27 静态引擎驱动，支持混合 ML-KEM + 纯 MLKEM1024 实时握手、Chrome Root Store v45 信任路径核验、12 发行版实测离线探针与 CycloneDX 1.7 CBOM。',
-        pill: 'Open-Source Cryptographic Readiness Platform · Go 1.27 统一引擎',
-        h1Line1: '开源密码学安全检测',
-        h1Line2: '与后量子平滑迁移平台',
-        sub: '检测、评估、升级、验证一站闭环。用同一套 Go 1.27 核心完成公网五维观测、Chrome 2027 信任链核验，以及 12+ Linux 发行版零上传离线审计。',
-        ctaPrimary: '免费在线观测',
-        ctaSecondary: '获取 Go 1.27 离线探针',
-        browserTitle: 'updatetls.dev · Go 1.27 Unified Probe',
-        runBtn: '+ 运行观测',
-        probingBtn: '观测中...',
-        inputPlaceholder: '输入公开域名（如 cloudflare.com）',
-        demoBadge: 'DEMO 基线样例（点击上方运行观测即可实测任意公网域名）',
-        liveBadge: 'LIVE GO 1.27 实测观测结果',
-        whyPill: '只承诺四件可验证的事',
-        whyH2: '用实测证据驱动\n后量子平滑升级',
-        whySub: '把“算法库具备能力”“单次握手观测到的事实”“Chrome 实际验证路径”严格区分，每一项结论都标明观测方法、时间与局限。',
-        m1: '离线探针数据上传',
-        m2: '发行版与组件追踪',
-        m3: '免费开源免登录',
-        featPill: '核心工具模块',
-        featH2: '运维真正需要的，\n一点不多余。',
-        featSub: '公网单次握手观测、发行版打包兼容库、版本校验配置 Diff、老系统 Go 1.27 离线单二进制与本地 Before/After 对比。',
-        cliTitle: 'Rocky 8 / Ubuntu 20.04 静态离线体检',
-        cliDesc: '不依赖宿主机 OpenSSL 3.5，自带 Go 1.27 ML-KEM / ML-DSA 协议栈，本地直出 0600 权限 JSON / MD / HTML / CycloneDX 1.7 & 1.6 CBOM。',
-        cliCta: '打开离线工作台 →',
-        matrixTitle: '精选发行版与组件兼容索引',
-        matrixAll: `查看全部 ${MATRIX_ITEMS.length} 条与 API →`,
-      }
-    : {
-        title: 'The Open-Source Cryptographic Readiness Platform',
-        desc: 'Detect, assess, upgrade, and verify your infrastructure for the post-quantum era: unified Go 1.27 engine with hybrid ML-KEM & pure MLKEM1024 probing, Chrome Root Store v45 trust-path verification, and zero-telemetry CycloneDX 1.7 CBOM audits.',
-        pill: 'The Open-Source Cryptographic Readiness Platform · Go 1.27',
-        h1Line1: 'Detect, upgrade & verify',
-        h1Line2: 'post-quantum readiness',
-        sub: 'No hype compliance grades, no login, zero host telemetry. One Go 1.27 engine powers 5-axis public TLS observation, Chrome 2027 Root Store path checks, and offline audits across 12+ Linux distros.',
-        ctaPrimary: 'Run Live Observation',
-        ctaSecondary: 'Get Go 1.27 Offline CLI',
-        browserTitle: 'updatetls.dev · Go 1.27 Unified Probe',
-        runBtn: '+ Run Probe',
-        probingBtn: 'Probing...',
-        inputPlaceholder: 'Enter public domain (e.g. cloudflare.com)',
-        demoBadge: 'DEMO BASELINE SNAPSHOT (Click "+ Run Probe" to inspect any public domain live)',
-        liveBadge: 'LIVE GO 1.27 OBSERVATION RESULT',
-        whyPill: 'Four Verifiable Guarantees',
-        whyH2: 'Evidence-driven\npost-quantum migration',
-        whySub: 'We strictly separate library capability, single-handshake observations, and Chrome trust-path rules — stating method, timestamp, and limitations on every result.',
-        m1: 'Offline host telemetry',
-        m2: 'Distros & stacks tracked',
-        m3: 'Free & open-source',
-        featPill: 'Core Workbench',
-        featH2: 'Everything ops needs,\nnothing extra.',
-        featSub: 'Pinned-IP public TLS observation, real Linux distro packaging facts, tested config diffs with rollback, and a static Go 1.27 offline CLI with browser-local Before/After Diff.',
-        cliTitle: 'Static Offline Audits for Rocky 8 & Ubuntu 20.04',
-        cliDesc: 'Zero glibc dependencies and independent of host OpenSSL 1.1.1/3.0. Emits 0600 JSON, Markdown, print-ready HTML, and CycloneDX 1.7 / 1.6 CBOM locally.',
-        cliCta: 'Open Offline CLI Workbench →',
-        matrixTitle: 'Featured Linux Distro & Stack Entries',
-        matrixAll: `Browse all ${MATRIX_ITEMS.length} entries & API →`,
-      };
+const copy = isZh
+  ? {
+      title: '开源密码学安全检测与后量子迁移平台',
+      desc: 'UpdateTLS 是开源密码学安全检测与后量子迁移平台：由统一 Go 1.27 静态引擎驱动，支持 8 项公网加密协议实测、Chrome Root Store v45 信任路径核验、64 项知识库文档与零上传离线审计。',
+      h1: '用实测证据驱动密码学安全与后量子平滑迁移',
+      sub: '同一套 Go 1.27 静态引擎，完成公网 8 协议五维握手观测、Chrome 2027 证书链核验、Lab 实测配置生成与 Linux 零上传离线体检。',
+      offlineLink: '获取 Go 1.27 离线单二进制探针',
+      runBtn: '运行观测',
+      probingBtn: '探测中…',
+      inputPlaceholder: '输入公网域名（例如 cloudflare.com）',
+      demoBadge: '基线示例快照',
+      liveBadge: 'LIVE 实测',
+      verdictDemo: '混合后量子密钥交换已启用 · X25519MLKEM768',
+      quickLabel: '示例：',
+      boundaryNote:
+        '安全边界：公网仅开放上述 8 项标准加密协议；SSH (22)、PostgreSQL (5432)、MySQL (3306)、Redis (6379) 与国密 TLCP 请使用离线 CLI (updatetls probe)。',
+      sec2Title: '把“支持”“启用”与“已验证”严格区分',
+      sec2Sub:
+        '不制造虚高的安全评分。每条公网与离线结论都写明观测方法、钉死 IP、协议版本与局限边界，让安全与运维团队可直接据此变更生产配置。',
+      m1: '离线探针遥测上传',
+      m2: '开源知识库实测条目',
+      m3: '容器与 Systemd 实测配方',
+      cliTitle: '面向老旧 Linux 系统的静态离线审计探针',
+      cliDesc:
+        '单一 CGO_ENABLED=0 静态二进制（支持 amd64 / arm64 / loong64），不依赖宿主机 OpenSSL 3.5，本地生成 0600 权限报告与标准 CycloneDX 1.7 CBOM。',
+      cliCta: '打开离线审计工作台',
+      matrixTitle: '知识库精选条目',
+      matrixAll: `浏览全部 ${MATRIX_ITEMS.length} 项文档`,
+    }
+  : {
+      title: 'Open-Source Cryptographic Readiness & PQC Migration Platform',
+      desc: 'Detect, assess, upgrade, and verify post-quantum TLS readiness with one Go 1.27 static engine: 8 public TLS/QUIC protocols, Chrome Root Store v45 trust-path checks, 64 bilingual docs, and zero-telemetry offline audits.',
+      h1: 'Evidence-driven cryptographic readiness for the post-quantum era',
+      sub: 'One Go 1.27 static engine for 8-protocol live TLS/QUIC inspection, Chrome 2027 trust-path verification, Lab-tested upgrade recipes, and zero-upload Linux host audits.',
+      offlineLink: 'Get the static Go 1.27 offline CLI',
+      runBtn: 'Run Probe',
+      probingBtn: 'Probing…',
+      inputPlaceholder: 'Enter a public domain (e.g. cloudflare.com)',
+      demoBadge: 'Baseline Sample',
+      liveBadge: 'LIVE PROBE',
+      verdictDemo: 'Hybrid Post-Quantum Key Exchange Active · X25519MLKEM768',
+      quickLabel: 'Try:',
+      boundaryNote:
+        'Security boundary: Public scanner allows only these 8 standard TLS/QUIC protocols; audit SSH (22), PostgreSQL (5432), MySQL (3306), Redis (6379), and GM/T TLCP locally via updatetls probe.',
+      sec2Title: 'Strict separation between capable, configured, and live-verified',
+      sec2Sub:
+        'No arbitrary A–F compliance grades. Every public and offline finding records exact probe method, pinned IP, negotiated wire parameters, and verification boundaries.',
+      m1: 'Offline host telemetry',
+      m2: 'Tracked stacks & distros',
+      m3: 'Lab-verified config recipes',
+      cliTitle: 'Zero-dependency static offline audits for older Linux fleets',
+      cliDesc:
+        'Single CGO_ENABLED=0 binary (amd64 / arm64 / loong64) independent of host OpenSSL 1.1.1/3.0. Emits 0600 JSON, Markdown, HTML, SARIF, and CycloneDX 1.7 CBOM locally.',
+      cliCta: 'Open Offline Audit Workbench',
+      matrixTitle: 'Selected Knowledge Base Entries',
+      matrixAll: `Browse all ${MATRIX_ITEMS.length} entries`,
+    };
+
+const protocols = [
+  { id: 'https', label: 'HTTPS', port: '443', prefix: 'https://', placeholder: copy.inputPlaceholder },
+  { id: 'dot', label: 'DoT', port: '853', prefix: 'dot://', placeholder: 'dns.google' },
+  { id: 'doq', label: 'DoQ', port: '853', prefix: 'doq://', placeholder: 'dns.adguard-dns.com' },
+  { id: 'smtp-starttls', label: 'SMTP', port: '587', prefix: 'smtp://', placeholder: 'smtp.gmail.com' },
+  { id: 'smtps', label: 'SMTPS', port: '465', prefix: 'smtps://', placeholder: 'smtp.gmail.com' },
+  { id: 'imap-starttls', label: 'IMAP', port: '143', prefix: 'imap://', placeholder: 'imap.mail.me.com' },
+  { id: 'imaps', label: 'IMAPS', port: '993', prefix: 'imaps://', placeholder: 'imap.gmail.com' },
+  { id: 'pop3s', label: 'POP3S', port: '995', prefix: 'pop3s://', placeholder: 'pop.gmail.com' },
+];
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -81,7 +87,7 @@ const jsonLd = {
   name: 'UpdateTLS',
   url: `https://updatetls.dev/${lang}/`,
   description: copy.desc,
-  inLanguage: lang === 'zh' ? 'zh-Hans' : 'en',
+  inLanguage: isZh ? 'zh-Hans' : 'en',
 };
 ---
 
@@ -94,115 +100,67 @@ const jsonLd = {
   jsonLd={jsonLd}
   includeTurnstileScript={Boolean(turnstileSiteKey)}
 >
-  <!-- Axnix Signature Hero with Vivid Lime-Green Right Bloom + Floating macOS Browser Workbench -->
-  <section class="ax-hero-bloom pt-12 pb-20 border-b border-black/6">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-black/8 text-xs font-semibold text-[#141414] shadow-2xs">
-        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
-        <span>{copy.pill}</span>
-      </div>
-
-      <h1 class="mt-6 text-[42px] sm:text-[60px] lg:text-[68px] font-extrabold tracking-[-0.038em] leading-[1.05] text-[#141414]">
-        {copy.h1Line1}<br />{copy.h1Line2}
-      </h1>
-
-      <p class="mt-5 text-[15px] sm:text-[17px] text-[#3E3E3E] max-w-2xl mx-auto leading-relaxed">
-        {copy.sub}
-      </p>
-
-      <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
-        <a href="#probe-workbench" class="px-6 py-3 rounded-full bg-[#111111] hover:bg-[#2A2A2A] text-white text-sm font-bold transition-colors">
-          {copy.ctaPrimary}
-        </a>
-        <a href={buildCanonicalPath(lang, 'audit')} class="px-6 py-3 rounded-full bg-white hover:bg-[#FAFAFA] text-[#141414] text-sm font-bold border border-black/10 shadow-xs transition-colors">
-          {copy.ctaSecondary}
-        </a>
-      </div>
-    </div>
-
-    <!-- Real Interactive macOS Browser Console Floating Over Lime Bloom -->
-    <div id="probe-workbench" class="max-w-[1060px] mx-auto px-4 sm:px-6 mt-12">
-      <div class="rounded-[26px] bg-white/95 backdrop-blur-xl border border-black/10 shadow-[0_30px_80px_rgba(0,0,0,0.12)] overflow-hidden">
-        <!-- macOS Window Chrome -->
-        <div class="px-5 py-3 bg-[#F4F5F6] border-b border-black/8 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-[#141414]/25"></span>
-            <span class="w-2.5 h-2.5 rounded-full bg-[#141414]/25"></span>
-            <span class="w-2.5 h-2.5 rounded-full bg-[#141414]/25"></span>
-          </div>
-          <div class="px-5 py-1 rounded-full bg-white border border-black/8 font-mono text-[11px] text-[#5E5E5E]">
-            {copy.browserTitle}
-          </div>
-          <div class="font-mono text-[11px] font-semibold text-[#1D8C00]">
-            POST /api/scan · Pinned IP
-          </div>
+  <!-- Hero & Precision Diagnostic Console -->
+  <section class="ax-hero-bloom pt-10 sm:pt-14 pb-16 sm:pb-24 border-b border-black/8">
+    <div class="max-w-[1120px] mx-auto px-4 sm:px-8">
+      <!-- Editorial Hero Header (No Eyebrow Pill, Balanced Display Type) -->
+      <div class="max-w-3xl">
+        <h1 class="text-[32px] sm:text-[48px] lg:text-[56px] font-extrabold tracking-[-0.034em] leading-[1.1] text-[#101210]">
+          {copy.h1}
+        </h1>
+        <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
+          <p class="text-[14.5px] sm:text-[16px] text-[#4A4F4A] leading-[1.7] max-w-2xl">
+            {copy.sub}
+          </p>
         </div>
+        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium">
+          <a href={buildCanonicalPath(lang, 'audit')} class="inline-flex items-center gap-1.5 text-[#101210] hover:text-[#167800] transition-colors">
+            <span>{copy.offlineLink}</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </a>
+          <a href={buildCanonicalPath(lang, 'docs')} class="text-[#4A4F4A] hover:text-[#101210] transition-colors">
+            {isZh ? '阅读 64 项 PQC 实测知识库' : 'Read 64 PQC Knowledge Docs'}
+          </a>
+          <a href={buildCanonicalPath(lang, 'generator')} class="text-[#4A4F4A] hover:text-[#101210] transition-colors">
+            {isZh ? '打开配置生成器' : 'Open Config Generator'}
+          </a>
+        </div>
+      </div>
 
-        <!-- Inside Browser App: Protocol Bar + Form + Turnstile + Structured Evidence Cards -->
-        <div class="p-5 sm:p-8">
-          <!-- Protocol Mode Selector (8 Allowlisted Public TLS/QUIC Protocols) -->
-          <div id="protocol-selector" class="flex flex-wrap items-center gap-1.5 pb-4" role="radiogroup" aria-label={lang === 'zh' ? '公网检测协议' : 'Public scan protocol'}>
-            {[
-              { id: 'https', label: 'HTTPS (443)', prefix: 'https://', placeholder: copy.inputPlaceholder },
-              { id: 'dot', label: 'DoT (853)', prefix: 'dot://', placeholder: 'dns.google' },
-              { id: 'doq', label: 'DoQ (853)', prefix: 'doq://', placeholder: 'dns.adguard-dns.com' },
-              { id: 'smtp-starttls', label: 'SMTP STARTTLS (587)', prefix: 'smtp://', placeholder: 'smtp.gmail.com' },
-              { id: 'smtps', label: 'SMTPS (465)', prefix: 'smtps://', placeholder: 'smtp.gmail.com' },
-              { id: 'imap-starttls', label: 'IMAP STARTTLS (143)', prefix: 'imap://', placeholder: 'imap.mail.me.com' },
-              { id: 'imaps', label: 'IMAPS (993)', prefix: 'imaps://', placeholder: 'imap.gmail.com' },
-              { id: 'pop3s', label: 'POP3S (995)', prefix: 'pop3s://', placeholder: 'pop.gmail.com' },
-            ].map((p, idx) => (
-              <button
-                type="button"
-                role="radio"
-                aria-checked={idx === 0 ? 'true' : 'false'}
-                data-scan-protocol={p.id}
-                data-protocol-prefix={p.prefix}
-                data-protocol-placeholder={p.placeholder}
-                class:list={[
-                  'protocol-mode-btn px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold border transition-colors cursor-pointer',
-                  idx === 0
-                    ? 'bg-[#111111] text-white border-[#111111]'
-                    : 'bg-[#F4F5F6] text-[#4A4A4A] border-black/8 hover:bg-[#111111] hover:text-white',
-                ]}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+      <!-- Precision Diagnostic Instrument Sheet (Single Elevation, Zero Fake macOS Chrome) -->
+      <div id="probe-workbench" class="mt-8 sm:mt-10 rounded-2xl bg-white border border-black/10 overflow-hidden">
+        <!-- Precision Scan Progress Rail -->
+        <div id="scan-progress-bar" class="h-[2px] w-full bg-transparent"></div>
 
-          <form id="live-scan-form" class="flex flex-col md:flex-row items-stretch md:items-center gap-3 pb-5 border-b border-black/8">
-            <div class="flex-1 relative">
-              <span id="scan-protocol-prefix" class="absolute left-4 top-1/2 -translate-y-1/2 font-mono text-xs text-[#787878] select-none">https://</span>
-              <input
-                id="scan-host-input"
-                type="text"
-                value="cloudflare.com"
-                placeholder={copy.inputPlaceholder}
-                autocomplete="off"
-                class="w-full pl-[5.1rem] pr-4 py-3 rounded-full bg-[#F4F5F6] border border-black/10 font-mono text-sm text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#3CD600] focus:border-[#3CD600]"
-              />
-            </div>
-            <button
-              id="scan-submit-btn"
-              type="submit"
-              class="px-7 py-3 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white text-sm font-extrabold transition-colors cursor-pointer shrink-0"
+        <!-- Console Input Controls -->
+        <div class="p-4 sm:p-6 space-y-3.5">
+          <!-- Segmented Protocol Rail -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div
+              id="protocol-selector"
+              class="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#F1F3EE] overflow-x-auto max-w-full"
+              role="radiogroup"
+              aria-label={isZh ? '公网检测协议' : 'Public scan protocol'}
             >
-              {copy.runBtn}
-            </button>
-          </form>
-
-          <!-- Quick Presets + Turnstile Widget Slot -->
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-              <span class="text-[#787878] mr-1">{lang === 'zh' ? '快捷实测：' : 'Quick probes:'}</span>
-              {['cloudflare.com', 'github.com', 'google.com', 'nginx.org', 'letsencrypt.org'].map((h) => (
+              {protocols.map((p, idx) => (
                 <button
                   type="button"
-                  data-quick-domain={h}
-                  class="quick-domain-btn px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white text-[#4A4A4A] transition-colors cursor-pointer"
+                  role="radio"
+                  aria-checked={idx === 0 ? 'true' : 'false'}
+                  data-scan-protocol={p.id}
+                  data-protocol-prefix={p.prefix}
+                  data-protocol-placeholder={p.placeholder}
+                  class:list={[
+                    'protocol-mode-btn ut-press px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-semibold whitespace-nowrap cursor-pointer',
+                    idx === 0
+                      ? 'bg-white text-[#101210] shadow-[0_1px_2px_rgba(16,18,16,0.08)]'
+                      : 'text-[#5A605A] hover:text-[#101210]',
+                  ]}
                 >
-                  {h}
+                  <span>{p.label}</span>
+                  <span class="ml-1 opacity-55">{p.port}</span>
                 </button>
               ))}
             </div>
@@ -210,365 +168,459 @@ const jsonLd = {
             {turnstileSiteKey ? (
               <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
             ) : (
-              <span class="font-mono text-[11px] text-[#787878]">
+              <span class="font-mono text-[11px] text-[#707670] whitespace-nowrap">
                 {turnstileEnforced
-                  ? lang === 'zh' ? 'Turnstile 强制校验（未配置密钥将 fail-closed）' : 'Turnstile Enforced (Fail-Closed)'
-                  : lang === 'zh' ? '开发模式 · 免 Turnstile · 5m 缓存' : 'Dev Mode · No Turnstile · 5m Cache'}
+                  ? isZh ? 'Turnstile 强制校验' : 'Turnstile Enforced'
+                  : isZh ? '本地开发模式 · 5m 缓存' : 'Dev Mode · 5m Cache'}
               </span>
             )}
           </div>
 
-          <div id="scan-boundary-note" class="mt-2.5 font-mono text-[11px] text-[#787878] leading-relaxed">
-            {lang === 'zh'
-              ? '安全边界：公网仅开放上述 8 项标准加密协议；SSH (22)、PostgreSQL (5432)、MySQL (3306)、Redis (6379) 与国密 TLCP 请使用离线 CLI (updatetls probe)。'
-              : 'Security boundary: Public scanner allows only these 8 standard TLS/QUIC protocols; audit SSH (22), PostgreSQL (5432), MySQL (3306), Redis (6379), and GM/T TLCP locally via updatetls probe.'}
+          <!-- Integrated Command Bar -->
+          <form id="live-scan-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-xl bg-[#F8F9F7] border border-black/10 focus-within:border-[#167800] focus-within:bg-white transition-colors">
+            <div class="flex-1 flex items-center min-w-0 px-2.5">
+              <span id="scan-protocol-prefix" class="font-mono text-xs text-[#707670] select-none shrink-0">https://</span>
+              <input
+                id="scan-host-input"
+                type="text"
+                value="cloudflare.com"
+                placeholder={copy.inputPlaceholder}
+                autocomplete="off"
+                spellcheck="false"
+                class="w-full py-2 pl-1 pr-2 bg-transparent font-mono text-[14px] text-[#101210] placeholder:text-[#8A908A] focus:outline-none"
+              />
+            </div>
+            <button
+              id="scan-submit-btn"
+              type="submit"
+              class="ut-press px-6 py-2.5 rounded-lg bg-[#101210] hover:bg-[#167800] text-white text-[13px] font-bold tracking-[-0.01em] cursor-pointer shrink-0"
+            >
+              {copy.runBtn}
+            </button>
+          </form>
+
+          <!-- Quick Presets + Honest Public Boundary (Zero horizontal collision) -->
+          <div class="space-y-1.5 text-[11.5px]">
+            <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono">
+              <span class="text-[#707670]">{copy.quickLabel}</span>
+              {['cloudflare.com', 'github.com', 'google.com', 'nginx.org', 'letsencrypt.org'].map((h) => (
+                <button
+                  type="button"
+                  data-quick-domain={h}
+                  class="quick-domain-btn text-[#4A4F4A] hover:text-[#167800] underline decoration-black/15 hover:decoration-[#167800] underline-offset-4 transition-colors cursor-pointer"
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+            <p id="scan-boundary-note" class="font-mono text-[11px] text-[#707670] leading-relaxed">
+              {copy.boundaryNote}
+            </p>
           </div>
 
-          <div id="scan-error" class="hidden mt-4 p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 font-mono text-xs text-[#C81E1E]"></div>
+          <div id="scan-error" class="hidden px-3.5 py-2.5 rounded-lg bg-[#FEF2F2] border border-[#B91C1C]/20 font-mono text-xs text-[#B91C1C]"></div>
+        </div>
 
-          <!-- Honest Mode Banner (Demo vs Live) -->
-          <div class="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-            <span id="scan-mode-pill" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-semibold">
-              {copy.demoBadge}
-            </span>
-            <span id="scan-meta-line" class="text-[#787878]">
-              cloudflare.com:443 · Pinned IP 104.16.132.229 · go1.27.0
-            </span>
+        <!-- ================================================================
+             LAYER 1: 2-SECOND EXECUTIVE VERDICT + 5-AXIS TELEMETRY LEDGER
+             (Zero nested boxes; pure architectural hairline hierarchy)
+        ================================================================ -->
+        <div id="obs-report-shell" class="border-t border-black/8">
+          <!-- Verdict Strip -->
+          <div class="px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-[#FAFBFA]">
+            <div class="min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex items-center gap-2 min-w-0">
+                  <span id="obs-verdict-dot" class="ut-dot ut-dot--ok shrink-0" aria-hidden="true"></span>
+                  <h2 id="obs-verdict-title" class="text-[15.5px] sm:text-[18px] font-bold tracking-[-0.02em] text-[#101210] leading-snug">
+                    {copy.verdictDemo}
+                  </h2>
+                </div>
+                <span id="scan-mode-pill" class="px-2 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[10.5px] font-semibold whitespace-nowrap">
+                  {copy.demoBadge}
+                </span>
+              </div>
+              <div id="scan-meta-line" class="font-mono text-[11.5px] text-[#707670] truncate">
+                cloudflare.com:443 (https) · Pinned IP 104.16.132.229 · Go 1.27.5
+              </div>
+            </div>
+
+            <a
+              id="obs-next-action"
+              href={buildCanonicalPath(lang, 'chrome-2027')}
+              class="ut-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-black/10 hover:border-[#101210] text-[12px] font-semibold text-[#101210] whitespace-nowrap shrink-0 self-start md:self-auto"
+            >
+              <span>{isZh ? '查看 Chrome 2027 信任路径' : 'Inspect Chrome 2027 Paths'}</span>
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </a>
           </div>
 
-          <!-- 5-Axis Cryptographic Dimension Strip -->
-          <div class="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono text-xs">
-            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8">
-              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '默认密钥交换' : 'DEFAULT KEX'}</div>
-              <div id="dim-default-kex" class="font-bold text-[#1D8C00] mt-1 truncate">X25519MLKEM768</div>
+          <!-- 5-Axis Hairline Telemetry Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 border-t border-black/8 divide-y sm:divide-y-0 sm:divide-x divide-black/8 font-mono text-xs bg-white">
+            <div class="px-4 py-3">
+              <div class="text-[10.5px] text-[#707670]">{isZh ? '默认密钥交换' : 'Default KEX'}</div>
+              <div id="dim-default-kex" class="font-semibold text-[#167800] mt-1 truncate">X25519MLKEM768</div>
             </div>
-            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8">
-              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '混合 PQC' : 'HYBRID PQC'}</div>
-              <div id="dim-hybrid-pqc" class="font-bold text-[#1D8C00] mt-1">Supported</div>
+            <div class="px-4 py-3">
+              <div class="text-[10.5px] text-[#707670]">{isZh ? '混合 PQC' : 'Hybrid PQC'}</div>
+              <div id="dim-hybrid-pqc" class="font-semibold text-[#167800] mt-1 truncate">X25519MLKEM768</div>
             </div>
-            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8">
-              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '纯 PQ (MLKEM1024)' : 'PURE PQ (MLKEM1024)'}</div>
-              <div id="dim-pure-pqc" class="font-bold text-[#5E5E5E] mt-1">Not Supported</div>
+            <div class="px-4 py-3">
+              <div class="text-[10.5px] text-[#707670]">{isZh ? '纯 PQ (MLKEM1024)' : 'Pure PQ'}</div>
+              <div id="dim-pure-pqc" class="font-semibold text-[#707670] mt-1 truncate">{isZh ? '未支持' : 'Not Supported'}</div>
             </div>
-            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8">
-              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '经典回退' : 'CLASSICAL FALLBACK'}</div>
-              <div id="dim-classical" class="font-bold text-[#141414] mt-1">X25519 (OK)</div>
+            <div class="px-4 py-3">
+              <div class="text-[10.5px] text-[#707670]">{isZh ? '经典回退' : 'Classical Fallback'}</div>
+              <div id="dim-classical" class="font-semibold text-[#101210] mt-1 truncate">X25519 (OK)</div>
             </div>
-            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-black/8 col-span-2 sm:col-span-1">
-              <div class="text-[10px] text-[#787878]">{lang === 'zh' ? '身份认证 / CA' : 'AUTH &amp; CA 2027'}</div>
-              <div id="dim-auth" class="font-bold text-[#B45309] mt-1 truncate">ECDSA · P-256 CA</div>
+            <div class="px-4 py-3 col-span-2 sm:col-span-1">
+              <div class="text-[10.5px] text-[#707670]">{isZh ? '证书与 Chrome 2027' : 'Auth & Chrome 2027'}</div>
+              <div id="dim-auth" class="font-semibold text-[#9A5708] mt-1 truncate">ECDSA P-256 · P-256 CA</div>
             </div>
           </div>
 
-          <!-- 4 Structured Observation Panels (No Misleading A+ Grade!) -->
-          <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <!-- Panel 1: Negotiated TLS & Key Exchange -->
-            <div class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase text-[#787878]">01 // TLS HANDSHAKE &amp; HYBRID KEM</span>
-                <span id="obs-kem-pill" class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold">
+          <!-- ================================================================
+               LAYER 2A: PRIMARY 2-COLUMN HAIRLINE INSPECTION LEDGER
+          ================================================================ -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 border-t border-black/8 divide-y lg:divide-y-0 lg:divide-x divide-black/8">
+            <!-- Left Column: Transport, Wire & Edge -->
+            <div class="p-5 sm:p-6 space-y-5">
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="text-[13.5px] font-bold text-[#101210]">{isZh ? '传输握手与线缆观测' : 'Transport & Wire Observation'}</h3>
+                <span id="obs-kem-pill" class="inline-flex items-center gap-1.5 font-mono text-[11.5px] font-semibold text-[#167800] whitespace-nowrap">
                   X25519MLKEM768
                 </span>
               </div>
-              <div class="mt-4 grid grid-cols-2 gap-3 font-mono text-xs">
-                <div class="p-3 rounded-xl bg-white border border-black/6">
-                  <div class="text-[10px] text-[#787878]">PROTOCOL / ALPN</div>
-                  <div id="obs-proto" class="font-bold text-[#141414] mt-1">TLSv1.3 · h2</div>
-                </div>
-                <div class="p-3 rounded-xl bg-white border border-black/6">
-                  <div class="text-[10px] text-[#787878]">SYSTEM CHAIN VERIFY</div>
-                  <div id="obs-verify" class="font-bold text-[#1D8C00] mt-1">Verified OK</div>
-                </div>
-              </div>
-              <div id="obs-cipher" class="mt-3 font-mono text-[11px] text-[#5E5E5E] truncate">
-                Cipher: TLS_AES_128_GCM_SHA256 · Latency: 268 ms
-              </div>
-            </div>
 
-            <!-- Panel 2: Raw Wire ClientHello & HRR Tap -->
-            <div class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase text-[#787878]">02 // RAW WIRE CLIENTHELLO &amp; HRR</span>
-                <span id="obs-hrr-pill" class="px-3 py-1 rounded-full bg-white border border-black/10 font-mono text-xs font-bold text-[#141414]">
-                  HRR: Not Observed
-                </span>
-              </div>
-              <div class="mt-4 grid grid-cols-2 gap-3 font-mono text-xs">
-                <div class="p-3 rounded-xl bg-white border border-black/6">
-                  <div class="text-[10px] text-[#787878]">PQC CLIENTHELLO RECORD</div>
-                  <div id="obs-pqc-ch" class="font-bold text-[#141414] mt-1">1,532 B</div>
+              <!-- Crisp Hairline Key-Value Ledger -->
+              <dl class="divide-y divide-black/6 border-y border-black/8 text-[12.5px]">
+                <div class="py-2.5 flex items-center justify-between gap-4">
+                  <dt class="text-[#707670]">{isZh ? '协议与 ALPN' : 'Protocol & ALPN'}</dt>
+                  <dd id="obs-proto" class="font-mono font-semibold text-[#101210] text-right">TLSv1.3 · h2</dd>
                 </div>
-                <div class="p-3 rounded-xl bg-white border border-black/6">
-                  <div class="text-[10px] text-[#787878]">CLASSICAL CLIENTHELLO</div>
-                  <div id="obs-cls-ch" class="font-bold text-[#141414] mt-1">302 B (+1,230 B)</div>
+                <div class="py-2.5 flex items-center justify-between gap-4">
+                  <dt class="text-[#707670]">{isZh ? '密码套件与延迟' : 'Cipher & Latency'}</dt>
+                  <dd id="obs-cipher" class="font-mono text-[11.5px] text-[#4A4F4A] text-right truncate">TLS_AES_128_GCM_SHA256 · 148 ms</dd>
                 </div>
-              </div>
-              <p id="obs-wire-note" class="mt-3 text-xs text-[#5E5E5E] leading-relaxed">
-                Initial ClientHello TLS record measured 1,532 bytes (above typical 1,460B TCP MSS). Actual fragmentation depends on path MTU.
-              </p>
-            </div>
+                <div class="py-2.5 flex items-center justify-between gap-4">
+                  <dt class="text-[#707670]">{isZh ? '系统根证书校验' : 'System Chain Verify'}</dt>
+                  <dd id="obs-verify" class="font-mono font-semibold text-[#167800] text-right">Verified OK</dd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between gap-4">
+                  <dt class="text-[#707670]">UDP HTTP/3 QUIC</dt>
+                  <dd id="obs-quic-line" class="font-mono text-[11.5px] font-semibold text-[#167800] text-right truncate">QUIC v1 (h3) · X25519MLKEM768 · 121 ms</dd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between gap-4">
+                  <dt class="text-[#707670]">{isZh ? 'CDN 边缘 / HTTP 头' : 'Edge CDN / HTTP'}</dt>
+                  <dd class="text-right min-w-0">
+                    <span id="obs-cdn-pill" class="font-mono text-[11.5px] font-semibold text-[#9A5708]">Cloudflare Edge</span>
+                    <span id="obs-edge-flags" class="ml-2 font-mono text-[11px] text-[#707670]">HSTS · HTTP/3</span>
+                  </dd>
+                </div>
+              </dl>
 
-            <!-- Panel 3: Edge vs Origin Visibility -->
-            <div class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase text-[#787878]">03 // EDGE VS ORIGIN VISIBILITY</span>
-                <span id="obs-cdn-pill" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold">
-                  Cloudflare Edge
-                </span>
+              <!-- Wire ClientHello Meter (Replaces Redundant Nested Wire Card) -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2 text-[11.5px] font-mono">
+                  <span class="text-[#707670]">{isZh ? 'ClientHello 线缆体积对比' : 'ClientHello Wire Size'}</span>
+                  <span id="obs-hrr-pill" class="font-semibold text-[#101210] whitespace-nowrap">HRR: Not Observed</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4 pt-1 font-mono text-xs">
+                  <div>
+                    <div class="flex justify-between text-[11px] text-[#707670] mb-1">
+                      <span>PQC</span>
+                      <span id="obs-pqc-ch" class="font-semibold text-[#101210]">1,532 B (+1,230 B)</span>
+                    </div>
+                    <div class="relative h-1.5 rounded-full bg-[#ECEFE9] overflow-hidden" title="1,460 B TCP MSS marker at 73%">
+                      <div id="obs-pqc-bar" class="h-full rounded-full bg-[#2BC400] transition-all duration-300" style="width: 77%"></div>
+                      <span class="absolute top-0 bottom-0 left-[73%] w-px bg-[#101210]/35" aria-hidden="true"></span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[11px] text-[#707670] mb-1">
+                      <span>Classical</span>
+                      <span id="obs-cls-ch" class="font-semibold text-[#101210]">302 B</span>
+                    </div>
+                    <div class="relative h-1.5 rounded-full bg-[#ECEFE9] overflow-hidden">
+                      <div id="obs-cls-bar" class="h-full rounded-full bg-[#101210]/45 transition-all duration-300" style="width: 15%"></div>
+                      <span class="absolute top-0 bottom-0 left-[73%] w-px bg-[#101210]/20" aria-hidden="true"></span>
+                    </div>
+                  </div>
+                </div>
+                <p id="obs-wire-note" class="text-[12px] text-[#5A605A] leading-relaxed">
+                  {isZh
+                    ? '初始 ClientHello 记录为 1,532 B（略高于 1,460 B 典型 TCP MSS），实际分片取决于路径 MTU。'
+                    : 'Initial ClientHello record measured 1,532 B (above typical 1,460 B TCP MSS); actual fragmentation depends on path MTU.'}
+                </p>
               </div>
-              <p id="obs-edge-summary" class="mt-3 text-xs text-[#4A4A4A] leading-relaxed">
-                Detected Cloudflare Edge terminating the public TLS connection. External probes cannot verify whether the CDN → Origin leg negotiates ML-KEM; run the offline Go 1.27 probe directly on your origin server.
-              </p>
-              <div class="mt-3 p-2.5 rounded-xl bg-white border border-black/6 font-mono text-[11px] flex flex-wrap items-center justify-between gap-2">
-                <span class="text-[#787878]">UDP HTTP/3 QUIC</span>
-                <span id="obs-quic-line" class="font-bold text-[#1D8C00]">QUIC v1 (h3) · X25519MLKEM768 · 196 ms</span>
-              </div>
-              <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <div id="obs-edge-flags" class="font-mono text-[11px] text-[#787878]">HSTS: Yes · HTTP/3: Advertised</div>
-                <a id="obs-origin-link" href={buildCanonicalPath(lang, 'audit')} class="font-mono text-xs font-bold text-[#1D8C00] hover:underline">
-                  {lang === 'zh' ? '用离线探针核验源站 →' : 'Verify Origin Offline →'}
+
+              <div class="pt-1 flex items-start justify-between gap-3 text-[12px]">
+                <p id="obs-edge-summary" class="text-[#5A605A] leading-relaxed flex-1">
+                  {isZh
+                    ? '检测到 Cloudflare 边缘终结公网 TLS；公网无法透视 CDN → 源站链路，请使用离线 Go 探针核验源站。'
+                    : 'Detected Cloudflare Edge terminating public TLS; external probes cannot verify CDN → Origin. Run the offline Go probe on your origin.'}
+                </p>
+                <a id="obs-origin-link" href={buildCanonicalPath(lang, 'audit')} class="font-mono text-[11.5px] font-semibold text-[#167800] hover:underline whitespace-nowrap shrink-0">
+                  {isZh ? '离线核验源站' : 'Audit Origin'}
                 </a>
               </div>
             </div>
 
-            <!-- Panel 4: DER X.509 Chrome 2027 P-256 CA Check -->
-            <div class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase text-[#787878]">04 // DER X.509 · CHROME MAR 2027 CA</span>
-                <span id="obs-ca-pill" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold">
-                  P-256 CA Observed
-                </span>
+            <!-- Right Column: Certificate Trust Chain & Chrome 2027 -->
+            <div class="p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-[13.5px] font-bold text-[#101210]">{isZh ? '证书信任链与 Chrome 2027 政策' : 'Trust Chain & Chrome 2027 Policy'}</h3>
+                  <span id="obs-ca-pill" class="px-2.5 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[11px] font-semibold whitespace-nowrap">
+                    P-256 CA Observed
+                  </span>
+                </div>
+
+                <p id="obs-ca-summary" class="text-[12.5px] text-[#4A4F4A] leading-relaxed">
+                  {isZh
+                    ? '观测到中间 CA 使用 ECDSA P-256 密钥。Chrome 164+ 计划于 2027-03-15 停信 P-256 CA 链（叶子密钥单独评估），托管 CDN 站点请在截止前复测轮换进度。'
+                    : 'Observed ECDSA P-256 intermediate CA in served chain. Chrome 164+ plans to distrust P-256 CA keys starting March 15, 2027 (leaf P-256 keys are separate).'}
+                </p>
+
+                <!-- Vertical Hairline Certificate Chain Timeline -->
+                <div id="obs-chain-list" class="border-l border-black/12 pl-3.5 space-y-2.5 font-mono text-[11.5px] text-[#4A4F4A]">
+                  <div class="leading-snug">#0 [leaf] CN=cloudflare.com · ECDSA P-256</div>
+                  <div class="leading-snug text-[#B91C1C] font-semibold">#1 [intermediate_ca] CN=WE1 · ECDSA P-256 (P-256 CA)</div>
+                </div>
               </div>
-              <p id="obs-ca-summary" class="mt-3 text-xs text-[#4A4A4A] leading-relaxed">
-                Observed ECDSA P-256 intermediate CA in served chain. Chrome plans to stop trusting P-256 CA keys starting March 15, 2027 (leaf P-256 keys are separate). For managed CDNs, verify automated rotation before the deadline.
-              </p>
-              <div id="obs-chain-list" class="mt-3 space-y-1 font-mono text-[11px] text-[#5E5E5E]">
-                <div>#0 [leaf] CN=cloudflare.com · ECDSA P-256</div>
-                <div>#1 [intermediate_ca] CN=WE1 · ECDSA P-256 (CA Rule Match)</div>
-              </div>
-              <div class="mt-3 pt-2 border-t border-black/6 flex items-center justify-between gap-2 font-mono text-[11px]">
-                <span id="obs-chrome-store" class="text-[#787878]">Chrome Root Store v45 (95 roots)</span>
-                <a id="obs-c27-link" href={buildCanonicalPath(lang, 'chrome-2027')} class="font-bold text-[#141414] hover:text-[#1D8C00]">
-                  {lang === 'zh' ? '查看完整 Chrome 2027 信任路径 →' : 'Full Chrome 2027 Path Report →'}
+
+              <div class="pt-3 border-t border-black/8 flex flex-wrap items-center justify-between gap-2 font-mono text-[11.5px]">
+                <span id="obs-chrome-store" class="text-[#707670]">Chrome Root Store v45 (95 roots)</span>
+                <a id="obs-c27-link" href={buildCanonicalPath(lang, 'chrome-2027')} class="font-semibold text-[#101210] hover:text-[#167800] transition-colors">
+                  {isZh ? '查看完整 Chrome 2027 路径 →' : 'Full Chrome 2027 Path Report →'}
                 </a>
               </div>
             </div>
           </div>
 
-          <div id="obs-limitations" class="mt-4 pt-3 border-t border-black/6 font-mono text-[11px] text-[#787878]">
-            {lang === 'zh'
-              ? '局限说明：结果仅反映本次单客户端画像对单一钉死 IP 的观测；其他 DNS 节点、CDN 边缘或 Chrome 交叉签名信任路径可能不同。'
-              : 'Limitations: Reflects this single client profile against one pinned IP at scan time; other DNS records, CDN PoPs, or Chrome cross-signed paths may differ.'}
-          </div>
-          <!-- 4 Incremental Advanced Protocol & Security Cards (Shown on Live Scan, 100% textContent-safe) -->
-          <div id="obs-advanced-grid" class="hidden mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <!-- Panel 5: Legacy TLS 1.0 / 1.1 Negative Probe -->
-            <div id="card-legacy-tls" class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase text-[#787878]">05 // LEGACY TLS 1.0 / 1.1 NEGATIVE PROBE</span>
-                <span id="obs-legacy-pill" class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold">
-                  Pending
-                </span>
-              </div>
-              <div class="mt-3 grid grid-cols-2 gap-3 font-mono text-xs">
-                <div class="p-3 rounded-xl bg-white border border-black/6">
-                  <div class="text-[10px] text-[#787878]">TLS 1.0</div>
-                  <div id="obs-legacy-10" class="font-bold text-[#141414] mt-1 truncate">—</div>
+          <!-- ================================================================
+               LAYER 2B: ADVANCED PROTOCOLS, LEGACY TLS, DUAL-STACK & DNS LEDGER
+               (Shown cleanly on live scan; ZERO nested cards, ZERO <svg> inside!)
+          ================================================================ -->
+          <div id="obs-advanced-grid" class="hidden border-t border-black/8">
+            <!-- Row A: Legacy TLS 1.0/1.1 + IPv4/IPv6 Dual-Stack -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-black/8">
+              <div id="card-legacy-tls" class="p-5 sm:p-6 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-[13px] font-bold text-[#101210]">{isZh ? '遗留弱协议 TLS 1.0 / 1.1 负向检测' : 'Legacy TLS 1.0 / 1.1 Negative Probe'}</h3>
+                  <span id="obs-legacy-pill" class="px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#4A4F4A] font-mono text-[11px] font-semibold whitespace-nowrap">
+                    Pending
+                  </span>
                 </div>
-                <div class="p-3 rounded-xl bg-white border border-black/6">
-                  <div class="text-[10px] text-[#787878]">TLS 1.1</div>
-                  <div id="obs-legacy-11" class="font-bold text-[#141414] mt-1 truncate">—</div>
-                </div>
+                <dl class="grid grid-cols-2 divide-x divide-black/8 border-y border-black/8 font-mono text-xs">
+                  <div class="py-2.5 pr-3">
+                    <dt class="text-[10.5px] text-[#707670]">TLS 1.0</dt>
+                    <dd id="obs-legacy-10" class="font-semibold text-[#101210] mt-0.5 truncate">—</dd>
+                  </div>
+                  <div class="py-2.5 pl-3">
+                    <dt class="text-[10.5px] text-[#707670]">TLS 1.1</dt>
+                    <dd id="obs-legacy-11" class="font-semibold text-[#101210] mt-0.5 truncate">—</dd>
+                  </div>
+                </dl>
+                <p id="obs-legacy-summary" class="text-[12px] text-[#5A605A] leading-relaxed"></p>
               </div>
-              <p id="obs-legacy-summary" class="mt-3 text-xs text-[#5E5E5E] leading-relaxed"></p>
+
+              <div id="card-dual-stack" class="p-5 sm:p-6 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-[13px] font-bold text-[#101210]">{isZh ? 'IPv4 / IPv6 双栈一致性比对' : 'IPv4 / IPv6 Dual-Stack Comparison'}</h3>
+                  <span id="obs-ds-pill" class="px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#4A4F4A] font-mono text-[11px] font-semibold whitespace-nowrap">
+                    Single Stack
+                  </span>
+                </div>
+                <div class="divide-y divide-black/6 border-y border-black/8 font-mono text-[11.5px] text-[#3D423D]">
+                  <div id="obs-ds-primary" class="py-2 truncate"></div>
+                  <div id="obs-ds-secondary" class="hidden py-2 truncate"></div>
+                </div>
+                <div id="obs-ds-diffs" class="space-y-1 font-mono text-[11.5px] text-[#9A5708]"></div>
+                <p id="obs-ds-summary" class="text-[12px] text-[#5A605A] leading-relaxed"></p>
+              </div>
             </div>
 
-            <!-- Panel 6: Dual-Stack IPv4 / IPv6 Consistency -->
-            <div id="card-dual-stack" class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase text-[#787878]">06 // IPv4 / IPv6 DUAL-STACK</span>
-                <span id="obs-ds-pill" class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold">
-                  Single Stack
-                </span>
-              </div>
-              <div class="mt-3 space-y-1.5 font-mono text-[11px] text-[#4A4A4A]">
-                <div id="obs-ds-primary" class="p-2.5 rounded-xl bg-white border border-black/6 truncate"></div>
-                <div id="obs-ds-secondary" class="hidden p-2.5 rounded-xl bg-white border border-black/6 truncate"></div>
-              </div>
-              <div id="obs-ds-diffs" class="mt-2 space-y-1 font-mono text-[11px] text-[#B45309]"></div>
-              <p id="obs-ds-summary" class="mt-2.5 text-xs text-[#5E5E5E] leading-relaxed"></p>
-            </div>
-
-            <!-- Panel 7: DNS Cryptography & Security Records -->
-            <div id="card-dns-sec" class="lg:col-span-12 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] uppercase text-[#787878]">07 // DNS SECURITY RECORDS (DNSSEC · HTTPS/ECH · CAA · TLSA · MTA-STS)</span>
-                <span id="obs-dns-pill" class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold">
+            <!-- Row B: DNS Cryptography & Security Records -->
+            <div id="card-dns-sec" class="border-t border-black/8 p-5 sm:p-6 space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-[13px] font-bold text-[#101210]">{isZh ? 'DNS 密码学与安全记录（DNSSEC · HTTPS/ECH · CAA · TLSA · MTA-STS）' : 'DNS Cryptography & Security Records'}</h3>
+                <span id="obs-dns-pill" class="px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#4A4F4A] font-mono text-[11px] font-semibold whitespace-nowrap">
                   —
                 </span>
               </div>
-              <div id="obs-dns-rows" class="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono text-[11px]"></div>
-              <p id="obs-dns-summary" class="mt-3 text-xs text-[#5E5E5E] leading-relaxed"></p>
+              <div id="obs-dns-rows" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-black/8 divide-y sm:divide-y-0 sm:divide-x divide-black/8 font-mono text-[11.5px]"></div>
+              <p id="obs-dns-summary" class="text-[12px] text-[#5A605A] leading-relaxed"></p>
             </div>
 
-            <!-- Panel 8: Protocol Specifics (STARTTLS / DoQ / DoT) -->
-            <div id="card-proto-extra" class="hidden lg:col-span-12 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <div class="flex items-center justify-between gap-2">
-                <span id="obs-proto-extra-title" class="font-mono text-[11px] uppercase text-[#787878]">08 // PROTOCOL DETAILS</span>
-                <span id="obs-proto-extra-pill" class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#141414] font-mono text-xs font-bold">
+            <!-- Row C: Protocol Specifics (STARTTLS / DoQ / DoT) -->
+            <div id="card-proto-extra" class="hidden border-t border-black/8 p-5 sm:p-6 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="obs-proto-extra-title" class="text-[13px] font-bold text-[#101210]">{isZh ? '协议专项观测' : 'Protocol Specifics'}</h3>
+                <span id="obs-proto-extra-pill" class="px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#101210] font-mono text-[11px] font-semibold whitespace-nowrap">
                   —
                 </span>
               </div>
-              <div id="obs-proto-extra-rows" class="mt-3 space-y-1.5 font-mono text-[11px] text-[#4A4A4A]"></div>
+              <div id="obs-proto-extra-rows" class="divide-y divide-black/6 border-y border-black/8 font-mono text-[11.5px] text-[#3D423D]"></div>
             </div>
           </div>
 
+          <!-- Layer 3: Honest Epistemic Boundary Footer -->
+          <div id="obs-limitations" class="px-4 sm:px-6 py-3 bg-[#F8F9F7] border-t border-black/8 font-mono text-[11px] text-[#707670] leading-relaxed">
+            {isZh
+              ? '观测边界：结果仅反映本次单客户端画像对单一钉死 IP 的实测；其他 DNS A/AAAA 节点、CDN 边缘或交叉签名信任路径可能不同。'
+              : 'Scope: Reflects this single client profile against one pinned IP at scan time; other DNS records, CDN PoPs, or cross-signed trust paths may differ.'}
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Axnix Section 2: Four Verifiable Guarantees + Green Area Wave Chart -->
-  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 py-20">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-      <div class="lg:col-span-6">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
-          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
-          <span>{copy.whyPill}</span>
-        </div>
-        <h2 class="mt-4 text-[34px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-[1.08] text-[#141414] whitespace-pre-line">
-          {copy.whyH2}
+  <!-- Section 2: Editorial Proof & Transition Horizon (Asymmetric, Quiet Authority) -->
+  <section class="max-w-[1120px] mx-auto px-4 sm:px-8 py-20 sm:py-24">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+      <div class="lg:col-span-6 space-y-6">
+        <h2 class="text-[28px] sm:text-[38px] font-extrabold tracking-[-0.03em] leading-[1.12] text-[#101210]">
+          {copy.sec2Title}
         </h2>
-        <p class="mt-4 text-[15px] text-[#5E5E5E] leading-relaxed">
-          {copy.whySub}
+        <p class="text-[15px] text-[#4A4F4A] leading-[1.75]">
+          {copy.sec2Sub}
         </p>
 
-        <div class="mt-10 grid grid-cols-3 gap-6">
+        <dl class="pt-4 grid grid-cols-3 gap-6 border-t border-black/10">
           <div>
-            <div class="text-[34px] sm:text-[42px] font-extrabold tracking-tight text-[#141414]">0 B</div>
-            <div class="text-xs text-[#5E5E5E] mt-1">{copy.m1}</div>
+            <dd class="font-mono text-[28px] sm:text-[34px] font-extrabold tracking-[-0.03em] text-[#101210]">0 B</dd>
+            <dt class="text-[12px] text-[#707670] mt-1">{copy.m1}</dt>
           </div>
           <div>
-            <div class="text-[34px] sm:text-[42px] font-extrabold tracking-tight text-[#141414]">{MATRIX_ITEMS.length}</div>
-            <div class="text-xs text-[#5E5E5E] mt-1">{copy.m2}</div>
+            <dd class="font-mono text-[28px] sm:text-[34px] font-extrabold tracking-[-0.03em] text-[#101210]">{MATRIX_ITEMS.length}</dd>
+            <dt class="text-[12px] text-[#707670] mt-1">{copy.m2}</dt>
           </div>
           <div>
-            <div class="text-[34px] sm:text-[42px] font-extrabold tracking-tight text-[#141414]">100%</div>
-            <div class="text-xs text-[#5E5E5E] mt-1">{copy.m3}</div>
+            <dd class="font-mono text-[28px] sm:text-[34px] font-extrabold tracking-[-0.03em] text-[#167800]">50</dd>
+            <dt class="text-[12px] text-[#707670] mt-1">{copy.m3}</dt>
           </div>
-        </div>
+        </dl>
       </div>
 
-      <div class="lg:col-span-6">
-        <div class="rounded-[28px] bg-white p-7 sm:p-8 shadow-[0_12px_40px_rgba(0,0,0,0.04)] border border-black/6">
-          <div class="rounded-2xl bg-[#FAFAFA] p-6">
-            <div class="flex items-center justify-between mb-2">
-              <span class="font-mono text-[11px] text-[#787878]">PQC TRANSITION HORIZON</span>
-              <span class="px-3 py-1 rounded-full bg-[#40E910] text-[#111111] font-mono text-xs font-bold">Go 1.27 · ML-KEM &amp; ML-DSA</span>
-            </div>
-            <svg viewBox="0 0 360 130" class="w-full h-36" fill="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="axHomeWave" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#40E910" stop-opacity="0.42"/>
-                  <stop offset="100%" stop-color="#40E910" stop-opacity="0.02"/>
-                </linearGradient>
-              </defs>
-              <line x1="140" y1="10" x2="140" y2="115" stroke="#40E910" stroke-width="1.5"/>
-              <path d="M0 90 Q45 78 85 74 T140 50 T225 56 T295 36 T360 22 L360 120 L0 120 Z" fill="url(#axHomeWave)"/>
-              <path d="M0 90 Q45 78 85 74 T140 50 T225 56 T295 36 T360 22" stroke="#3CD600" stroke-width="2.5"/>
-              <circle cx="140" cy="50" r="5" fill="#fff" stroke="#3CD600" stroke-width="2.5"/>
+      <!-- Precision Migration Milestone Ledger (Replaces Generic Glowing Wave Chart) -->
+      <div class="lg:col-span-6 rounded-2xl bg-white border border-black/10 p-6 sm:p-7">
+        <div class="flex items-center justify-between gap-2 pb-4 border-b border-black/8">
+          <span class="text-[13px] font-bold text-[#101210]">{isZh ? '全球后量子迁移关键时间节点' : 'Post-Quantum Transition Milestones'}</span>
+          <a href={buildCanonicalPath(lang, 'roadmap')} class="font-mono text-[11px] font-semibold text-[#167800] hover:underline">
+            {isZh ? '标准跟踪中心 →' : 'Standards Tracker →'}
+          </a>
+        </div>
+        <ol class="divide-y divide-black/8 text-[13px]">
+          <li class="py-3.5 flex items-baseline gap-4">
+            <span class="font-mono text-xs font-semibold text-[#707670] w-16 shrink-0">2024.08</span>
+            <span class="text-[#101210] font-medium flex-1">NIST FIPS 203 (ML-KEM) · 204 (ML-DSA) · 205 (SLH-DSA)</span>
+          </li>
+          <li class="py-3.5 flex items-baseline gap-4">
+            <span class="font-mono text-xs font-semibold text-[#707670] w-16 shrink-0">2026.10</span>
+            <span class="text-[#101210] font-medium flex-1">NIST IR 8547 {isZh ? '迁移规范正式确立' : 'Transition Guidance Finalized'}</span>
+          </li>
+          <li class="py-3.5 flex items-baseline gap-4 bg-[#FDF6EA]/60 -mx-6 sm:-mx-7 px-6 sm:px-7">
+            <span class="font-mono text-xs font-bold text-[#9A5708] w-16 shrink-0">2027.03</span>
+            <span class="text-[#101210] font-semibold flex-1">
+              {isZh ? 'Chrome 164+ 计划停信 ECDSA P-256 CA 密钥' : 'Chrome 164+ Planned ECDSA P-256 CA Distrust'}
+            </span>
+          </li>
+          <li class="py-3.5 flex items-baseline gap-4">
+            <span class="font-mono text-xs font-semibold text-[#707670] w-16 shrink-0">2030–35</span>
+            <span class="text-[#4A4F4A] flex-1">
+              {isZh ? '逐步淘汰传统量子脆弱密钥交换与核心签名' : 'Phased deprecation of quantum-vulnerable KEX & signatures'}
+            </span>
+          </li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- Section 3: Offline Go 1.27 Probe Spotlight (Obsidian Precision Terminal) -->
+    <div class="mt-20 rounded-2xl bg-white border border-black/10 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+      <div class="lg:col-span-5 p-7 sm:p-9 flex flex-col justify-between gap-6">
+        <div class="space-y-3.5">
+          <div class="inline-flex items-center gap-2 font-mono text-[11px] font-semibold text-[#167800]">
+            <span class="ut-dot ut-dot--ok" aria-hidden="true"></span>
+            <span>CGO_ENABLED=0 · amd64 · arm64 · loong64</span>
+          </div>
+          <h2 class="text-[24px] sm:text-[28px] font-extrabold tracking-[-0.025em] leading-[1.18] text-[#101210]">
+            {copy.cliTitle}
+          </h2>
+          <p class="text-[14px] text-[#4A4F4A] leading-[1.75]">
+            {copy.cliDesc}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <a
+            href={buildCanonicalPath(lang, 'audit')}
+            class="ut-press inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#101210] hover:bg-[#167800] text-white text-[13px] font-semibold"
+          >
+            <span>{copy.cliCta}</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <div class="flex justify-between font-mono text-[11px] text-[#777] mt-2">
-              <span>2024 FIPS</span><span>2026 8547</span><span class="text-[#141414] font-bold">2027.03 CA</span><span>2030</span><span>2035</span>
-            </div>
-          </div>
+          </a>
+          <a href={buildCanonicalPath(lang, 'generator')} class="text-[13px] font-semibold text-[#4A4F4A] hover:text-[#101210] transition-colors">
+            {isZh ? '查看 50 组 Lab 实测配方' : '50 Lab-Verified Recipes'}
+          </a>
         </div>
+      </div>
+
+      <div class="lg:col-span-7 ax-card-green p-6 sm:p-8 flex flex-col justify-center">
+        <div class="flex items-center justify-between font-mono text-[11px] text-[#8F998F] pb-3 border-b border-white/10">
+          <span>updatetls probe — air-gapped Linux host audit</span>
+          <span class="text-[#98F514]">0 B uploaded</span>
+        </div>
+        <pre class="mt-4 font-mono text-[12px] sm:text-[12.5px] leading-[1.75] text-[#E6ECE6] overflow-x-auto"><code># 1. Offline discovery + loopback TLS/SSH/PG/MySQL/SMTP/TLCP
+./updatetls probe \
+  --target 'https://127.0.0.1:443?sni=api.example.com' \
+  --target 'ssh://127.0.0.1:22' \
+  --policy nist-ir-8547 --redact --out ./before
+
+# 2. Apply Lab-verified config &amp; prove before/after upgrade
+./updatetls diff ./before/report.json ./after/report.json</code></pre>
       </div>
     </div>
 
-    <!-- Axnix Section 3: Core Features Split with Vivid Lime Tilted Card -->
-    <div class="mt-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      <div class="lg:col-span-5">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
-          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
-          <span>{copy.featPill}</span>
-        </div>
-        <h2 class="mt-4 text-[34px] sm:text-[42px] font-extrabold tracking-[-0.03em] leading-[1.08] whitespace-pre-line">
-          {copy.featH2}
-        </h2>
-        <p class="mt-4 text-[15px] text-[#5E5E5E] leading-relaxed">
-          {copy.featSub}
-        </p>
-      </div>
-
-      <div class="lg:col-span-7">
-        <div class="rounded-[28px] bg-white border border-black/8 overflow-hidden grid grid-cols-1 sm:grid-cols-12 shadow-[0_14px_40px_rgba(0,0,0,0.04)]">
-          <div class="sm:col-span-6 p-7 flex flex-col justify-between">
-            <div>
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F6F6F6] text-[11px] font-semibold">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#3CD600]"></span>
-                CGO_ENABLED=0 · amd64 &amp; arm64
-              </span>
-              <h3 class="mt-4 text-[22px] font-bold leading-snug text-[#141414]">{copy.cliTitle}</h3>
-              <p class="mt-2.5 text-[13px] text-[#5E5E5E] leading-relaxed">{copy.cliDesc}</p>
-            </div>
-            <a href={buildCanonicalPath(lang, 'audit')} class="mt-6 inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#141414] hover:text-[#1D8C00]">
-              {copy.cliCta}
-            </a>
-          </div>
-          <div class="sm:col-span-6 ax-card-green p-6 flex items-center justify-center overflow-hidden min-h-[240px]">
-            <div class="bg-white rounded-2xl p-4 shadow-[0_18px_40px_rgba(0,0,0,0.18)] w-full rotate-[4deg] translate-y-2">
-              <div class="text-[11px] font-bold text-[#141414]">Host Evidence Coverage</div>
-              <div class="mt-3 flex items-end gap-2 h-24 px-2">
-                <div class="flex-1 bg-[#E5E7EB] rounded-t-md h-[38%]"></div>
-                <div class="flex-1 bg-[#E5E7EB] rounded-t-md h-[60%]"></div>
-                <div class="flex-1 bg-[#3CD600] rounded-t-md h-[92%]"></div>
-                <div class="flex-1 bg-[#E5E7EB] rounded-t-md h-[48%]"></div>
-              </div>
-              <div class="mt-2 flex justify-between font-mono text-[9px] text-[#777]">
-                <span>Class.</span><span>Cap.</span><span class="font-bold text-black">Live</span><span>Unk.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Section 4: Featured Matrix Entries (Direct SEO Internal Linking to Bilingual Detail Pages) -->
+    <!-- Section 4: Featured Knowledge Base Entries (Clean Architectural Grid) -->
     <div class="mt-20">
-      <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-[#141414]">{copy.matrixTitle}</h2>
-        <a href={buildCanonicalPath(lang, 'matrix')} class="font-mono text-xs font-bold text-[#141414] hover:text-[#1D8C00]">
-          {copy.matrixAll}
+      <div class="flex flex-wrap items-baseline justify-between gap-4 pb-5 border-b border-black/10">
+        <h2 class="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.025em] text-[#101210]">{copy.matrixTitle}</h2>
+        <a href={buildCanonicalPath(lang, 'docs')} class="font-mono text-xs font-semibold text-[#167800] hover:underline">
+          {copy.matrixAll} →
         </a>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-b border-black/10 divide-y md:divide-y-0 md:gap-px md:bg-black/8">
         {featured.map((item) => (
           <a
             href={docHrefForItem(item, lang)}
-            class="ax-card rounded-[22px] p-6 hover:border-[#141414] transition-all flex flex-col justify-between"
+            class="bg-[#F8F9F7] hover:bg-white p-6 transition-colors flex flex-col justify-between gap-4 group"
           >
             <div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] text-[#787878]">{categoryLabel(item.category, lang)}</span>
+              <div class="flex items-center justify-between gap-2 font-mono text-[11px]">
+                <span class="text-[#707670]">{categoryLabel(item.category, lang)}</span>
                 <span class:list={[
-                  'px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold',
-                  item.status === 'default'
-                    ? 'bg-[#E8FDE0] text-[#1D8C00]'
-                    : item.status === 'unsupported'
-                      ? 'bg-[#FEF2F2] text-[#C81E1E]'
-                      : 'bg-[#FFFBEB] text-[#B45309]',
+                  'inline-flex items-center gap-1.5 font-semibold',
+                  item.status === 'default' ? 'text-[#167800]' : item.status === 'capable' || item.status === 'partial' ? 'text-[#9A5708]' : 'text-[#707670]',
                 ]}>
-                  {statusLabel(item.status, lang)}
+                  <span class:list={[
+                    'ut-dot',
+                    item.status === 'default' ? 'ut-dot--ok' : item.status === 'capable' || item.status === 'partial' ? 'ut-dot--warn' : 'ut-dot--muted',
+                  ]} aria-hidden="true"></span>
+                  <span>{statusLabel(item.status, lang)}</span>
                 </span>
               </div>
-              <h3 class="mt-3 text-lg font-extrabold text-[#141414]">{item.name}</h3>
-              <p class="mt-2 text-xs text-[#5E5E5E] leading-relaxed">{item.summary[lang]}</p>
+              <h3 class="mt-3 text-[16px] font-bold text-[#101210] group-hover:text-[#167800] transition-colors">{item.name}</h3>
+              <p class="mt-2 text-[13px] text-[#4A4F4A] leading-relaxed line-clamp-2">{item.summary[lang]}</p>
             </div>
-            <div class="mt-4 pt-3 border-t border-black/6 font-mono text-[11px] text-[#141414] flex justify-between">
-              <span>{item.minPqcVersion}</span>
-              <span>→</span>
+            <div class="pt-3 border-t border-black/6 font-mono text-[11px] text-[#707670] flex items-center justify-between gap-2">
+              <span class="truncate">{item.minPqcVersion}</span>
+              <span class="text-[#101210] font-semibold shrink-0">{isZh ? '阅读文档' : 'Read doc'} →</span>
             </div>
           </a>
         ))}
@@ -576,124 +628,198 @@ const jsonLd = {
     </div>
   </section>
 
-  <script define:vars={{ lang, runBtnText: copy.runBtn, probingBtnText: copy.probingBtn, liveBadgeText: copy.liveBadge }}>
+  <script is:inline define:vars={{
+    runBtnText: copy.runBtn,
+    probingBtnText: copy.probingBtn,
+    liveBadgeText: copy.liveBadge,
+    isZh,
+    auditHref: buildCanonicalPath(lang, 'audit'),
+    c27Href: buildCanonicalPath(lang, 'chrome-2027'),
+    genHref: buildCanonicalPath(lang, 'generator'),
+  }}>
     const form = document.getElementById('live-scan-form');
     const hostInput = document.getElementById('scan-host-input');
     const submitBtn = document.getElementById('scan-submit-btn');
     const errorBox = document.getElementById('scan-error');
+    const progressBar = document.getElementById('scan-progress-bar');
+    const reportShell = document.getElementById('obs-report-shell');
 
-    function setText(id, val) {
+    function setText(id, value) {
       const el = document.getElementById(id);
-      if (el) el.textContent = String(val ?? '');
+      if (el) el.textContent = value;
     }
 
     function renderObservation(d) {
-      const modePill = document.getElementById('scan-mode-pill');
-      if (modePill) {
-        modePill.textContent = d.cached ? `${liveBadgeText} (CACHED ${d.cacheTtlRemainingSec}s)` : liveBadgeText;
-        modePill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] border border-[#1D8C00]/25 font-semibold';
-      }
-      setText('scan-meta-line', `${d.host}:${d.port} (${d.protocolKind || 'https'}) · Pinned IP ${d.pinnedIp} · ${d.probeEngine}`);
-      if (d.budgetExhausted && modePill) {
-        modePill.textContent = `${modePill.textContent} · Partial (Budget Cap, Not Cached)`;
-        modePill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-semibold';
+      if (reportShell) {
+        reportShell.classList.remove('ut-reveal');
+        void reportShell.offsetWidth;
+        reportShell.classList.add('ut-reveal');
       }
 
+      const modePill = document.getElementById('scan-mode-pill');
+      if (modePill) {
+        const cacheTag = d.cached ? ` · ${isZh ? '缓存' : 'Cached'} ${d.cacheTtlRemainingSec || ''}s` : '';
+        const budgetTag = d.budgetExhausted ? (isZh ? ' · 部分结果(未缓存)' : ' · Partial (Not Cached)') : '';
+        modePill.textContent = `${liveBadgeText}${cacheTag}${budgetTag}`;
+        modePill.className = d.budgetExhausted
+          ? 'px-2 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[10.5px] font-semibold whitespace-nowrap'
+          : 'px-2 py-0.5 rounded-md bg-[#ECF8E5] text-[#167800] font-mono text-[10.5px] font-semibold whitespace-nowrap';
+      }
+
+      // Layer 1: 2-Second Executive Verdict
+      const vDot = document.getElementById('obs-verdict-dot');
+      const vTitle = document.getElementById('obs-verdict-title');
+      const nextAct = document.getElementById('obs-next-action');
+      const hasPqc = Boolean(d.tls?.isHybridMlKem || d.tls?.isPureMlKem);
+      const c27Bad = d.chrome2027?.status === 'affected_all_paths' || d.chrome2027?.status === 'observed_p256_ca';
+      const legacyBad = d.legacyTls?.overallStatus === 'legacy_protocol_accepted';
+
+      if (vDot) {
+        vDot.className = legacyBad
+          ? 'ut-dot ut-dot--err'
+          : hasPqc && !c27Bad
+            ? 'ut-dot ut-dot--ok'
+            : hasPqc || c27Bad
+              ? 'ut-dot ut-dot--warn'
+              : 'ut-dot ut-dot--muted';
+      }
+      if (vTitle) {
+        if (d.tls?.pqcMiddleboxIntolerance) {
+          vTitle.textContent = isZh
+            ? `混合 PQC 握手遭遇链路丢弃，已回退至 ${d.tls.negotiatedGroup}`
+            : `Hybrid PQC Dropped on Wire · Fallback to ${d.tls.negotiatedGroup}`;
+        } else if (d.tls?.isPureMlKem) {
+          vTitle.textContent = isZh
+            ? `纯后量子密钥交换已启用 · ${d.tls.negotiatedGroup}`
+            : `Pure Post-Quantum Key Exchange Active · ${d.tls.negotiatedGroup}`;
+        } else if (d.tls?.isHybridMlKem) {
+          vTitle.textContent = isZh
+            ? `混合后量子密钥交换已启用 · ${d.tls.negotiatedGroup}`
+            : `Hybrid Post-Quantum Key Exchange Active · ${d.tls.negotiatedGroup}`;
+        } else {
+          vTitle.textContent = isZh
+            ? `仅协商经典密钥交换 · ${d.tls?.negotiatedGroup || 'Unknown'}`
+            : `Classical Key Exchange Only · ${d.tls?.negotiatedGroup || 'Unknown'}`;
+        }
+      }
+      if (nextAct) {
+        const span = nextAct.querySelector('span');
+        if (c27Bad) {
+          nextAct.setAttribute('href', `${c27Href}?host=${encodeURIComponent(d.host || '')}`);
+          if (span) span.textContent = isZh ? '排查 Chrome 2027 CA 风险' : 'Review Chrome 2027 CA Risk';
+        } else if (!hasPqc) {
+          nextAct.setAttribute('href', genHref);
+          if (span) span.textContent = isZh ? '生成 PQC 升级配置' : 'Generate PQC Upgrade Config';
+        } else if (d.edgeVsOrigin?.cdnDetected) {
+          nextAct.setAttribute('href', auditHref);
+          if (span) span.textContent = isZh ? '离线探针核验源站' : 'Verify Origin Offline';
+        } else {
+          nextAct.setAttribute('href', auditHref);
+          if (span) span.textContent = isZh ? '执行完整离线主机审计' : 'Run Offline Host Audit';
+        }
+      }
+
+      setText('scan-meta-line', `${d.host}:${d.port} (${d.protocolKind || 'https'}) · Pinned IP ${d.pinnedIp} · ${d.tls?.handshakeMs ?? 0} ms · ${d.probeEngine}`);
+
+      // Primary Transport & Wire Ledger
       const kemPill = document.getElementById('obs-kem-pill');
       if (kemPill) {
         kemPill.textContent = d.tls.negotiatedGroup;
-        kemPill.className = d.tls.isHybridMlKem
-          ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold'
-          : 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-mono text-xs font-bold';
+        kemPill.className = hasPqc
+          ? 'inline-flex items-center gap-1.5 font-mono text-[11.5px] font-semibold text-[#167800] whitespace-nowrap'
+          : 'inline-flex items-center gap-1.5 font-mono text-[11.5px] font-semibold text-[#9A5708] whitespace-nowrap';
       }
 
       setText('obs-proto', `${d.tls.version}${d.tls.alpn ? ' · ' + d.tls.alpn : ''}`);
       const verEl = document.getElementById('obs-verify');
       if (verEl) {
         verEl.textContent = d.tls.chainVerifiedSystem ? 'Verified OK' : 'Verify Warning';
-        verEl.className = d.tls.chainVerifiedSystem ? 'font-bold text-[#1D8C00] mt-1' : 'font-bold text-[#C81E1E] mt-1';
+        verEl.className = d.tls.chainVerifiedSystem ? 'font-mono font-semibold text-[#167800] text-right' : 'font-mono font-semibold text-[#B91C1C] text-right';
       }
-      setText('obs-cipher', `Cipher: ${d.tls.cipherSuite} · Latency: ${d.tls.handshakeMs} ms`);
+      setText('obs-cipher', `${d.tls.cipherSuite} · ${d.tls.handshakeMs} ms`);
 
-      // Wire ClientHello & HRR
+      // Wire ClientHello & HRR Meter
       const hrrEl = document.getElementById('obs-hrr-pill');
       if (hrrEl) {
-        hrrEl.textContent = d.handshakeWire.pqc.helloRetryObserved ? 'HRR: Observed on Wire' : 'HRR: Not Observed';
+        hrrEl.textContent = d.handshakeWire.pqc.helloRetryObserved ? 'HRR: Observed' : 'HRR: Not Observed';
         hrrEl.className = d.handshakeWire.pqc.helloRetryObserved
-          ? 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold'
-          : 'px-3 py-1 rounded-full bg-white border border-black/10 font-mono text-xs font-bold text-[#141414]';
+          ? 'font-semibold text-[#9A5708] whitespace-nowrap'
+          : 'font-semibold text-[#101210] whitespace-nowrap';
       }
-      const pqcCH = d.handshakeWire.pqc.clientHelloRecordBytes;
-      const clsCH = d.handshakeWire.classical?.clientHelloRecordBytes;
+      const pqcCH = d.handshakeWire.pqc.clientHelloRecordBytes || 0;
+      const clsCH = d.handshakeWire.classical?.clientHelloRecordBytes || 0;
       const delta = d.handshakeWire.clientHelloDeltaBytes;
-      setText('obs-pqc-ch', pqcCH ? `${pqcCH.toLocaleString()} B` : 'Unknown');
-      setText('obs-cls-ch', clsCH ? `${clsCH.toLocaleString()} B${delta != null ? ` (${delta >= 0 ? '+' : ''}${delta} B)` : ''}` : 'N/A');
+      setText('obs-pqc-ch', pqcCH ? `${pqcCH.toLocaleString()} B${delta != null ? ` (${delta >= 0 ? '+' : ''}${delta.toLocaleString()} B)` : ''}` : 'N/A');
+      setText('obs-cls-ch', clsCH ? `${clsCH.toLocaleString()} B` : 'N/A');
+      const pqcBar = document.getElementById('obs-pqc-bar');
+      const clsBar = document.getElementById('obs-cls-bar');
+      if (pqcBar) pqcBar.style.width = `${Math.min(100, Math.max(6, Math.round((pqcCH / 2000) * 100)))}%`;
+      if (clsBar) clsBar.style.width = `${Math.min(100, Math.max(6, Math.round((clsCH / 2000) * 100)))}%`;
       setText('obs-wire-note', d.handshakeWire.observation);
 
-      // Edge vs Origin (tri-state HTTP probe status, HSTS, HTTP/3 — never assume Direct Origin!)
+      // Edge vs Origin
       const cdnPill = document.getElementById('obs-cdn-pill');
       const httpStatus = d.edgeVsOrigin?.httpProbeStatus || 'unknown';
       if (cdnPill) {
         if (httpStatus === 'failed') {
-          cdnPill.textContent = 'HTTP Probe Failed';
-          cdnPill.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold';
+          cdnPill.textContent = 'HTTP Failed';
+          cdnPill.className = 'font-mono text-[11.5px] font-semibold text-[#B91C1C]';
         } else if (httpStatus === 'skipped') {
-          cdnPill.textContent = 'HTTP Skipped (Non-HTTPS)';
-          cdnPill.className = 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] border border-black/10 font-mono text-xs font-bold';
+          cdnPill.textContent = isZh ? '非 HTTPS 跳过' : 'Non-HTTPS Skipped';
+          cdnPill.className = 'font-mono text-[11.5px] font-semibold text-[#707670]';
         } else if (d.edgeVsOrigin.cdnDetected) {
           cdnPill.textContent = d.edgeVsOrigin.cdnDetected;
-          cdnPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+          cdnPill.className = 'font-mono text-[11.5px] font-semibold text-[#9A5708]';
         } else {
-          cdnPill.textContent = 'No CDN Header (Unconfirmed)';
-          cdnPill.className = 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#4A4A4A] border border-black/10 font-mono text-xs font-bold';
+          cdnPill.textContent = isZh ? '未检出 CDN 头' : 'No CDN Header';
+          cdnPill.className = 'font-mono text-[11.5px] font-semibold text-[#4A4F4A]';
         }
       }
       setText('obs-edge-summary', d.edgeVsOrigin.summary);
-      const hstsMap = { enabled: 'Enabled', not_set: 'Not Set', unknown: 'Unknown' };
-      const h3Map = { advertised: 'Advertised', not_detected: 'Not Detected', unknown: 'Unknown' };
-      const hstsText = hstsMap[d.edgeVsOrigin?.hsts] || 'Unknown';
-      const h3Text = h3Map[d.edgeVsOrigin?.http3Advertised] || 'Unknown';
-      const probeStatusText = httpStatus === 'ok' ? 'HTTP OK' : httpStatus === 'failed' ? 'HTTP Failed' : 'HTTP Skipped';
-      setText('obs-edge-flags', `${probeStatusText} · HSTS: ${hstsText} · HTTP/3: ${h3Text}`);
+      const hstsText = d.edgeVsOrigin?.hsts === 'enabled' ? 'HSTS' : d.edgeVsOrigin?.hsts === 'not_set' ? 'No HSTS' : '';
+      const h3Text = d.edgeVsOrigin?.http3Advertised === 'advertised' ? 'HTTP/3' : '';
+      setText('obs-edge-flags', [hstsText, h3Text].filter(Boolean).join(' · ') || '—');
 
-      // Real UDP HTTP/3 QUIC PQC observation (quic-go)
+      // Real UDP HTTP/3 QUIC
       const quicEl = document.getElementById('obs-quic-line');
       if (quicEl) {
         const q = d.http3Quic;
         if (!q || q.status === 'skipped') {
-          quicEl.textContent = 'Skipped (Non-HTTPS port)';
-          quicEl.className = 'font-bold text-[#787878]';
+          quicEl.textContent = isZh ? '跳过（非 HTTPS 端口）' : 'Skipped (Non-HTTPS)';
+          quicEl.className = 'font-mono text-[11.5px] text-[#707670] text-right truncate';
         } else if (q.status === 'negotiated') {
           const pqBadge = q.isHybridMlKem || q.isPureMlKem ? 'PQC' : 'Classical';
-          const certBadge = q.certVerified === false ? ' · CERT UNVERIFIED' : '';
+          const certBadge = q.certVerified === false ? ' · UNVERIFIED' : '';
           quicEl.textContent = `QUIC ${q.quicVersion || 'v1'} (${q.alpn || 'h3'}) · ${q.negotiatedGroup} [${pqBadge}${certBadge}] · ${q.handshakeMs} ms`;
           quicEl.className = q.certVerified === false
-            ? 'font-bold text-[#C81E1E]'
-            : q.isHybridMlKem || q.isPureMlKem ? 'font-bold text-[#1D8C00]' : 'font-bold text-[#B45309]';
+            ? 'font-mono text-[11.5px] font-semibold text-[#B91C1C] text-right truncate'
+            : q.isHybridMlKem || q.isPureMlKem
+              ? 'font-mono text-[11.5px] font-semibold text-[#167800] text-right truncate'
+              : 'font-mono text-[11.5px] font-semibold text-[#9A5708] text-right truncate';
         } else if (q.status === 'timeout') {
-          quicEl.textContent = 'UDP/443 Timeout (Disabled or Blocked)';
-          quicEl.className = 'font-bold text-[#5E5E5E]';
+          quicEl.textContent = 'UDP/443 Timeout';
+          quicEl.className = 'font-mono text-[11.5px] text-[#707670] text-right truncate';
         } else {
-          quicEl.textContent = `QUIC Unreachable${q.error ? `: ${q.error.slice(0, 60)}` : ''}`;
-          quicEl.className = 'font-bold text-[#5E5E5E]';
+          quicEl.textContent = `Unreachable${q.error ? `: ${String(q.error).slice(0, 48)}` : ''}`;
+          quicEl.className = 'font-mono text-[11.5px] text-[#707670] text-right truncate';
         }
       }
 
-      // 5-Axis Dimension Strip
+      // 5-Axis Hairline Telemetry Strip
       const dims = d.dimensions || {};
       const dimDef = document.getElementById('dim-default-kex');
       if (dimDef) {
         dimDef.textContent = dims.defaultKex?.group || d.tls.negotiatedGroup;
-        dimDef.className = d.tls.isHybridMlKem || d.tls.isPureMlKem ? 'font-bold text-[#1D8C00] mt-1 truncate' : 'font-bold text-[#B45309] mt-1 truncate';
+        dimDef.className = hasPqc ? 'font-semibold text-[#167800] mt-1 truncate' : 'font-semibold text-[#9A5708] mt-1 truncate';
       }
       const dimHyb = document.getElementById('dim-hybrid-pqc');
       if (dimHyb) {
         if (d.tls?.pqcMiddleboxIntolerance) {
-          dimHyb.textContent = 'Middlebox Dropped (Fallback)';
-          dimHyb.className = 'font-bold text-[#C81E1E] mt-1 truncate';
+          dimHyb.textContent = 'Dropped (Fallback)';
+          dimHyb.className = 'font-semibold text-[#B91C1C] mt-1 truncate';
         } else {
           dimHyb.textContent = dims.hybridPqc?.supported ? (dims.hybridPqc.group || 'Supported') : 'Not Negotiated';
-          dimHyb.className = dims.hybridPqc?.supported ? 'font-bold text-[#1D8C00] mt-1 truncate' : 'font-bold text-[#5E5E5E] mt-1 truncate';
+          dimHyb.className = dims.hybridPqc?.supported ? 'font-semibold text-[#167800] mt-1 truncate' : 'font-semibold text-[#707670] mt-1 truncate';
         }
       }
       const dimPure = document.getElementById('dim-pure-pqc');
@@ -701,74 +827,71 @@ const jsonLd = {
         const pStatus = dims.purePqc?.status || 'not_supported';
         if (pStatus === 'supported') {
           dimPure.textContent = dims.purePqc.group || 'MLKEM1024';
-          dimPure.className = 'font-bold text-[#1D8C00] mt-1 truncate';
+          dimPure.className = 'font-semibold text-[#167800] mt-1 truncate';
         } else if (pStatus === 'probe_failed') {
           dimPure.textContent = 'Probe Failed';
-          dimPure.className = 'font-bold text-[#B45309] mt-1 truncate';
+          dimPure.className = 'font-semibold text-[#9A5708] mt-1 truncate';
         } else {
           dimPure.textContent = 'Not Supported';
-          dimPure.className = 'font-bold text-[#5E5E5E] mt-1 truncate';
+          dimPure.className = 'font-semibold text-[#707670] mt-1 truncate';
         }
       }
       const dimCls = document.getElementById('dim-classical');
       if (dimCls) {
         dimCls.textContent = dims.classicalFallback?.supported ? `${dims.classicalFallback.group || 'OK'} (OK)` : 'Failed';
-        dimCls.className = dims.classicalFallback?.supported ? 'font-bold text-[#141414] mt-1 truncate' : 'font-bold text-[#C81E1E] mt-1 truncate';
+        dimCls.className = dims.classicalFallback?.supported ? 'font-semibold text-[#101210] mt-1 truncate' : 'font-semibold text-[#B91C1C] mt-1 truncate';
       }
       const dimAuth = document.getElementById('dim-auth');
       if (dimAuth) {
         const st = d.chrome2027?.status || 'unknown';
         const leaf = dims.authentication?.leafKeyDetail || 'X.509';
-        const tag = st === 'not_affected_verified' ? 'CA OK' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'P-256 CA' : st === 'affected_partial_paths' ? 'Partial CA' : st === 'constrained_verified' ? 'CT/SCT Constraint' : 'Unverified';
+        const tag = st === 'not_affected_verified' ? 'CA OK' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'P-256 CA' : st === 'affected_partial_paths' ? 'Partial CA' : st === 'constrained_verified' ? 'CT/SCT' : 'Unverified';
         dimAuth.textContent = `${leaf} · ${tag}`;
-        dimAuth.className = st === 'not_affected_verified' ? 'font-bold text-[#1D8C00] mt-1 truncate' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'font-bold text-[#C81E1E] mt-1 truncate' : 'font-bold text-[#B45309] mt-1 truncate';
+        dimAuth.className = st === 'not_affected_verified' ? 'font-semibold text-[#167800] mt-1 truncate' : st === 'affected_all_paths' || st === 'observed_p256_ca' ? 'font-semibold text-[#B91C1C] mt-1 truncate' : 'font-semibold text-[#9A5708] mt-1 truncate';
       }
 
-      // Chrome 2027 VerifiedChains against Chrome Root Store
+      // Chrome 2027 Trust Chain
       const caPill = document.getElementById('obs-ca-pill');
       if (caPill) {
         const st = d.chrome2027.status;
         caPill.textContent = d.chrome2027.statusLabel;
         if (st === 'affected_all_paths' || st === 'observed_p256_ca') {
-          caPill.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold';
+          caPill.className = 'px-2.5 py-0.5 rounded-md bg-[#FEF2F2] text-[#B91C1C] font-mono text-[11px] font-semibold whitespace-nowrap';
         } else if (st === 'not_affected_verified') {
-          caPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+          caPill.className = 'px-2.5 py-0.5 rounded-md bg-[#ECF8E5] text-[#167800] font-mono text-[11px] font-semibold whitespace-nowrap';
         } else {
-          caPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+          caPill.className = 'px-2.5 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[11px] font-semibold whitespace-nowrap';
         }
       }
       setText('obs-ca-summary', d.chrome2027.summary);
-      setText(
-        'obs-chrome-store',
-        `${d.chrome2027.chromeRootStoreVersion || 'chrome-root-store-v45'} (${d.chrome2027.verifiedPathCount || 0} verified path(s))`
-      );
+      setText('obs-chrome-store', `${d.chrome2027.chromeRootStoreVersion || 'chrome-root-store-v45'} (${d.chrome2027.verifiedPathCount || 0} verified path(s))`);
       const c27Link = document.getElementById('obs-c27-link');
       if (c27Link && d.host) {
         const baseHref = c27Link.getAttribute('href').split('?')[0];
         c27Link.setAttribute('href', `${baseHref}?host=${encodeURIComponent(d.host)}`);
       }
 
-      // Safe DOM rendering for VerifiedPath #1 (or servedChain fallback) — zero innerHTML!
+      // Safe DOM rendering for VerifiedPath #1 (zero innerHTML)
       const chainList = document.getElementById('obs-chain-list');
       if (chainList) {
         chainList.textContent = '';
         const nodes = (d.chrome2027.verifiedPaths && d.chrome2027.verifiedPaths[0]?.certs) || d.chrome2027.servedChain || [];
         nodes.forEach((c) => {
           const row = document.createElement('div');
-          row.textContent = `#${c.depth} [${c.role}] ${c.subject} · ${c.keyDetail}${c.isAffectedP256CAKey ? ' ⚠ P-256 CA' : ''}`;
-          if (c.isAffectedP256CAKey) row.className = 'text-[#C81E1E] font-semibold';
+          row.className = c.isAffectedP256CAKey ? 'leading-snug text-[#B91C1C] font-semibold' : 'leading-snug';
+          row.textContent = `#${c.depth} [${c.role}] ${c.subject} · ${c.keyDetail}${c.isAffectedP256CAKey ? ' [P-256 CA]' : ''}`;
           chainList.appendChild(row);
         });
       }
 
-      // Render v2.13.0 Incremental Security Cards (100% textContent, zero innerHTML)
+      // Layer 2B: Advanced Security & DNS Ledger (100% textContent, zero innerHTML, zero SVG)
       const advGrid = document.getElementById('obs-advanced-grid');
       const hasAdv = Boolean(d.legacyTls || d.dualStack || d.dnsSecurity || d.starttls || d.doq || d.dotQuery);
       if (advGrid) {
         advGrid.classList.toggle('hidden', !hasAdv);
       }
 
-      // Panel 5: Legacy TLS 1.0 / 1.1
+      // Legacy TLS 1.0 / 1.1
       const legacyCard = document.getElementById('card-legacy-tls');
       if (legacyCard && d.legacyTls) {
         legacyCard.classList.remove('hidden');
@@ -777,16 +900,16 @@ const jsonLd = {
         if (lp) {
           if (lt.overallStatus === 'legacy_protocol_accepted') {
             lp.textContent = 'LEGACY ACCEPTED';
-            lp.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold';
+            lp.className = 'px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#B91C1C] font-mono text-[11px] font-semibold whitespace-nowrap';
           } else if (lt.overallStatus === 'peer_rejected_version') {
-            lp.textContent = 'Explicitly Rejected (Alert 70)';
-            lp.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+            lp.textContent = 'Rejected (Alert 70)';
+            lp.className = 'px-2 py-0.5 rounded-md bg-[#ECF8E5] text-[#167800] font-mono text-[11px] font-semibold whitespace-nowrap';
           } else if (lt.overallStatus === 'skipped') {
             lp.textContent = 'Skipped (N/A)';
-            lp.className = 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold';
+            lp.className = 'px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#707670] font-mono text-[11px] font-semibold whitespace-nowrap';
           } else {
             lp.textContent = 'Inconclusive';
-            lp.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+            lp.className = 'px-2 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[11px] font-semibold whitespace-nowrap';
           }
         }
         const fmtAttempt = (a) => {
@@ -802,7 +925,7 @@ const jsonLd = {
         legacyCard.classList.add('hidden');
       }
 
-      // Panel 6: Dual-Stack IPv4 / IPv6
+      // Dual-Stack IPv4 / IPv6
       const dsCard = document.getElementById('card-dual-stack');
       if (dsCard && d.dualStack) {
         dsCard.classList.remove('hidden');
@@ -810,14 +933,14 @@ const jsonLd = {
         const dp = document.getElementById('obs-ds-pill');
         if (dp) {
           const labels = {
-            dual_stack_consistent: ['Dual-Stack Consistent', 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold'],
-            dual_stack_different: ['Dual-Stack Differences', 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold'],
-            dual_stack_secondary_unreachable: ['Secondary Unreachable', 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold'],
-            single_stack_v4: ['Single Stack (IPv4)', 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold'],
-            single_stack_v6: ['Single Stack (IPv6)', 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold'],
-            skipped_budget: ['Skipped (Budget)', 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-xs font-bold'],
+            dual_stack_consistent: ['Dual-Stack Consistent', 'px-2 py-0.5 rounded-md bg-[#ECF8E5] text-[#167800] font-mono text-[11px] font-semibold whitespace-nowrap'],
+            dual_stack_different: ['Dual-Stack Differences', 'px-2 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[11px] font-semibold whitespace-nowrap'],
+            dual_stack_secondary_unreachable: ['Secondary Unreachable', 'px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#B91C1C] font-mono text-[11px] font-semibold whitespace-nowrap'],
+            single_stack_v4: ['Single Stack (IPv4)', 'px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#4A4F4A] font-mono text-[11px] font-semibold whitespace-nowrap'],
+            single_stack_v6: ['Single Stack (IPv6)', 'px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#4A4F4A] font-mono text-[11px] font-semibold whitespace-nowrap'],
+            skipped_budget: ['Skipped (Budget)', 'px-2 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[11px] font-semibold whitespace-nowrap'],
           };
-          const [txt, cls] = labels[ds.status] || [String(ds.status || 'Unknown'), 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold'];
+          const [txt, cls] = labels[ds.status] || [String(ds.status || 'Unknown'), 'px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#4A4F4A] font-mono text-[11px] font-semibold whitespace-nowrap'];
           dp.textContent = txt;
           dp.className = cls;
         }
@@ -849,7 +972,7 @@ const jsonLd = {
         dsCard.classList.add('hidden');
       }
 
-      // Panel 7: DNS Cryptography & Security Records
+      // DNS Cryptography & Security Records (Hairline columns, zero inner cards)
       const dnsCard = document.getElementById('card-dns-sec');
       if (dnsCard && d.dnsSecurity) {
         dnsCard.classList.remove('hidden');
@@ -858,26 +981,26 @@ const jsonLd = {
         if (dnp) {
           dnp.textContent = `${String(dn.status || 'ok').toUpperCase()} · ${dn.queriesUsed || 0} queries`;
           dnp.className = dn.status === 'ok'
-            ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold'
-            : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+            ? 'px-2 py-0.5 rounded-md bg-[#ECF8E5] text-[#167800] font-mono text-[11px] font-semibold whitespace-nowrap'
+            : 'px-2 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[11px] font-semibold whitespace-nowrap';
         }
         const dnsRows = document.getElementById('obs-dns-rows');
         if (dnsRows) {
           dnsRows.textContent = '';
           const addTile = (title, value, sub, warn) => {
             const box = document.createElement('div');
-            box.className = 'p-3 rounded-xl bg-white border border-black/6';
+            box.className = 'py-3 sm:px-3.5 first:sm:pl-0 last:sm:pr-0';
             const t = document.createElement('div');
-            t.className = 'text-[10px] text-[#787878] uppercase';
+            t.className = 'text-[10.5px] text-[#707670]';
             t.textContent = title;
             const v = document.createElement('div');
-            v.className = warn ? 'font-bold text-[#C81E1E] mt-1 break-words' : 'font-bold text-[#141414] mt-1 break-words';
+            v.className = warn ? 'font-semibold text-[#B91C1C] mt-1 break-words' : 'font-semibold text-[#101210] mt-1 break-words';
             v.textContent = String(value).slice(0, 120);
             box.appendChild(t);
             box.appendChild(v);
             if (sub) {
               const s = document.createElement('div');
-              s.className = 'text-[10px] text-[#5E5E5E] mt-1 break-words';
+              s.className = 'text-[10.5px] text-[#5A605A] mt-1 break-words';
               s.textContent = String(sub).slice(0, 160);
               box.appendChild(s);
             }
@@ -935,7 +1058,7 @@ const jsonLd = {
         dnsCard.classList.add('hidden');
       }
 
-      // Panel 8: STARTTLS / DoQ / DoT Specifics
+      // Protocol Specifics (STARTTLS / DoQ / DoT)
       const extraCard = document.getElementById('card-proto-extra');
       const extraRows = document.getElementById('obs-proto-extra-rows');
       const extraPill = document.getElementById('obs-proto-extra-pill');
@@ -946,48 +1069,44 @@ const jsonLd = {
         const addExtraRow = (label, text, alert) => {
           const row = document.createElement('div');
           row.className = alert
-            ? 'p-2.5 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[#C81E1E] font-semibold break-words'
-            : 'p-2.5 rounded-xl bg-white border border-black/6 break-words';
+            ? 'py-2.5 text-[#B91C1C] font-semibold break-words'
+            : 'py-2.5 break-words';
           row.textContent = `${label}: ${String(text).slice(0, 260)}`;
           extraRows.appendChild(row);
         };
         if (d.starttls) {
-          if (extraTitle) extraTitle.textContent = '08 // STARTTLS UPGRADE & PRE-TLS BOUNDARY';
+          if (extraTitle) extraTitle.textContent = isZh ? 'STARTTLS 升级与明文边界检查' : 'STARTTLS Upgrade & Pre-TLS Boundary';
           if (extraPill) {
             extraPill.textContent = d.starttls.unexpectedPreTlsBytesObserved ? 'PRE-TLS BYTES DETECTED' : (d.starttls.upgraded ? 'STARTTLS Upgraded' : 'Upgrade Failed');
             extraPill.className = d.starttls.unexpectedPreTlsBytesObserved
-              ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold'
-              : 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+              ? 'px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#B91C1C] font-mono text-[11px] font-semibold whitespace-nowrap'
+              : 'px-2 py-0.5 rounded-md bg-[#ECF8E5] text-[#167800] font-mono text-[11px] font-semibold whitespace-nowrap';
           }
           if (d.starttls.banner) addExtraRow('Plaintext Banner', d.starttls.banner, false);
           addExtraRow('STARTTLS Advertised', d.starttls.starttlsAdvertised ? 'Yes' : 'No', !d.starttls.starttlsAdvertised);
           addExtraRow('Unexpected Pre-TLS Bytes', d.starttls.unexpectedPreTlsBytesObserved ? 'Observed (aborted)' : 'None observed', d.starttls.unexpectedPreTlsBytesObserved);
         } else {
-          if (extraTitle) extraTitle.textContent = '08 // DNS OVER TLS (RFC 7858) & DNS OVER QUIC (RFC 9250)';
+          if (extraTitle) extraTitle.textContent = isZh ? 'DNS over TLS (RFC 7858) 与 DNS over QUIC (RFC 9250)' : 'DNS over TLS (RFC 7858) & DNS over QUIC (RFC 9250)';
           if (extraPill) {
             if (d.doq && d.doq.status === 'verified_dns_response' && d.doq.certVerified !== false) {
               extraPill.textContent = `DoQ Verified (${d.doq.negotiatedGroup || 'QUIC'})`;
-              extraPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+              extraPill.className = 'px-2 py-0.5 rounded-md bg-[#ECF8E5] text-[#167800] font-mono text-[11px] font-semibold whitespace-nowrap';
             } else if (d.doq && d.doq.status === 'dns_response_unverified_cert') {
               extraPill.textContent = 'DoQ Unverified Cert';
-              extraPill.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold';
+              extraPill.className = 'px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#B91C1C] font-mono text-[11px] font-semibold whitespace-nowrap';
             } else if (d.doq && d.doq.status === 'dns_rcode_error') {
               extraPill.textContent = `DoQ DNS Error (${d.doq.dnsRcode || 'ERR'})`;
-              extraPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+              extraPill.className = 'px-2 py-0.5 rounded-md bg-[#FDF6EA] text-[#9A5708] font-mono text-[11px] font-semibold whitespace-nowrap';
             } else if (d.dotQuery?.status === 'ok') {
               extraPill.textContent = 'DoT Live';
-              extraPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+              extraPill.className = 'px-2 py-0.5 rounded-md bg-[#ECF8E5] text-[#167800] font-mono text-[11px] font-semibold whitespace-nowrap';
             } else {
               extraPill.textContent = 'Observed';
-              extraPill.className = 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#141414] font-mono text-xs font-bold';
+              extraPill.className = 'px-2 py-0.5 rounded-md bg-[#F1F3EE] text-[#101210] font-mono text-[11px] font-semibold whitespace-nowrap';
             }
           }
-          if (d.doq) {
-            addExtraRow('DoQ (UDP 853)', d.doq.summary || d.doq.status, false);
-          }
-          if (d.dotQuery) {
-            addExtraRow('DoT (TCP 853)', d.dotQuery.summary || d.dotQuery.status, false);
-          }
+          if (d.doq) addExtraRow('DoQ (UDP 853)', d.doq.summary || d.doq.status, false);
+          if (d.dotQuery) addExtraRow('DoT (TCP 853)', d.dotQuery.summary || d.dotQuery.status, false);
         }
       } else if (extraCard) {
         extraCard.classList.add('hidden');
@@ -1007,8 +1126,8 @@ const jsonLd = {
         const active = btn.getAttribute('data-scan-protocol') === selectedProtocol;
         btn.setAttribute('aria-checked', active ? 'true' : 'false');
         btn.className = active
-          ? 'protocol-mode-btn px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold border transition-colors cursor-pointer bg-[#111111] text-white border-[#111111]'
-          : 'protocol-mode-btn px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold border transition-colors cursor-pointer bg-[#F4F5F6] text-[#4A4A4A] border-black/8 hover:bg-[#111111] hover:text-white';
+          ? 'protocol-mode-btn ut-press px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-semibold whitespace-nowrap cursor-pointer bg-white text-[#101210] shadow-[0_1px_2px_rgba(16,18,16,0.08)]'
+          : 'protocol-mode-btn ut-press px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-semibold whitespace-nowrap cursor-pointer text-[#5A605A] hover:text-[#101210]';
         if (active) {
           const pref = btn.getAttribute('data-protocol-prefix') || 'https://';
           const ph = btn.getAttribute('data-protocol-placeholder');
@@ -1023,7 +1142,6 @@ const jsonLd = {
         if (isScanning) return;
         const proto = btn.getAttribute('data-scan-protocol') || 'https';
         selectProtocol(proto);
-        // Strip incompatible explicit :port suffix when switching protocol presets
         if (hostInput) {
           const clean = hostInput.value.trim().replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
           const bareHost = clean.includes(':') ? clean.split(':')[0] : clean;
@@ -1034,6 +1152,9 @@ const jsonLd = {
 
     function setControlsBusy(busy) {
       isScanning = busy;
+      if (progressBar) {
+        progressBar.className = busy ? 'h-[2px] w-full bg-[#ECF8E5] ut-scan-beam' : 'h-[2px] w-full bg-transparent';
+      }
       if (submitBtn) {
         submitBtn.disabled = busy;
         submitBtn.textContent = busy ? probingBtnText : runBtnText;

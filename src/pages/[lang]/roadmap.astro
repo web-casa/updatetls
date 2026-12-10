@@ -36,33 +36,29 @@ function statusBadge(st: string): string {
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="roadmap" activeNav="roadmap">
-  <section class="ax-sub-bloom border-b border-black/6 py-12">
-    <div class="max-w-[1260px] mx-auto px-4 sm:px-8">
+  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
+    <div class="max-w-[1240px] mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/8 text-xs font-semibold">
-          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
-          <span>{copy.pill}</span>
-        </div>
-        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
-        <p class="mt-3 text-base text-[#5E5E5E] leading-relaxed">{copy.sub}</p>
+        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#101210] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
+        <p class="mt-3 text-[15px] text-[#4A4F4A] leading-[1.75]">{copy.sub}</p>
 
         <!-- Machine-Readable Feeds -->
         <div class="mt-5 flex flex-wrap items-center gap-2 font-mono text-xs">
-          <span class="text-[#787878]">{copy.feedLabel}</span>
-          <a href="/feeds/standards.xml" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
-            Atom XML ↗
+          <span class="text-[#707670]">{copy.feedLabel}</span>
+          <a href="/feeds/standards.xml" class="ut-press px-3 py-1.5 rounded-lg bg-white hover:border-[#101210] border border-black/10 font-semibold">
+            Atom XML
           </a>
-          <a href="/feeds/standards.rss" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
-            RSS 2.0 ↗
+          <a href="/feeds/standards.rss" class="ut-press px-3 py-1.5 rounded-lg bg-white hover:border-[#101210] border border-black/10 font-semibold">
+            RSS 2.0
           </a>
-          <a href="/feeds/standards.json" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
-            JSON Feed 1.1 ↗
+          <a href="/feeds/standards.json" class="ut-press px-3 py-1.5 rounded-lg bg-white hover:border-[#101210] border border-black/10 font-semibold">
+            JSON Feed 1.1
           </a>
-          <a href={buildCanonicalPath(lang, 'guides/nist-ir-8547')} class="px-3 py-1.5 rounded-full bg-[#3CD600] text-[#111111] font-extrabold">
-            {lang === 'zh' ? 'NIST IR 8547 迁移实战指南 →' : 'NIST IR 8547 Playbook →'}
+          <a href={buildCanonicalPath(lang, 'guides/nist-ir-8547')} class="ut-press px-3.5 py-1.5 rounded-lg bg-[#101210] hover:bg-[#167800] text-white font-semibold">
+            {lang === 'zh' ? 'NIST IR 8547 迁移指南 →' : 'NIST IR 8547 Playbook →'}
           </a>
-          <a href={buildCanonicalPath(lang, 'gm')} class="px-3 py-1.5 rounded-full bg-[#111111] text-[#A5FD02] font-bold">
-            {lang === 'zh' ? '国密 TLCP / NGCC 专题 →' : 'GM/T & TLCP Hub →'}
+          <a href={buildCanonicalPath(lang, 'gm')} class="ut-press px-3.5 py-1.5 rounded-lg bg-white hover:border-[#101210] border border-black/10 text-[#101210] font-semibold">
+            {lang === 'zh' ? '国密 TLCP 专题 →' : 'GM/T & TLCP Hub →'}
           </a>
         </div>
       </div>
