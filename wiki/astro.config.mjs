@@ -109,6 +109,7 @@ export default defineConfig({
 				'./src/theme/styles/common.css',
 				'./src/theme/styles/wiki.css',
 				'./src/theme/styles/casa.css',
+				'./src/theme/styles/report.css',
 			],
 			components: {
 				ThemeProvider: './src/theme/overrides/ThemeProvider.astro',

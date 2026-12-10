@@ -1,89 +1,111 @@
-/* Design tokens for UpdateTLS Knowledge Base — aligned 1:1 with the v2.14.0 Swiss Precision Paper palette.
-   Self-hosted Manrope (400–800) & JetBrains Mono (400–600) via @fontsource — zero external fonts. */
-@import '@fontsource/manrope/400.css';
-@import '@fontsource/manrope/500.css';
-@import '@fontsource/manrope/600.css';
-@import '@fontsource/manrope/700.css';
-@import '@fontsource/manrope/800.css';
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/500.css';
-@import '@fontsource/jetbrains-mono/600.css';
+/* Design tokens for the UpdateTLS Knowledge Base — v2.15 "Lab Test Report" world,
+   aligned 1:1 with the main site (desk ground, white report sheets, steel-blue rules).
+   Self-hosted IBM Plex Sans / Mono + Noto Sans SC via @fontsource — zero external fonts. */
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+@import '@fontsource/noto-sans-sc/400.css';
+@import '@fontsource/noto-sans-sc/500.css';
+@import '@fontsource/noto-sans-sc/700.css';
+@import '@fontsource/noto-sans-sc/900.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 
 @layer obsidian {
 	:root {
-		--sl-font: 'Manrope', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-		--sl-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+		--sl-font: 'IBM Plex Sans', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+		--sl-font-mono: 'IBM Plex Mono', 'Noto Sans SC', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 		--sl-color-bg-nav: rgba(248, 249, 247, 0.9);
 		--sl-color-bg-sidebar: transparent;
-		--sl-border-radius-sm: 6px;
-		--sl-border-radius-md: 10px;
-		--sl-border-radius-lg: 14px;
+		--sl-border-radius-sm: 0px;
+		--sl-border-radius-md: 2px;
+		--sl-border-radius-lg: 3px;
 		--sl-content-width: 48rem;
 		--sl-sidebar-width: 17rem;
-		--wiki-radius: 12px;
-		--casa-radius-card: 16px;
+		--wiki-radius: 2px;
+		--casa-radius-card: 3px;
 		--casa-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
 		/* Calibrated Signal Lime & Obsidian */
-		--ax-lime: #2bc400;
-		--ax-lime-glow: #2bc400;
-		--ax-lime-bright: #98f514;
-		--ax-lime-deep: #167800;
-		--ax-lime-soft: #ecf8e5;
-		--ax-ink: #101210;
-		--ax-ink-black: #101210;
+		--ax-lime: #1f7a3a;
+		--rpt-steel: #2f4a6d;
+		--rpt-steel-wash: #eaf0f7;
+		--rpt-desk: #e9ebee;
+		--rpt-rule: #d5dae1;
+		--rpt-rule-soft: #e6e9ee;
+		--rpt-pass: #1f7a3a;
+		--rpt-caution: #8a5a00;
+		--rpt-fail: #c8102e;
+		--rpt-shadow: 0 1px 2px rgba(17, 20, 24, 0.06), 0 18px 40px -24px rgba(17, 20, 24, 0.22);
+		--ax-lime-glow: #1f7a3a;
+		--ax-lime-bright: #7fd69b;
+		--ax-lime-deep: #1f7a3a;
+		--ax-lime-soft: #e8f3ec;
+		--ax-ink: #111418;
+		--ax-ink-black: #111418;
 	}
 
 	/* Default Light Mode — Warm Architectural Paper (#F8F9F7) + Crisp White Sheet */
 	:root,
 	:root[data-theme='light'] {
-		--sl-color-white: #101210;
-		--sl-color-gray-1: #242824;
-		--sl-color-gray-2: #4a4f4a;
-		--sl-color-gray-3: #707670;
-		--sl-color-gray-4: #9ba29b;
-		--sl-color-gray-5: #e3e6e1;
-		--sl-color-gray-6: #f1f3ee;
-		--sl-color-gray-7: #f8f9f7;
+		--sl-color-white: #111418;
+		--sl-color-gray-1: #1f242b;
+		--sl-color-gray-2: #3d4550;
+		--sl-color-gray-3: #5f6873;
+		--sl-color-gray-4: #9aa3ae;
+		--sl-color-gray-5: #d5dae1;
+		--sl-color-gray-6: #eef0f3;
+		--sl-color-gray-7: #f4f5f7;
 		--sl-color-black: #ffffff;
-		--sl-color-bg: #f8f9f7;
-		--sl-color-bg-nav: rgba(248, 249, 247, 0.9);
-		--sl-color-bg-sidebar: #f8f9f7;
-		--sl-color-hairline: rgba(16, 18, 16, 0.085);
-		--sl-color-hairline-light: rgba(16, 18, 16, 0.06);
-		--sl-color-hairline-shade: rgba(16, 18, 16, 0.13);
-		--sl-color-accent-low: #ecf8e5;
-		--sl-color-accent: #167800;
-		--sl-color-accent-high: #115c00;
-		--sl-color-text-accent: #167800;
+		--sl-color-bg: #e9ebee;
+		--sl-color-bg-nav: #e9ebee;
+		--sl-color-bg-sidebar: #e9ebee;
+		--sl-color-hairline: #d5dae1;
+		--sl-color-hairline-light: #e6e9ee;
+		--sl-color-hairline-shade: #c3cad3;
+		--sl-color-accent-low: #eaf0f7;
+		--sl-color-accent: #2f4a6d;
+		--sl-color-accent-high: #1f3550;
+		--sl-color-text-accent: #2f4a6d;
 		--sl-color-text-invert: #ffffff;
 
 		--wiki-surface: #ffffff;
-		--wiki-border: rgba(16, 18, 16, 0.09);
+		--wiki-border: #d5dae1;
 		--casa-card: #ffffff;
-		--casa-heading: #101210;
-		--casa-btn: #101210;
+		--casa-heading: #111418;
+		--casa-btn: #111418;
 		--casa-btn-fg: #ffffff;
-		--casa-soft: #ecf8e5;
-		--casa-shadow: none;
+		--casa-soft: #eaf0f7;
+		--casa-shadow: var(--rpt-shadow);
 
-		--wiki-live_tested: #167800;
-		--wiki-official: #0369a1;
-		--wiki-research: #5b21b6;
-		--wiki-observation: #9a5708;
-		--wiki-hypothesis: #525752;
-		--wiki-disputed: #b91c1c;
+		--wiki-live_tested: #1f7a3a;
+		--wiki-official: #2f4a6d;
+		--wiki-research: #4b3f8f;
+		--wiki-observation: #8a5a00;
+		--wiki-hypothesis: #5f6873;
+		--wiki-disputed: #c8102e;
 
-		--wiki-topic-distros: #167800;
-		--wiki-topic-libraries: #0369a1;
-		--wiki-topic-webservers: #0f766e;
-		--wiki-topic-ssh-proxies: #6d28d9;
-		--wiki-topic-runtimes-dbs: #9a5708;
-		--wiki-topic-edge-clients: #b91c1c;
+		--wiki-topic-distros: #2f4a6d;
+		--wiki-topic-libraries: #2f4a6d;
+		--wiki-topic-webservers: #2f4a6d;
+		--wiki-topic-ssh-proxies: #2f4a6d;
+		--wiki-topic-runtimes-dbs: #2f4a6d;
+		--wiki-topic-edge-clients: #2f4a6d;
 	}
 
 	/* Optional Dark Mode — Deep Obsidian (#0D0F0D) + Restrained Lime Accent */
 	:root[data-theme='dark'] {
+		--rpt-steel: #8fb3dc;
+		--rpt-steel-wash: rgba(143, 179, 220, 0.14);
+		--rpt-desk: #0f1216;
+		--rpt-rule: rgba(255, 255, 255, 0.14);
+		--rpt-rule-soft: rgba(255, 255, 255, 0.08);
+		--rpt-pass: #6fcf8f;
+		--rpt-caution: #e3b45c;
+		--rpt-fail: #f2788a;
+		--rpt-shadow: none;
 		--sl-color-white: #f2f5f2;
 		--sl-color-gray-1: #dfe4df;
 		--sl-color-gray-2: #b4bcb4;
@@ -91,26 +113,26 @@
 		--sl-color-gray-4: #565e56;
 		--sl-color-gray-5: #262b26;
 		--sl-color-gray-6: #191d19;
-		--sl-color-black: #0d0f0d;
-		--sl-color-bg: #0d0f0d;
-		--sl-color-bg-nav: rgba(13, 15, 13, 0.9);
-		--sl-color-bg-sidebar: #0d0f0d;
+		--sl-color-black: #0f1216;
+		--sl-color-bg: #0f1216;
+		--sl-color-bg-nav: #0f1216;
+		--sl-color-bg-sidebar: #0f1216;
 		--sl-color-hairline: rgba(255, 255, 255, 0.09);
 		--sl-color-hairline-light: rgba(255, 255, 255, 0.06);
 		--sl-color-hairline-shade: rgba(255, 255, 255, 0.14);
-		--sl-color-accent-low: rgba(152, 245, 20, 0.12);
-		--sl-color-accent: #98f514;
-		--sl-color-accent-high: #ccf98a;
-		--sl-color-text-accent: #98f514;
-		--sl-color-text-invert: #101210;
+		--sl-color-accent-low: rgba(143, 179, 220, 0.14);
+		--sl-color-accent: #8fb3dc;
+		--sl-color-accent-high: #c4d7ee;
+		--sl-color-text-accent: #8fb3dc;
+		--sl-color-text-invert: #111418;
 
-		--wiki-surface: #131613;
+		--wiki-surface: #161a20;
 		--wiki-border: rgba(255, 255, 255, 0.09);
-		--casa-card: #131613;
+		--casa-card: #161a20;
 		--casa-heading: #f2f5f2;
-		--casa-btn: #98f514;
-		--casa-btn-fg: #101210;
-		--casa-soft: rgba(152, 245, 20, 0.1);
+		--casa-btn: #8fb3dc;
+		--casa-btn-fg: #111418;
+		--casa-soft: rgba(143, 179, 220, 0.12);
 		--casa-shadow: none;
 
 		--wiki-live_tested: #4ade80;
@@ -120,7 +142,7 @@
 		--wiki-hypothesis: #a3aba3;
 		--wiki-disputed: #f87171;
 
-		--wiki-topic-distros: #98f514;
+		--wiki-topic-distros: #8fb3dc;
 		--wiki-topic-libraries: #38bdf8;
 		--wiki-topic-webservers: #2dd4bf;
 		--wiki-topic-ssh-proxies: #a78bfa;

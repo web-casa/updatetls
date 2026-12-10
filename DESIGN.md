@@ -1,75 +1,82 @@
 # UpdateTLS Design System
 
-**Aesthetic Direction**: Swiss Precision Paper + Obsidian Terminal + Calibrated Signal Lime
-**Version**: v2.14.0 (2026-12)
-**Applies to**: Astro Main Site (`src/`) and Starlight Bilingual Knowledge Base (`wiki/`)
+**World**: Lab Test Report — an accredited test report lying on a desk.
+**Version**: v2.15.0 (2026-12). Replaces the v2.14 "Swiss Precision Paper + Signal Lime" world.
+**Applies to**: Astro main site (`src/`) and the Starlight bilingual knowledge base (`wiki/`).
 
 ---
 
-## 1. Visual Philosophy & Mode Discipline
+## 1. Thesis
 
-UpdateTLS is a **cryptographic precision instrument**, not a marketing template. Every visual decision obeys three rules:
+UpdateTLS issues evidence, not scores. So every surface is set as a page of a test report
+(ISO/IEC 17025 style): a desk ground, white report sheets, a header block with report number and
+basis, numbered chapters and clauses, clause tables with a verdict column, and rubber stamps that are
+reserved for results actually observed in a live handshake.
 
-1. **No Nested Cards**: A container uses hairline dividers (`1px solid rgba(16, 18, 16, 0.085)`) and whitespace instead of boxes-inside-boxes.
-2. **Epistemic Clarity First**: Scan results follow a strict 3-layer pyramid:
-   - **Layer 1 (2-Second Verdict)**: Single-line protocol status + primary negotiated algorithm + contextual next-action CTA + 5-column hairline telemetry strip.
-   - **Layer 2 (Structured Inspection Ledger)**: Two-column wire/certificate inspection ledger with proportional ClientHello MTU bar (1,460 B TCP MSS reference) and vertical Chrome 2027 trust chain, followed by the 4-panel advanced protocol ledger.
-   - **Layer 3 (Epistemic Scope)**: Quiet factual boundary note separating live observations from origin/CDN unknowns.
-3. **Mode-Specific Density**:
-   - **Operate** (`/`, `/generator/`, `/audit/`, `/chrome-2027/`, `/gm/`): Precision instrument sheets, monospace `tabular-nums`, keyboard-first inputs, hairline data tables.
-   - **Read** (`/docs/`): Book-grade Starlight typography, generous line-height (`1.72`), crisp H2 hairline separators, inline compact VersionChecker bar, zero eyebrow clutter.
+Mode discipline:
 
----
+- **Persuade** (`/[lang]/`): the homepage *is* page 1 of a report. The working scan form lives in clause
+  1.1 (委托对象 / Target). Findings render as chapter 2 (clauses 2.1–2.7), supplementary probes as
+  chapter 3, scope and limitations as chapter 4. Appendices A–D sit on the desk below.
+- **Operate** (generator, audit, chrome-2027, gm, matrix …): same palette and grammar, controls are
+  square, labels are steel sans (never mono uppercase eyebrows).
+- **Read** (`/[lang]/docs/`): each entry is one report sheet — header block (topic, evidence grade,
+  PQC status, review date, `.md` twin), conclusion between two rules, CSS-counter-numbered chapters
+  (`1`, `1.1`), clause-style tables, claims as statement + evidence line (no coloured side stripes).
+  The portal is a numbered table of contents.
 
-## 2. Color Tokens
+## 2. Color
 
-### Light Paper Ground (Primary Surface System)
 | Token | Value | Role |
 |---|---|---|
-| `--color-canvas` | `#F8F9F7` | Warm architectural paper canvas |
-| `--color-surface` | `#FFFFFF` | Single-elevation instrument sheet |
-| `--color-surface-alt` | `#F1F3EE` | Recessed protocol rail / quiet footer band |
-| `--color-ink` | `#101210` | Primary obsidian ink (body & headings) |
-| `--color-ink-muted` | `#4A4F4A` | Secondary descriptions & labels |
-| `--color-ink-subtle` | `#707670` | Telemetry captions & metadata |
-| `--color-border` | `rgba(16, 18, 16, 0.085)` | Primary hairline divider |
-| `--color-border-strong` | `rgba(16, 18, 16, 0.16)` | Interactive hover / structural boundary |
+| desk | `#E9EBEE` | Page ground (the desk) |
+| sheet | `#FFFFFF` | Report sheet; elevation = `--sheet-shadow` only |
+| sheet-alt | `#F4F5F7` | Quiet band inside a sheet |
+| ink | `#111418` | Body and headings |
+| ink-muted | `#3D4550` | Secondary text |
+| ink-subtle | `#5F6873` | Captions, metadata |
+| rule | `#D5DAE1` / `#E6E9EE` | Hairlines |
+| steel | `#2F4A6D` | Clause numbers, header labels, chapter rules (2px), focus ring, notice band |
+| steel-wash | `#EAF0F7` | Active menu item, selection tint `#CFE0F2` |
+| pass | `#1F7A3A` / wash `#E8F3EC` | 合格 / 已验证 |
+| caution | `#8A5A00` / wash `#FBF3E2` | 待核实 / partial |
+| fail | `#C8102E` / wash `#FCEBEE` | 不合格 / 受影响 |
 
-### Calibrated Signal Lime & Semantic States
-| Token | Value | Role |
-|---|---|---|
-| `--color-lime-deep` | `#167800` | WCAG AA+ signal lime ink on white/paper |
-| `--color-lime` | `#2BC400` | Signal dot & focus ring (`2px solid`) |
-| `--color-lime-bright` | `#98F514` | Accent text/caret on `#101210` obsidian terminal surfaces ONLY |
-| `--color-verified-bg` | `#ECF8E5` | Verified / Observed Live subtle wash |
-| `--color-amber` / `--color-amber-bg` | `#9A5708` / `#FDF6EA` | Partial / Warning / Classic-only notice |
-| `--color-danger` / `--color-danger-bg` | `#B91C1C` / `#FEF2F2` | Failure / Legacy TLS 1.0–1.1 / Affected CA |
-
----
+Verdict colour appears in verdict words, boxed tags (`.rpt-tag`, 1px currentColor border) and stamps —
+never as tinted card backgrounds or side stripes.
 
 ## 3. Typography
 
-Zero external font CDN requests; all typefaces are bundled locally via `@fontsource`.
+Self-hosted via `@fontsource` (zero external requests):
 
-- **Display & UI Sans**: `"Manrope", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif`
-  - Headings: `letter-spacing: -0.028em; text-wrap: balance;`
-  - Paragraphs: `text-wrap: pretty;`
-- **Monospace / Telemetry**: `"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace`
-  - Always paired with `font-variant-numeric: tabular-nums` on tables, `<dd>`, ports, byte counts, and timings.
+- **IBM Plex Sans** + **Noto Sans SC** (unicode-range sliced) — UI, headings (Chinese display at 900).
+- **IBM Plex Mono** — only for data: domains, algorithm names, ports, serials, clause numbers, byte counts.
+- Headings `letter-spacing: -0.02em … -0.03em`, `text-wrap: balance`; body `text-wrap: pretty`,
+  docs body 1rem / 1.85; tabular numerals everywhere data is aligned.
 
----
+## 4. Components (`src/styles/global.css`, `@layer components`)
 
-## 4. Layout, Chrome & Motion
+- `.rpt-sheet` — white sheet with `--sheet-shadow`.
+- `.rpt-chapter` (+ `__no`, `__title`) — chapter heading over a 2px steel rule.
+- `.rpt-meta` — header definition list (报告编号 / 检测依据 / 检测设备 / 签发时间 / 报告状态).
+- `.rpt-table` (+ `--stack` for phones) — clause table: steel header rule, hairline rows.
+- `.rpt-no`, `.rpt-v--pass|caution|fail|na`, `.rpt-tag`, `.rpt-folio`.
+- `.rpt-stamp--pass|fail` — circular SVG stamps overlapping the clause table; animate once
+  (`rpt-stamp-in`, 420ms expo) when a live result lands; hidden on phones.
+- Letterhead: 36px steel notice band, 68px desk header with square check mark logo, text nav with
+  2px steel underline for the active group, outlined "离线探针" CTA. Mirrored 1:1 in
+  `wiki/src/theme/overrides/Header.astro` and `wiki/src/components/SiteFooter.astro`.
 
-- **Top Chrome 2027 Strip**: Single-line `36px` bar (`#101210` ground), zero multi-line wrapping on `390px` mobile.
-- **Sticky Navigation**: `64px` unified header synced 1:1 between Astro (`src/layouts/AxnixLayout.astro`) and Starlight (`wiki/src/theme/overrides/Header.astro`) with custom geometric SVG brand mark.
-- **Motion Curve**: `--ease-expo: cubic-bezier(0.16, 1, 0.3, 1)` for card borders, micro-press states (`.ut-press`), reveal transitions (`.ut-reveal`), and the 2px live scanning beam (`.ut-scan-beam`).
-- **Accessibility**: Full `prefers-reduced-motion: reduce` support, `:focus-visible` 2px `#2BC400` outline, custom subtle `7px` scrollbars, and `#167800` input caret.
+Radii: 0–4px. Pills are retired; tags are boxed rectangles.
 
----
+## 5. Motion
 
-## 5. Verification Baseline
+`--ease-expo: cubic-bezier(0.16, 1, 0.3, 1)`. One authored moment: the stamp press on a live result,
+plus a 2px steel scanning rule while probing and a 280ms reveal of the findings. All disabled under
+`prefers-reduced-motion`.
 
-- Mechanical craft check (`impeccable detect --json --changed`): **0 findings**
-- Desktop (`1440×900`) & Mobile (`390×844`) real browser visual verification across EN/ZH homepage, live 8-panel scan results, Starlight docs portal, and offline audit workbench.
-- 33 Playwright E2E regression tests + 10,080-case Go↔TS rule parity + `go test -race ./...`.
+## 6. Verification
+
+- `impeccable detect --json --changed`, `pnpm check` (0/0/0), 33 Playwright E2E.
+- Real-browser screenshots at 1440×900 and 390×844: homepage sample + live scan, docs portal, entry
+  page, generator / audit / chrome-2027 / matrix / gm / roadmap.

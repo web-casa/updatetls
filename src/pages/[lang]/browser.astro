@@ -38,84 +38,84 @@ const copy =
   <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
     <div class="max-w-5xl mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#101210] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
-        <p class="mt-3 text-[15px] text-[#4A4F4A] leading-[1.75]">{copy.sub}</p>
+        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#111418] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
+        <p class="mt-3 text-[15px] text-[#3D4550] leading-[1.75]">{copy.sub}</p>
       </div>
     </div>
   </section>
 
   <section class="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
     <!-- Live Server-Side Evidence Card -->
-    <div id="br-card" class="rounded-2xl bg-white border border-black/10 p-6 sm:p-8">
+    <div id="br-card" class="rounded-[4px] bg-white border border-black/10 p-6 sm:p-8">
       <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8">
         <div>
-          <span id="br-state-pill" class="px-2.5 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-[#F1F3EE] text-[#4A4F4A]">
+          <span id="br-state-pill" class="px-2.5 py-0.5 rounded-[2px] font-mono text-[12.5px] font-semibold bg-[#EEF0F3] text-[#3D4550]">
             QUERYING /api/v1/browser-tls ...
           </span>
-          <h2 id="br-headline" class="mt-2 text-2xl font-extrabold text-[#101210]">
+          <h2 id="br-headline" class="mt-2 text-2xl font-extrabold text-[#111418]">
             {lang === 'zh' ? '正在查询当前连接的真实 TLS 协商证据...' : 'Querying server-side TLS negotiation evidence...'}
           </h2>
         </div>
-        <button id="br-recheck" type="button" class="ut-press px-4 py-2 rounded-lg bg-[#101210] hover:bg-[#167800] text-white font-mono text-xs font-semibold cursor-pointer">
+        <button id="br-recheck" type="button" class="ut-press px-4 py-2 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] text-white font-mono text-xs font-semibold cursor-pointer">
           {copy.recheckBtn}
         </button>
       </div>
 
-      <p id="br-note" class="mt-4 text-sm text-[#4A4A4A] leading-relaxed"></p>
+      <p id="br-note" class="mt-4 text-sm text-[#3D4550] leading-relaxed"></p>
 
       <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
-        <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-black/6">
-          <div class="text-[10px] text-[#787878]">KEY EXCHANGE GROUP</div>
-          <div id="br-kex" class="font-bold text-[#141414] mt-1">-</div>
+        <div class="p-3.5 rounded-[4px] bg-[#F7F8FA] border border-black/6">
+          <div class="text-[11.5px] text-[#5F6873]">KEY EXCHANGE GROUP</div>
+          <div id="br-kex" class="font-bold text-[#111418] mt-1">-</div>
         </div>
-        <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-black/6">
-          <div class="text-[10px] text-[#787878]">TLS VERSION</div>
-          <div id="br-tls" class="font-bold text-[#141414] mt-1">-</div>
+        <div class="p-3.5 rounded-[4px] bg-[#F7F8FA] border border-black/6">
+          <div class="text-[11.5px] text-[#5F6873]">TLS VERSION</div>
+          <div id="br-tls" class="font-bold text-[#111418] mt-1">-</div>
         </div>
-        <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-black/6">
-          <div class="text-[10px] text-[#787878]">CIPHER SUITE</div>
-          <div id="br-cipher" class="font-bold text-[#141414] mt-1 truncate">-</div>
+        <div class="p-3.5 rounded-[4px] bg-[#F7F8FA] border border-black/6">
+          <div class="text-[11.5px] text-[#5F6873]">CIPHER SUITE</div>
+          <div id="br-cipher" class="font-bold text-[#111418] mt-1 truncate">-</div>
         </div>
-        <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-black/6">
-          <div class="text-[10px] text-[#787878]">HTTP PROTOCOL</div>
-          <div id="br-http" class="font-bold text-[#141414] mt-1">-</div>
+        <div class="p-3.5 rounded-[4px] bg-[#F7F8FA] border border-black/6">
+          <div class="text-[11.5px] text-[#5F6873]">HTTP PROTOCOL</div>
+          <div id="br-http" class="font-bold text-[#111418] mt-1">-</div>
         </div>
       </div>
 
-      <div class="mt-4 p-3.5 rounded-2xl bg-[#F6F6F6] border border-black/6 font-mono text-[11px] text-[#5E5E5E] break-all">
-        <strong class="text-[#141414] mr-1">Observed User-Agent (Reference Only):</strong>
+      <div class="mt-4 p-3.5 rounded-[4px] bg-[#F4F5F7] border border-black/6 font-mono text-[12.5px] text-[#4B5563] break-all">
+        <strong class="text-[#111418] mr-1">Observed User-Agent (Reference Only):</strong>
         <span id="br-ua">-</span>
       </div>
     </div>
 
     <!-- Browser Compatibility Reference Matrix -->
-    <div class="ax-card rounded-[24px] p-6">
+    <div class="ax-card rounded-[4px] p-6">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 class="text-xl font-extrabold text-[#141414]">
+        <h2 class="text-xl font-extrabold text-[#111418]">
           {lang === 'zh' ? '主流浏览器 PQC 支持基线（参考数据）' : 'Browser PQC Reference Matrix'}
         </h2>
-        <a href={buildCanonicalPath(lang, 'chrome-2027')} class="font-mono text-xs font-bold text-[#1D8C00] hover:underline">
+        <a href={buildCanonicalPath(lang, 'chrome-2027')} class="font-mono text-xs font-bold text-[#1F7A3A] hover:underline">
           {lang === 'zh' ? '检测 Chrome 2027 证书链 →' : 'Check Chrome 2027 Chains →'}
         </a>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         {browsers.map((b) => (
-          <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-black/6">
+          <div class="p-4 rounded-[4px] bg-[#F7F8FA] border border-black/6">
             <div class="flex items-center justify-between gap-2">
-              <div class="font-bold text-sm text-[#141414]">{b.name}</div>
-              <span class="px-2.5 py-0.5 rounded-full bg-white border border-black/10 font-mono text-[10px] font-bold">{b.minVer}</span>
+              <div class="font-bold text-sm text-[#111418]">{b.name}</div>
+              <span class="px-2.5 py-0.5 rounded-[2px] bg-white border border-black/10 font-mono text-[11.5px] font-bold">{b.minVer}</span>
             </div>
-            <div class="mt-1 font-mono text-[11px] text-[#1D8C00]">HTTP/3 QUIC: {b.h3}</div>
-            <p class="mt-2 text-xs text-[#5E5E5E] leading-relaxed">{b.note[lang]}</p>
+            <div class="mt-1 font-mono text-[12.5px] text-[#1F7A3A]">HTTP/3 QUIC: {b.h3}</div>
+            <p class="mt-2 text-xs text-[#4B5563] leading-relaxed">{b.note[lang]}</p>
           </div>
         ))}
       </div>
     </div>
 
     <!-- Self-Hosted Reverse Proxy Setup Snippet -->
-    <div class="ax-terminal rounded-[24px] p-6">
-      <div class="font-mono text-xs font-bold text-[#A5FD02] mb-3">{copy.proxyTitle}</div>
-      <pre class="p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# Nginx (OpenSSL 3.5+) — forward REAL negotiated TLS group to UpdateTLS container
+    <div class="ax-terminal rounded-[4px] p-6">
+      <div class="font-mono text-xs font-bold text-[#7FD69B] mb-3">{copy.proxyTitle}</div>
+      <pre class="p-4 rounded-[3px] bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# Nginx (OpenSSL 3.5+) — forward REAL negotiated TLS group to UpdateTLS container
 # Set TRUST_TLS_EDGE_HEADERS=true (default TRUST_TLS_EDGE_SOURCE=updatetls) ONLY when direct public access to port 4321 is blocked!
 proxy_set_header X-UpdateTLS-TLS-Version   $ssl_protocol;
 proxy_set_header X-UpdateTLS-TLS-Curve     $ssl_curve;
@@ -141,8 +141,8 @@ proxy_set_header X-CF-TLS-Curve            "";`}</pre>
           if (pill) {
             pill.textContent = d.pqcNegotiated ? '✓ LIVE VERIFIED: HYBRID PQC' : 'LIVE VERIFIED: CLASSICAL TLS';
             pill.className = d.pqcNegotiated
-              ? 'px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#E8FDE0] text-[#1D8C00]'
-              : 'px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#FFFBEB] text-[#B45309]';
+              ? 'px-3 py-1 rounded-[2px] font-mono text-xs font-bold bg-[#E8F3EC] text-[#1F7A3A]'
+              : 'px-3 py-1 rounded-[2px] font-mono text-xs font-bold bg-[#FBF3E2] text-[#8A5A00]';
           }
           setText(
             'br-headline',
@@ -153,7 +153,7 @@ proxy_set_header X-CF-TLS-Curve            "";`}</pre>
         } else if (d.evidenceState === 'verified_tls_curve_missing') {
           if (pill) {
             pill.textContent = lang === 'zh' ? '曲线未知（代理未透传 $ssl_curve）' : 'CURVE UNKNOWN (MISSING $ssl_curve)';
-            pill.className = 'px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25';
+            pill.className = 'px-3 py-1 rounded-[2px] font-mono text-xs font-bold bg-[#FBF3E2] text-[#8A5A00] border border-[#8A5A00]/25';
           }
           setText(
             'br-headline',
@@ -164,7 +164,7 @@ proxy_set_header X-CF-TLS-Curve            "";`}</pre>
         } else {
           if (pill) {
             pill.textContent = lang === 'zh' ? '未验证（当前入口未透传可信 TLS 协商头）' : 'UNVERIFIED (NO TRUSTED TLS EDGE HEADER)';
-            pill.className = 'px-3 py-1 rounded-full font-mono text-xs font-bold bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25';
+            pill.className = 'px-3 py-1 rounded-[2px] font-mono text-xs font-bold bg-[#FBF3E2] text-[#8A5A00] border border-[#8A5A00]/25';
           }
           setText(
             'br-headline',

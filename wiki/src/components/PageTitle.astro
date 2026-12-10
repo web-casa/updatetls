@@ -13,6 +13,9 @@ const status = data.status ?? 'draft';
 const lag = isWiki && status === 'published' ? translationLag(buildIndex().byKey.get(`${locale}:${data.id}`)) : undefined;
 const overdue = isWiki && status === 'published' ? overdueDays({ kind: data.kind, reviewEvery: data.reviewEvery, lastReviewed: reviewed }) : undefined;
 const mdHref = isWiki && !isPortal ? markdownHref(Astro.url.pathname) : undefined;
+// The summary is usually restated verbatim as chapter 1's first evidenced claim; show it once.
+const rawBody: string = (route.entry as any).body ?? '';
+const summaryIsRestated = Boolean(data.summary && rawBody.includes(String(data.summary).trim().slice(0, 60)));
 ---
 
 {isWiki && (
@@ -39,7 +42,7 @@ const mdHref = isWiki && !isPortal ? markdownHref(Astro.url.pathname) : undefine
 {isPortal ? <span id="_top" /> : <h1 id="_top" data-pagefind-index-attrs={terms && 'data-terms'} data-terms={terms}>{route.entry.data.title}</h1>}
 {overdue && <p class="entry-stale" role="note">{t.overdue(overdue)}</p>}
 {lag && <p class="entry-stale" role="note">{t.translationBehind(lag.enReviewed)} <a href={lag.enHref} hreflang="en">{t.readEnglish}</a></p>}
-{isWiki && data.summary && (
+{isWiki && data.summary && !summaryIsRestated && (
 	<section class="entry-summary" aria-label={t.summary}>
 		<p class="entry-summary__label">{t.summary}</p>
 		<p>{data.summary}</p>
@@ -52,7 +55,7 @@ const mdHref = isWiki && !isPortal ? markdownHref(Astro.url.pathname) : undefine
 		font-family: var(--sl-font-mono);
 		font-size: 0.72rem;
 		padding: 0.1rem 0.45rem;
-		border-radius: 6px;
+		border-radius: 2px;
 		border: 1px solid var(--wiki-border);
 		color: var(--sl-color-gray-3);
 		text-decoration: none;

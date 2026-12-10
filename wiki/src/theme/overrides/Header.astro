@@ -1,6 +1,6 @@
 ---
 // 1:1 visual & structural match with main site AxnixLayout.astro:
-// - Top #111111 Chrome 2027 policy notice strip
+// - Top #111418 Chrome 2027 policy notice strip
 // - Sticky 72px navbar with UpdateTLS green ↗ mark, 5-group pill nav + dropdowns,
 //   exact-path EN/ZH language switch, and black Offline CLI CTA
 // - Mobile horizontal nav strip
@@ -161,32 +161,27 @@ const copy = locale === 'zh'
 <!-- Single-line Chrome 2027 Policy Notice Strip (1:1 match with homepage) -->
 <div class="ax-strip print:hidden">
 	<div class="ax-strip__inner">
-		<div class="ax-strip__msg">
-			<span class="ax-strip__dot" aria-hidden="true"></span>
-			<span class="ax-strip__text">
-				<strong class="ax-strip__prefix">{copy.alertPrefix.replace(/[：:]\s*$/, '')}</strong>
-				<span class="ax-strip__body"> · {copy.alertBody}</span>
-			</span>
-		</div>
+		<p class="ax-strip__msg">
+			<span class="ax-strip__prefix">{copy.alertPrefix.replace(/[：:]\s*$/, '')}</span>
+			<span class="ax-strip__body">{copy.alertBody}</span>
+		</p>
 		<a href={`/${locale}/chrome-2027/`} class="ax-strip__link">
 			<span>{copy.alertLink}</span>
 			<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-				<path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+				<path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
 			</svg>
 		</a>
 	</div>
 </div>
 
-<!-- Sticky 64px Main Site Header (1:1 match with homepage) -->
 <header class="ax-nav-header print:hidden">
 	<div class="ax-nav-header__inner">
-		<a href={`/${locale}/`} class="ax-brand">
-			<span class="ax-brand__mark" aria-hidden="true">
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-					<path d="M3 4.5L8 2l5 2.5v3.75c0 2.95-2.05 5.15-5 5.75-2.95-.6-5-2.8-5-5.75V4.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
-					<path d="M6 8.2L7.45 9.65 10.4 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-				</svg>
-			</span>
+		<a href={`/${locale}/`} class="ax-brand" aria-label="UpdateTLS">
+			<svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+				<rect x="1" y="1" width="24" height="24" stroke="currentColor" stroke-width="2" />
+				<path d="M1 8.5h24" stroke="currentColor" stroke-width="2" />
+				<path d="M7.5 15.5l3.5 3.5 7.5-7.5" stroke="#1F7A3A" stroke-width="2.4" stroke-linecap="square" />
+			</svg>
 			<span class="ax-brand__name">UpdateTLS</span>
 		</a>
 
@@ -239,7 +234,10 @@ const copy = locale === 'zh'
 				{copy.switchLabel}
 			</a>
 			<a href={`/${locale}/audit/`} class="ax-cta-btn">
-				{copy.cta}
+				<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+					<path d="M7 1.5v8M3.5 6.5L7 10l3.5-3.5M2 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+				</svg>
+				<span>{copy.cta}</span>
 			</a>
 		</div>
 	</div>
@@ -257,272 +255,92 @@ const copy = locale === 'zh'
 </header>
 
 <style>
-	/* Chrome 2027 Policy Strip */
-	.ax-strip {
-		background: #101210;
-		color: #d0d5d0;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-		font-family: var(--sl-font-mono);
-		font-size: 11px;
-	}
+	/* Notice band (mirrors src/layouts/AxnixLayout.astro) */
+	.ax-strip { background: #2f4a6d; color: #e6ecf4; font-size: 12px; }
 	.ax-strip__inner {
-		max-width: 1240px;
-		margin-inline: auto;
-		padding-inline: 1rem;
-		height: 36px;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
+		max-width: 1280px; margin-inline: auto; padding-inline: 1.25rem; height: 36px;
+		display: flex; align-items: center; justify-content: space-between; gap: 1rem;
 	}
-	@media (min-width: 40rem) {
-		.ax-strip__inner { padding-inline: 2rem; }
+	@media (min-width: 40rem) { .ax-strip__inner { padding-inline: 2.5rem; } }
+	.ax-strip__msg { display: flex; align-items: center; gap: 0.75rem; min-width: 0; margin: 0; }
+	.ax-strip__prefix { font-family: var(--sl-font-mono); font-weight: 600; color: #fff; letter-spacing: 0.02em; white-space: nowrap; }
+	.ax-strip__body { display: none; color: #c9d6e6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	@media (min-width: 48rem) { .ax-strip__body { display: inline; } }
+	.ax-strip__link {
+		color: #fff; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap;
+		text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.4); text-underline-offset: 3px;
 	}
-	.ax-strip__msg { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-	.ax-strip__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.ax-strip__body { display: none; color: #c8cec8; }
-	@media (min-width: 48rem) {
-		.ax-strip__body { display: inline; }
-	}
-	.ax-strip__dot { width: 7px; height: 7px; border-radius: 999px; background: #2bc400; flex-shrink: 0; }
-	.ax-strip__prefix { color: #98f514; font-weight: 600; }
-	.ax-strip__link { color: #98f514; text-decoration: none; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; transition: color 0.15s; }
-	.ax-strip__link:hover { color: #ffffff; }
+	.ax-strip__link:hover { text-decoration-color: #fff; }
 
-	/* Main Sticky 64px Header */
+	/* Letterhead */
 	.ax-nav-header {
-		position: sticky;
-		top: 0;
-		z-index: 50;
+		position: sticky; top: 0; z-index: 50;
 		background: var(--sl-color-bg-nav);
-		backdrop-filter: blur(12px);
-		-webkit-backdrop-filter: blur(12px);
 		border-bottom: 1px solid var(--sl-color-hairline);
 	}
 	.ax-nav-header__inner {
-		max-width: 1240px;
-		margin-inline: auto;
-		padding-inline: 1rem;
-		height: 64px;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
+		max-width: 1280px; margin-inline: auto; padding-inline: 1.25rem; height: 68px;
+		display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
 	}
-	@media (min-width: 40rem) {
-		.ax-nav-header__inner { padding-inline: 2rem; }
-	}
+	@media (min-width: 40rem) { .ax-nav-header__inner { padding-inline: 2.5rem; } }
+	.ax-brand { display: inline-flex; align-items: center; gap: 0.625rem; text-decoration: none; flex-shrink: 0; color: var(--sl-color-white); }
+	.ax-brand__name { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--sl-color-white); }
 
-	.ax-brand {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.625rem;
-		text-decoration: none;
-		flex-shrink: 0;
-	}
-	.ax-brand__mark {
-		width: 1.75rem;
-		height: 1.75rem;
-		border-radius: 7px;
-		background: #101210;
-		color: #98f514;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		transition: transform 0.2s var(--casa-ease);
-	}
-	.ax-brand:hover .ax-brand__mark { transform: scale(1.04); }
-	:global([data-theme='dark']) .ax-brand__mark {
-		background: #98f514;
-		color: #101210;
-	}
-	.ax-brand__name {
-		font-size: 18px;
-		font-weight: 800;
-		letter-spacing: -0.03em;
-		color: var(--sl-color-white);
-	}
-
-	/* 5-Group Center Pill Nav */
-	.ax-nav-pill {
-		display: none;
-		align-items: center;
-		gap: 0.25rem;
-		padding: 0.25rem;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--casa-card) 92%, transparent);
-		border: 1px solid var(--wiki-border);
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-	}
-	@media (min-width: 64rem) {
-		.ax-nav-pill { display: flex; }
-	}
+	.ax-nav-pill { display: none; align-self: stretch; align-items: stretch; }
+	@media (min-width: 64rem) { .ax-nav-pill { display: flex; } }
 	.ax-nav-pill__item {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		padding: 0.375rem 1rem;
-		border-radius: 999px;
-		border: 0;
-		background: transparent;
-		font-family: var(--sl-font);
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--sl-color-gray-2);
-		text-decoration: none;
-		white-space: nowrap;
-		cursor: pointer;
-		transition: background-color 0.15s, color 0.15s;
+		position: relative; display: inline-flex; align-items: center; gap: 0.375rem;
+		padding: 0 1rem; font-size: 14px; font-weight: 500; color: var(--sl-color-gray-2);
+		text-decoration: none; white-space: nowrap; background: none; border: 0; cursor: pointer; font-family: inherit;
+		transition: color 0.16s;
 	}
 	.ax-nav-pill__item:hover { color: var(--sl-color-white); }
-	.ax-nav-pill__item.is-active {
-		background: #111111;
-		color: #ffffff;
+	.ax-nav-pill__item.is-active { color: var(--sl-color-white); }
+	.ax-nav-pill__item.is-active::after {
+		content: ''; position: absolute; left: 1rem; right: 1rem; bottom: 0; height: 2px; background: var(--rpt-steel);
 	}
-	:global([data-theme='dark']) .ax-nav-pill__item.is-active {
-		background: #a5fd02;
-		color: #111111;
-	}
-
-	.ax-nav-dd { position: relative; }
-	.ax-nav-dd__caret { font-size: 10px; opacity: 0.65; }
+	.ax-nav-dd { position: relative; display: flex; }
+	.ax-nav-dd__caret { opacity: 0.6; transition: transform 0.2s; }
+	.ax-nav-dd.is-open .ax-nav-dd__caret { transform: rotate(180deg); }
 	.ax-nav-dd__menu {
-		position: absolute;
-		left: 0;
-		top: 100%;
-		padding-top: 0.5rem;
-		width: 14.5rem;
-		z-index: 60;
-		opacity: 0;
-		visibility: hidden;
-		pointer-events: none;
-		transition: opacity 0.15s, visibility 0.15s;
+		position: absolute; left: 0; top: 100%; width: 16rem; z-index: 60;
+		visibility: hidden; opacity: 0; transform: translateY(-4px);
+		transition: opacity 0.2s var(--casa-ease), transform 0.2s var(--casa-ease), visibility 0.2s;
 	}
-	.ax-nav-dd:hover .ax-nav-dd__menu,
-	.ax-nav-dd:focus-within .ax-nav-dd__menu,
-	.ax-nav-dd.is-open .ax-nav-dd__menu {
-		opacity: 1;
-		visibility: visible;
-		pointer-events: auto;
-	}
+	.ax-nav-dd.is-open .ax-nav-dd__menu, .ax-nav-dd:focus-within .ax-nav-dd__menu { visibility: visible; opacity: 1; transform: none; }
 	.ax-nav-dd__card {
-		border-radius: 16px;
-		background: var(--casa-card);
-		border: 1px solid var(--wiki-border);
-		box-shadow: 0 14px 34px rgba(0, 0, 0, 0.08);
-		padding: 0.375rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
+		background: var(--sl-color-black); box-shadow: var(--rpt-shadow); border-top: 2px solid var(--rpt-steel); padding: 0.5rem 0;
 	}
 	.ax-nav-dd__link {
-		display: block;
-		padding: 0.5rem 0.75rem;
-		border-radius: 12px;
-		font-size: 0.75rem;
-		font-weight: 600;
-		color: var(--sl-color-gray-1);
-		text-decoration: none;
+		display: block; padding: 0.625rem 1rem; font-size: 13.5px; color: var(--sl-color-gray-2); text-decoration: none;
 		transition: background-color 0.15s, color 0.15s;
 	}
-	.ax-nav-dd__link:hover {
-		background: var(--sl-color-gray-6);
-		color: var(--sl-color-white);
-	}
-	.ax-nav-dd__link.is-active {
-		background: #111111;
-		color: #ffffff;
-	}
-	:global([data-theme='dark']) .ax-nav-dd__link.is-active {
-		background: #a5fd02;
-		color: #111111;
-	}
+	.ax-nav-dd__link:hover { background: var(--sl-color-gray-7); color: var(--sl-color-white); }
+	.ax-nav-dd__link.is-active { background: var(--rpt-steel-wash); color: var(--sl-color-white); font-weight: 600; }
 
-	/* Right Actions */
-	.ax-nav-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.625rem;
-		flex-shrink: 0;
-	}
+	.ax-nav-actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
 	.ax-lang-btn {
-		padding: 0.375rem 0.75rem;
-		border-radius: 999px;
-		background: var(--casa-card);
-		border: 1px solid var(--wiki-border);
-		font-family: var(--sl-font-mono);
-		font-size: 0.75rem;
-		font-weight: 600;
-		color: var(--sl-color-white);
-		text-decoration: none;
-		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+		display: inline-flex; align-items: center; height: 36px; padding: 0 0.75rem;
+		font-size: 13px; font-weight: 500; color: var(--sl-color-gray-2); text-decoration: none;
 	}
-	.ax-lang-btn:hover {
-		background: #111111;
-		color: #ffffff;
-		border-color: #111111;
-	}
-	:global([data-theme='dark']) .ax-lang-btn:hover {
-		background: #a5fd02;
-		color: #111111;
-		border-color: #a5fd02;
-	}
+	.ax-lang-btn:hover { color: var(--sl-color-white); }
 	.ax-cta-btn {
-		display: none;
-		padding: 0.5rem 1rem;
-		border-radius: 999px;
-		background: #111111;
-		color: #ffffff;
-		font-size: 0.75rem;
-		font-weight: 700;
-		text-decoration: none;
-		transition: background-color 0.15s, color 0.15s;
+		display: none; align-items: center; gap: 0.5rem; height: 36px; padding: 0 1rem;
+		border: 1px solid var(--sl-color-white); font-size: 13px; font-weight: 600; color: var(--sl-color-white);
+		text-decoration: none; transition: background-color 0.16s, color 0.16s;
 	}
-	@media (min-width: 40rem) {
-		.ax-cta-btn { display: inline-flex; align-items: center; }
-	}
-	.ax-cta-btn:hover {
-		background: #3cd600;
-		color: #111111;
-	}
-	:global([data-theme='dark']) .ax-cta-btn {
-		background: #a5fd02;
-		color: #111111;
-	}
-	:global([data-theme='dark']) .ax-cta-btn:hover {
-		background: #ffffff;
-	}
+	@media (min-width: 40rem) { .ax-cta-btn { display: inline-flex; } }
+	.ax-cta-btn:hover { background: var(--sl-color-white); color: var(--sl-color-black); }
 
-	/* Mobile Nav Strip */
-	.ax-mobile-nav {
-		border-top: 1px solid var(--sl-color-hairline);
-		background: color-mix(in srgb, var(--casa-card) 86%, transparent);
-		overflow-x: auto;
-	}
-	@media (min-width: 64rem) {
-		.ax-mobile-nav { display: none; }
-	}
-	.ax-mobile-nav__inner {
-		max-width: 1260px;
-		margin-inline: auto;
-		padding: 0.5rem 1rem;
-		display: flex;
-		align-items: center;
-		gap: 0.375rem;
-		min-width: max-content;
-	}
+	.ax-mobile-nav { border-top: 1px solid var(--sl-color-hairline); overflow-x: auto; }
+	@media (min-width: 64rem) { .ax-mobile-nav { display: none; } }
+	.ax-mobile-nav__inner { padding-inline: 1.25rem; display: flex; align-items: stretch; gap: 0.25rem; min-width: max-content; height: 44px; }
 	.ax-mobile-nav__item {
-		padding: 0.25rem 0.75rem;
-		border-radius: 999px;
-		font-size: 0.75rem;
-		font-weight: 600;
-		color: var(--sl-color-gray-2);
-		text-decoration: none;
-		white-space: nowrap;
+		position: relative; display: inline-flex; align-items: center; padding: 0 0.625rem;
+		font-size: 13px; color: var(--sl-color-gray-2); text-decoration: none; white-space: nowrap;
 	}
-	.ax-mobile-nav__item:hover { background: var(--sl-color-gray-6); }
-	.ax-mobile-nav__item.is-active { background: #111111; color: #ffffff; }
-	:global([data-theme='dark']) .ax-mobile-nav__item.is-active { background: #a5fd02; color: #111111; }
+	.ax-mobile-nav__item.is-active { color: var(--sl-color-white); font-weight: 600; }
+	.ax-mobile-nav__item.is-active::after { content: ''; position: absolute; left: 0.625rem; right: 0.625rem; bottom: 0; height: 2px; background: var(--rpt-steel); }
 </style>
 
 <script>

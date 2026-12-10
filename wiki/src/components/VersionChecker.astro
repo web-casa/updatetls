@@ -136,11 +136,11 @@ const copy = isZh
 
 <style>
 	.vc {
-		margin-block: 1rem 1.45rem;
-		padding: 0.9rem 1.15rem;
-		border: 1px solid var(--wiki-border);
-		border-radius: 12px;
-		background: var(--sl-color-bg);
+		margin-block: 1.75rem 0.5rem;
+		padding: 1.1rem 0 1.25rem;
+		border-top: 1px solid var(--rpt-steel);
+		border-bottom: 1px solid var(--sl-color-hairline);
+		background: none;
 	}
 	.vc__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.45rem 0.75rem; margin-bottom: 0.75rem; }
 	.vc__title { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--sl-color-white); }
@@ -150,20 +150,20 @@ const copy = isZh
 	.vc__field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; font-size: 0.74rem; font-weight: 600; color: var(--sl-color-gray-2); }
 	.vc__field input {
 		font-family: var(--sl-font-mono); font-size: 0.82rem; padding: 0.45rem 0.65rem;
-		border: 1px solid var(--wiki-border); border-radius: 8px;
+		border: 1px solid var(--wiki-border); border-radius: 2px;
 		background: var(--casa-card); color: var(--sl-color-white);
 	}
 	.vc__btn {
-		padding: 0.48rem 1rem; border: 0; border-radius: 8px; font: inherit; font-size: 0.8rem; font-weight: 700;
+		padding: 0.48rem 1rem; border: 0; border-radius: 2px; font: inherit; font-size: 0.8rem; font-weight: 700;
 		background: var(--casa-btn); color: var(--casa-btn-fg); cursor: pointer;
 		transition: background-color 0.15s, color 0.15s;
 	}
 	.vc__btn:hover:not(:disabled) { background: var(--ax-lime-deep); color: #ffffff; }
-	:global([data-theme='dark']) .vc__btn:hover:not(:disabled) { background: #ffffff; color: #101210; }
+	:global([data-theme='dark']) .vc__btn:hover:not(:disabled) { background: #ffffff; color: #111418; }
 	.vc__btn:disabled { opacity: 0.6; cursor: wait; }
 	.vc__out { margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid var(--wiki-border); font-size: 0.82rem; }
 	.vc__verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; color: var(--sl-color-white); }
-	.vc__state { font-family: var(--sl-font-mono); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 0.14rem 0.48rem; border-radius: 6px; border: 1px solid var(--wiki-border); }
+	.vc__state { font-family: var(--sl-font-mono); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 0.14rem 0.48rem; border-radius: 2px; border: 1px solid var(--wiki-border); }
 	.vc__state--default_enabled, .vc__state--capable { color: var(--wiki-live_tested); border-color: var(--wiki-live_tested); }
 	.vc__state--possible_backport, .vc__state--interim, .vc__state--conditional { color: var(--wiki-observation); border-color: var(--wiki-observation); }
 	.vc__state--unsupported { color: var(--wiki-disputed); border-color: var(--wiki-disputed); }

@@ -3,7 +3,6 @@ import Search from 'virtual:starlight/components/Search';
 import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
 import { buildIndex, getEntry, hrefFor } from '../lib/wiki/content-index.mjs';
 import { labels } from '../lib/wiki/vocab.mjs';
-import Icon from './Icon.astro';
 
 interface Props { locale: 'en' | 'zh' }
 const { locale } = Astro.props;
@@ -31,295 +30,228 @@ const domains = index.taxonomy.map((tp: any) => {
 ---
 
 <div class="portal not-content">
-	<!-- Editorial Magazine Header (Zero Neon Gradient Blob, Zero Eyebrow Pill) -->
 	<section class="portal__hero">
-		<div class="portal__header-grid">
-			<div class="portal__intro">
-				<h1 class="portal__title">
-					{isZh ? '后量子密码学与 TLS 实测知识库' : 'Post-Quantum & TLS Evidence Knowledge Base'}
-				</h1>
-				<p class="portal__lede">
-					{isZh
-						? `将 ${entries.length} 款操作系统、密码库、Web 服务器、SSH、运行时与国密生态的 PQC 能力编译为单一结构化数据源，同步驱动 Go 离线探针、MCP 工具、配置生成器与双语 Wiki。`
-						: `Compiling ${entries.length} operating systems, cryptographic libraries, web servers, SSH daemons, runtimes, and GM/T stacks into one single-source dataset driving our Go probe, MCP server, REST API, and bilingual Wiki.`}
-				</p>
-				<div class="portal__quick-links">
-					<a class="portal__link portal__link--primary" href={hrefFor(locale, 'libraries/openssl-3-5')}>
-						{isZh ? 'OpenSSL 3.5 LTS →' : 'Start: OpenSSL 3.5 LTS →'}
-					</a>
-					<a class="portal__link" href={hrefFor(locale, 'graph')}>
-						<Icon name="graph-new" size={14} />
-						{isZh ? '关系图谱' : 'Graph'}
-					</a>
-					<a class="portal__link" href={hrefFor(locale, 'glossary')}>
-						{t.glossary}
-					</a>
-					<a class="portal__link" href={`/${locale}/matrix/`}>
-						{isZh ? '表格矩阵' : 'Matrix'}
-					</a>
-				</div>
-			</div>
-
-			<div class="portal__tools">
-				<div class="portal__search-wrap">
-					<Search />
-					<ThemeSelect />
-				</div>
+		<div class="portal__intro">
+			<h1 class="portal__title">
+				{isZh ? <>后量子密码与 TLS<br />实测知识库</> : <>Post-quantum & TLS<br />evidence knowledge base</>}
+			</h1>
+			<p class="portal__lede">
+				{isZh
+					? `${entries.length} 款操作系统、密码库、Web 服务器、SSH、运行时与国密组件的后量子能力，按证据等级逐条记录；同一份数据同时驱动离线探针、MCP 工具与配置生成器。`
+					: `Post-quantum capability of ${entries.length} operating systems, libraries, web servers, SSH daemons, runtimes and GM/T stacks, recorded claim by claim with evidence grades. The same dataset drives the offline probe, MCP tools and the config generator.`}
+			</p>
+			<div class="portal__quick-links">
+				<a class="portal__link portal__link--primary" href={hrefFor(locale, 'libraries/openssl-3-5')}>
+					{isZh ? '从 OpenSSL 3.5 LTS 开始' : 'Start with OpenSSL 3.5 LTS'}
+				</a>
+				<a class="portal__link" href={hrefFor(locale, 'graph')}>{isZh ? '关系图谱' : 'Graph'}</a>
+				<a class="portal__link" href={hrefFor(locale, 'glossary')}>{t.glossary}</a>
+				<a class="portal__link" href={`/${locale}/matrix/`}>{isZh ? '表格矩阵' : 'Matrix'}</a>
 			</div>
 		</div>
-
-		<dl class="portal__stats">
-			<div><dt>{isZh ? '收录条目' : 'Entries'}</dt><dd>{entries.length}</dd></div>
-			<div><dt>{isZh ? '实测验证' : 'Live-Tested'}</dt><dd class="is-green">{liveTestedCount}</dd></div>
-			<div><dt>{isZh ? '版本判定规则' : 'Version Rules'}</dt><dd>{rangeRuleCount}</dd></div>
-			<div><dt>{isZh ? '权威上游源' : 'Upstream Sources'}</dt><dd>{Object.keys(index.sources).length}</dd></div>
-		</dl>
+		<div class="portal__aside">
+			<div class="portal__search-wrap">
+				<Search />
+				<ThemeSelect />
+			</div>
+			<dl class="portal__stats">
+				<dt>{isZh ? '收录条目' : 'Entries'}</dt><dd>{entries.length}</dd>
+				<dt>{isZh ? '实测验证' : 'Live-tested'}</dt><dd class="is-green">{liveTestedCount}</dd>
+				<dt>{isZh ? '版本判定规则' : 'Version rules'}</dt><dd>{rangeRuleCount}</dd>
+				<dt>{isZh ? '权威上游源' : 'Upstream sources'}</dt><dd>{Object.keys(index.sources).length}</dd>
+			</dl>
+		</div>
 	</section>
 
-	<!-- Architectural Index Directory (Wide multi-column layout for 31 distros; no 1200px tall narrow strip!) -->
-	<section class="portal__domains" aria-label={isZh ? '知识领域' : 'Knowledge Domains'}>
-		{domains.map((d: any) => (
-			<article
-				class:list={['domain-card', d.items.length >= 12 && 'domain-card--wide']}
-				id={`topic-${d.id}`}
-				style={`--topic: var(--wiki-topic-${d.id})`}
-			>
+	<section class="portal__domains" aria-label={isZh ? '知识领域目录' : 'Knowledge domain index'}>
+		<p class="portal__toc-title">{isZh ? '目录' : 'Contents'}</p>
+		{domains.map((d: any, i: number) => (
+			<article class="domain-card" id={`topic-${d.id}`}>
 				<header class="domain-card__head">
-					<span class="domain-card__dot" aria-hidden="true" />
+					<span class="domain-card__no">{i + 1}</span>
 					<h2>{d.label}</h2>
-					<span class="domain-card__count">{d.items.length}</span>
+					<span class="domain-card__count">{d.items.length} {isZh ? '项' : 'entries'}</span>
 				</header>
 				{d.description && <p class="domain-card__desc">{d.description}</p>}
-				<ul class:list={['domain-card__list', d.items.length >= 12 && 'domain-card__list--cols']}>
-					{d.items.map((item: any) => (
+				<ol class:list={['domain-card__list', d.items.length >= 8 && 'domain-card__list--cols']}>
+					{d.items.map((item: any, j: number) => (
 						<li>
 							<a href={item.href}>
+								<span class="domain-card__idx">{i + 1}.{j + 1}</span>
 								<span class="domain-card__name">{item.title}</span>
-								{item.evidence === 'live_tested' && (
-									<span class="domain-card__tested" title={isZh ? '已实测验证' : 'Live-tested'}>
-										<span class="domain-card__tested-dot" aria-hidden="true"></span>
-										{isZh ? '实测' : 'Tested'}
-									</span>
-								)}
+								<span class="domain-card__leader" aria-hidden="true"></span>
+								{item.evidence === 'live_tested'
+									? <span class="domain-card__tested">{isZh ? '已实测' : 'Tested'}</span>
+									: <span class="domain-card__doc">{isZh ? '文档' : 'Docs'}</span>}
 							</a>
 						</li>
 					))}
-				</ul>
+				</ol>
 			</article>
 		))}
 	</section>
 </div>
 
 <style>
-	.portal { display: grid; gap: 2rem; padding-block: 0.75rem 1.5rem; }
+	.portal { display: grid; gap: 3rem; padding-block: 1.5rem 2rem; }
 
 	.portal__hero {
-		padding: 2rem;
-		border: 1px solid var(--wiki-border);
-		border-radius: 16px;
-		background: var(--casa-card);
-	}
-	.portal__header-grid {
 		display: grid;
 		grid-template-columns: 1fr;
-		gap: 1.5rem;
-		align-items: start;
+		gap: 2.5rem;
+		align-items: end;
 	}
-	@media (min-width: 58rem) {
-		.portal__header-grid {
-			grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-			gap: 2.25rem;
-		}
+	@media (min-width: 64rem) {
+		.portal__hero { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4rem; }
 	}
 	.portal__title {
 		margin: 0;
-		font-size: clamp(1.75rem, 3vw, 2.5rem);
-		font-weight: 800;
-		line-height: 1.14;
-		letter-spacing: -0.032em;
-		text-wrap: balance;
+		font-size: clamp(2.2rem, 4.6vw, 3.9rem);
+		font-weight: 900;
+		line-height: 1.06;
+		letter-spacing: -0.03em;
 		color: var(--sl-color-white);
+		text-wrap: balance;
 	}
 	.portal__lede {
-		margin: 0.85rem 0 0;
-		font-size: 0.94rem;
-		line-height: 1.75;
+		margin: 1.4rem 0 0;
+		max-width: 38em;
+		font-size: 1.05rem;
+		line-height: 1.8;
 		color: var(--sl-color-gray-2);
-		max-width: 44rem;
-	}
-	.portal__tools {
-		display: flex;
-		flex-direction: column;
-		gap: 0.9rem;
-		align-items: stretch;
-	}
-	@media (min-width: 58rem) {
-		.portal__tools { align-items: flex-end; }
-	}
-	.portal__search-wrap {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		width: 100%;
-		justify-content: flex-end;
-	}
-	.portal__search-wrap :global(site-search) { flex: 1; max-width: 20rem; }
-	.portal__search-wrap :global(site-search button[data-open-modal]) {
-		width: 100%;
-		justify-content: space-between;
 	}
 	.portal__quick-links {
+		margin-top: 1.75rem;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem;
-		margin-top: 1.15rem;
+		align-items: center;
+		gap: 0.75rem 1.5rem;
 	}
 	.portal__link {
+		font-size: 0.92rem;
+		font-weight: 600;
+		color: var(--rpt-steel);
+		text-decoration: underline;
+		text-underline-offset: 4px;
+		text-decoration-color: color-mix(in srgb, var(--rpt-steel) 35%, transparent);
+	}
+	.portal__link:hover { text-decoration-color: var(--rpt-steel); }
+	.portal__link--primary {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.35rem;
-		padding: 0.42rem 0.85rem;
-		border-radius: 8px;
-		border: 1px solid var(--wiki-border);
-		background: var(--sl-color-bg);
-		color: var(--sl-color-gray-1);
-		font-size: 0.8rem;
-		font-weight: 600;
+		height: 2.75rem;
+		padding: 0 1.25rem;
+		background: var(--sl-color-white);
+		color: var(--sl-color-black);
 		text-decoration: none;
-		transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+		transition: background-color 0.16s;
 	}
-	.portal__link:hover { border-color: var(--sl-color-white); color: var(--sl-color-white); }
-	.portal__link--primary {
-		background: var(--casa-btn);
-		color: var(--casa-btn-fg);
-		border-color: transparent;
-	}
-	.portal__link--primary:hover {
-		background: var(--ax-lime-deep);
-		color: #ffffff;
-		border-color: transparent;
-	}
-	:global([data-theme='dark']) .portal__link--primary:hover {
-		background: #ffffff;
-		color: #101210;
-	}
+	.portal__link--primary:hover { background: var(--rpt-steel); color: #fff; }
 
+	.portal__aside { display: grid; gap: 1.5rem; }
+	.portal__search-wrap { display: flex; align-items: center; gap: 0.5rem; }
+	.portal__search-wrap :global(site-search) { flex: 1; }
 	.portal__stats {
+		margin: 0;
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 1rem;
-		margin: 1.75rem 0 0;
-		padding-top: 1.25rem;
-		border-top: 1px solid var(--sl-color-hairline);
+		grid-template-columns: 1fr auto;
+		row-gap: 0;
+		border-top: 1px solid var(--rpt-steel);
 	}
-	@media (min-width: 44rem) {
-		.portal__stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	.portal__stats dt, .portal__stats dd {
+		margin: 0;
+		padding: 0.7rem 0;
+		border-bottom: 1px solid var(--sl-color-hairline);
+		font-size: 0.9rem;
 	}
-	.portal__stats dt {
-		font-family: var(--sl-font-mono);
-		font-size: 0.7rem;
-		font-weight: 600;
-		color: var(--sl-color-gray-3);
-		letter-spacing: 0.04em;
-	}
+	.portal__stats dt { color: var(--sl-color-gray-2); }
 	.portal__stats dd {
-		margin: 0.25rem 0 0;
 		font-family: var(--sl-font-mono);
-		font-size: 1.65rem;
-		font-weight: 800;
+		font-weight: 600;
+		color: var(--sl-color-white);
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	.portal__stats dd.is-green { color: var(--rpt-pass); }
+
+	.portal__domains {
+		background: var(--sl-color-black);
+		box-shadow: var(--rpt-shadow);
+		padding: clamp(1.5rem, 4vw, 3.5rem);
+		display: grid;
+		gap: 3rem;
+	}
+	.portal__toc-title {
+		margin: 0;
+		font-size: 1.6rem;
+		font-weight: 900;
 		letter-spacing: -0.02em;
 		color: var(--sl-color-white);
 	}
-	.portal__stats dd.is-green { color: var(--sl-color-accent); }
-
-	.portal__domains {
-		display: grid;
-		grid-template-columns: 1fr;
-		gap: 1.25rem;
-	}
-	@media (min-width: 52rem) {
-		.portal__domains { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	}
-	@media (min-width: 72rem) {
-		.portal__domains { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-	}
-	.domain-card {
-		padding: 1.4rem 1.5rem;
-		border: 1px solid var(--wiki-border);
-		border-radius: 16px;
-		background: var(--casa-card);
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-	}
-	@media (min-width: 52rem) {
-		.domain-card--wide { grid-column: 1 / -1; }
-	}
 	.domain-card__head {
 		display: flex;
-		align-items: center;
-		gap: 0.55rem;
-		padding-bottom: 0.65rem;
-		border-bottom: 1px solid var(--sl-color-hairline-light);
+		align-items: baseline;
+		gap: 0.9rem;
+		padding-bottom: 0.75rem;
+		border-bottom: 2px solid var(--rpt-steel);
 	}
-	.domain-card__dot { width: 8px; height: 8px; border-radius: 999px; background: var(--topic); flex-shrink: 0; }
-	.domain-card__head h2 { margin: 0 !important; padding: 0 !important; border: 0 !important; font-size: 1rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; color: var(--sl-color-white); }
+	.domain-card__no {
+		font-family: var(--sl-font-mono);
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--rpt-steel);
+		min-width: 1.6em;
+	}
+	.domain-card__head h2 {
+		margin: 0;
+		font-size: 1.25rem;
+		font-weight: 700;
+		letter-spacing: -0.015em;
+		color: var(--sl-color-white);
+	}
 	.domain-card__count {
 		margin-inline-start: auto;
-		font-family: var(--sl-font-mono);
-		font-size: 0.72rem;
-		font-weight: 600;
+		font-size: 0.82rem;
 		color: var(--sl-color-gray-3);
+		font-variant-numeric: tabular-nums;
 	}
-	.domain-card__desc { margin: 0; font-size: 0.82rem; color: var(--sl-color-gray-2); line-height: 1.6; }
+	.domain-card__desc {
+		margin: 0.85rem 0 0.25rem;
+		max-width: 60em;
+		font-size: 0.9rem;
+		line-height: 1.7;
+		color: var(--sl-color-gray-2);
+	}
 	.domain-card__list {
 		list-style: none;
+		margin: 0.5rem 0 0;
 		padding: 0;
-		margin: 0;
 		display: grid;
-		gap: 0.15rem;
+		grid-template-columns: 1fr;
+		column-gap: 2.5rem;
 	}
-	@media (min-width: 44rem) {
-		.domain-card__list--cols {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			column-gap: 1.25rem;
-		}
-	}
-	@media (min-width: 68rem) {
-		.domain-card__list--cols {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			column-gap: 1.5rem;
-		}
-	}
+	@media (min-width: 48rem) { .domain-card__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	@media (min-width: 72rem) { .domain-card__list--cols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	.domain-card__list li { margin: 0; border-bottom: 1px solid var(--sl-color-hairline-light); }
 	.domain-card__list a {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		padding: 0.42rem 0.55rem;
-		border-radius: 8px;
+		align-items: baseline;
+		gap: 0.6rem;
+		padding: 0.62rem 0;
 		text-decoration: none;
-		color: var(--sl-color-gray-1);
-		font-size: 0.84rem;
-		font-weight: 550;
-		transition: background-color 0.15s, color 0.15s;
+		color: var(--sl-color-white);
 	}
-	.domain-card__list a:hover { background: var(--sl-color-gray-6); color: var(--sl-color-white); }
-	.domain-card__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.domain-card__tested {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
+	.domain-card__idx {
 		font-family: var(--sl-font-mono);
-		font-size: 0.68rem;
-		font-weight: 600;
-		color: var(--sl-color-accent);
-		flex-shrink: 0;
+		font-size: 0.75rem;
+		color: var(--rpt-steel);
+		min-width: 2.6em;
+		font-variant-numeric: tabular-nums;
 	}
-	.domain-card__tested-dot {
-		width: 6px;
-		height: 6px;
-		border-radius: 999px;
-		background: var(--ax-lime);
-	}
+	.domain-card__name { font-size: 0.92rem; font-weight: 500; min-width: 0; line-height: 1.45; }
+	.domain-card__leader { flex: 1; }
+	.domain-card__tested, .domain-card__doc { font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+	.domain-card__tested { color: var(--rpt-pass); }
+	.domain-card__doc { color: var(--sl-color-gray-4); font-weight: 500; }
+	.domain-card__list a:hover .domain-card__name { color: var(--rpt-steel); text-decoration: underline; text-underline-offset: 3px; }
 </style>

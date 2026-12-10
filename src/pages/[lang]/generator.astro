@@ -67,14 +67,14 @@ const copy =
   <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
     <div class="max-w-[1240px] mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#101210] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
-        <p class="mt-3 text-[15px] text-[#4A4F4A] leading-[1.75]">{copy.sub}</p>
-        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-mono">
-          <span class="inline-flex items-center gap-1.5 text-[#167800] font-semibold">
+        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#111418] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
+        <p class="mt-3 text-[15px] text-[#3D4550] leading-[1.75]">{copy.sub}</p>
+        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] font-mono">
+          <span class="inline-flex items-center gap-1.5 text-[#1F7A3A] font-semibold">
             <span class="ut-dot ut-dot--ok" aria-hidden="true"></span>
             {LAB_VERIFIED_ENTRIES.length} {lang === 'zh' ? '组实测证据' : 'Verified Recipes'} ({containerLabCount} Docker Lab + {systemdLabCount} OVH-PVE Systemd)
           </span>
-          <a href={`/${lang}/docs/`} class="text-[#101210] hover:text-[#167800] font-semibold transition-colors">
+          <a href={`/${lang}/docs/`} class="text-[#111418] hover:text-[#1F7A3A] font-semibold transition-colors">
             {lang === 'zh' ? `查阅 ${MATRIX_ITEMS.length} 项 PQC 知识库 →` : `Browse ${MATRIX_ITEMS.length}-Entry PQC Wiki →`}
           </a>
         </div>
@@ -87,20 +87,20 @@ const copy =
       <!-- Left Environment & Policy Selectors -->
       <div class="lg:col-span-4 space-y-4">
         <!-- 1. Security Policy (Dual-Track: International 4 tiers + GM/T 3 tiers) -->
-        <div class="ax-card rounded-2xl p-5">
+        <div class="ax-card rounded-[4px] p-5">
           <div class="flex items-center justify-between mb-3">
-            <span class="font-mono text-[11px] uppercase text-[#787878] font-semibold">
+            <span class="text-[12.5px] text-[#2F4A6D] font-semibold">
               {lang === 'zh' ? '1. 安全策略轨道与档位' : '1. Security Track & Policy'}
             </span>
-            <span class="font-mono text-[10px] text-[#787878]">{TLS_RULES_VERSION}</span>
+            <span class="font-mono text-[11.5px] text-[#5F6873]">{TLS_RULES_VERSION}</span>
           </div>
-          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2F2F2] mb-3">
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-[3px] bg-[#EEF0F3] mb-3">
             <button
               type="button"
               data-track-tab="international"
               class:list={[
-                'track-tab-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold transition-all cursor-pointer',
-                selTrack === 'international' ? 'bg-[#111111] text-white' : 'text-[#5E5E5E] hover:text-[#141414]',
+                'track-tab-btn px-2.5 py-1.5 rounded-[2px] text-[13px] font-semibold transition-all cursor-pointer',
+                selTrack === 'international' ? 'bg-[#111418] text-white' : 'text-[#4B5563] hover:text-[#111418]',
               ]}
             >
               {lang === 'zh' ? `国际 PQC（${intlPolCount}）` : `International (${intlPolCount})`}
@@ -109,8 +109,8 @@ const copy =
               type="button"
               data-track-tab="gm"
               class:list={[
-                'track-tab-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold transition-all cursor-pointer',
-                selTrack === 'gm' ? 'bg-[#111111] text-[#A5FD02]' : 'text-[#5E5E5E] hover:text-[#141414]',
+                'track-tab-btn px-2.5 py-1.5 rounded-[2px] text-[13px] font-semibold transition-all cursor-pointer',
+                selTrack === 'gm' ? 'bg-[#111418] text-[#7FD69B]' : 'text-[#4B5563] hover:text-[#111418]',
               ]}
             >
               {lang === 'zh' ? `国密 / 密评（${gmPolCount}）` : `GM/T China (${gmPolCount})`}
@@ -123,26 +123,26 @@ const copy =
                 data-pol-opt={pol.id}
                 data-pol-track={pol.track}
                 class:list={[
-                  'pol-opt-btn px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer',
+                  'pol-opt-btn px-3 py-2.5 rounded-[3px] border text-left transition-all cursor-pointer',
                   pol.track !== selTrack ? 'hidden' : '',
-                  pol.id === selPol ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]',
+                  pol.id === selPol ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]',
                 ]}
               >
                 <div class="text-xs font-bold leading-snug">{pol.label[lang]}</div>
-                <div class:list={['font-mono text-[10px] mt-0.5', pol.id === selPol ? 'text-[#A5FD02]' : 'text-[#787878]']}>
+                <div class:list={['font-mono text-[11.5px] mt-0.5', pol.id === selPol ? 'text-[#7FD69B]' : 'text-[#5F6873]']}>
                   {pol.badge}
                 </div>
               </button>
             ))}
           </div>
-          <p id="gen-policy-summary" class="mt-3 text-xs text-[#5E5E5E] leading-relaxed">
+          <p id="gen-policy-summary" class="mt-3 text-xs text-[#4B5563] leading-relaxed">
             {lang === 'zh' ? initialRecipe.policySummaryZh : initialRecipe.policySummaryEn}
           </p>
         </div>
 
         <!-- 2. Service / Terminator -->
-        <div class="ax-card rounded-2xl p-5">
-          <div class="font-mono text-[11px] uppercase text-[#707670] font-semibold mb-3">
+        <div class="ax-card rounded-[4px] p-5">
+          <div class="text-[12.5px] text-[#2F4A6D] font-semibold mb-3">
             {lang === 'zh' ? `2. 服务 / 终结器（${GENERATOR_SERVICE_OPTIONS.length} 款）` : `2. Service / Terminator (${GENERATOR_SERVICE_OPTIONS.length})`}
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -151,26 +151,26 @@ const copy =
                 type="button"
                 data-svc-opt={svc.id}
                 class:list={[
-                  'svc-opt-btn ut-press px-3 py-2.5 rounded-xl border text-xs font-bold text-left cursor-pointer',
-                  svc.id === selSvc ? 'bg-[#101210] text-white border-[#101210]' : 'bg-[#F8F9F7] text-[#101210] border-black/8 hover:border-[#101210]',
+                  'svc-opt-btn ut-press px-3 py-2.5 rounded-[3px] border text-xs font-bold text-left cursor-pointer',
+                  svc.id === selSvc ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]',
                 ]}
               >
                 <div>{svc.labelBilingual[lang]}</div>
-                <div class:list={['font-mono text-[10px] font-normal mt-0.5', svc.id === selSvc ? 'text-[#98F514]' : 'text-[#707670]']}>{svc.tlsStack}</div>
+                <div class:list={['font-mono text-[11.5px] font-normal mt-0.5', svc.id === selSvc ? 'text-[#7FD69B]' : 'text-[#5F6873]']}>{svc.tlsStack}</div>
               </button>
             ))}
           </div>
         </div>
 
         <!-- 3. Operating System -->
-        <div class="ax-card rounded-2xl p-5">
-          <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
+        <div class="ax-card rounded-[4px] p-5">
+          <div class="text-[12.5px] text-[#2F4A6D] font-semibold mb-3">
             {lang === 'zh' ? `3. Linux 发行版（${GENERATOR_OS_OPTIONS.length} 个维护中发行版）` : `3. Operating System (${GENERATOR_OS_OPTIONS.length} Maintained Distros)`}
           </div>
           <div class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
             {osFamilyOrder.map((family) => (
               <div>
-                <div class="font-mono text-[10px] uppercase tracking-wider text-[#787878] font-bold mb-1.5 px-1">
+                <div class="text-[11.5px] text-[#2F4A6D] font-bold mb-1.5 px-1">
                   {family}
                 </div>
                 <div class="space-y-1.5">
@@ -179,23 +179,23 @@ const copy =
                       type="button"
                       data-os-opt={os.id}
                       class:list={[
-                        'os-opt-btn w-full text-left px-3.5 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2',
-                        os.id === selOs ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]',
+                        'os-opt-btn w-full text-left px-3.5 py-2 rounded-[3px] border transition-all cursor-pointer flex items-center justify-between gap-2',
+                        os.id === selOs ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]',
                       ]}
                     >
                       <div class="min-w-0">
                         <div class="text-xs font-bold truncate">{os.label}</div>
-                        <div class:list={['font-mono text-[10px] truncate', os.id === selOs ? 'text-[#A5FD02]' : 'text-[#787878]']}>
+                        <div class:list={['font-mono text-[11.5px] truncate', os.id === selOs ? 'text-[#7FD69B]' : 'text-[#5F6873]']}>
                           OpenSSL {os.openssl}
                         </div>
                       </div>
                       <span class:list={[
-                        'font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0',
+                        'font-mono text-[11.5px] font-bold px-2 py-0.5 rounded-[2px] shrink-0',
                         os.capabilities.openssl === 'supported'
-                          ? 'bg-[#E8FDE0] text-[#1D8C00]'
+                          ? 'bg-[#E8F3EC] text-[#1F7A3A]'
                           : os.capabilities.openssl === 'unknown'
-                            ? 'bg-[#FFFBEB] text-[#B45309]'
-                            : 'bg-[#FEF2F2] text-[#C81E1E]',
+                            ? 'bg-[#FBF3E2] text-[#8A5A00]'
+                            : 'bg-[#FCEBEE] text-[#C8102E]',
                       ]}>
                         {os.capabilities.openssl === 'supported' ? 'ML-KEM' : os.capabilities.openssl === 'unknown' ? 'VERIFY' : 'NO 3.5'}
                       </span>
@@ -208,8 +208,8 @@ const copy =
         </div>
 
         <!-- 4. Edge / CDN Topology -->
-        <div class="ax-card rounded-2xl p-5">
-          <div class="font-mono text-[11px] uppercase text-[#787878] font-semibold mb-3">
+        <div class="ax-card rounded-[4px] p-5">
+          <div class="text-[12.5px] text-[#2F4A6D] font-semibold mb-3">
             {lang === 'zh' ? '4. 边缘 / CDN 拓扑' : '4. Edge / CDN Topology'}
           </div>
           <div class="space-y-2">
@@ -218,8 +218,8 @@ const copy =
                 type="button"
                 data-topo-opt={topo.id}
                 class:list={[
-                  'topo-opt-btn w-full text-left px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer',
-                  topo.id === selTopo ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]',
+                  'topo-opt-btn w-full text-left px-3.5 py-2 rounded-[3px] border text-xs font-semibold transition-all cursor-pointer',
+                  topo.id === selTopo ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]',
                 ]}
               >
                 {topo.labelBilingual[lang]}
@@ -234,11 +234,11 @@ const copy =
         <div
           id="gen-verdict-card"
           class:list={[
-            'rounded-2xl bg-white border overflow-hidden',
+            'rounded-[4px] bg-white border overflow-hidden',
             initialRecipe.verdict === 'crash-risk-upgrade-needed'
-              ? 'border-[#B91C1C]/35'
+              ? 'border-[#C8102E]/35'
               : initialRecipe.verdict === 'workaround-available'
-                ? 'border-[#9A5708]/35'
+                ? 'border-[#8A5A00]/35'
                 : 'border-black/10',
           ]}
         >
@@ -247,10 +247,10 @@ const copy =
               <span id="gen-verdict-tag" class:list={[
                 'font-bold uppercase',
                 initialRecipe.verdict === 'crash-risk-upgrade-needed'
-                  ? 'text-[#B91C1C]'
+                  ? 'text-[#C8102E]'
                   : initialRecipe.verdict === 'workaround-available'
-                    ? 'text-[#9A5708]'
-                    : 'text-[#167800]',
+                    ? 'text-[#8A5A00]'
+                    : 'text-[#1F7A3A]',
               ]}>
                 {initialRecipe.verdict === 'crash-risk-upgrade-needed'
                   ? (lang === 'zh' ? '兼容性防崩护栏' : 'VERSION INCOMPATIBILITY GUARD')
@@ -258,16 +258,16 @@ const copy =
                     ? (lang === 'zh' ? '独立内置 TLS 栈' : 'BUNDLED TLS STACK')
                     : (lang === 'zh' ? `声明式安全配方 (${initialRecipe.policyBadge})` : `DECLARATIVE RECIPE (${initialRecipe.policyBadge})`)}
               </span>
-              <span id="gen-crumb" class="text-[#707670]">{selOs} · {selSvc} · {selPol} · {selTopo}</span>
+              <span id="gen-crumb" class="text-[#5F6873]">{selOs} · {selSvc} · {selPol} · {selTopo}</span>
             </div>
-            <h2 id="gen-verdict-title" class="text-xl font-extrabold text-[#101210]">{initialRecipe.verdictTitle}</h2>
-            <p id="gen-verdict-summary" class="text-sm text-[#4A4F4A] leading-relaxed">{initialRecipe.verdictSummary}</p>
+            <h2 id="gen-verdict-title" class="text-xl font-extrabold text-[#111418]">{initialRecipe.verdictTitle}</h2>
+            <p id="gen-verdict-summary" class="text-sm text-[#3D4550] leading-relaxed">{initialRecipe.verdictSummary}</p>
           </div>
 
           <!-- UpdateTLS Lab Multi-Entry Evidence Band (Hairline separated, zero nested card!) -->
-          <div id="gen-lab-box" class="px-6 py-4 bg-[#FAFBFA] border-t border-black/8 space-y-2.5 text-xs font-mono">
+          <div id="gen-lab-box" class="px-6 py-4 bg-[#F7F8FA] border-t border-black/8 space-y-2.5 text-xs font-mono">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span id="gen-lab-pill" class="px-2 py-0.5 rounded-md font-semibold text-[11px] bg-[#ECF8E5] text-[#167800]">
+              <span id="gen-lab-pill" class="px-2 py-0.5 rounded-[2px] font-semibold text-[12.5px] bg-[#E8F3EC] text-[#1F7A3A]">
                 {initialRecipe.labVerified.length > 0
                   ? (initialRecipe.labVerified[0].artifactHash && initialRecipe.labVerified[0].artifactMatches === false
                       ? (initialRecipe.labVerified[0].outcome === 'verified_crash_guard'
@@ -282,86 +282,86 @@ const copy =
                           : 'CONTAINER IMAGE LAB VERIFIED')
                   : (lang === 'zh' ? '文档规则推断（尚未进入自动实测矩阵）' : 'DOCUMENTED RULE (NOT YET LAB-VERIFIED)')}
               </span>
-              <span id="gen-lab-meta" class="text-[11px] text-[#707670]">
+              <span id="gen-lab-meta" class="text-[12.5px] text-[#5F6873]">
                 {initialRecipe.labVerified.length > 0
                   ? `${initialRecipe.labVerified[0].runner}${initialRecipe.labVerified[0].imageRef ? ` (${initialRecipe.labVerified[0].imageRef})` : ''} · ${initialRecipe.labVerified[0].testedAt.slice(0, 10)}`
                   : ''}
               </span>
             </div>
-            <div id="gen-lab-checks" class="flex flex-wrap gap-x-3.5 gap-y-1 text-[11px]"></div>
-            <div id="gen-lab-detail" class="text-[11px] text-[#4A4F4A] leading-relaxed"></div>
+            <div id="gen-lab-checks" class="flex flex-wrap gap-x-3.5 gap-y-1 text-[12.5px]"></div>
+            <div id="gen-lab-detail" class="text-[12.5px] text-[#3D4550] leading-relaxed"></div>
             <div id="gen-lab-extra" class="space-y-2.5 pt-2.5 border-t border-black/8 hidden"></div>
           </div>
 
           <!-- Real-Distro Empirical Verification Footer Strip -->
           <div class="px-6 py-3.5 border-t border-black/8 flex flex-wrap items-center justify-between gap-2 text-xs font-mono bg-white">
             <div class="min-w-0">
-              <span class="text-[#167800] font-semibold mr-2">EVIDENCE</span>
-              <span id="gen-evidence-badge" class="text-[#101210] font-medium">{initialRecipe.evidenceBadge}</span>
+              <span class="text-[#1F7A3A] font-semibold mr-2">EVIDENCE</span>
+              <span id="gen-evidence-badge" class="text-[#111418] font-medium">{initialRecipe.evidenceBadge}</span>
             </div>
             <div class="flex items-center gap-4 shrink-0">
-              <a id="gen-wiki-link" href={`/${lang}/docs/distros/${initialRecipe.osWikiSlug}/`} class="text-[#101210] hover:text-[#167800] font-semibold">
+              <a id="gen-wiki-link" href={`/${lang}/docs/distros/${initialRecipe.osWikiSlug}/`} class="text-[#111418] hover:text-[#1F7A3A] font-semibold">
                 {lang === 'zh' ? '发行版文档 →' : 'Distro Wiki →'}
               </a>
-              <a id="gen-evidence-link" href={initialRecipe.evidenceUrl} target="_blank" rel="noopener" class="text-[#167800] hover:underline font-semibold">
+              <a id="gen-evidence-link" href={initialRecipe.evidenceUrl} target="_blank" rel="noopener" class="text-[#1F7A3A] hover:underline font-semibold">
                 {lang === 'zh' ? '实测源码' : 'Lab Harness'}
               </a>
             </div>
           </div>
-          <div id="gen-os-note" class="px-6 py-2.5 bg-[#F8F9F7] border-t border-black/8 font-mono text-[11px] text-[#5A605A]">{initialRecipe.osNote}</div>
+          <div id="gen-os-note" class="px-6 py-2.5 bg-[#F4F5F7] border-t border-black/8 font-mono text-[12.5px] text-[#4B5563]">{initialRecipe.osNote}</div>
 
-          <div id="gen-crash-warn" class:list={['px-6 py-3.5 bg-[#FEF2F2] border-t border-[#B91C1C]/20 font-mono text-xs text-[#B91C1C]', !initialRecipe.crashWarning && 'hidden']}>
+          <div id="gen-crash-warn" class:list={['px-6 py-3.5 bg-[#FCEBEE] border-t border-[#C8102E]/20 font-mono text-xs text-[#C8102E]', !initialRecipe.crashWarning && 'hidden']}>
             {initialRecipe.crashWarning ?? ''}
           </div>
         </div>
 
         <!-- Canonical Deployable Artifact + CLI Equivalent -->
-        <div id="gen-artifact-box" class="ax-terminal rounded-2xl overflow-hidden">
+        <div id="gen-artifact-box" class="ax-terminal rounded-[4px] overflow-hidden">
           <div class="px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span class="font-mono text-xs text-[#A5FD02]">CANONICAL ARTIFACT // EXACT LAB-TESTED BYTES</span>
-              <span id="gen-artifact-hash" class="ml-3 font-mono text-[11px] text-white/60">
+              <span class="font-mono text-xs text-[#7FD69B]">CANONICAL ARTIFACT // EXACT LAB-TESTED BYTES</span>
+              <span id="gen-artifact-hash" class="ml-3 font-mono text-[12.5px] text-white/60">
                 {initialRecipe.artifactHash ? initialRecipe.artifactHash.slice(0, 23) + '…' : 'BLOCKED (NO ARTIFACT)'}
               </span>
             </div>
-            <button type="button" data-copy-id="gen-artifact-content" class="gen-copy-btn px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 font-mono text-[11px] text-white cursor-pointer">
+            <button type="button" data-copy-id="gen-artifact-content" class="gen-copy-btn px-3 py-1 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">
               {lang === 'zh' ? '复制精确配置' : 'Copy Exact Artifact'}
             </button>
           </div>
-          <pre id="gen-artifact-content" class="p-5 text-xs font-mono text-[#A5FD02] overflow-x-auto leading-relaxed">{initialRecipe.artifact ? initialRecipe.artifact.content : '# No deployable artifact emitted (policy blocked).'}</pre>
-          <div class="px-5 py-2.5 border-t border-white/10 bg-black/30 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-white/70">
+          <pre id="gen-artifact-content" class="p-5 text-xs font-mono text-[#7FD69B] overflow-x-auto leading-relaxed">{initialRecipe.artifact ? initialRecipe.artifact.content : '# No deployable artifact emitted (policy blocked).'}</pre>
+          <div class="px-5 py-2.5 border-t border-white/10 bg-black/30 flex flex-wrap items-center justify-between gap-2 text-[12.5px] font-mono text-white/70">
             <span id="gen-cli-cmd">updatetls recipe --os {selOs} --service {selSvc} --policy {selPol} --lang {lang}</span>
-            <button type="button" data-copy-id="gen-cli-cmd" class="gen-copy-btn px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] text-white cursor-pointer">
+            <button type="button" data-copy-id="gen-cli-cmd" class="gen-copy-btn px-2.5 py-0.5 rounded-[2px] bg-white/10 hover:bg-white/20 text-[11.5px] text-white cursor-pointer">
               {lang === 'zh' ? '复制 CLI 命令' : 'Copy CLI'}
             </button>
           </div>
         </div>
 
-        <div class="ax-terminal rounded-[24px] overflow-hidden">
+        <div class="ax-terminal rounded-[4px] overflow-hidden">
           <div class="px-5 py-3 border-b border-white/10 flex items-center justify-between">
-            <span class="font-mono text-xs text-[#A5FD02]">STEP 1 // PRE-FLIGHT CHECK (READ-ONLY)</span>
-            <button type="button" data-copy-id="gen-preflight" class="gen-copy-btn px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 font-mono text-[11px] text-white cursor-pointer">Copy</button>
+            <span class="font-mono text-xs text-[#7FD69B]">STEP 1 // PRE-FLIGHT CHECK (READ-ONLY)</span>
+            <button type="button" data-copy-id="gen-preflight" class="gen-copy-btn px-3 py-1 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">Copy</button>
           </div>
           <pre id="gen-preflight" class="p-5 text-xs font-mono text-white/90 overflow-x-auto leading-relaxed">{initialRecipe.preflightCmd}</pre>
         </div>
 
-        <div class="ax-terminal rounded-[24px] overflow-hidden">
+        <div class="ax-terminal rounded-[4px] overflow-hidden">
           <div class="px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span class="font-mono text-xs text-[#A5FD02]">STEP 2 // UNIFIED CONFIG DIFF</span>
+              <span class="font-mono text-xs text-[#7FD69B]">STEP 2 // UNIFIED CONFIG DIFF</span>
               <span id="gen-path" class="ml-3 font-mono text-xs text-white/60">{initialRecipe.configPath}</span>
             </div>
-            <button type="button" id="gen-copy-diff" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 font-mono text-[11px] text-white cursor-pointer">
+            <button type="button" id="gen-copy-diff" class="px-3 py-1 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">
               {lang === 'zh' ? '复制新增行' : 'Copy Added Lines'}
             </button>
           </div>
           <div id="gen-diff-box" class="p-4 font-mono text-xs leading-relaxed overflow-x-auto space-y-0.5"></div>
         </div>
 
-        <div class="ax-card rounded-[24px] p-5">
-          <div class="font-mono text-[11px] uppercase text-[#1D8C00] font-bold">STEP 3 // TOPOLOGY &amp; OPERATOR SAFETY NOTE</div>
-          <p id="gen-cdn-note" class="mt-2 text-sm text-[#4A4A4A] leading-relaxed">{initialRecipe.cdnNote}</p>
-          <p class="mt-2 font-mono text-[11px] text-[#787878]">
+        <div class="ax-card rounded-[4px] p-5">
+          <div class="text-[12.5px] text-[#1F7A3A] font-bold">STEP 3 // TOPOLOGY &amp; OPERATOR SAFETY NOTE</div>
+          <p id="gen-cdn-note" class="mt-2 text-sm text-[#3D4550] leading-relaxed">{initialRecipe.cdnNote}</p>
+          <p class="mt-2 font-mono text-[12.5px] text-[#5F6873]">
             {lang === 'zh'
               ? '安全提示：请先执行备份与语法检查，确认零报错后再手动重载服务；修改 SSH 配置时务必保留带外控制台并先在隔离端口验证。'
               : 'Operator reminder: Always back up configs and run syntax checks before manually reloading. Retain out-of-band console access when modifying sshd.'}
@@ -369,18 +369,18 @@ const copy =
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="ax-terminal rounded-[24px] overflow-hidden">
+          <div class="ax-terminal rounded-[4px] overflow-hidden">
             <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-              <span class="font-mono text-[11px] text-[#A5FD02]">STEP 4A // SYNTAX &amp; LIVE VERIFY</span>
-              <button type="button" data-copy-id="gen-verify" class="gen-copy-btn px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 font-mono text-[11px] text-white cursor-pointer">Copy</button>
+              <span class="font-mono text-[12.5px] text-[#7FD69B]">STEP 4A // SYNTAX &amp; LIVE VERIFY</span>
+              <button type="button" data-copy-id="gen-verify" class="gen-copy-btn px-2.5 py-0.5 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">Copy</button>
             </div>
             <pre id="gen-verify" class="p-4 text-xs font-mono text-emerald-200 overflow-x-auto whitespace-pre-wrap">{initialRecipe.verifyCmd}</pre>
           </div>
 
-          <div class="ax-terminal rounded-[24px] overflow-hidden">
+          <div class="ax-terminal rounded-[4px] overflow-hidden">
             <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-              <span class="font-mono text-[11px] text-amber-300">STEP 4B // ROLLBACK</span>
-              <button type="button" data-copy-id="gen-rollback" class="gen-copy-btn px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 font-mono text-[11px] text-white cursor-pointer">Copy</button>
+              <span class="font-mono text-[12.5px] text-amber-300">STEP 4B // ROLLBACK</span>
+              <button type="button" data-copy-id="gen-rollback" class="gen-copy-btn px-2.5 py-0.5 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">Copy</button>
             </div>
             <pre id="gen-rollback" class="p-4 text-xs font-mono text-amber-200 overflow-x-auto whitespace-pre-wrap">{initialRecipe.rollbackCmd || (lang === 'zh' ? '# 当前策略已阻断，未生成配置变更，无需回滚。' : '# Policy blocked; no configuration changes emitted.')}</pre>
           </div>
@@ -422,7 +422,7 @@ const copy =
         const div = document.createElement('div');
         const cls =
           line.type === 'add'
-            ? 'bg-emerald-500/15 text-[#A5FD02]'
+            ? 'bg-emerald-500/15 text-[#7FD69B]'
             : line.type === 'del'
               ? 'bg-rose-500/15 text-rose-300 line-through'
               : 'text-white/65';
@@ -441,7 +441,7 @@ const copy =
         ];
         items.forEach(([txt]) => {
           const sp = document.createElement('span');
-          sp.className = 'px-2 py-0.5 rounded-md bg-[#E8FDE0] text-[#1D8C00] font-bold';
+          sp.className = 'px-2 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-bold';
           sp.textContent = `✓ ${txt}`;
           container.appendChild(sp);
         });
@@ -454,13 +454,13 @@ const copy =
           const label = CHECK_LABELS[key]?.[curLang] ?? key;
           const sp = document.createElement('span');
           if (val.status === 'pass') {
-            sp.className = 'text-[#167800] font-semibold';
+            sp.className = 'text-[#1F7A3A] font-semibold';
             sp.textContent = `✓ ${label}`;
           } else if (val.status === 'fail') {
-            sp.className = 'text-[#B91C1C] font-semibold';
+            sp.className = 'text-[#C8102E] font-semibold';
             sp.textContent = `✗ ${label}`;
           } else {
-            sp.className = 'text-[#707670]';
+            sp.className = 'text-[#5F6873]';
             sp.textContent = `· ${label} (${curLang === 'zh' ? '未测' : 'not run'})`;
           }
           container.appendChild(sp);
@@ -479,8 +479,8 @@ const copy =
       legacy.forEach(([txt, ok]) => {
         const sp = document.createElement('span');
         sp.className = ok
-          ? 'px-2 py-0.5 rounded-md bg-[#E8FDE0] text-[#1D8C00] font-bold'
-          : 'px-2 py-0.5 rounded-md bg-[#F4F5F6] text-[#5E5E5E]';
+          ? 'px-2 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-bold'
+          : 'px-2 py-0.5 rounded-[2px] bg-[#F4F5F7] text-[#4B5563]';
         sp.textContent = `${ok ? '✓' : '·'} ${txt}`;
         container.appendChild(sp);
       });
@@ -503,23 +503,23 @@ const copy =
         return isHistorical
           ? {
               text: '◷ LAB VERIFIED CRASH GUARD (HISTORICAL ARTIFACT)',
-              cls: 'px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#FFFBEB] text-[#B45309]',
+              cls: 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#FBF3E2] text-[#8A5A00]',
             }
           : {
               text: '✓ LAB VERIFIED CRASH GUARD',
-              cls: 'px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#FEF2F2] text-[#C81E1E]',
+              cls: 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#FCEBEE] text-[#C8102E]',
             };
       }
       const scopeLabel = e.scope === 'distro_systemd' ? 'DISTRO SYSTEMD VERIFIED' : 'CONTAINER IMAGE LAB VERIFIED';
       if (isHistorical) {
         return {
           text: `◷ ${scopeLabel} (HISTORICAL ARTIFACT)`,
-          cls: 'px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#FFFBEB] text-[#B45309]',
+          cls: 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#FBF3E2] text-[#8A5A00]',
         };
       }
       return {
         text: `✓ ${scopeLabel}`,
-        cls: 'px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#E8FDE0] text-[#1D8C00]',
+        cls: 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#E8F3EC] text-[#1F7A3A]',
       };
     }
 
@@ -528,11 +528,11 @@ const copy =
       const set = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       const card = document.getElementById('gen-verdict-card');
       if (card) {
-        card.className = `rounded-2xl bg-white border overflow-hidden ${
+        card.className = `rounded-[4px] bg-white border overflow-hidden ${
           r.verdict === 'crash-risk-upgrade-needed'
-            ? 'border-[#B91C1C]/35'
+            ? 'border-[#C8102E]/35'
             : r.verdict === 'workaround-available'
-              ? 'border-[#9A5708]/35'
+              ? 'border-[#8A5A00]/35'
               : 'border-black/10'
         }`;
       }
@@ -540,10 +540,10 @@ const copy =
       if (vTag) {
         vTag.className = `font-bold uppercase ${
           r.verdict === 'crash-risk-upgrade-needed'
-            ? 'text-[#B91C1C]'
+            ? 'text-[#C8102E]'
             : r.verdict === 'workaround-available'
-              ? 'text-[#9A5708]'
-              : 'text-[#167800]'
+              ? 'text-[#8A5A00]'
+              : 'text-[#1F7A3A]'
         }`;
       }
       set(
@@ -600,15 +600,15 @@ const copy =
               pill.className = ep.cls;
               pill.textContent = ep.text;
               const meta = document.createElement('span');
-              meta.className = 'text-[11px] text-[#5E5E5E]';
+              meta.className = 'text-[12.5px] text-[#4B5563]';
               meta.textContent = `${extra.runner}${extra.imageRef ? ` (${extra.imageRef})` : ''} · ${extra.testedAt.slice(0, 10)} · commit ${extra.gitCommit}`;
               top.appendChild(pill);
               top.appendChild(meta);
               const chk = document.createElement('div');
-              chk.className = 'flex flex-wrap gap-1.5 text-[10px]';
+              chk.className = 'flex flex-wrap gap-1.5 text-[11.5px]';
               appendCheckBadges(chk, extra);
               const det = document.createElement('div');
-              det.className = 'text-[11px] text-[#4A4A4A] leading-relaxed';
+              det.className = 'text-[12.5px] text-[#3D4550] leading-relaxed';
               det.textContent = formatEntrySummary(extra);
               row.appendChild(top);
               row.appendChild(chk);
@@ -617,7 +617,7 @@ const copy =
             });
           }
         } else {
-          labPill.className = 'px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-[#F4F5F6] text-[#5E5E5E]';
+          labPill.className = 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#F4F5F7] text-[#4B5563]';
           labPill.textContent = curLang === 'zh' ? '文档规则推断（尚未进入自动实测矩阵）' : 'DOCUMENTED RULE (NOT YET LAB-VERIFIED)';
           labMeta.textContent = '';
           labDetail.textContent = curLang === 'zh'
@@ -649,38 +649,38 @@ const copy =
       document.querySelectorAll<HTMLButtonElement>('.track-tab-btn').forEach((b) => {
         const tr = b.getAttribute('data-track-tab');
         const sel = tr === curTrack;
-        b.className = `track-tab-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold transition-all cursor-pointer ${
-          sel ? (tr === 'gm' ? 'bg-[#111111] text-[#A5FD02]' : 'bg-[#111111] text-white') : 'text-[#5E5E5E] hover:text-[#141414]'
+        b.className = `track-tab-btn px-2.5 py-1.5 rounded-[2px] font-mono text-[12.5px] font-bold transition-all cursor-pointer ${
+          sel ? (tr === 'gm' ? 'bg-[#111418] text-[#7FD69B]' : 'bg-[#111418] text-white') : 'text-[#4B5563] hover:text-[#111418]'
         }`;
       });
       document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) => {
         const polTrack = b.getAttribute('data-pol-track') || 'international';
         const visible = polTrack === curTrack;
         const sel = b.getAttribute('data-pol-opt') === curPol;
-        b.className = `pol-opt-btn px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${visible ? '' : 'hidden'} ${
-          sel ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]'
+        b.className = `pol-opt-btn px-3 py-2.5 rounded-[3px] border text-left transition-all cursor-pointer ${visible ? '' : 'hidden'} ${
+          sel ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]'
         }`;
         const sub = b.children[1] as HTMLElement | undefined;
-        if (sub) sub.className = `font-mono text-[10px] mt-0.5 ${sel ? 'text-[#A5FD02]' : 'text-[#787878]'}`;
+        if (sub) sub.className = `font-mono text-[11.5px] mt-0.5 ${sel ? 'text-[#7FD69B]' : 'text-[#5F6873]'}`;
       });
       document.querySelectorAll<HTMLButtonElement>('.os-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-os-opt') === curOs;
-        b.className = `os-opt-btn w-full text-left px-3.5 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
-          sel ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]'
+        b.className = `os-opt-btn w-full text-left px-3.5 py-2 rounded-[3px] border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+          sel ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]'
         }`;
       });
       document.querySelectorAll<HTMLButtonElement>('.svc-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-svc-opt') === curSvc;
-        b.className = `svc-opt-btn ut-press px-3 py-2.5 rounded-xl border text-xs font-bold text-left cursor-pointer ${
-          sel ? 'bg-[#101210] text-white border-[#101210]' : 'bg-[#F8F9F7] text-[#101210] border-black/8 hover:border-[#101210]'
+        b.className = `svc-opt-btn ut-press px-3 py-2.5 rounded-[3px] border text-xs font-bold text-left cursor-pointer ${
+          sel ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]'
         }`;
         const sub = b.children[1] as HTMLElement | undefined;
-        if (sub) sub.className = `font-mono text-[10px] font-normal mt-0.5 ${sel ? 'text-[#98F514]' : 'text-[#707670]'}`;
+        if (sub) sub.className = `font-mono text-[11.5px] font-normal mt-0.5 ${sel ? 'text-[#7FD69B]' : 'text-[#5F6873]'}`;
       });
       document.querySelectorAll<HTMLButtonElement>('.topo-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-topo-opt') === curTopo;
-        b.className = `topo-opt-btn w-full text-left px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-          sel ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F6F6] text-[#141414] border-black/8 hover:border-[#141414]'
+        b.className = `topo-opt-btn w-full text-left px-3.5 py-2 rounded-[3px] border text-xs font-semibold transition-all cursor-pointer ${
+          sel ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]'
         }`;
       });
     }

@@ -35,50 +35,50 @@ const copy =
   <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
     <div class="max-w-5xl mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#101210] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
-        <p class="mt-3 text-[15px] text-[#4A4F4A] leading-[1.75]">{copy.sub}</p>
+        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#111418] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
+        <p class="mt-3 text-[15px] text-[#3D4550] leading-[1.75]">{copy.sub}</p>
       </div>
     </div>
   </section>
 
   <section class="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-6">
     <!-- Input Workbench -->
-    <div class="ax-card rounded-2xl p-6 space-y-4">
+    <div class="ax-card rounded-[4px] p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
-          <span class="text-[#787878] mr-1">{lang === 'zh' ? '加载示例：' : 'Load sample:'}</span>
-          <button type="button" data-sample="go" class="prj-sample px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white cursor-pointer">go.mod</button>
-          <button type="button" data-sample="rust" class="prj-sample px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white cursor-pointer">Cargo.lock</button>
-          <button type="button" data-sample="node" class="prj-sample px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white cursor-pointer">package.json</button>
-          <button type="button" data-sample="python" class="prj-sample px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white cursor-pointer">requirements.txt</button>
+          <span class="text-[#5F6873] mr-1">{lang === 'zh' ? '加载示例：' : 'Load sample:'}</span>
+          <button type="button" data-sample="go" class="prj-sample px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white cursor-pointer">go.mod</button>
+          <button type="button" data-sample="rust" class="prj-sample px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white cursor-pointer">Cargo.lock</button>
+          <button type="button" data-sample="node" class="prj-sample px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white cursor-pointer">package.json</button>
+          <button type="button" data-sample="python" class="prj-sample px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white cursor-pointer">requirements.txt</button>
         </div>
-        <span class="px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[10px] font-bold">0B UPLOADED</span>
+        <span class="px-2.5 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[11.5px] font-bold">0B UPLOADED</span>
       </div>
 
-      <label class="block rounded-2xl border-2 border-dashed border-black/15 hover:border-[#3CD600] bg-[#FAFAFA] p-5 text-center cursor-pointer transition-colors">
+      <label class="block rounded-[4px] border-2 border-dashed border-black/15 hover:border-[#1F7A3A] bg-[#F7F8FA] p-5 text-center cursor-pointer transition-colors">
         <input id="prj-file" type="file" accept=".mod,.lock,.json,.txt,.toml,.xml" class="hidden" />
-        <div class="font-mono text-xs font-bold text-[#141414]">{copy.dropLabel}</div>
-        <div id="prj-file-name" class="font-mono text-[11px] text-[#787878] mt-1">go.mod · Cargo.lock · package-lock.json · requirements.txt · composer.lock · pom.xml</div>
+        <div class="font-mono text-xs font-bold text-[#111418]">{copy.dropLabel}</div>
+        <div id="prj-file-name" class="font-mono text-[12.5px] text-[#5F6873] mt-1">go.mod · Cargo.lock · package-lock.json · requirements.txt · composer.lock · pom.xml</div>
       </label>
 
       <textarea
         id="prj-text"
         rows="7"
         placeholder={copy.pastePh}
-        class="w-full p-4 rounded-2xl bg-[#F6F6F6] border border-black/10 focus:border-[#111111] focus:bg-white outline-none font-mono text-xs text-[#141414]"
+        class="w-full p-4 rounded-[4px] bg-[#F4F5F7] border border-black/10 focus:border-[#111418] focus:bg-white outline-none font-mono text-xs text-[#111418]"
       ></textarea>
 
-      <div id="prj-err" class="hidden p-3 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/25 font-mono text-xs text-[#C81E1E]"></div>
+      <div id="prj-err" class="hidden p-3 rounded-[3px] bg-[#FCEBEE] border border-[#C8102E]/25 font-mono text-xs text-[#C8102E]"></div>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <button id="prj-run" type="button" class="px-6 py-2.5 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
+        <button id="prj-run" type="button" class="px-6 py-2.5 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] hover:text-[#111418] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
           {copy.analyzeBtn}
         </button>
         <div class="flex items-center gap-2">
-          <button id="prj-export-cbom" type="button" class="hidden px-4 py-2 rounded-full bg-[#E8FDE0] hover:bg-[#3CD600] text-[#141414] font-mono text-xs font-bold cursor-pointer transition-colors">
+          <button id="prj-export-cbom" type="button" class="hidden px-4 py-2 rounded-[2px] bg-[#E8F3EC] hover:bg-[#1F7A3A] text-[#111418] font-mono text-xs font-bold cursor-pointer transition-colors">
             {copy.exportBtn}
           </button>
-          <a href={buildCanonicalPath(lang, 'audit')} class="font-mono text-xs text-[#5E5E5E] hover:text-[#111111] underline">
+          <a href={buildCanonicalPath(lang, 'audit')} class="font-mono text-xs text-[#4B5563] hover:text-[#111418] underline">
             {lang === 'zh' ? '在离线工作台导入 CBOM →' : 'Import CBOM in /audit/ →'}
           </a>
         </div>
@@ -87,30 +87,30 @@ const copy =
 
     <!-- Results Area -->
     <div id="prj-results" class="hidden space-y-5">
-      <div class="ax-card rounded-[24px] p-6">
+      <div class="ax-card rounded-[4px] p-6">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-black/6">
           <div>
-            <div id="prj-eco" class="font-mono text-xs text-[#1D8C00] font-bold"></div>
-            <h2 id="prj-title" class="text-xl font-extrabold text-[#141414] mt-0.5"></h2>
+            <div id="prj-eco" class="font-mono text-xs text-[#1F7A3A] font-bold"></div>
+            <h2 id="prj-title" class="text-xl font-extrabold text-[#111418] mt-0.5"></h2>
           </div>
-          <div id="prj-scanned" class="font-mono text-xs text-[#787878]"></div>
+          <div id="prj-scanned" class="font-mono text-xs text-[#5F6873]"></div>
         </div>
 
         <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-center">
-          <div class="p-3 rounded-2xl bg-[#E8FDE0]">
-            <div class="text-[10px] text-[#1D8C00] font-bold">PQC READY</div>
-            <div id="prj-c-ready" class="text-2xl font-extrabold text-[#1D8C00] mt-1">0</div>
+          <div class="p-3 rounded-[4px] bg-[#E8F3EC]">
+            <div class="text-[11.5px] text-[#1F7A3A] font-bold">PQC READY</div>
+            <div id="prj-c-ready" class="text-2xl font-extrabold text-[#1F7A3A] mt-1">0</div>
           </div>
-          <div class="p-3 rounded-2xl bg-[#FEF2F2]">
-            <div class="text-[10px] text-[#C81E1E] font-bold">UPGRADE / CLASSICAL</div>
-            <div id="prj-c-upg" class="text-2xl font-extrabold text-[#C81E1E] mt-1">0</div>
+          <div class="p-3 rounded-[4px] bg-[#FCEBEE]">
+            <div class="text-[11.5px] text-[#C8102E] font-bold">UPGRADE / CLASSICAL</div>
+            <div id="prj-c-upg" class="text-2xl font-extrabold text-[#C8102E] mt-1">0</div>
           </div>
-          <div class="p-3 rounded-2xl bg-[#FFFBEB]">
-            <div class="text-[10px] text-[#B45309] font-bold">RUNTIME DEPENDENT</div>
-            <div id="prj-c-rt" class="text-2xl font-extrabold text-[#B45309] mt-1">0</div>
+          <div class="p-3 rounded-[4px] bg-[#FBF3E2]">
+            <div class="text-[11.5px] text-[#8A5A00] font-bold">RUNTIME DEPENDENT</div>
+            <div id="prj-c-rt" class="text-2xl font-extrabold text-[#8A5A00] mt-1">0</div>
           </div>
-          <div class="p-3 rounded-2xl bg-[#111111] text-white">
-            <div class="text-[10px] text-[#A5FD02] font-bold">CRYPTO MATCHES</div>
+          <div class="p-3 rounded-[4px] bg-[#111418] text-white">
+            <div class="text-[11.5px] text-[#7FD69B] font-bold">CRYPTO MATCHES</div>
             <div id="prj-c-tot" class="text-2xl font-extrabold mt-1">0</div>
           </div>
         </div>
@@ -187,7 +187,7 @@ const copy =
 
       if (res.findings.length === 0) {
         const empty = document.createElement('div');
-        empty.className = 'ax-card rounded-2xl p-6 font-mono text-xs text-[#5E5E5E]';
+        empty.className = 'ax-card rounded-[4px] p-6 font-mono text-xs text-[#4B5563]';
         empty.textContent = 'No known cryptography/TLS packages matched in this manifest. Check your runtime (Go/OpenSSL/Node/JDK) directly with the offline Go probe.';
         listEl.appendChild(empty);
         return;
@@ -197,37 +197,37 @@ const copy =
       const toRender = res.findings.slice(0, MAX_RENDER_FINDINGS);
       if (res.findings.length > MAX_RENDER_FINDINGS) {
         const warn = document.createElement('div');
-        warn.className = 'p-3.5 rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-xs text-[#B45309]';
+        warn.className = 'p-3.5 rounded-[4px] bg-[#FBF3E2] border border-[#8A5A00]/25 font-mono text-xs text-[#8A5A00]';
         warn.textContent = `Showing first ${MAX_RENDER_FINDINGS} of ${res.findings.length} matched dependencies to keep browser rendering responsive.`;
         listEl.appendChild(warn);
       }
 
       toRender.forEach((f) => {
         const card = document.createElement('div');
-        card.className = 'ax-card rounded-2xl p-5';
+        card.className = 'ax-card rounded-[4px] p-5';
 
         const top = document.createElement('div');
         top.className = 'flex flex-wrap items-center justify-between gap-2';
         const title = document.createElement('div');
-        title.className = 'font-bold text-sm text-[#141414] font-mono';
+        title.className = 'font-bold text-sm text-[#111418] font-mono';
         title.textContent = `${f.pkg}  (${f.version})`;
 
         const badge = document.createElement('span');
         badge.className =
           f.status === 'pqc_ready'
-            ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[11px] font-bold'
+            ? 'px-3 py-1 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[12.5px] font-bold'
             : f.status === 'upgrade_needed' || f.status === 'classical_only'
-              ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-mono text-[11px] font-bold'
-              : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[11px] font-bold';
+              ? 'px-3 py-1 rounded-[2px] bg-[#FCEBEE] text-[#C8102E] font-mono text-[12.5px] font-bold'
+              : 'px-3 py-1 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-mono text-[12.5px] font-bold';
         badge.textContent = f.statusLabel;
         top.append(title, badge);
 
         const sum = document.createElement('p');
-        sum.className = 'mt-2 text-xs sm:text-sm text-[#4A4A4A] leading-relaxed';
+        sum.className = 'mt-2 text-xs sm:text-sm text-[#3D4550] leading-relaxed';
         sum.textContent = f.summary;
 
         const rem = document.createElement('div');
-        rem.className = 'mt-3 p-3 rounded-xl bg-[#FAFAFA] border border-black/6 font-mono text-xs text-[#141414]';
+        rem.className = 'mt-3 p-3 rounded-[3px] bg-[#F7F8FA] border border-black/6 font-mono text-xs text-[#111418]';
         rem.textContent = `Next Step: ${f.remediation}`;
 
         card.append(top, sum, rem);

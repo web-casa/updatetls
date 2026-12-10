@@ -155,22 +155,22 @@ const domesticArchs = [
   <section class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-10 sm:pt-12 pb-16 space-y-10">
     <!-- Hero -->
     <div>
-      <h1 class="text-[30px] sm:text-[44px] font-extrabold tracking-[-0.032em] leading-[1.12] text-[#101210]">
+      <h1 class="text-[30px] sm:text-[44px] font-extrabold tracking-[-0.032em] leading-[1.12] text-[#111418]">
         {copy.h1}
       </h1>
-      <p class="mt-3 text-[#4A4F4A] max-w-3xl text-[15px] leading-[1.75]">
+      <p class="mt-3 text-[#3D4550] max-w-3xl text-[15px] leading-[1.75]">
         {copy.sub}
       </p>
       <div class="mt-5 flex flex-wrap gap-3">
         <a
           href={`/${lang}/generator/?policy=gm-tlcp&service=tongsuo-gateway&os=openeuler-2403-lts`}
-          class="px-5 py-2.5 rounded-full bg-[#111111] text-white hover:bg-[#3CD600] hover:text-[#111111] font-mono text-xs font-bold transition-colors"
+          class="px-5 py-2.5 rounded-[2px] bg-[#111418] text-white hover:bg-[#1F7A3A] hover:text-[#111418] font-mono text-xs font-bold transition-colors"
         >
           {lang === 'zh' ? '打开国密配置生成器（TLCP / RFC 8998 / 双轨分流）→' : 'Open GM/T Config Generator (TLCP / RFC 8998) →'}
         </a>
         <a
           href={buildCanonicalPath(lang, 'audit')}
-          class="px-5 py-2.5 rounded-full bg-white border border-black/12 hover:border-[#111111] text-[#141414] font-mono text-xs font-bold transition-colors"
+          class="px-5 py-2.5 rounded-[2px] bg-white border border-black/12 hover:border-[#111418] text-[#111418] font-mono text-xs font-bold transition-colors"
         >
           {lang === 'zh' ? '在本地工作台导入密评 report.json →' : 'Open Local MiPing Audit Workbench →'}
         </a>
@@ -179,24 +179,24 @@ const domesticArchs = [
 
     <!-- Three Protocol Tracks -->
     <div class="space-y-4">
-      <h2 class="text-lg sm:text-xl font-extrabold text-[#141414]">{copy.protoTitle}</h2>
+      <h2 class="text-lg sm:text-xl font-extrabold text-[#111418]">{copy.protoTitle}</h2>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {tracks.map((tr) => (
-          <div class="ax-card rounded-[24px] p-6 flex flex-col justify-between gap-4">
+          <div class="ax-card rounded-[4px] p-6 flex flex-col justify-between gap-4">
             <div>
               <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] font-bold text-[#1D8C00]">{tr.code}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-[#F6F6F6] border border-black/8 font-mono text-[10px] font-semibold text-[#4A4A4A]">
+                <span class="font-mono text-[12.5px] font-bold text-[#1F7A3A]">{tr.code}</span>
+                <span class="px-2.5 py-0.5 rounded-[2px] bg-[#F4F5F7] border border-black/8 font-mono text-[11.5px] font-semibold text-[#3D4550]">
                   {tr.status}
                 </span>
               </div>
-              <h3 class="mt-3 text-lg font-extrabold text-[#141414]">{tr.name}</h3>
-              <div class="mt-2 p-2.5 rounded-xl bg-[#FAFAFA] border border-black/6 font-mono text-[11px] text-[#333] break-words">
+              <h3 class="mt-3 text-lg font-extrabold text-[#111418]">{tr.name}</h3>
+              <div class="mt-2 p-2.5 rounded-[3px] bg-[#F7F8FA] border border-black/6 font-mono text-[12.5px] text-[#333] break-words">
                 {tr.wire}
               </div>
-              <p class="mt-3 text-xs sm:text-sm text-[#5E5E5E] leading-relaxed">{tr.summary}</p>
+              <p class="mt-3 text-xs sm:text-sm text-[#4B5563] leading-relaxed">{tr.summary}</p>
             </div>
-            <a href={tr.recipeHref} class="font-mono text-xs font-bold text-[#141414] hover:text-[#1D8C00]">
+            <a href={tr.recipeHref} class="font-mono text-xs font-bold text-[#111418] hover:text-[#1F7A3A]">
               {lang === 'zh' ? '查看该轨道声明式配置配方 →' : 'Open Declarative Recipe →'}
             </a>
           </div>
@@ -205,23 +205,23 @@ const domesticArchs = [
     </div>
 
     <!-- MiPing Technical Self-Check Control Mapping -->
-    <div class="ax-card rounded-[28px] p-6 sm:p-8 space-y-4">
+    <div class="ax-card rounded-[4px] p-6 sm:p-8 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div class="font-mono text-[11px] font-bold text-[#1D8C00] uppercase">GB/T 39786-2021 · GM/T 0115-2021</div>
-          <h2 class="mt-1 text-lg sm:text-xl font-extrabold text-[#141414]">{copy.mipingTitle}</h2>
+          <div class="text-[12.5px] font-bold text-[#1F7A3A]">GB/T 39786-2021 · GM/T 0115-2021</div>
+          <h2 class="mt-1 text-lg sm:text-xl font-extrabold text-[#111418]">{copy.mipingTitle}</h2>
         </div>
-        <span class="px-3 py-1 rounded-full bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-[11px] font-bold text-[#B45309]">
+        <span class="px-3 py-1 rounded-[2px] bg-[#FBF3E2] border border-[#8A5A00]/25 font-mono text-[12.5px] font-bold text-[#8A5A00]">
           {lang === 'zh' ? '辅助取证 · 非正式密评认证' : 'Technical Self-Check Only'}
         </span>
       </div>
-      <p class="text-xs text-[#5E5E5E] leading-relaxed bg-[#FAFAFA] border border-black/6 rounded-xl p-3.5">
+      <p class="text-xs text-[#4B5563] leading-relaxed bg-[#F7F8FA] border border-black/6 rounded-[3px] p-3.5">
         {copy.mipingDisclaimer}
       </p>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
-            <tr class="border-b border-black/10 font-mono text-[10px] uppercase text-[#787878]">
+            <tr class="border-b border-black/10 text-[11.5px] text-[#2F4A6D] font-semibold">
               <th class="py-2.5 pr-3">Control</th>
               <th class="py-2.5 pr-3">{lang === 'zh' ? '安全层面' : 'Layer'}</th>
               <th class="py-2.5 pr-3">{lang === 'zh' ? '客观取证范围与边界' : 'Objective Scope & Boundary'}</th>
@@ -231,14 +231,14 @@ const domesticArchs = [
           <tbody class="divide-y divide-black/6">
             {mipingControls.map((c) => (
               <tr>
-                <td class="py-3 pr-3 align-top font-mono font-bold text-[#141414] whitespace-nowrap">
+                <td class="py-3 pr-3 align-top font-mono font-bold text-[#111418] whitespace-nowrap">
                   <div>{c.id}</div>
-                  <div class="font-sans font-semibold text-[11px] text-[#4A4A4A] mt-0.5">{c.title}</div>
+                  <div class="font-sans font-semibold text-[12.5px] text-[#3D4550] mt-0.5">{c.title}</div>
                 </td>
-                <td class="py-3 pr-3 align-top whitespace-nowrap font-mono text-[11px] text-[#5E5E5E]">{c.layer}</td>
-                <td class="py-3 pr-3 align-top text-[#4A4A4A] leading-relaxed max-w-md">{c.scope}</td>
-                <td class="py-3 align-top font-mono text-[11px] text-[#141414]">
-                  <code class="block p-2 rounded-lg bg-[#F6F6F6] border border-black/6 break-all">{c.cmd}</code>
+                <td class="py-3 pr-3 align-top whitespace-nowrap font-mono text-[12.5px] text-[#4B5563]">{c.layer}</td>
+                <td class="py-3 pr-3 align-top text-[#3D4550] leading-relaxed max-w-md">{c.scope}</td>
+                <td class="py-3 align-top font-mono text-[12.5px] text-[#111418]">
+                  <code class="block p-2 rounded-[2px] bg-[#F4F5F7] border border-black/6 break-all">{c.cmd}</code>
                 </td>
               </tr>
             ))}
@@ -249,37 +249,37 @@ const domesticArchs = [
 
     <!-- China NGCC 2025-2027 Tracker + Domestic CPU Matrix -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <div class="lg:col-span-5 ax-card rounded-[24px] p-6 space-y-4">
-        <div class="font-mono text-[11px] font-bold text-[#1D8C00]">OSCCA / ICCS · NGCC</div>
-        <h2 class="text-lg font-extrabold text-[#141414]">{copy.ngccTitle}</h2>
-        <ol class="space-y-3 text-xs text-[#4A4A4A] leading-relaxed">
-          <li class="p-3 rounded-xl bg-[#FAFAFA] border border-black/6">
-            <div class="font-mono font-bold text-[#141414]">2025-02 · {lang === 'zh' ? '全球公开征集启动' : 'Global Call Launched'}</div>
+      <div class="lg:col-span-5 ax-card rounded-[4px] p-6 space-y-4">
+        <div class="font-mono text-[12.5px] font-bold text-[#1F7A3A]">OSCCA / ICCS · NGCC</div>
+        <h2 class="text-lg font-extrabold text-[#111418]">{copy.ngccTitle}</h2>
+        <ol class="space-y-3 text-xs text-[#3D4550] leading-relaxed">
+          <li class="p-3 rounded-[3px] bg-[#F7F8FA] border border-black/6">
+            <div class="font-mono font-bold text-[#111418]">2025-02 · {lang === 'zh' ? '全球公开征集启动' : 'Global Call Launched'}</div>
             <p class="mt-1">{lang === 'zh' ? '商用密码标准研究院（ICCS）启动新一代商用密码算法（公钥、杂凑、分组）征集，明确要求具备抗量子安全强度。' : 'ICCS launched Next-Generation Commercial Cryptography (public-key, hash, block cipher) solicitation with quantum-resistant strength requirements.'}</p>
           </li>
-          <li class="p-3 rounded-xl bg-[#E8FDE0]/60 border border-[#3CD600]/40">
-            <div class="font-mono font-bold text-[#1D8C00]">2025–2026 · {lang === 'zh' ? '84 个公钥候选进入首轮评估' : '84 Round-1 Public-Key Candidates'}</div>
+          <li class="p-3 rounded-[3px] bg-[#E8F3EC]/60 border border-[#1F7A3A]/40">
+            <div class="font-mono font-bold text-[#1F7A3A]">2025–2026 · {lang === 'zh' ? '84 个公钥候选进入首轮评估' : '84 Round-1 Public-Key Candidates'}</div>
             <p class="mt-1">{lang === 'zh' ? '涵盖数字签名与密钥封装（KEM）赛道；杂凑首轮名单同步推进，分组算法评估准则接棒征求意见。' : '84 public-key candidates (KEM + signatures) entered Round-1 analysis alongside hash candidates and block-cipher evaluation criteria.'}</p>
           </li>
-          <li class="p-3 rounded-xl bg-[#FAFAFA] border border-black/6">
-            <div class="font-mono font-bold text-[#141414]">2027-06（预计）· {lang === 'zh' ? '首轮评估收官与标准演进窗口' : 'Expected Round-1 Completion Window'}</div>
+          <li class="p-3 rounded-[3px] bg-[#F7F8FA] border border-black/6">
+            <div class="font-mono font-bold text-[#111418]">2027-06（预计）· {lang === 'zh' ? '首轮评估收官与标准演进窗口' : 'Expected Round-1 Completion Window'}</div>
             <p class="mt-1">{lang === 'zh' ? '在 NGCC 最终标准发布前，外网国际流量优先部署 FIPS 203 ML-KEM，国内密评链路保持 TLCP 1.1 / RFC 8998 并按需试点 Tongsuo 混合组。' : 'Before final NGCC publication, deploy FIPS 203 ML-KEM on international edges and maintain TLCP 1.1 / RFC 8998 on regulated domestic links.'}</p>
           </li>
         </ol>
       </div>
 
-      <div class="lg:col-span-7 ax-card rounded-[24px] p-6 space-y-4">
-        <div class="font-mono text-[11px] font-bold text-[#1D8C00]">5-PLATFORM STATIC ELF · INCL. LOONGARCH64</div>
-        <h2 class="text-lg font-extrabold text-[#141414]">{copy.archTitle}</h2>
+      <div class="lg:col-span-7 ax-card rounded-[4px] p-6 space-y-4">
+        <div class="font-mono text-[12.5px] font-bold text-[#1F7A3A]">5-PLATFORM STATIC ELF · INCL. LOONGARCH64</div>
+        <h2 class="text-lg font-extrabold text-[#111418]">{copy.archTitle}</h2>
         <div class="space-y-3">
           {domesticArchs.map((a) => (
-            <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-black/6">
+            <div class="p-4 rounded-[4px] bg-[#F7F8FA] border border-black/6">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-mono text-sm font-extrabold text-[#141414]">{a.arch}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[10px] font-bold">{a.flags}</span>
+                <span class="font-mono text-sm font-extrabold text-[#111418]">{a.arch}</span>
+                <span class="px-2.5 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[11.5px] font-bold">{a.flags}</span>
               </div>
               <div class="text-xs font-bold text-[#333] mt-1">{a.cpus}</div>
-              <p class="text-xs text-[#5E5E5E] mt-1 leading-relaxed">{a.note}</p>
+              <p class="text-xs text-[#4B5563] mt-1 leading-relaxed">{a.note}</p>
             </div>
           ))}
         </div>
@@ -287,16 +287,16 @@ const domesticArchs = [
     </div>
 
     <!-- CLI Terminal Section (Pure-Go SM2 Dual-Cert + Tongsuo 8.5.0 Three-Track) -->
-    <div class="ax-terminal rounded-[28px] p-6 sm:p-8 space-y-5">
+    <div class="ax-terminal rounded-[4px] p-6 sm:p-8 space-y-5">
       <div>
-        <div class="font-mono text-xs font-bold text-[#A5FD02]">UPDATETLS GM-CERT &amp; TLCP-PROBE · GB/T 38636 / GB/T 39786</div>
+        <div class="font-mono text-xs font-bold text-[#7FD69B]">UPDATETLS GM-CERT &amp; TLCP-PROBE · GB/T 38636 / GB/T 39786</div>
         <h2 class="mt-1 text-xl sm:text-2xl font-extrabold text-white">{copy.cliTitle}</h2>
         <p class="mt-2 text-xs sm:text-sm text-white/75 leading-relaxed max-w-3xl">{copy.cliSub}</p>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="p-4 rounded-2xl bg-black/45 border border-white/10">
-          <div class="font-mono text-[11px] text-[#A5FD02] font-bold mb-2">
+        <div class="p-4 rounded-[4px] bg-black/45 border border-white/10">
+          <div class="font-mono text-[12.5px] text-[#7FD69B] font-bold mb-2">
             {lang === 'zh' ? '模式 A：纯 Go 零依赖静态版（SM2 双证书体检 + 密评主机取证）' : 'Mode A: Pure-Go Static Binary (SM2 Dual-Cert Check + MiPing Host Audit)'}
           </div>
           <pre class="font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Pure-Go fail-closed ASN.1 SM2 dual-cert & curve-point check (zero CGO)
@@ -310,8 +310,8 @@ updatetls probe --policy gmt-tlcp --gm-sign-cert sm2_sign.crt --gm-enc-cert sm2_
 updatetls tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn`}</pre>
         </div>
 
-        <div class="p-4 rounded-2xl bg-black/45 border border-white/10">
-          <div class="font-mono text-[11px] text-[#A5FD02] font-bold mb-2">
+        <div class="p-4 rounded-[4px] bg-black/45 border border-white/10">
+          <div class="font-mono text-[12.5px] text-[#7FD69B] font-bold mb-2">
             {lang === 'zh' ? '模式 B：Tongsuo 8.5.0 CGO 三轨实网验签（TLCP + RFC 8998 + SM2+ML-KEM）' : 'Mode B: Tongsuo 8.5.0 CGO Live Verification (TLCP + RFC 8998 + SM2+ML-KEM)'}
           </div>
           <pre class="font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Build Tongsuo 8.5.0 & run live s_server + MiPing test suite
@@ -334,8 +334,8 @@ updatetls tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn`}</pre>
     <!-- Tracked Xinchuang OS & GM Crypto Libraries Matrix Cards -->
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg sm:text-xl font-extrabold text-[#141414]">{copy.ecoTitle}</h2>
-        <a href={buildCanonicalPath(lang, 'matrix')} class="font-mono text-xs font-bold text-[#141414] hover:text-[#1D8C00]">
+        <h2 class="text-lg sm:text-xl font-extrabold text-[#111418]">{copy.ecoTitle}</h2>
+        <a href={buildCanonicalPath(lang, 'matrix')} class="font-mono text-xs font-bold text-[#111418] hover:text-[#1F7A3A]">
           {lang === 'zh' ? `查看全部 ${MATRIX_ITEMS.length} 项兼容知识库 →` : `View Full ${MATRIX_ITEMS.length}-Entry Matrix →`}
         </a>
       </div>
@@ -344,28 +344,28 @@ updatetls tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn`}</pre>
         {gmItems.map((item) => {
           const badgeCls =
             item.status === 'default'
-              ? 'bg-[#E8FDE0] text-[#1D8C00]'
+              ? 'bg-[#E8F3EC] text-[#1F7A3A]'
               : item.status === 'capable'
-                ? 'bg-[#EEF2FF] text-[#3730A3]'
+                ? 'bg-[#EAF0F7] text-[#2F4A6D]'
                 : item.status === 'partial'
-                  ? 'bg-[#FFFBEB] text-[#B45309]'
-                  : 'bg-[#FEF2F2] text-[#B91C1C]';
+                  ? 'bg-[#FBF3E2] text-[#8A5A00]'
+                  : 'bg-[#FCEBEE] text-[#C8102E]';
           return (
             <a
               href={docHrefForItem(item, lang)}
-              class="ax-card rounded-[22px] p-5 hover:border-[#141414] transition-all flex flex-col justify-between"
+              class="ax-card rounded-[4px] p-5 hover:border-[#111418] transition-all flex flex-col justify-between"
             >
               <div>
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono text-[11px] text-[#787878]">{categoryLabel(item.category, lang)}</span>
-                  <span class={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold ${badgeCls}`}>{statusLabel(item.status, lang)}</span>
+                  <span class="font-mono text-[12.5px] text-[#5F6873]">{categoryLabel(item.category, lang)}</span>
+                  <span class={`px-2.5 py-0.5 rounded-full font-mono text-[11.5px] font-bold ${badgeCls}`}>{statusLabel(item.status, lang)}</span>
                 </div>
-                <h3 class="mt-2.5 text-base font-extrabold text-[#141414]">{item.name}</h3>
-                <p class="mt-2 text-xs text-[#5E5E5E] leading-relaxed">{item.summary[lang]}</p>
+                <h3 class="mt-2.5 text-base font-extrabold text-[#111418]">{item.name}</h3>
+                <p class="mt-2 text-xs text-[#4B5563] leading-relaxed">{item.summary[lang]}</p>
               </div>
-              <div class="mt-4 pt-3 border-t border-black/6 flex items-center justify-between font-mono text-[11px] text-[#5E5E5E]">
+              <div class="mt-4 pt-3 border-t border-black/6 flex items-center justify-between font-mono text-[12.5px] text-[#4B5563]">
                 <span class="truncate">{item.defaultEnabledVersion || item.minPqcVersion}</span>
-                <span class="text-[#141414] font-bold shrink-0 ml-2">→</span>
+                <span class="text-[#111418] font-bold shrink-0 ml-2">→</span>
               </div>
             </a>
           );

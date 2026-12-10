@@ -1,6 +1,6 @@
 /* UpdateTLS Axnix visual layer for the Starlight Knowledge Base.
-   Matches the main UpdateTLS site: #F6F6F6 canvas, #FFFFFF floating cards,
-   #141414 ink, #3CD600 / #1D8C00 / #A5FD02 acid-lime accents, and dark terminal code blocks. */
+   Matches the main UpdateTLS site: #f4f5f7 canvas, #FFFFFF floating cards,
+   #111418 ink, #1f7a3a / #1f7a3a / #8fb3dc acid-lime accents, and dark terminal code blocks. */
 @layer casa {
 	body {
 		background: var(--sl-color-bg);
@@ -10,8 +10,8 @@
 	}
 
 	::selection {
-		background: #d8f9b8;
-		color: #101210;
+		background: #cfe0f2;
+		color: #111418;
 	}
 
 	:focus-visible {
@@ -25,7 +25,7 @@
 
 	/* ---------- Search trigger (Pagefind) ---------- */
 	site-search button[data-open-modal] {
-		border-radius: 999px;
+		border-radius: 0;
 		border: 1px solid var(--wiki-border);
 		background: var(--casa-card);
 		color: var(--sl-color-gray-2);
@@ -43,14 +43,14 @@
 
 	site-search kbd {
 		font-family: var(--sl-font-mono);
-		border-radius: 6px;
+		border-radius: 2px;
 		background: var(--sl-color-bg);
 		border: 1px solid var(--wiki-border);
 	}
 
 	/* ---------- Left sidebar navigation ---------- */
 	.ax-sidebar a {
-		border-radius: 10px;
+		border-radius: 2px;
 		transition: background-color 0.15s, color 0.15s;
 	}
 
@@ -74,15 +74,15 @@
 
 	.ax-sidebar a[aria-current='page'],
 	.ax-sidebar a[aria-current='page']:hover {
-		background: #111111;
+		background: #111418;
 		color: #ffffff;
 		font-weight: 700;
 	}
 
 	:root[data-theme='dark'] .ax-sidebar a[aria-current='page'],
 	:root[data-theme='dark'] .ax-sidebar a[aria-current='page']:hover {
-		background: #a5fd02;
-		color: #111111;
+		background: #8fb3dc;
+		color: #111418;
 	}
 
 	.ax-sidebar ul ul li:has(> a[aria-current='page']) {
@@ -169,7 +169,7 @@
 	.sl-markdown-content code:not(pre code) {
 		font-size: 0.85em;
 		padding: 0.12em 0.4em;
-		border-radius: 6px;
+		border-radius: 2px;
 		background: var(--sl-color-gray-6);
 		border: 1px solid var(--sl-color-hairline);
 		color: var(--sl-color-white);
@@ -183,8 +183,8 @@
 
 	/* Match UpdateTLS .ax-terminal style for fenced code blocks */
 	.sl-markdown-content .expressive-code pre {
-		background: #141414 !important;
-		border-radius: 14px;
+		background: #111418 !important;
+		border-radius: 2px;
 		border: 1px solid rgba(255, 255, 255, 0.1);
 	}
 
@@ -234,7 +234,7 @@
 	.entry-summary {
 		margin-top: 1.25rem;
 		border: 1px solid var(--wiki-border);
-		border-radius: 12px;
+		border-radius: 2px;
 		background: var(--sl-color-gray-6);
 		padding: 1.05rem 1.25rem;
 	}
@@ -318,7 +318,7 @@
 		.sl-markdown-content table.wiki-table { display: block; overflow: visible; border: 0; }
 		.sl-markdown-content table.wiki-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 		.sl-markdown-content table.wiki-table :is(tbody, tr, td) { display: block; }
-		.sl-markdown-content table.wiki-table tr { padding: 0.6rem 0.8rem; margin-bottom: 0.6rem; border: 1px solid var(--wiki-border); border-radius: 12px; background: var(--sl-color-bg); }
+		.sl-markdown-content table.wiki-table tr { padding: 0.6rem 0.8rem; margin-bottom: 0.6rem; border: 1px solid var(--wiki-border); border-radius: 2px; background: var(--sl-color-bg); }
 		.sl-markdown-content table.wiki-table td { padding: 0.15rem 0; border: 0; }
 		.sl-markdown-content table.wiki-table td[data-label]:not([data-label='']) { display: grid; grid-template-columns: 5.5em 1fr; gap: 0.6em; }
 		.sl-markdown-content table.wiki-table td[data-label]:not([data-label=''])::before { content: attr(data-label); font-size: 0.72rem; color: var(--sl-color-gray-3); }
@@ -369,7 +369,7 @@
 	}
 
 	.pagination-links a {
-		border-radius: 16px;
+		border-radius: 2px;
 		border: 1px solid var(--wiki-border);
 		background: var(--sl-color-bg);
 		padding: 0.85rem 1rem;

@@ -39,81 +39,81 @@ const copy = lang === 'zh'
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="fleet" activeNav="fleet">
   <section class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-10 sm:pt-12 space-y-6">
     <div>
-      <h1 class="text-[30px] sm:text-[42px] font-extrabold tracking-[-0.032em] leading-[1.12] text-[#101210]">{copy.h1}</h1>
-      <p class="mt-3 text-[#4A4F4A] max-w-3xl text-[15px] leading-[1.75]">{copy.sub}</p>
+      <h1 class="text-[30px] sm:text-[42px] font-extrabold tracking-[-0.032em] leading-[1.12] text-[#111418]">{copy.h1}</h1>
+      <p class="mt-3 text-[#3D4550] max-w-3xl text-[15px] leading-[1.75]">{copy.sub}</p>
     </div>
 
     <!-- Input Bar -->
-    <div class="ax-card rounded-2xl p-6 space-y-4">
+    <div class="ax-card rounded-[4px] p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <label class="ut-press px-4 py-2 rounded-lg bg-[#101210] hover:bg-[#167800] text-white text-xs font-semibold cursor-pointer">
+          <label class="ut-press px-4 py-2 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] text-white text-xs font-semibold cursor-pointer">
             <span>{copy.dropBtn}</span>
             <input id="fl-files" type="file" multiple accept=".json,application/json" class="hidden" />
           </label>
-          <button id="fl-demo" type="button" class="ut-press px-4 py-2 rounded-lg bg-[#F1F3EE] hover:bg-[#101210] hover:text-white border border-black/8 text-xs font-semibold cursor-pointer">
+          <button id="fl-demo" type="button" class="ut-press px-4 py-2 rounded-[2px] bg-[#EEF0F3] hover:bg-[#111418] hover:text-white border border-black/8 text-xs font-semibold cursor-pointer">
             {copy.demoBtn}
           </button>
-          <button id="fl-clear" type="button" class="ut-press px-3.5 py-2 rounded-lg bg-white hover:bg-[#FEF2F2] hover:text-[#B91C1C] border border-black/10 text-xs font-semibold cursor-pointer">
+          <button id="fl-clear" type="button" class="ut-press px-3.5 py-2 rounded-[2px] bg-white hover:bg-[#FCEBEE] hover:text-[#C8102E] border border-black/10 text-xs font-semibold cursor-pointer">
             {copy.clearBtn}
           </button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button id="fl-exp-md" type="button" disabled class="px-3.5 py-2 rounded-full bg-white border border-black/15 font-mono text-xs font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F6F6F6]">
+          <button id="fl-exp-md" type="button" disabled class="px-3.5 py-2 rounded-[2px] bg-white border border-black/15 font-mono text-xs font-bold text-[#111418] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F7]">
             {copy.exportMd}
           </button>
-          <button id="fl-exp-csv" type="button" disabled class="px-3.5 py-2 rounded-full bg-white border border-black/15 font-mono text-xs font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F6F6F6]">
+          <button id="fl-exp-csv" type="button" disabled class="px-3.5 py-2 rounded-[2px] bg-white border border-black/15 font-mono text-xs font-bold text-[#111418] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F7]">
             {copy.exportCsv}
           </button>
-          <button id="fl-exp-json" type="button" disabled class="px-3.5 py-2 rounded-full bg-white border border-black/15 font-mono text-xs font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F6F6F6]">
+          <button id="fl-exp-json" type="button" disabled class="px-3.5 py-2 rounded-[2px] bg-white border border-black/15 font-mono text-xs font-bold text-[#111418] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F7]">
             {copy.exportJson}
           </button>
         </div>
       </div>
 
-      <div id="fl-err" class="hidden p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 font-mono text-xs text-[#C81E1E]"></div>
-      <div id="fl-warn" class="hidden p-3.5 rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-xs text-[#B45309]"></div>
+      <div id="fl-err" class="hidden p-3.5 rounded-[4px] bg-[#FCEBEE] border border-[#C8102E]/25 font-mono text-xs text-[#C8102E]"></div>
+      <div id="fl-warn" class="hidden p-3.5 rounded-[4px] bg-[#FBF3E2] border border-[#8A5A00]/25 font-mono text-xs text-[#8A5A00]"></div>
     </div>
 
     <!-- Results Area -->
     <div id="fl-results" class="hidden space-y-6">
       <!-- KPI Strip -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 font-mono">
-        <div class="ax-card rounded-[20px] p-5">
-          <div class="text-[11px] text-[#787878]">{lang === 'zh' ? '纳管资产（主机/容器）' : 'TOTAL ASSETS'}</div>
-          <div id="fl-kpi-total" class="text-3xl font-extrabold text-[#141414] mt-1">0</div>
-          <div id="fl-kpi-split" class="text-[11px] text-[#5E5E5E] mt-1">0 hosts · 0 containers</div>
+        <div class="ax-card rounded-[4px] p-5">
+          <div class="text-[12.5px] text-[#5F6873]">{lang === 'zh' ? '纳管资产（主机/容器）' : 'TOTAL ASSETS'}</div>
+          <div id="fl-kpi-total" class="text-3xl font-extrabold text-[#111418] mt-1">0</div>
+          <div id="fl-kpi-split" class="text-[12.5px] text-[#4B5563] mt-1">0 hosts · 0 containers</div>
         </div>
-        <div class="ax-card rounded-[20px] p-5">
-          <div class="text-[11px] text-[#787878]">{lang === 'zh' ? '实测通过（Live PQC）' : 'LIVE PQC VERIFIED'}</div>
-          <div id="fl-kpi-live" class="text-3xl font-extrabold text-[#1D8C00] mt-1">0</div>
-          <div id="fl-kpi-cap" class="text-[11px] text-[#5E5E5E] mt-1">0 capable</div>
+        <div class="ax-card rounded-[4px] p-5">
+          <div class="text-[12.5px] text-[#5F6873]">{lang === 'zh' ? '实测通过（Live PQC）' : 'LIVE PQC VERIFIED'}</div>
+          <div id="fl-kpi-live" class="text-3xl font-extrabold text-[#1F7A3A] mt-1">0</div>
+          <div id="fl-kpi-cap" class="text-[12.5px] text-[#4B5563] mt-1">0 capable</div>
         </div>
-        <div class="ax-card rounded-[20px] p-5">
-          <div class="text-[11px] text-[#787878]">{lang === 'zh' ? '待升级资产' : 'UPGRADE NEEDED'}</div>
-          <div id="fl-kpi-upg" class="text-3xl font-extrabold text-[#C81E1E] mt-1">0</div>
-          <div id="fl-kpi-unk" class="text-[11px] text-[#5E5E5E] mt-1">0 unknown</div>
+        <div class="ax-card rounded-[4px] p-5">
+          <div class="text-[12.5px] text-[#5F6873]">{lang === 'zh' ? '待升级资产' : 'UPGRADE NEEDED'}</div>
+          <div id="fl-kpi-upg" class="text-3xl font-extrabold text-[#C8102E] mt-1">0</div>
+          <div id="fl-kpi-unk" class="text-[12.5px] text-[#4B5563] mt-1">0 unknown</div>
         </div>
-        <div class="ax-card rounded-[20px] p-5">
-          <div class="text-[11px] text-[#787878]">{lang === 'zh' ? '经典阻塞项总数' : 'CLASSICAL BLOCKERS'}</div>
-          <div id="fl-kpi-blk" class="text-3xl font-extrabold text-[#B45309] mt-1">0</div>
-          <div id="fl-kpi-find" class="text-[11px] text-[#5E5E5E] mt-1">0 total findings</div>
+        <div class="ax-card rounded-[4px] p-5">
+          <div class="text-[12.5px] text-[#5F6873]">{lang === 'zh' ? '经典阻塞项总数' : 'CLASSICAL BLOCKERS'}</div>
+          <div id="fl-kpi-blk" class="text-3xl font-extrabold text-[#8A5A00] mt-1">0</div>
+          <div id="fl-kpi-find" class="text-[12.5px] text-[#4B5563] mt-1">0 total findings</div>
         </div>
       </div>
 
       <!-- OS Breakdown -->
-      <div class="ax-card rounded-[24px] p-6">
-        <h2 class="text-base font-extrabold text-[#141414] mb-3">{lang === 'zh' ? '操作系统 / 镜像基底分布' : 'OS & Container Base Distribution'}</h2>
+      <div class="ax-card rounded-[4px] p-6">
+        <h2 class="text-base font-extrabold text-[#111418] mb-3">{lang === 'zh' ? '操作系统 / 镜像基底分布' : 'OS & Container Base Distribution'}</h2>
         <div id="fl-os-chips" class="flex flex-wrap gap-2 font-mono text-xs"></div>
       </div>
 
       <!-- Inventory Table -->
-      <div class="ax-card rounded-[24px] p-6 overflow-x-auto">
-        <h2 class="text-base font-extrabold text-[#141414] mb-4">{lang === 'zh' ? '资产就绪度清单（按阻塞项优先排序）' : 'Asset Readiness Inventory (Blockers First)'}</h2>
+      <div class="ax-card rounded-[4px] p-6 overflow-x-auto">
+        <h2 class="text-base font-extrabold text-[#111418] mb-4">{lang === 'zh' ? '资产就绪度清单（按阻塞项优先排序）' : 'Asset Readiness Inventory (Blockers First)'}</h2>
         <table class="w-full text-left border-collapse font-mono text-xs">
           <thead>
-            <tr class="border-b border-black/10 text-[#787878]">
+            <tr class="border-b border-black/10 text-[#5F6873]">
               <th class="py-2 pr-3">ASSET</th>
               <th class="py-2 pr-3">KIND</th>
               <th class="py-2 pr-3">OS / BASE</th>
@@ -129,16 +129,16 @@ const copy = lang === 'zh'
       </div>
 
       <!-- Priority Blockers -->
-      <div class="ax-card rounded-[24px] p-6">
-        <h2 class="text-base font-extrabold text-[#141414] mb-3">{lang === 'zh' ? '优先修复清单（Classical-Only 阻塞项）' : 'Priority Remediation Queue (Classical-Only Blockers)'}</h2>
+      <div class="ax-card rounded-[4px] p-6">
+        <h2 class="text-base font-extrabold text-[#111418] mb-3">{lang === 'zh' ? '优先修复清单（Classical-Only 阻塞项）' : 'Priority Remediation Queue (Classical-Only Blockers)'}</h2>
         <div id="fl-blockers" class="space-y-3"></div>
       </div>
     </div>
 
     <!-- CLI Usage Box -->
-    <div class="ax-terminal rounded-[24px] p-6 space-y-3">
-      <div class="font-mono text-xs font-bold text-[#A5FD02]">{copy.cliTitle}</div>
-      <pre class="p-4 rounded-xl bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Scan a saved Docker/OCI container image tarball completely offline (no Docker daemon needed!)
+    <div class="ax-terminal rounded-[4px] p-6 space-y-3">
+      <div class="font-mono text-xs font-bold text-[#7FD69B]">{copy.cliTitle}</div>
+      <pre class="p-4 rounded-[3px] bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Scan a saved Docker/OCI container image tarball completely offline (no Docker daemon needed!)
 docker save myapp:prod -o myapp.tar
 updatetls image-scan --tar myapp.tar --out ./fleet-reports/myapp-image
 
@@ -306,7 +306,7 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
         osBox.textContent = '';
         [...f.osCounts.entries()].sort((a, b) => b[1] - a[1]).forEach(([osName, cnt]) => {
           const chip = document.createElement('span');
-          chip.className = 'px-3 py-1 rounded-full bg-[#F6F6F6] border border-black/10 text-[#141414]';
+          chip.className = 'px-3 py-1 rounded-[2px] bg-[#F4F5F7] border border-black/10 text-[#111418]';
           chip.textContent = `${osName} × ${cnt}`;
           osBox.appendChild(chip);
         });
@@ -330,15 +330,15 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
           cells.forEach((txt, idx) => {
             const td = document.createElement('td');
             td.className = idx >= 4 ? 'py-2.5 pr-2 text-right' : 'py-2.5 pr-3';
-            if (idx === 0) td.className += ' font-bold text-[#141414]';
+            if (idx === 0) td.className += ' font-bold text-[#111418]';
             if (idx === 3) {
               const badge = document.createElement('span');
               badge.className =
                 row.status === 'live_pqc_verified'
-                  ? 'px-2 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-bold text-[10px]'
+                  ? 'px-2 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-bold text-[11.5px]'
                   : row.status === 'upgrade_needed'
-                    ? 'px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-bold text-[10px]'
-                    : 'px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-bold text-[10px]';
+                    ? 'px-2 py-0.5 rounded-[2px] bg-[#FCEBEE] text-[#C8102E] font-bold text-[11.5px]'
+                    : 'px-2 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-bold text-[11.5px]';
               badge.textContent = txt;
               td.appendChild(badge);
             } else {
@@ -355,18 +355,18 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
         blkBox.textContent = '';
         if (f.blockers.length === 0) {
           const ok = document.createElement('div');
-          ok.className = 'p-4 rounded-xl bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+          ok.className = 'p-4 rounded-[3px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-xs font-bold';
           ok.textContent = 'Zero classical-only blockers found across loaded fleet assets.';
           blkBox.appendChild(ok);
         } else {
           f.blockers.slice(0, 200).forEach((b) => {
             const card = document.createElement('div');
-            card.className = 'p-4 rounded-xl bg-[#FAFAFA] border border-[#C81E1E]/20';
+            card.className = 'p-4 rounded-[3px] bg-[#F7F8FA] border border-[#C8102E]/20';
             const hdr = document.createElement('div');
-            hdr.className = 'font-mono text-xs font-bold text-[#C81E1E]';
+            hdr.className = 'font-mono text-xs font-bold text-[#C8102E]';
             hdr.textContent = `${b.hostname} (${b.os}) — ${b.name} [${b.version}]`;
             const rem = document.createElement('div');
-            rem.className = 'mt-1 text-xs text-[#4A4A4A]';
+            rem.className = 'mt-1 text-xs text-[#3D4550]';
             rem.textContent = b.remediation;
             card.append(hdr, rem);
             blkBox.appendChild(card);

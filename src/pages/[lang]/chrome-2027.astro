@@ -153,46 +153,46 @@ const jsonLd = {
   <section class="ax-hero-bloom pt-10 sm:pt-14 pb-16 border-b border-black/8">
     <div class="max-w-[1120px] mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <h1 class="text-[32px] sm:text-[46px] font-extrabold tracking-[-0.034em] leading-[1.1] text-[#101210]">
+        <h1 class="text-[32px] sm:text-[46px] font-extrabold tracking-[-0.034em] leading-[1.1] text-[#111418]">
           {copy.h1}
         </h1>
-        <p class="mt-4 text-[14.5px] sm:text-[16px] text-[#4A4F4A] leading-[1.75]">
+        <p class="mt-4 text-[14.5px] sm:text-[16px] text-[#3D4550] leading-[1.75]">
           {copy.sub}
         </p>
-        <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[12px]">
-          <a href={buildCanonicalPath(lang, 'chrome-2027/leaf-vs-ca')} class="text-[#101210] hover:text-[#167800] font-semibold transition-colors">
+        <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[13px]">
+          <a href={buildCanonicalPath(lang, 'chrome-2027/leaf-vs-ca')} class="text-[#111418] hover:text-[#1F7A3A] font-semibold transition-colors">
             {lang === 'zh' ? '指南：P-256 叶子证书 vs CA 密钥区别 →' : 'Guide: P-256 Leaf vs CA Keys →'}
           </a>
-          <a href={buildCanonicalPath(lang, 'chrome-2027/check-chain')} class="text-[#4A4F4A] hover:text-[#101210] font-semibold transition-colors">
+          <a href={buildCanonicalPath(lang, 'chrome-2027/check-chain')} class="text-[#3D4550] hover:text-[#111418] font-semibold transition-colors">
             {lang === 'zh' ? '指南：如何用 CLI / OpenSSL 排查证书链 →' : 'Guide: Audit Chain via CLI / OpenSSL →'}
           </a>
         </div>
       </div>
 
       <!-- Interactive Chrome 2027 Checker Sheet -->
-      <div class="mt-8 rounded-2xl bg-white border border-black/10 overflow-hidden">
-        <div class="px-5 py-3 bg-[#FAFBFA] border-b border-black/8 flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-mono text-[#707670]">
+      <div class="mt-8 rounded-[4px] bg-white border border-black/10 overflow-hidden">
+        <div class="px-5 py-3 bg-[#F7F8FA] border-b border-black/8 flex flex-wrap items-center justify-between gap-2 text-[13px] font-mono text-[#5F6873]">
           <span>Go 1.27 x509.Verify() × Chrome Root Store v45 (95 Roots)</span>
-          <a href={buildCanonicalPath(lang, '')} class="text-[#101210] hover:text-[#167800] font-semibold">
+          <a href={buildCanonicalPath(lang, '')} class="text-[#111418] hover:text-[#1F7A3A] font-semibold">
             {lang === 'zh' ? '切换完整 PQC TLS 观测 →' : 'Full PQC TLS Probe →'}
           </a>
         </div>
 
         <div class="p-5 sm:p-6">
-          <form id="c27-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-xl bg-[#F8F9F7] border border-black/10 focus-within:border-[#167800] focus-within:bg-white transition-colors">
+          <form id="c27-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-[3px] bg-[#F4F5F7] border border-black/10 focus-within:border-[#1F7A3A] focus-within:bg-white transition-colors">
             <input
               id="c27-host"
               type="text"
               value="cloudflare.com"
               placeholder={copy.placeholder}
               autocomplete="off"
-              class="flex-1 px-3 py-2 bg-transparent outline-none font-mono text-[14px] text-[#101210]"
+              class="flex-1 px-3 py-2 bg-transparent outline-none font-mono text-[14px] text-[#111418]"
               required
             />
             <button
               id="c27-submit"
               type="submit"
-              class="ut-press px-6 py-2.5 rounded-lg bg-[#101210] hover:bg-[#167800] text-white font-bold text-[13px] cursor-pointer shrink-0"
+              class="ut-press px-6 py-2.5 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] text-white font-bold text-[13px] cursor-pointer shrink-0"
             >
               {copy.btn}
             </button>
@@ -200,12 +200,12 @@ const jsonLd = {
 
           <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-              <span class="text-[#787878] mr-1">{copy.quickLabel}</span>
+              <span class="text-[#5F6873] mr-1">{copy.quickLabel}</span>
               {['cloudflare.com', 'google.com', 'github.com', 'letsencrypt.org', 'nginx.org'].map((h) => (
                 <button
                   type="button"
                   data-c27-domain={h}
-                  class="c27-quick-btn px-2.5 py-1 rounded-full bg-[#F4F5F6] hover:bg-[#111111] hover:text-white text-[#4A4A4A] transition-colors cursor-pointer"
+                  class="c27-quick-btn px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white text-[#3D4550] transition-colors cursor-pointer"
                 >
                   {h}
                 </button>
@@ -214,7 +214,7 @@ const jsonLd = {
             {turnstileSiteKey ? (
               <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
             ) : (
-              <span class="font-mono text-[11px] text-[#787878]">
+              <span class="font-mono text-[12.5px] text-[#5F6873]">
                 {turnstileEnforced
                   ? lang === 'zh' ? 'Turnstile 强制校验' : 'Turnstile Enforced'
                   : lang === 'zh' ? '开发模式 · 免 Turnstile · 5m 缓存' : 'Dev Mode · No Turnstile · 5m Cache'}
@@ -222,55 +222,55 @@ const jsonLd = {
             )}
           </div>
 
-          <div id="c27-error" class="hidden mt-4 p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 font-mono text-xs text-[#C81E1E]"></div>
+          <div id="c27-error" class="hidden mt-4 p-3.5 rounded-[4px] bg-[#FCEBEE] border border-[#C8102E]/25 font-mono text-xs text-[#C8102E]"></div>
 
           <!-- Result Surface -->
           <div id="c27-result" class="hidden mt-6 space-y-5">
             <!-- Verdict Header -->
-            <div id="c27-verdict-box" class="rounded-2xl p-5 border">
+            <div id="c27-verdict-box" class="rounded-[4px] p-5 border">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div class="font-mono text-[11px] uppercase text-[#5E5E5E]" id="c27-target-meta"></div>
+                  <div class="text-[12.5px] text-[#4B5563] font-semibold" id="c27-target-meta"></div>
                   <h2 id="c27-verdict-label" class="mt-1 text-xl sm:text-2xl font-extrabold"></h2>
                 </div>
-                <span id="c27-status-pill" class="px-3.5 py-1.5 rounded-full font-mono text-xs font-bold"></span>
+                <span id="c27-status-pill" class="px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold"></span>
               </div>
-              <p id="c27-summary" class="mt-3 text-sm leading-relaxed text-[#2A2A2A]"></p>
+              <p id="c27-summary" class="mt-3 text-sm leading-relaxed text-[#1F242B]"></p>
               <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
-                <div class="p-3 rounded-xl bg-white/90 border border-black/8">
-                  <div class="text-[10px] text-[#787878]">CHROME ROOT STORE</div>
-                  <div id="c27-store-ver" class="font-bold text-[#141414] mt-1">-</div>
+                <div class="p-3 rounded-[3px] bg-white/90 border border-black/8">
+                  <div class="text-[11.5px] text-[#5F6873]">CHROME ROOT STORE</div>
+                  <div id="c27-store-ver" class="font-bold text-[#111418] mt-1">-</div>
                 </div>
-                <div class="p-3 rounded-xl bg-white/90 border border-black/8">
-                  <div class="text-[10px] text-[#787878]">VERIFIED PATHS</div>
-                  <div id="c27-path-counts" class="font-bold text-[#141414] mt-1">-</div>
+                <div class="p-3 rounded-[3px] bg-white/90 border border-black/8">
+                  <div class="text-[11.5px] text-[#5F6873]">VERIFIED PATHS</div>
+                  <div id="c27-path-counts" class="font-bold text-[#111418] mt-1">-</div>
                 </div>
-                <div class="p-3 rounded-xl bg-white/90 border border-black/8">
-                  <div class="text-[10px] text-[#787878]">LEAF SERVER KEY</div>
-                  <div id="c27-leaf-key" class="font-bold text-[#141414] mt-1">-</div>
+                <div class="p-3 rounded-[3px] bg-white/90 border border-black/8">
+                  <div class="text-[11.5px] text-[#5F6873]">LEAF SERVER KEY</div>
+                  <div id="c27-leaf-key" class="font-bold text-[#111418] mt-1">-</div>
                 </div>
-                <div class="p-3 rounded-xl bg-white/90 border border-black/8">
-                  <div class="text-[10px] text-[#787878]">HSTS BLOCK RISK</div>
-                  <div id="c27-hsts-risk" class="font-bold text-[#141414] mt-1">-</div>
+                <div class="p-3 rounded-[3px] bg-white/90 border border-black/8">
+                  <div class="text-[11.5px] text-[#5F6873]">HSTS BLOCK RISK</div>
+                  <div id="c27-hsts-risk" class="font-bold text-[#111418] mt-1">-</div>
                 </div>
               </div>
             </div>
 
             <!-- Verified Chrome Trust Paths -->
             <div>
-              <h3 class="font-mono text-xs uppercase tracking-wider text-[#787878] font-bold mb-3">
+              <h3 class="text-xs text-[#2F4A6D] font-bold mb-3">
                 {lang === 'zh' ? 'Chrome Root Store 验证路径（VerifiedChains）' : 'Verified Chrome Trust Paths (VerifiedChains)'}
               </h3>
               <div id="c27-paths-container" class="space-y-3"></div>
             </div>
 
             <!-- Raw Served Chain -->
-            <div class="rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
-              <h3 class="font-mono text-xs uppercase tracking-wider text-[#787878] font-bold mb-2.5">
+            <div class="rounded-[4px] bg-[#F7F8FA] border border-black/8 p-5">
+              <h3 class="text-xs text-[#2F4A6D] font-bold mb-2.5">
                 {lang === 'zh' ? '服务器原始下发证书链（PeerCertificates）' : 'Raw Certificates Sent by Server (PeerCertificates)'}
               </h3>
-              <div id="c27-served-list" class="space-y-1.5 font-mono text-xs text-[#4A4A4A]"></div>
-              <p id="c27-caveat" class="mt-3 pt-3 border-t border-black/6 font-mono text-[11px] text-[#787878]"></p>
+              <div id="c27-served-list" class="space-y-1.5 font-mono text-xs text-[#3D4550]"></div>
+              <p id="c27-caveat" class="mt-3 pt-3 border-t border-black/6 font-mono text-[12.5px] text-[#5F6873]"></p>
             </div>
           </div>
         </div>
@@ -281,50 +281,50 @@ const jsonLd = {
   <!-- Policy Boundaries & Remediation Playbook -->
   <section class="max-w-5xl mx-auto px-4 sm:px-6 py-16 space-y-14">
     <div>
-      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#141414] mb-6">{copy.ruleTitle}</h2>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#111418] mb-6">{copy.ruleTitle}</h2>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
         {copy.rules.map((r) => (
-          <div class="rounded-[22px] bg-white border border-black/8 p-6 shadow-2xs">
+          <div class="rounded-[4px] bg-white border border-black/8 p-6 shadow-2xs">
             <span class:list={[
-              'inline-block px-2.5 py-1 rounded-full font-mono text-[10px] font-bold',
-              r.tone === 'red' ? 'bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25'
-                : r.tone === 'amber' ? 'bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25'
-                : 'bg-[#E8FDE0] text-[#1D8C00] border border-[#3CD600]/25',
+              'inline-block px-2.5 py-1 rounded-[2px] font-mono text-[11.5px] font-bold',
+              r.tone === 'red' ? 'bg-[#FCEBEE] text-[#C8102E] border border-[#C8102E]/25'
+                : r.tone === 'amber' ? 'bg-[#FBF3E2] text-[#8A5A00] border border-[#8A5A00]/25'
+                : 'bg-[#E8F3EC] text-[#1F7A3A] border border-[#1F7A3A]/25',
             ]}>
               {r.badge}
             </span>
-            <h3 class="mt-3 text-base font-bold text-[#141414] leading-snug">{r.title}</h3>
-            <p class="mt-2 text-xs sm:text-sm text-[#5E5E5E] leading-relaxed">{r.body}</p>
+            <h3 class="mt-3 text-base font-bold text-[#111418] leading-snug">{r.title}</h3>
+            <p class="mt-2 text-xs sm:text-sm text-[#4B5563] leading-relaxed">{r.body}</p>
           </div>
         ))}
       </div>
     </div>
 
     <div>
-      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#141414] mb-6">{copy.remediationTitle}</h2>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#111418] mb-6">{copy.remediationTitle}</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         {copy.remediations.map((item) => (
-          <div class="rounded-[22px] bg-white border border-black/8 p-6">
-            <div class="font-mono text-xs font-bold text-[#141414]">{item.provider}</div>
-            <p class="mt-2 text-xs sm:text-sm text-[#5E5E5E] leading-relaxed">{item.action}</p>
+          <div class="rounded-[4px] bg-white border border-black/8 p-6">
+            <div class="font-mono text-xs font-bold text-[#111418]">{item.provider}</div>
+            <p class="mt-2 text-xs sm:text-sm text-[#4B5563] leading-relaxed">{item.action}</p>
           </div>
         ))}
       </div>
     </div>
 
     <!-- Chrome Quantum-resistant Root Program (CQRP) MTC Ecosystem Snapshot -->
-    <div id="cqrp-mtc" class="rounded-[26px] bg-white border border-black/10 p-6 sm:p-8 space-y-5">
+    <div id="cqrp-mtc" class="rounded-[4px] bg-white border border-black/10 p-6 sm:p-8 space-y-5">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[11px] font-bold">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[12.5px] font-bold">
             <span>CQRP Policy 1.0.0 · MTC Cosigners v{cqrpVersion}</span>
           </div>
-          <h2 class="mt-3 text-xl sm:text-2xl font-extrabold text-[#141414]">
+          <h2 class="mt-3 text-xl sm:text-2xl font-extrabold text-[#111418]">
             {lang === 'zh'
               ? '下一阶段：Chrome 抗量子根证书计划（CQRP / Merkle Tree Certificates）生态实时快照'
               : 'Next Horizon: Chrome Quantum-resistant Root Program (CQRP / MTC) Live Snapshot'}
           </h2>
-          <p class="mt-2 text-xs sm:text-sm text-[#5E5E5E] leading-relaxed max-w-3xl">
+          <p class="mt-2 text-xs sm:text-sm text-[#4B5563] leading-relaxed max-w-3xl">
             {lang === 'zh'
               ? `Chrome 已并行启动传统根计划与抗量子 MTC（Merkle Tree Certificates）计划。以下数据同步自 Google 官方 cosigners.json（快照时间：${cqrpTimestamp}），展示当前已入驻测试网的 ${cqrpOperators.length} 家运营方与 ${cqrpIssuers.length} 个 MTC 签发日志（最长证书有效期 7 天）。`
               : `Chrome now operates two parallel root programs: classical CRP and the Quantum-resistant Root Program (CQRP) powered by Merkle Tree Certificates (MTCs). Snapshot synced from Google’s official cosigners.json (${cqrpTimestamp}): ${cqrpOperators.length} operators and ${cqrpIssuers.length} staging MTC issuers (7-day max cert lifetime).`}
@@ -334,7 +334,7 @@ const jsonLd = {
           href="https://googlechrome.github.io/chromerootprogram/cqrp/policy"
           target="_blank"
           rel="noopener"
-          class="px-4 py-2 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white font-mono text-xs font-bold transition-colors shrink-0"
+          class="px-4 py-2 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] hover:text-[#111418] text-white font-mono text-xs font-bold transition-colors shrink-0"
         >
           {lang === 'zh' ? 'CQRP Policy 1.0.0 ↗' : 'CQRP Policy 1.0.0 ↗'}
         </a>
@@ -342,7 +342,7 @@ const jsonLd = {
 
       <div class="flex flex-wrap gap-2">
         {cqrpOperators.map((op) => (
-          <span class="px-3 py-1 rounded-full bg-[#F4F5F6] border border-black/8 font-mono text-xs font-semibold text-[#141414]">
+          <span class="px-3 py-1 rounded-[2px] bg-[#F4F5F7] border border-black/8 font-mono text-xs font-semibold text-[#111418]">
             {op.name}
           </span>
         ))}
@@ -351,7 +351,7 @@ const jsonLd = {
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse font-mono text-xs">
           <thead>
-            <tr class="border-b border-black/10 text-[#787878]">
+            <tr class="border-b border-black/10 text-[#5F6873]">
               <th class="py-2 pr-4">{lang === 'zh' ? 'MTC 签发节点' : 'MTC Issuer'}</th>
               <th class="py-2 pr-4">Base ID</th>
               <th class="py-2 pr-4">{lang === 'zh' ? '阶段' : 'Realm'}</th>
@@ -362,10 +362,10 @@ const jsonLd = {
           <tbody class="divide-y divide-black/6">
             {cqrpIssuers.slice(0, 8).map((iss) => (
               <tr>
-                <td class="py-2.5 pr-4 font-bold text-[#141414] whitespace-nowrap">{iss.friendly_name}</td>
-                <td class="py-2.5 pr-4 text-[#5E5E5E] whitespace-nowrap">{iss.base_id}</td>
+                <td class="py-2.5 pr-4 font-bold text-[#111418] whitespace-nowrap">{iss.friendly_name}</td>
+                <td class="py-2.5 pr-4 text-[#4B5563] whitespace-nowrap">{iss.base_id}</td>
                 <td class="py-2.5 pr-4 whitespace-nowrap">
-                  <span class="px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] text-[10px] font-bold">{iss.realm}</span>
+                  <span class="px-2 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] text-[11.5px] font-bold">{iss.realm}</span>
                 </td>
                 <td class="py-2.5 pr-4 whitespace-nowrap">{Math.round((iss.max_cert_lifetime_seconds || 0) / 86400)}d</td>
                 <td class="py-2.5 whitespace-nowrap">{iss.spec_version}</td>
@@ -432,27 +432,27 @@ const jsonLd = {
       const pill = document.getElementById('c27-status-pill');
       if (box && pill) {
         if (c.status === 'affected_all_paths' || c.status === 'observed_p256_ca') {
-          box.className = 'rounded-2xl p-5 border bg-[#FEF2F2] border-[#C81E1E]/30';
-          pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#C81E1E] text-white';
+          box.className = 'rounded-[4px] p-5 border bg-[#FCEBEE] border-[#C8102E]/30';
+          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#C8102E] text-white';
           pill.textContent = lang === 'zh' ? '受 2027-03-15 停信影响' : 'AFFECTED (MAR 15, 2027)';
         } else if (c.status === 'affected_partial_paths') {
-          box.className = 'rounded-2xl p-5 border bg-[#FFFBEB] border-[#B45309]/30';
-          pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#B45309] text-white';
+          box.className = 'rounded-[4px] p-5 border bg-[#FBF3E2] border-[#8A5A00]/30';
+          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#8A5A00] text-white';
           const hasUnconstrainedSafe = (c.safePathCount || 0) > 0;
           pill.textContent = hasUnconstrainedSafe
             ? (lang === 'zh' ? '存在替代验证路径（部分路径受影响）' : 'ALTERNATE PATH AVAILABLE (PARTIAL)')
             : (lang === 'zh' ? '潜在受影响（替代路径带 Chrome 约束/未确认）' : 'POTENTIALLY AFFECTED (ALT CONSTRAINED)');
         } else if (c.status === 'constrained_verified') {
-          box.className = 'rounded-2xl p-5 border bg-[#FFFBEB] border-[#B45309]/30';
-          pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#B45309] text-white';
+          box.className = 'rounded-[4px] p-5 border bg-[#FBF3E2] border-[#8A5A00]/30';
+          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#8A5A00] text-white';
           pill.textContent = lang === 'zh' ? '潜在受影响 / 需核验 Chrome CT/SCT 根约束' : 'POTENTIALLY AFFECTED (ROOT CONSTRAINED)';
         } else if (c.status === 'not_affected_verified') {
-          box.className = 'rounded-2xl p-5 border bg-[#F0FDF4] border-[#1D8C00]/30';
-          pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#1D8C00] text-white';
+          box.className = 'rounded-[4px] p-5 border bg-[#E8F3EC] border-[#1F7A3A]/30';
+          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#1F7A3A] text-white';
           pill.textContent = lang === 'zh' ? '当前验证路径未发现受影响 CA' : 'NO AFFECTED CA OBSERVED';
         } else {
-          box.className = 'rounded-2xl p-5 border bg-[#F4F5F6] border-black/15';
-          pill.className = 'px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-[#4A4A4A] text-white';
+          box.className = 'rounded-[4px] p-5 border bg-[#F4F5F7] border-black/15';
+          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#3D4550] text-white';
           pill.textContent = lang === 'zh' ? '未知（未能构建 Chrome 信任链）' : 'UNKNOWN (UNVERIFIED)';
         }
       }
@@ -464,7 +464,7 @@ const jsonLd = {
         const paths = c.verifiedPaths || [];
         if (paths.length === 0) {
           const empty = document.createElement('div');
-          empty.className = 'rounded-2xl bg-[#FAFAFA] border border-black/10 p-4 font-mono text-xs text-[#5E5E5E]';
+          empty.className = 'rounded-[4px] bg-[#F7F8FA] border border-black/10 p-4 font-mono text-xs text-[#4B5563]';
           empty.textContent = c.chromeVerifyError
             ? `Chrome Root Store verification error: ${c.chromeVerifyError}`
             : (lang === 'zh' ? '未能针对内置 Chrome Root Store 构建任何有效信任路径。' : 'No verified trust path could be constructed against the embedded Chrome Root Store.');
@@ -473,23 +473,23 @@ const jsonLd = {
           paths.forEach((p) => {
             const card = document.createElement('div');
             card.className = p.hasAffectedP256CA
-              ? 'rounded-2xl bg-white border border-[#C81E1E]/35 p-5'
-              : 'rounded-2xl bg-white border border-[#1D8C00]/30 p-5';
+              ? 'rounded-[4px] bg-white border border-[#C8102E]/35 p-5'
+              : 'rounded-[4px] bg-white border border-[#1F7A3A]/30 p-5';
 
             const head = document.createElement('div');
             head.className = 'flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/6';
             const title = document.createElement('div');
-            title.className = 'font-mono text-xs font-bold text-[#141414]';
+            title.className = 'font-mono text-xs font-bold text-[#111418]';
             title.textContent = `Path #${p.chainIndex} → Anchor: ${p.rootSubject} (${p.rootKeyDetail})`;
             const tag = document.createElement('span');
             tag.className = p.hasAffectedP256CA
             const evalStatus = p.constraintEvaluation?.status || (p.hasChromeConstraints ? 'unknown' : 'satisfied');
             const isConstraintSatisfied = !p.hasChromeConstraints || evalStatus === 'satisfied';
             tag.className = p.hasAffectedP256CA
-              ? 'px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-mono text-[11px] font-bold'
+              ? 'px-2.5 py-0.5 rounded-[2px] bg-[#FCEBEE] text-[#C8102E] font-mono text-[12.5px] font-bold'
               : !isConstraintSatisfied
-                ? 'px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-[11px] font-bold'
-                : 'px-2.5 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-[11px] font-bold';
+                ? 'px-2.5 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-mono text-[12.5px] font-bold'
+                : 'px-2.5 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[12.5px] font-bold';
             tag.textContent = p.hasAffectedP256CA
               ? 'P-256 CA IN PATH'
               : !isConstraintSatisfied
@@ -504,15 +504,15 @@ const jsonLd = {
             if (p.chromeConstraintNote) {
               const cn = document.createElement('div');
               cn.className = isConstraintSatisfied
-                ? 'mt-2.5 p-2.5 rounded-xl bg-[#F0FDF4] border border-[#1D8C00]/20 font-mono text-[11px] text-[#166534]'
-                : 'mt-2.5 p-2.5 rounded-xl bg-[#FFFBEB] border border-[#B45309]/25 font-mono text-[11px] text-[#92400E]';
+                ? 'mt-2.5 p-2.5 rounded-[3px] bg-[#E8F3EC] border border-[#1F7A3A]/20 font-mono text-[12.5px] text-[#166534]'
+                : 'mt-2.5 p-2.5 rounded-[3px] bg-[#FBF3E2] border border-[#8A5A00]/25 font-mono text-[12.5px] text-[#7A4F00]';
               cn.textContent = `${isConstraintSatisfied ? '✓' : '⚠'} ${p.chromeConstraintNote}`;
               card.appendChild(cn);
             }
 
             if (p.sctVerification && p.sctVerification.totalObserved > 0) {
               const sctBox = document.createElement('div');
-              sctBox.className = 'mt-2 p-2.5 rounded-xl bg-[#F4F5F6] border border-black/6 font-mono text-[11px] text-[#3B3B3B]';
+              sctBox.className = 'mt-2 p-2.5 rounded-[3px] bg-[#F4F5F7] border border-black/6 font-mono text-[12.5px] text-[#2E3540]';
               const ops = (p.sctVerification.distinctOperators || []).join(', ') || 'none';
               sctBox.textContent = `RFC 6962 SCTs: ${p.sctVerification.verifiedCount}/${p.sctVerification.totalObserved} cryptographically verified (${p.sctVerification.constraintEligibleCount} eligible · operators: ${ops} · Chrome CT Log List v${p.sctVerification.snapshotVersion || '?'})`;
               card.appendChild(sctBox);
@@ -520,7 +520,7 @@ const jsonLd = {
 
             if (c.leafExpiresBeforeEnforcement && c.leafEnforcementNote) {
               const expNote = document.createElement('div');
-              expNote.className = 'mt-2 p-2.5 rounded-xl bg-[#EFF6FF] border border-[#1D4ED8]/20 font-mono text-[11px] text-[#1E40AF]';
+              expNote.className = 'mt-2 p-2.5 rounded-[3px] bg-[#EAF0F7] border border-[#2F4A6D]/20 font-mono text-[12.5px] text-[#1E40AF]';
               expNote.textContent = `ℹ ${c.leafEnforcementNote}`;
               card.appendChild(expNote);
             }
@@ -530,13 +530,13 @@ const jsonLd = {
             (p.certs || []).forEach((node) => {
               const row = document.createElement('div');
               row.className = node.isAffectedP256CAKey
-                ? 'p-2.5 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[#991B1B]'
-                : 'p-2.5 rounded-xl bg-[#FAFAFA] border border-black/6 text-[#3B3B3B]';
+                ? 'p-2.5 rounded-[3px] bg-[#FCEBEE] border border-[#C8102E]/25 text-[#A00D25]'
+                : 'p-2.5 rounded-[3px] bg-[#F7F8FA] border border-black/6 text-[#2E3540]';
               const l1 = document.createElement('div');
               l1.className = 'font-semibold';
               l1.textContent = `#${node.depth} [${node.role}] ${node.subject}`;
               const l2 = document.createElement('div');
-              l2.className = 'text-[11px] mt-0.5 opacity-85';
+              l2.className = 'text-[12.5px] mt-0.5 opacity-85';
               l2.textContent = `Key: ${node.keyDetail} · Sig: ${node.signatureAlgorithm} · Expires: ${(node.notAfter || '').slice(0, 10)}${node.isAffectedP256CAKey ? '  ⚠ AFFECTED ECDSA P-256 CA' : ''}`;
               row.appendChild(l1);
               row.appendChild(l2);
@@ -554,7 +554,7 @@ const jsonLd = {
         (c.servedChain || []).forEach((node) => {
           const row = document.createElement('div');
           row.textContent = `#${node.depth} [${node.role}] ${node.subject} · ${node.keyDetail} · ${node.signatureAlgorithm}${node.isAffectedP256CAKey ? ' ⚠ P-256 CA' : ''}`;
-          if (node.isAffectedP256CAKey) row.className = 'text-[#C81E1E] font-semibold';
+          if (node.isAffectedP256CAKey) row.className = 'text-[#C8102E] font-semibold';
           servedEl.appendChild(row);
         });
       }
