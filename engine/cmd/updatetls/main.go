@@ -72,6 +72,7 @@ func main() {
 	case "scan":
 		fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 		host := fs.String("host", "", "Public domain name (or domain:port) for ONLINE observation")
+		protocol := fs.String("protocol", "", "Optional public protocol (https|dot|doq|smtps|smtp-starttls|imaps|imap-starttls|pop3s)")
 		timeoutSec := fs.Int("timeout", 15, "End-to-end timeout in seconds (1-300)")
 		if err := fs.Parse(os.Args[2:]); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
@@ -89,7 +90,10 @@ func main() {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(*timeoutSec)*time.Second)
 		defer cancel()
-		res, err := probe.ScanPublicHost(ctx, *host)
+		res, err := probe.ScanPublicHostWithOptions(ctx, probe.ScanOptions{
+			Host:     *host,
+			Protocol: strings.TrimSpace(*protocol),
+		})
 		if err != nil {
 			b, _ := json.Marshal(map[string]string{"error": err.Error()})
 			fmt.Fprintln(os.Stderr, string(b))
@@ -689,7 +693,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|gm-cert|image-scan|import-cbom|fleet-summary|check-version|recipe|mcp|version> [flags]")
 	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC/GM discovery & bounded loopback protocol observation (TLS/SSH/PG/MySQL/SMTP/IMAP/Redis/TLCP/GM-TLS13)")
 	fmt.Fprintln(os.Stderr, "  diff           Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
-	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS + UDP HTTP/3 QUIC + RFC 6962 SCT observation")
+	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS/QUIC observation (HTTPS/DoT/DoQ/SMTPS/SMTP-STARTTLS/IMAPS/IMAP-STARTTLS/POP3S + DNS crypto + dual-stack)")
 	fmt.Fprintln(os.Stderr, "  serve-scanner  Run isolated Bearer-authenticated HTTP worker for egress-separated public scanning")
 	fmt.Fprintln(os.Stderr, "  tlcp-probe     GB/T 38636 TLCP 1.1 / RFC 8998 / curveSM2MLKEM768 probe (pure-Go wire or CGO/Tongsuo 8.5.0)")
 	fmt.Fprintln(os.Stderr, "  gm-cert        Pure-Go fail-closed ASN.1 SM2 dual-certificate & KeyUsage static inspector (GB/T 38636 / RFC 8998)")

@@ -23,9 +23,50 @@ const CACHE_MAX_ITEMS = 500;
 const MAX_CONCURRENT_SCANS = 8;
 const TOKEN_DEDUPE_TTL_MS = 5 * 60_000;
 
+export type PublicScanProtocol =
+  | 'https'
+  | 'dot'
+  | 'doq'
+  | 'smtps'
+  | 'smtp-starttls'
+  | 'imaps'
+  | 'imap-starttls'
+  | 'pop3s';
+
+export interface NormalizedScanTarget {
+  host: string;
+  port: number;
+  hostPort: string;
+  protocol: PublicScanProtocol;
+  cacheKey: string;
+  rateLimitKey: string;
+  isDefaultProtocol: boolean;
+}
+
+const PORT_DEFAULT_PROTOCOL: Record<number, PublicScanProtocol> = {
+  443: 'https',
+  8443: 'https',
+  853: 'dot',
+  465: 'smtps',
+  587: 'smtp-starttls',
+  993: 'imaps',
+  143: 'imap-starttls',
+  995: 'pop3s',
+};
+
+const PUBLIC_PROTOCOL_SPECS: Record<PublicScanProtocol, { defaultPort: number; allowedPorts: Set<number> }> = {
+  https: { defaultPort: 443, allowedPorts: new Set([443, 8443]) },
+  dot: { defaultPort: 853, allowedPorts: new Set([853]) },
+  doq: { defaultPort: 853, allowedPorts: new Set([853]) },
+  smtps: { defaultPort: 465, allowedPorts: new Set([465]) },
+  'smtp-starttls': { defaultPort: 587, allowedPorts: new Set([587]) },
+  imaps: { defaultPort: 993, allowedPorts: new Set([993]) },
+  'imap-starttls': { defaultPort: 143, allowedPorts: new Set([143]) },
+  pop3s: { defaultPort: 995, allowedPorts: new Set([995]) },
+};
+
 const IP_BUCKET_MAX = 5000;
 const TARGET_BUCKET_MAX = 3000;
-const ALLOWED_PUBLIC_PORTS = new Set([443, 8443, 853, 465, 993, 995]);
 const DOMAIN_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const BLOCKED_INTERNAL_SUFFIXES = ['.local', '.internal', '.localhost', '.lan', '.home', '.arpa'];
 const IPV4_LITERAL_REGEX = /^\d{1,3}(?:\.\d{1,3}){3}$/;
@@ -58,10 +99,11 @@ function evictExpiredOrOldest(buckets: Map<string, number[]>, maxSize: number, w
 }
 
 /**
- * Canonicalizes a public scan target to match Go's SanitizePublicTarget (`hostname:port`).
- * Returns null if the input is syntactically invalid, a raw IP, an internal suffix, or a disallowed port.
+ * Canonicalizes a public scan target + optional protocol to match Go's SanitizePublicTargetWithProtocol.
+ * Cache key isolates protocol (`v2:${protocol}:${host}:${port}`), while rate-limit key aggregates on
+ * `${host}:${port}` so switching dot/doq cannot bypass per-target rate limits (Codex P1-8).
  */
-export function normalizeTargetKey(raw: string): string | null {
+export function normalizeScanTarget(raw: string, rawProtocol?: string): NormalizedScanTarget | null {
   let cleaned = raw.trim().toLowerCase();
   if (!cleaned || cleaned.length > 260) return null;
   if (cleaned.startsWith('https://')) cleaned = cleaned.slice('https://'.length);
@@ -73,20 +115,57 @@ export function normalizeTargetKey(raw: string): string | null {
 
   let host = cleaned;
   let port = 443;
+  let hasExplicitPort = false;
   if (cleaned.includes(':')) {
     const parts = cleaned.split(':');
     if (parts.length !== 2 || !/^\d{1,5}$/.test(parts[1])) return null;
     host = parts[0].endsWith('.') ? parts[0].slice(0, -1) : parts[0];
     port = Number.parseInt(parts[1], 10);
+    hasExplicitPort = true;
   }
 
-  if (!ALLOWED_PUBLIC_PORTS.has(port)) return null;
+  let protocol: PublicScanProtocol;
+  const trimmedProto = (rawProtocol ?? '').trim().toLowerCase();
+  if (trimmedProto.length > 0) {
+    if (!Object.prototype.hasOwnProperty.call(PUBLIC_PROTOCOL_SPECS, trimmedProto)) {
+      return null;
+    }
+    protocol = trimmedProto as PublicScanProtocol;
+    const spec = PUBLIC_PROTOCOL_SPECS[protocol];
+    if (!hasExplicitPort) {
+      port = spec.defaultPort;
+    } else if (!spec.allowedPorts.has(port)) {
+      return null;
+    }
+  } else {
+    const inferred = PORT_DEFAULT_PROTOCOL[port];
+    if (!inferred) return null;
+    protocol = inferred;
+  }
+
   if (!host || host.length > 253) return null;
   if (IPV4_LITERAL_REGEX.test(host)) return null;
   if (!DOMAIN_REGEX.test(host)) return null;
   if (BLOCKED_INTERNAL_SUFFIXES.some((s) => host.endsWith(s))) return null;
 
-  return `${host}:${port}`;
+  const hostPort = `${host}:${port}`;
+  return {
+    host,
+    port,
+    hostPort,
+    protocol,
+    cacheKey: `v2:${protocol}:${hostPort}`,
+    rateLimitKey: hostPort,
+    isDefaultProtocol: PORT_DEFAULT_PROTOCOL[port] === protocol,
+  };
+}
+
+/**
+ * Canonicalizes a public scan target to match Go's SanitizePublicTarget (`hostname:port`).
+ * Returns null if the input is syntactically invalid, a raw IP, an internal suffix, or a disallowed port.
+ */
+export function normalizeTargetKey(raw: string): string | null {
+  return normalizeScanTarget(raw)?.hostPort ?? null;
 }
 
 export function extractTrustedClientIp(request: Request, fallbackAddress?: string): string {

@@ -138,18 +138,49 @@ const jsonLd = {
           </div>
         </div>
 
-        <!-- Inside Browser App: Form + Turnstile + Structured Evidence Cards -->
+        <!-- Inside Browser App: Protocol Bar + Form + Turnstile + Structured Evidence Cards -->
         <div class="p-5 sm:p-8">
+          <!-- Protocol Mode Selector (8 Allowlisted Public TLS/QUIC Protocols) -->
+          <div id="protocol-selector" class="flex flex-wrap items-center gap-1.5 pb-4" role="radiogroup" aria-label={lang === 'zh' ? '公网检测协议' : 'Public scan protocol'}>
+            {[
+              { id: 'https', label: 'HTTPS (443)', prefix: 'https://', placeholder: copy.inputPlaceholder },
+              { id: 'dot', label: 'DoT (853)', prefix: 'dot://', placeholder: 'dns.google' },
+              { id: 'doq', label: 'DoQ (853)', prefix: 'doq://', placeholder: 'dns.adguard-dns.com' },
+              { id: 'smtp-starttls', label: 'SMTP STARTTLS (587)', prefix: 'smtp://', placeholder: 'smtp.gmail.com' },
+              { id: 'smtps', label: 'SMTPS (465)', prefix: 'smtps://', placeholder: 'smtp.gmail.com' },
+              { id: 'imap-starttls', label: 'IMAP STARTTLS (143)', prefix: 'imap://', placeholder: 'imap.mail.me.com' },
+              { id: 'imaps', label: 'IMAPS (993)', prefix: 'imaps://', placeholder: 'imap.gmail.com' },
+              { id: 'pop3s', label: 'POP3S (995)', prefix: 'pop3s://', placeholder: 'pop.gmail.com' },
+            ].map((p, idx) => (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={idx === 0 ? 'true' : 'false'}
+                data-scan-protocol={p.id}
+                data-protocol-prefix={p.prefix}
+                data-protocol-placeholder={p.placeholder}
+                class:list={[
+                  'protocol-mode-btn px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold border transition-colors cursor-pointer',
+                  idx === 0
+                    ? 'bg-[#111111] text-white border-[#111111]'
+                    : 'bg-[#F4F5F6] text-[#4A4A4A] border-black/8 hover:bg-[#111111] hover:text-white',
+                ]}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
           <form id="live-scan-form" class="flex flex-col md:flex-row items-stretch md:items-center gap-3 pb-5 border-b border-black/8">
             <div class="flex-1 relative">
-              <span class="absolute left-4 top-1/2 -translate-y-1/2 font-mono text-xs text-[#787878] select-none">https://</span>
+              <span id="scan-protocol-prefix" class="absolute left-4 top-1/2 -translate-y-1/2 font-mono text-xs text-[#787878] select-none">https://</span>
               <input
                 id="scan-host-input"
                 type="text"
                 value="cloudflare.com"
                 placeholder={copy.inputPlaceholder}
                 autocomplete="off"
-                class="w-full pl-[4.7rem] pr-4 py-3 rounded-full bg-[#F4F5F6] border border-black/10 font-mono text-sm text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#3CD600] focus:border-[#3CD600]"
+                class="w-full pl-[5.1rem] pr-4 py-3 rounded-full bg-[#F4F5F6] border border-black/10 font-mono text-sm text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#3CD600] focus:border-[#3CD600]"
               />
             </div>
             <button
@@ -185,6 +216,12 @@ const jsonLd = {
                   : lang === 'zh' ? '开发模式 · 免 Turnstile · 5m 缓存' : 'Dev Mode · No Turnstile · 5m Cache'}
               </span>
             )}
+          </div>
+
+          <div id="scan-boundary-note" class="mt-2.5 font-mono text-[11px] text-[#787878] leading-relaxed">
+            {lang === 'zh'
+              ? '安全边界：公网仅开放上述 8 项标准加密协议；SSH (22)、PostgreSQL (5432)、MySQL (3306)、Redis (6379) 与国密 TLCP 请使用离线 CLI (updatetls probe)。'
+              : 'Security boundary: Public scanner allows only these 8 standard TLS/QUIC protocols; audit SSH (22), PostgreSQL (5432), MySQL (3306), Redis (6379), and GM/T TLCP locally via updatetls probe.'}
           </div>
 
           <div id="scan-error" class="hidden mt-4 p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 font-mono text-xs text-[#C81E1E]"></div>
@@ -323,6 +360,69 @@ const jsonLd = {
               ? '局限说明：结果仅反映本次单客户端画像对单一钉死 IP 的观测；其他 DNS 节点、CDN 边缘或 Chrome 交叉签名信任路径可能不同。'
               : 'Limitations: Reflects this single client profile against one pinned IP at scan time; other DNS records, CDN PoPs, or Chrome cross-signed paths may differ.'}
           </div>
+          <!-- 4 Incremental Advanced Protocol & Security Cards (Shown on Live Scan, 100% textContent-safe) -->
+          <div id="obs-advanced-grid" class="hidden mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Panel 5: Legacy TLS 1.0 / 1.1 Negative Probe -->
+            <div id="card-legacy-tls" class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-[#787878]">05 // LEGACY TLS 1.0 / 1.1 NEGATIVE PROBE</span>
+                <span id="obs-legacy-pill" class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold">
+                  Pending
+                </span>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-3 font-mono text-xs">
+                <div class="p-3 rounded-xl bg-white border border-black/6">
+                  <div class="text-[10px] text-[#787878]">TLS 1.0</div>
+                  <div id="obs-legacy-10" class="font-bold text-[#141414] mt-1 truncate">—</div>
+                </div>
+                <div class="p-3 rounded-xl bg-white border border-black/6">
+                  <div class="text-[10px] text-[#787878]">TLS 1.1</div>
+                  <div id="obs-legacy-11" class="font-bold text-[#141414] mt-1 truncate">—</div>
+                </div>
+              </div>
+              <p id="obs-legacy-summary" class="mt-3 text-xs text-[#5E5E5E] leading-relaxed"></p>
+            </div>
+
+            <!-- Panel 6: Dual-Stack IPv4 / IPv6 Consistency -->
+            <div id="card-dual-stack" class="lg:col-span-6 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-[#787878]">06 // IPv4 / IPv6 DUAL-STACK</span>
+                <span id="obs-ds-pill" class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold">
+                  Single Stack
+                </span>
+              </div>
+              <div class="mt-3 space-y-1.5 font-mono text-[11px] text-[#4A4A4A]">
+                <div id="obs-ds-primary" class="p-2.5 rounded-xl bg-white border border-black/6 truncate"></div>
+                <div id="obs-ds-secondary" class="hidden p-2.5 rounded-xl bg-white border border-black/6 truncate"></div>
+              </div>
+              <div id="obs-ds-diffs" class="mt-2 space-y-1 font-mono text-[11px] text-[#B45309]"></div>
+              <p id="obs-ds-summary" class="mt-2.5 text-xs text-[#5E5E5E] leading-relaxed"></p>
+            </div>
+
+            <!-- Panel 7: DNS Cryptography & Security Records -->
+            <div id="card-dns-sec" class="lg:col-span-12 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] uppercase text-[#787878]">07 // DNS SECURITY RECORDS (DNSSEC · HTTPS/ECH · CAA · TLSA · MTA-STS)</span>
+                <span id="obs-dns-pill" class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold">
+                  —
+                </span>
+              </div>
+              <div id="obs-dns-rows" class="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono text-[11px]"></div>
+              <p id="obs-dns-summary" class="mt-3 text-xs text-[#5E5E5E] leading-relaxed"></p>
+            </div>
+
+            <!-- Panel 8: Protocol Specifics (STARTTLS / DoQ / DoT) -->
+            <div id="card-proto-extra" class="hidden lg:col-span-12 rounded-2xl bg-[#FAFAFA] border border-black/8 p-5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="obs-proto-extra-title" class="font-mono text-[11px] uppercase text-[#787878]">08 // PROTOCOL DETAILS</span>
+                <span id="obs-proto-extra-pill" class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#141414] font-mono text-xs font-bold">
+                  —
+                </span>
+              </div>
+              <div id="obs-proto-extra-rows" class="mt-3 space-y-1.5 font-mono text-[11px] text-[#4A4A4A]"></div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
@@ -493,7 +593,11 @@ const jsonLd = {
         modePill.textContent = d.cached ? `${liveBadgeText} (CACHED ${d.cacheTtlRemainingSec}s)` : liveBadgeText;
         modePill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] border border-[#1D8C00]/25 font-semibold';
       }
-      setText('scan-meta-line', `${d.host}:${d.port} · Pinned IP ${d.pinnedIp} · ${d.probeEngine}`);
+      setText('scan-meta-line', `${d.host}:${d.port} (${d.protocolKind || 'https'}) · Pinned IP ${d.pinnedIp} · ${d.probeEngine}`);
+      if (d.budgetExhausted && modePill) {
+        modePill.textContent = `${modePill.textContent} · Partial (Budget Cap, Not Cached)`;
+        modePill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-semibold';
+      }
 
       const kemPill = document.getElementById('obs-kem-pill');
       if (kemPill) {
@@ -656,11 +760,277 @@ const jsonLd = {
           chainList.appendChild(row);
         });
       }
+
+      // Render v2.13.0 Incremental Security Cards (100% textContent, zero innerHTML)
+      const advGrid = document.getElementById('obs-advanced-grid');
+      const hasAdv = Boolean(d.legacyTls || d.dualStack || d.dnsSecurity || d.starttls || d.doq || d.dotQuery);
+      if (advGrid) {
+        advGrid.classList.toggle('hidden', !hasAdv);
+      }
+
+      // Panel 5: Legacy TLS 1.0 / 1.1
+      const legacyCard = document.getElementById('card-legacy-tls');
+      if (legacyCard && d.legacyTls) {
+        legacyCard.classList.remove('hidden');
+        const lt = d.legacyTls;
+        const lp = document.getElementById('obs-legacy-pill');
+        if (lp) {
+          if (lt.overallStatus === 'legacy_protocol_accepted') {
+            lp.textContent = 'LEGACY ACCEPTED';
+            lp.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold';
+          } else if (lt.overallStatus === 'peer_rejected_version') {
+            lp.textContent = 'Explicitly Rejected (Alert 70)';
+            lp.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+          } else if (lt.overallStatus === 'skipped') {
+            lp.textContent = 'Skipped (N/A)';
+            lp.className = 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold';
+          } else {
+            lp.textContent = 'Inconclusive';
+            lp.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+          }
+        }
+        const fmtAttempt = (a) => {
+          if (!a) return '—';
+          if (a.status === 'accepted') return `ACCEPTED (${a.cipher || 'weak'})`;
+          if (a.status === 'rejected') return 'Rejected (alert 70)';
+          return `${a.status}${a.reasonCode ? ` (${a.reasonCode})` : ''}`;
+        };
+        setText('obs-legacy-10', fmtAttempt(lt.tls10));
+        setText('obs-legacy-11', fmtAttempt(lt.tls11));
+        setText('obs-legacy-summary', String(lt.summary || '').slice(0, 320));
+      } else if (legacyCard) {
+        legacyCard.classList.add('hidden');
+      }
+
+      // Panel 6: Dual-Stack IPv4 / IPv6
+      const dsCard = document.getElementById('card-dual-stack');
+      if (dsCard && d.dualStack) {
+        dsCard.classList.remove('hidden');
+        const ds = d.dualStack;
+        const dp = document.getElementById('obs-ds-pill');
+        if (dp) {
+          const labels = {
+            dual_stack_consistent: ['Dual-Stack Consistent', 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold'],
+            dual_stack_different: ['Dual-Stack Differences', 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold'],
+            dual_stack_secondary_unreachable: ['Secondary Unreachable', 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold'],
+            single_stack_v4: ['Single Stack (IPv4)', 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold'],
+            single_stack_v6: ['Single Stack (IPv6)', 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold'],
+            skipped_budget: ['Skipped (Budget)', 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] font-mono text-xs font-bold'],
+          };
+          const [txt, cls] = labels[ds.status] || [String(ds.status || 'Unknown'), 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#5E5E5E] font-mono text-xs font-bold'];
+          dp.textContent = txt;
+          dp.className = cls;
+        }
+        if (ds.primary) {
+          setText('obs-ds-primary', `Primary [${ds.primary.family}] ${ds.primary.ip} · ${ds.primary.tlsVersion || '—'} · ${ds.primary.negotiatedGroup || '—'}`);
+        }
+        const secEl = document.getElementById('obs-ds-secondary');
+        if (secEl) {
+          if (ds.secondary) {
+            secEl.classList.remove('hidden');
+            secEl.textContent = ds.secondary.error
+              ? `Secondary [${ds.secondary.family}] ${ds.secondary.ip} · Error: ${String(ds.secondary.error).slice(0, 120)}`
+              : `Secondary [${ds.secondary.family}] ${ds.secondary.ip} · ${ds.secondary.tlsVersion || '—'} · ${ds.secondary.negotiatedGroup || '—'}`;
+          } else {
+            secEl.classList.add('hidden');
+          }
+        }
+        const diffsEl = document.getElementById('obs-ds-diffs');
+        if (diffsEl) {
+          diffsEl.textContent = '';
+          (ds.differences || []).forEach((diff) => {
+            const item = document.createElement('div');
+            item.textContent = `• ${String(diff).slice(0, 140)}`;
+            diffsEl.appendChild(item);
+          });
+        }
+        setText('obs-ds-summary', String(ds.summary || '').slice(0, 320));
+      } else if (dsCard) {
+        dsCard.classList.add('hidden');
+      }
+
+      // Panel 7: DNS Cryptography & Security Records
+      const dnsCard = document.getElementById('card-dns-sec');
+      if (dnsCard && d.dnsSecurity) {
+        dnsCard.classList.remove('hidden');
+        const dn = d.dnsSecurity;
+        const dnp = document.getElementById('obs-dns-pill');
+        if (dnp) {
+          dnp.textContent = `${String(dn.status || 'ok').toUpperCase()} · ${dn.queriesUsed || 0} queries`;
+          dnp.className = dn.status === 'ok'
+            ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold'
+            : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+        }
+        const dnsRows = document.getElementById('obs-dns-rows');
+        if (dnsRows) {
+          dnsRows.textContent = '';
+          const addTile = (title, value, sub, warn) => {
+            const box = document.createElement('div');
+            box.className = 'p-3 rounded-xl bg-white border border-black/6';
+            const t = document.createElement('div');
+            t.className = 'text-[10px] text-[#787878] uppercase';
+            t.textContent = title;
+            const v = document.createElement('div');
+            v.className = warn ? 'font-bold text-[#C81E1E] mt-1 break-words' : 'font-bold text-[#141414] mt-1 break-words';
+            v.textContent = String(value).slice(0, 120);
+            box.appendChild(t);
+            box.appendChild(v);
+            if (sub) {
+              const s = document.createElement('div');
+              s.className = 'text-[10px] text-[#5E5E5E] mt-1 break-words';
+              s.textContent = String(sub).slice(0, 160);
+              box.appendChild(s);
+            }
+            dnsRows.appendChild(box);
+          };
+
+          if (dn.dnssec) {
+            const algs = [...(dn.dnssec.dsAlgorithms || []), ...(dn.dnssec.dnskeyAlgorithms || [])].map((a) => a.name);
+            const uniqAlgs = [...new Set(algs)];
+            const weak = (dn.dnssec.weakAlgorithms || []).length > 0;
+            addTile(
+              'DNSSEC',
+              dn.dnssec.status === 'observed_ad_from_configured_resolver' ? 'AD=1 (Resolver)' : dn.dnssec.status,
+              weak ? `Weak: ${dn.dnssec.weakAlgorithms.join(', ')}` : (uniqAlgs.length ? uniqAlgs.join(', ') : 'No DS/DNSKEY'),
+              weak
+            );
+          }
+          if (dn.httpsSvcb && dn.httpsSvcb.status !== 'skipped') {
+            addTile(
+              `${dn.httpsSvcb.recordType || 'HTTPS'} / ECH`,
+              dn.httpsSvcb.echPublished ? 'ECH Published' : dn.httpsSvcb.status,
+              (dn.httpsSvcb.alpns || []).length ? `ALPN: ${dn.httpsSvcb.alpns.join(', ')}` : (dn.httpsSvcb.queryName || ''),
+              false
+            );
+          }
+          if (dn.caa) {
+            const issuers = [...(dn.caa.issue || []), ...(dn.caa.issueWild || []).map((x) => `wild:${x}`)];
+            addTile(
+              'CAA (RFC 8659)',
+              dn.caa.status === 'present' ? `${dn.caa.recordsCount} record(s)` : dn.caa.status,
+              dn.caa.matchedDomain ? `${dn.caa.matchedDomain}: ${issuers.slice(0, 3).join(', ')}` : 'No CAA policy',
+              false
+            );
+          }
+          if (dn.daneTlsa) {
+            const first = (dn.daneTlsa.records || [])[0];
+            addTile(
+              'DANE TLSA',
+              dn.daneTlsa.status === 'present' ? `${dn.daneTlsa.records.length} record(s)` : dn.daneTlsa.status,
+              first ? `${first.usageLabel} / ${first.selectorLabel} / ${first.matchingLabel}` : (dn.daneTlsa.queryName || ''),
+              false
+            );
+          }
+          if (dn.mtaSts && dn.mtaSts.status !== 'skipped') {
+            addTile(
+              'MTA-STS TXT',
+              dn.mtaSts.status === 'present' ? `STSv1 (id=${dn.mtaSts.policyId || '?'})` : dn.mtaSts.status,
+              dn.mtaSts.queryName || '',
+              false
+            );
+          }
+        }
+        setText('obs-dns-summary', String(dn.summary || '').slice(0, 320));
+      } else if (dnsCard) {
+        dnsCard.classList.add('hidden');
+      }
+
+      // Panel 8: STARTTLS / DoQ / DoT Specifics
+      const extraCard = document.getElementById('card-proto-extra');
+      const extraRows = document.getElementById('obs-proto-extra-rows');
+      const extraPill = document.getElementById('obs-proto-extra-pill');
+      const extraTitle = document.getElementById('obs-proto-extra-title');
+      if (extraCard && extraRows && (d.starttls || d.doq || d.dotQuery)) {
+        extraCard.classList.remove('hidden');
+        extraRows.textContent = '';
+        const addExtraRow = (label, text, alert) => {
+          const row = document.createElement('div');
+          row.className = alert
+            ? 'p-2.5 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[#C81E1E] font-semibold break-words'
+            : 'p-2.5 rounded-xl bg-white border border-black/6 break-words';
+          row.textContent = `${label}: ${String(text).slice(0, 260)}`;
+          extraRows.appendChild(row);
+        };
+        if (d.starttls) {
+          if (extraTitle) extraTitle.textContent = '08 // STARTTLS UPGRADE & PRE-TLS BOUNDARY';
+          if (extraPill) {
+            extraPill.textContent = d.starttls.unexpectedPreTlsBytesObserved ? 'PRE-TLS BYTES DETECTED' : (d.starttls.upgraded ? 'STARTTLS Upgraded' : 'Upgrade Failed');
+            extraPill.className = d.starttls.unexpectedPreTlsBytesObserved
+              ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold'
+              : 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+          }
+          if (d.starttls.banner) addExtraRow('Plaintext Banner', d.starttls.banner, false);
+          addExtraRow('STARTTLS Advertised', d.starttls.starttlsAdvertised ? 'Yes' : 'No', !d.starttls.starttlsAdvertised);
+          addExtraRow('Unexpected Pre-TLS Bytes', d.starttls.unexpectedPreTlsBytesObserved ? 'Observed (aborted)' : 'None observed', d.starttls.unexpectedPreTlsBytesObserved);
+        } else {
+          if (extraTitle) extraTitle.textContent = '08 // DNS OVER TLS (RFC 7858) & DNS OVER QUIC (RFC 9250)';
+          if (extraPill) {
+            if (d.doq && d.doq.status === 'verified_dns_response' && d.doq.certVerified !== false) {
+              extraPill.textContent = `DoQ Verified (${d.doq.negotiatedGroup || 'QUIC'})`;
+              extraPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+            } else if (d.doq && d.doq.status === 'dns_response_unverified_cert') {
+              extraPill.textContent = 'DoQ Unverified Cert';
+              extraPill.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/25 font-mono text-xs font-bold';
+            } else if (d.doq && d.doq.status === 'dns_rcode_error') {
+              extraPill.textContent = `DoQ DNS Error (${d.doq.dnsRcode || 'ERR'})`;
+              extraPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 font-mono text-xs font-bold';
+            } else if (d.dotQuery?.status === 'ok') {
+              extraPill.textContent = 'DoT Live';
+              extraPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-mono text-xs font-bold';
+            } else {
+              extraPill.textContent = 'Observed';
+              extraPill.className = 'px-3 py-1 rounded-full bg-[#F4F5F6] text-[#141414] font-mono text-xs font-bold';
+            }
+          }
+          if (d.doq) {
+            addExtraRow('DoQ (UDP 853)', d.doq.summary || d.doq.status, false);
+          }
+          if (d.dotQuery) {
+            addExtraRow('DoT (TCP 853)', d.dotQuery.summary || d.dotQuery.status, false);
+          }
+        }
+      } else if (extraCard) {
+        extraCard.classList.add('hidden');
+      }
     }
 
     const quickButtons = Array.from(document.querySelectorAll('.quick-domain-btn'));
+    const protocolButtons = Array.from(document.querySelectorAll('.protocol-mode-btn'));
+    const protocolPrefixEl = document.getElementById('scan-protocol-prefix');
+    let selectedProtocol = 'https';
     let isScanning = false;
     let requestSeq = 0;
+
+    function selectProtocol(proto) {
+      selectedProtocol = proto || 'https';
+      protocolButtons.forEach((btn) => {
+        const active = btn.getAttribute('data-scan-protocol') === selectedProtocol;
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+        btn.className = active
+          ? 'protocol-mode-btn px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold border transition-colors cursor-pointer bg-[#111111] text-white border-[#111111]'
+          : 'protocol-mode-btn px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold border transition-colors cursor-pointer bg-[#F4F5F6] text-[#4A4A4A] border-black/8 hover:bg-[#111111] hover:text-white';
+        if (active) {
+          const pref = btn.getAttribute('data-protocol-prefix') || 'https://';
+          const ph = btn.getAttribute('data-protocol-placeholder');
+          if (protocolPrefixEl) protocolPrefixEl.textContent = pref;
+          if (hostInput && ph) hostInput.placeholder = ph;
+        }
+      });
+    }
+
+    protocolButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (isScanning) return;
+        const proto = btn.getAttribute('data-scan-protocol') || 'https';
+        selectProtocol(proto);
+        // Strip incompatible explicit :port suffix when switching protocol presets
+        if (hostInput) {
+          const clean = hostInput.value.trim().replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
+          const bareHost = clean.includes(':') ? clean.split(':')[0] : clean;
+          if (bareHost) hostInput.value = bareHost;
+        }
+      });
+    });
 
     function setControlsBusy(busy) {
       isScanning = busy;
@@ -672,6 +1042,10 @@ const jsonLd = {
         btn.disabled = busy;
         btn.classList.toggle('opacity-50', busy);
         btn.classList.toggle('pointer-events-none', busy);
+      });
+      protocolButtons.forEach((btn) => {
+        btn.disabled = busy;
+        btn.classList.toggle('opacity-50', busy);
       });
     }
 
@@ -688,7 +1062,7 @@ const jsonLd = {
         const res = await fetch('/api/scan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ host, turnstileToken }),
+          body: JSON.stringify({ host, protocol: selectedProtocol, turnstileToken }),
         });
         const data = await res.json();
         if (mySeq !== requestSeq) return;
@@ -720,6 +1094,7 @@ const jsonLd = {
         if (isScanning) return;
         const domain = btn.getAttribute('data-quick-domain');
         if (domain && hostInput) {
+          selectProtocol('https');
           hostInput.value = domain;
           executeScan(domain);
         }

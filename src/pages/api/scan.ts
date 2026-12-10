@@ -6,7 +6,7 @@ import {
   extractTrustedClientIp,
   getCachedScan,
   isPublicScannerEnabled,
-  normalizeTargetKey,
+  normalizeScanTarget,
   releaseScanSlot,
   setCachedScan,
   verifyTurnstileToken,
@@ -154,7 +154,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
   }
 
-  const body = parsed as { host?: unknown; turnstileToken?: unknown };
+  const body = parsed as { host?: unknown; protocol?: unknown; turnstileToken?: unknown };
   if (typeof body.host !== 'string' || body.host.trim().length === 0 || body.host.length > 260) {
     return new Response(JSON.stringify({ error: 'Field "host" must be a non-empty domain string.' }), {
       status: 400,
@@ -162,11 +162,23 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
   }
 
-  const normalizedKey = normalizeTargetKey(body.host);
-  if (!normalizedKey) {
+  let rawProtocol: string | undefined;
+  if (body.protocol !== undefined && body.protocol !== null && body.protocol !== '') {
+    if (typeof body.protocol !== 'string' || body.protocol.length > 32) {
+      return new Response(JSON.stringify({ error: 'Field "protocol" must be a supported protocol string.' }), {
+        status: 400,
+        headers: NO_STORE_HEADERS,
+      });
+    }
+    rawProtocol = body.protocol;
+  }
+
+  const target = normalizeScanTarget(body.host, rawProtocol);
+  if (!target) {
     return new Response(
       JSON.stringify({
-        error: 'Invalid public target. Provide a valid public domain name (allowed ports: 443, 8443, 853, 465, 993, 995; raw IPs and internal domains are rejected).',
+        error:
+          'Invalid public target or protocol/port combination. Allowed protocols/ports: https (443, 8443), dot/doq (853), smtps (465), smtp-starttls (587), imaps (993), imap-starttls (143), pop3s (995). Raw IPs and internal domains are rejected.',
       }),
       { status: 400, headers: NO_STORE_HEADERS }
     );
@@ -184,8 +196,8 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
   }
 
-  // 4. Check short 5-minute result cache using canonical hostname:port key
-  const cached = getCachedScan(normalizedKey);
+  // 4. Check short 5-minute result cache using protocol-isolated key (`v2:${protocol}:${host}:${port}`)
+  const cached = getCachedScan(target.cacheKey);
   if (cached) {
     return new Response(
       JSON.stringify({
@@ -197,8 +209,8 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     );
   }
 
-  // 5. Per-target rate limit using canonical hostname:port key
-  const targetGate = checkTargetRateLimit(normalizedKey, clientIp);
+  // 5. Per-target rate limit aggregated on canonical `hostname:port` across protocols (Codex P1-8)
+  const targetGate = checkTargetRateLimit(target.rateLimitKey, clientIp);
   if (!targetGate.ok) {
     return new Response(JSON.stringify({ error: targetGate.error }), {
       status: targetGate.status ?? 429,
@@ -224,8 +236,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   }
 
   try {
-    const result = await runGoUnifiedScan(normalizedKey, request.signal);
-    setCachedScan(normalizedKey, result);
+    const result = await runGoUnifiedScan(target.hostPort, request.signal, {
+      protocol: target.protocol,
+      isDefaultProtocol: target.isDefaultProtocol,
+    });
+    // Never cache partial/budget-exhausted observations for 5 minutes (Codex P1-1)
+    if (result.budgetExhausted !== true) {
+      setCachedScan(target.cacheKey, result);
+    }
     return new Response(JSON.stringify({ ...result, cached: false }), {
       status: 200,
       headers: NO_STORE_HEADERS,

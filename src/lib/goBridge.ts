@@ -58,7 +58,17 @@ async function readBoundedResponseText(resp: Response, maxBytes: number): Promis
   return new TextDecoder('utf-8', { fatal: false }).decode(merged);
 }
 
-async function runRemoteScannerWorker(remoteBaseUrl: string, host: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+export interface RunGoScanOptions {
+  protocol?: string;
+  isDefaultProtocol?: boolean;
+}
+
+async function runRemoteScannerWorker(
+  remoteBaseUrl: string,
+  host: string,
+  signal?: AbortSignal,
+  opts?: RunGoScanOptions
+): Promise<Record<string, unknown>> {
   let targetUrl: URL;
   try {
     targetUrl = new URL('/internal/scan', remoteBaseUrl);
@@ -88,13 +98,20 @@ async function runRemoteScannerWorker(remoteBaseUrl: string, host: string, signa
   }
 
   try {
+    // Omit `protocol` when it matches the port's default protocol so rolling upgrades against older
+    // `DisallowUnknownFields` scanner workers remain compatible for default scans (Codex P1-8).
+    const reqPayload: Record<string, string> = { host };
+    if (opts?.protocol && !opts.isDefaultProtocol) {
+      reqPayload.protocol = opts.protocol;
+    }
+
     const resp = await fetch(targetUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ host }),
+      body: JSON.stringify(reqPayload),
       signal: ctrl.signal,
       redirect: 'error',
     });
@@ -137,17 +154,26 @@ async function runRemoteScannerWorker(remoteBaseUrl: string, host: string, signa
   }
 }
 
-export function runGoUnifiedScan(host: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+export function runGoUnifiedScan(
+  host: string,
+  signal?: AbortSignal,
+  opts?: RunGoScanOptions
+): Promise<Record<string, unknown>> {
   const remoteBaseUrl = process.env.SCANNER_REMOTE_URL?.trim();
   if (remoteBaseUrl) {
-    return runRemoteScannerWorker(remoteBaseUrl, host, signal);
+    return runRemoteScannerWorker(remoteBaseUrl, host, signal, opts);
   }
 
   const binPath = resolveGoEngineBinary();
+  const args = ['scan', '--host', host, '--timeout', '12'];
+  // Omit --protocol for default port protocols so rolling upgrades against older local binaries stay compatible (Codex P1-1).
+  if (opts?.protocol && !opts.isDefaultProtocol) {
+    args.push('--protocol', opts.protocol);
+  }
   return new Promise((resolve, reject) => {
     const child = execFile(
       binPath,
-      ['scan', '--host', host, '--timeout', '12'],
+      args,
       {
         timeout: REMOTE_SCAN_TIMEOUT_MS,
         maxBuffer: MAX_SCAN_RESPONSE_BYTES,

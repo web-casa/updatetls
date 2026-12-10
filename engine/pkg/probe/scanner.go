@@ -6,8 +6,10 @@ import (
 	"crypto/ed25519"
 	"crypto/mldsa"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +18,7 @@ import (
 	"net/netip"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -116,6 +119,39 @@ type ScanDimensions struct {
 	} `json:"authentication"`
 }
 
+// DualStackEndpointSummary summarizes the primary or secondary address-family endpoint observed
+// from a single DNS resolution snapshot.
+type DualStackEndpointSummary struct {
+	IP                    string `json:"ip"`
+	Family                string `json:"family"` // "ipv4" | "ipv6"
+	TLSVersion            string `json:"tlsVersion,omitempty"`
+	NegotiatedGroup       string `json:"negotiatedGroup,omitempty"`
+	IsHybridMLKEM         bool   `json:"isHybridMlKem"`
+	IsPureMLKEM           bool   `json:"isPureMlKem"`
+	LeafFingerprintSHA256 string `json:"leafFingerprintSha256,omitempty"`
+	HandshakeMs           int64  `json:"handshakeMs,omitempty"`
+	Error                 string `json:"error,omitempty"`
+}
+
+// DualStackObservation reports a neutral comparison between IPv4 and IPv6 endpoints when both
+// address families are present in DNS (Codex P2-11).
+type DualStackObservation struct {
+	Status      string                    `json:"status"` // "single_stack_v4" | "single_stack_v6" | "dual_stack_consistent" | "dual_stack_different" | "dual_stack_secondary_unreachable" | "skipped_budget"
+	IPv4Count   int                       `json:"ipv4Count"`
+	IPv6Count   int                       `json:"ipv6Count"`
+	Primary     DualStackEndpointSummary  `json:"primary"`
+	Secondary   *DualStackEndpointSummary `json:"secondary,omitempty"`
+	Differences []string                  `json:"differences"`
+	Summary     string                    `json:"summary"`
+}
+
+// ScanOptions configures ScanPublicHostWithOptions while keeping ScanPublicHost backward-compatible.
+type ScanOptions struct {
+	Host        string
+	Protocol    string // optional: https|dot|doq|smtps|smtp-starttls|imaps|imap-starttls|pop3s
+	DNSResolver string // optional fixed IP:port resolver override (primarily for tests/workers)
+}
+
 type ScanObservation struct {
 	Schema        string `json:"schema"`
 	RulesVersion  string `json:"rulesVersion"`
@@ -172,6 +208,14 @@ type ScanObservation struct {
 	} `json:"edgeVsOrigin"`
 
 	HTTP3Quic HTTP3QuicObservation `json:"http3Quic"`
+
+	StartTLS        *StartTLSObservation    `json:"starttls,omitempty"`
+	DoQ             *DoQObservation         `json:"doq,omitempty"`
+	DoTQuery        *DoTQueryObservation    `json:"dotQuery,omitempty"`
+	LegacyTLS       *LegacyTLSObservation   `json:"legacyTls,omitempty"`
+	DualStack       *DualStackObservation   `json:"dualStack,omitempty"`
+	DNSSecurity     *DNSSecurityObservation `json:"dnsSecurity,omitempty"`
+	BudgetExhausted bool                    `json:"budgetExhausted,omitempty"`
 
 	Chrome2027 Chrome2027Assessment `json:"chrome2027"`
 
@@ -544,12 +588,19 @@ func dialPinnedTLS(ctx context.Context, pinnedIP netip.Addr, host string, port i
 	}
 	defer rawConn.Close()
 
-	_ = rawConn.SetDeadline(time.Now().Add(5 * time.Second))
+	dl := time.Now().Add(5 * time.Second)
+	if ctxDL, ok := ctx.Deadline(); ok && ctxDL.Before(dl) {
+		dl = ctxDL
+	}
+	_ = rawConn.SetDeadline(dl)
 	tap := newTLSTapConn(rawConn)
 
 	alpn := []string{}
-	if protoKind == "https" {
+	switch protoKind {
+	case "https":
 		alpn = []string{"h2", "http/1.1"}
+	case "dot":
+		alpn = []string{"dot"}
 	}
 
 	// Perform handshake with InsecureSkipVerify=true so we can always capture the real negotiated group & DER chain,
@@ -707,21 +758,156 @@ func classifyHybridHandshakeFailure(err error, wireMetrics HandshakeTapMetrics) 
 }
 
 // ScanPublicHost executes a single-resolution pinned-IP TLS 1.3 PQC + classical baseline observation.
+// Preserved for backwards compatibility; delegates to ScanPublicHostWithOptions.
 func ScanPublicHost(ctx context.Context, rawHost string) (*ScanObservation, error) {
-	host, port, protoKind, err := SanitizePublicTarget(rawHost)
+	return ScanPublicHostWithOptions(ctx, ScanOptions{Host: rawHost})
+}
+
+// ScanPublicHostWithOptions executes an SSRF-validated, single-resolution pinned-IP multi-protocol scan
+// with bounded parallel Phase-2 subprobes (HTTP/3 or DoQ/DoT, Legacy TLS 1.0/1.1, Dual-Stack, DNS Security).
+func ScanPublicHostWithOptions(ctx context.Context, opts ScanOptions) (*ScanObservation, error) {
+	host, port, protoKind, err := SanitizePublicTargetWithProtocol(opts.Host, opts.Protocol)
 	if err != nil {
 		return nil, err
 	}
 
-	pinnedIP, allResolved, err := ResolveAndPin(ctx, host)
+	primaryIP, secondaryIP, v4Count, v6Count, allResolved, err := ResolveAndPinDualStack(ctx, host)
 	if err != nil {
 		return nil, err
 	}
 
-	return scanPinnedPublicHost(ctx, host, port, protoKind, pinnedIP, allResolved)
+	return scanPinnedPublicHostWithOptions(ctx, host, port, protoKind, primaryIP, secondaryIP, v4Count, v6Count, allResolved, opts.DNSResolver)
 }
 
 func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind string, pinnedIP netip.Addr, allResolved []string) (*ScanObservation, error) {
+	v4, v6 := 0, 0
+	if pinnedIP.Is4() {
+		v4 = 1
+	} else {
+		v6 = 1
+	}
+	return scanPinnedPublicHostWithOptions(ctx, host, port, protoKind, pinnedIP, nil, v4, v6, allResolved, "")
+}
+
+func ipFamilyLabel(addr netip.Addr) string {
+	if addr.Is4() {
+		return "ipv4"
+	}
+	return "ipv6"
+}
+
+func leafCertFingerprint(certs []*x509.Certificate) string {
+	if len(certs) == 0 || certs[0] == nil {
+		return ""
+	}
+	sum := sha256.Sum256(certs[0].Raw)
+	return hex.EncodeToString(sum[:])
+}
+
+func buildDualStackObservation(primaryIP netip.Addr, primaryState tls.ConnectionState, primaryMs int64, secondaryIP *netip.Addr, v4Count, v6Count int, secState *tls.ConnectionState, secMs int64, secErr error, skippedBudget bool) *DualStackObservation {
+	pGrp, pHyb, pPure := curveInfo(primaryState.CurveID)
+	primarySum := DualStackEndpointSummary{
+		IP:                    primaryIP.String(),
+		Family:                ipFamilyLabel(primaryIP),
+		TLSVersion:            tlsVersionName(primaryState.Version),
+		NegotiatedGroup:       pGrp,
+		IsHybridMLKEM:         pHyb,
+		IsPureMLKEM:           pPure,
+		LeafFingerprintSHA256: leafCertFingerprint(primaryState.PeerCertificates),
+		HandshakeMs:           primaryMs,
+	}
+
+	out := &DualStackObservation{
+		IPv4Count:   v4Count,
+		IPv6Count:   v6Count,
+		Primary:     primarySum,
+		Differences: []string{},
+	}
+
+	if secondaryIP == nil {
+		if primaryIP.Is4() {
+			out.Status = "single_stack_v4"
+			out.Summary = fmt.Sprintf("Single-stack IPv4 target (%d A record(s), 0 AAAA records).", v4Count)
+		} else {
+			out.Status = "single_stack_v6"
+			out.Summary = fmt.Sprintf("Single-stack IPv6 target (0 A records, %d AAAA record(s)).", v6Count)
+		}
+		return out
+	}
+
+	if skippedBudget {
+		out.Status = "skipped_budget"
+		out.Secondary = &DualStackEndpointSummary{
+			IP:     secondaryIP.String(),
+			Family: ipFamilyLabel(*secondaryIP),
+		}
+		out.Summary = fmt.Sprintf("Dual-stack target (%d IPv4, %d IPv6), but secondary %s comparison was skipped due to scan time budget.", v4Count, v6Count, ipFamilyLabel(*secondaryIP))
+		return out
+	}
+
+	if secErr != nil || secState == nil {
+		errText := "secondary handshake failed"
+		if secErr != nil {
+			errText = secErr.Error()
+		}
+		out.Status = "dual_stack_secondary_unreachable"
+		out.Secondary = &DualStackEndpointSummary{
+			IP:     secondaryIP.String(),
+			Family: ipFamilyLabel(*secondaryIP),
+			Error:  errText,
+		}
+		out.Summary = fmt.Sprintf("Dual-stack target (%d IPv4, %d IPv6): primary %s (%s) succeeded, while secondary %s (%s) did not complete (%s).", v4Count, v6Count, primarySum.Family, primarySum.IP, ipFamilyLabel(*secondaryIP), secondaryIP.String(), errText)
+		return out
+	}
+
+	sGrp, sHyb, sPure := curveInfo(secState.CurveID)
+	secSum := DualStackEndpointSummary{
+		IP:                    secondaryIP.String(),
+		Family:                ipFamilyLabel(*secondaryIP),
+		TLSVersion:            tlsVersionName(secState.Version),
+		NegotiatedGroup:       sGrp,
+		IsHybridMLKEM:         sHyb,
+		IsPureMLKEM:           sPure,
+		LeafFingerprintSHA256: leafCertFingerprint(secState.PeerCertificates),
+		HandshakeMs:           secMs,
+	}
+	out.Secondary = &secSum
+
+	if primarySum.TLSVersion != secSum.TLSVersion {
+		out.Differences = append(out.Differences, fmt.Sprintf("tls_version (%s vs %s)", primarySum.TLSVersion, secSum.TLSVersion))
+	}
+	if primarySum.NegotiatedGroup != secSum.NegotiatedGroup {
+		out.Differences = append(out.Differences, fmt.Sprintf("negotiated_group (%s vs %s)", primarySum.NegotiatedGroup, secSum.NegotiatedGroup))
+	}
+	if (primarySum.IsHybridMLKEM || primarySum.IsPureMLKEM) != (secSum.IsHybridMLKEM || secSum.IsPureMLKEM) {
+		out.Differences = append(out.Differences, "pqc_key_exchange_support_differs")
+	}
+	if primarySum.LeafFingerprintSHA256 != "" && secSum.LeafFingerprintSHA256 != "" && primarySum.LeafFingerprintSHA256 != secSum.LeafFingerprintSHA256 {
+		out.Differences = append(out.Differences, "leaf_certificate_differs")
+	}
+
+	if len(out.Differences) == 0 {
+		out.Status = "dual_stack_consistent"
+		out.Summary = fmt.Sprintf("Dual-stack endpoints %s (%s) and %s (%s) negotiated matching %s / %s and leaf certificate.", primarySum.Family, primarySum.IP, secSum.Family, secSum.IP, primarySum.TLSVersion, primarySum.NegotiatedGroup)
+	} else {
+		out.Status = "dual_stack_different"
+		out.Summary = fmt.Sprintf("Dual-stack endpoints %s (%s) and %s (%s) exhibited observable differences: %s.", primarySum.Family, primarySum.IP, secSum.Family, secSum.IP, strings.Join(out.Differences, "; "))
+	}
+	return out
+}
+
+func scanPinnedPublicHostWithOptions(ctx context.Context, host string, port int, protoKind string, pinnedIP netip.Addr, secondaryIP *netip.Addr, v4Count, v6Count int, allResolved []string, dnsResolver string) (*ScanObservation, error) {
+	// Enforce a single end-to-end scan budget reserving 500ms for response serialization (Codex P1-1).
+	workDeadline := time.Now().Add(11500 * time.Millisecond)
+	if ctxDL, ok := ctx.Deadline(); ok {
+		candidate := ctxDL.Add(-500 * time.Millisecond)
+		if candidate.Before(workDeadline) {
+			workDeadline = candidate
+		}
+	}
+	workCtx, workCancel := context.WithDeadline(ctx, workDeadline)
+	defer workCancel()
+
 	pqcCurves := []tls.CurveID{
 		tls.X25519MLKEM768,
 		tls.SecP256r1MLKEM768,
@@ -734,7 +920,18 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 		tls.CurveP256,
 	}
 
-	pqcState, pqcWire, pqcMs, verified, verifyErr, pqcErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, pqcCurves)
+	offeredNames := make([]string, 0, len(pqcCurves))
+	for _, c := range pqcCurves {
+		name, _ := curveName(c)
+		offeredNames = append(offeredNames, name)
+	}
+
+	// Protocol-first dispatch: DoQ (UDP 853) uses QUIC as authoritative primary channel (Codex P1-4).
+	if protoKind == "doq" {
+		return scanPinnedDoQPrimary(workCtx, workDeadline, host, port, pinnedIP, secondaryIP, v4Count, v6Count, allResolved, dnsResolver, pqcCurves, classicalCurves, offeredNames)
+	}
+
+	pqcState, pqcWire, pqcMs, verified, verifyErr, stObs, pqcErr := dialPinnedProtocolTLS(workCtx, pinnedIP, host, port, protoKind, pqcCurves)
 	hybridFallback := false
 	hybridFailKind := ""
 	hybridFailErr := ""
@@ -744,13 +941,20 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 	var fallbackClsMs int64
 
 	if pqcErr != nil {
+		// Never silently hide STARTTLS pre-TLS injection/protocol refusal as a hybrid TLS fallback.
+		if stObs != nil && (!stObs.Upgraded || stObs.UnexpectedPreTLSBytesObserved) {
+			return nil, pqcErr
+		}
 		kind, shouldFallback := classifyHybridHandshakeFailure(pqcErr, pqcWire)
 		if !shouldFallback {
 			return nil, pqcErr
 		}
-		clsState, clsWire, clsMs, clsVerified, clsVerifyErr, clsErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, classicalCurves)
+		clsState, clsWire, clsMs, clsVerified, clsVerifyErr, clsStObs, clsErr := dialPinnedProtocolTLS(workCtx, pinnedIP, host, port, protoKind, classicalCurves)
 		if clsErr != nil {
 			return nil, pqcErr
+		}
+		if stObs == nil {
+			stObs = clsStObs
 		}
 		hybridFallback = true
 		hybridFailKind = kind
@@ -775,12 +979,6 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 		}
 	}
 
-	offeredNames := make([]string, 0, len(pqcCurves))
-	for _, c := range pqcCurves {
-		name, _ := curveName(c)
-		offeredNames = append(offeredNames, name)
-	}
-
 	obs := &ScanObservation{
 		Schema:        ScanSchemaVersion,
 		RulesVersion:  RulesVersion,
@@ -792,6 +990,7 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 		ProtocolKind:  protoKind,
 		PinnedIP:      pinnedIP.String(),
 		AllResolvedIP: allResolved,
+		StartTLS:      stObs,
 	}
 
 	grpName, isHybrid, isPure := curveInfo(pqcState.CurveID)
@@ -839,7 +1038,7 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 			obs.HandshakeWire.ClientHelloDeltaBytes = &delta
 		}
 		classicalNote = fallbackDetail
-	} else if clsState, clsWire, clsMs, _, _, clsErr := dialPinnedTLS(ctx, pinnedIP, host, port, protoKind, classicalCurves); clsErr == nil {
+	} else if clsState, clsWire, clsMs, _, _, _, clsErr := dialPinnedProtocolTLS(workCtx, pinnedIP, host, port, protoKind, classicalCurves); clsErr == nil {
 		clsGrp, _, _ := curveInfo(clsState.CurveID)
 		obs.TLS.ClassicalHandshakeMs = clsMs
 		obs.HandshakeWire.Classical = &clsWire
@@ -857,9 +1056,8 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 	}
 
 	// Probe 3: Independent Pure-PQ MLKEM1024 (Go 1.27 CurveID=514) bounded check against the SAME pinned IP
-	// Always execute independently (even if hybrid fallback occurred — Codex P2-4).
-	pureCtx, pureCancel := context.WithTimeout(ctx, 2500*time.Millisecond)
-	pureState, _, pureMs, _, _, pureErr := dialPinnedTLS(pureCtx, pinnedIP, host, port, protoKind, []tls.CurveID{tls.MLKEM1024})
+	pureCtx, pureCancel := context.WithTimeout(workCtx, 2200*time.Millisecond)
+	pureState, _, pureMs, _, _, _, pureErr := dialPinnedProtocolTLS(pureCtx, pinnedIP, host, port, protoKind, []tls.CurveID{tls.MLKEM1024})
 	pureCancel()
 	if pureErr == nil {
 		pureGrp, _, negotiatedPure := curveInfo(pureState.CurveID)
@@ -908,57 +1106,190 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 		obs.HandshakeWire.Observation = fmt.Sprintf("Initial ClientHello TLS record measured %d bytes (fits inside a single typical 1,460B TCP segment).", pqcWire.ClientHelloRecordBytes)
 	}
 
-	// HTTPS-only Edge/CDN header inspection (pinned IP, no redirects, explicit tri-state reporting)
+	// Default skipped states for protocol-specific subprobes before Phase 2
 	obs.EdgeVsOrigin.EdgeSignals = []string{}
 	obs.EdgeVsOrigin.HSTS = "unknown"
 	obs.EdgeVsOrigin.HTTP3Advertised = "unknown"
-	if protoKind == "https" {
-		httpOk, httpErr, cdn, srv, sigs, hsts, h3 := probePinnedHTTPHeaders(ctx, pinnedIP, host, port)
-		if !httpOk {
-			obs.EdgeVsOrigin.HTTPProbeStatus = "failed"
-			obs.EdgeVsOrigin.HTTPProbeError = httpErr
-			obs.EdgeVsOrigin.Summary = fmt.Sprintf("HTTP HEAD header inspection failed on %s (%s). CDN presence, HSTS, and HTTP/3 status are unknown.", pinnedIP.String(), httpErr)
-		} else {
-			obs.EdgeVsOrigin.HTTPProbeStatus = "ok"
-			obs.EdgeVsOrigin.CDNDetected = cdn
-			obs.EdgeVsOrigin.ServerHeader = srv
-			obs.EdgeVsOrigin.EdgeSignals = sigs
-			if hsts {
-				obs.EdgeVsOrigin.HSTS = "enabled"
-			} else {
-				obs.EdgeVsOrigin.HSTS = "not_set"
-			}
-			if h3 {
-				obs.EdgeVsOrigin.HTTP3Advertised = "advertised"
-			} else {
-				obs.EdgeVsOrigin.HTTP3Advertised = "not_detected"
-			}
-			obs.EdgeVsOrigin.OriginVisibilityWarning = cdn != ""
-			if cdn != "" {
-				obs.EdgeVsOrigin.Summary = fmt.Sprintf("Detected %s terminating the public TLS connection on %s. External probes cannot verify whether the %s → Origin leg negotiates ML-KEM; run the offline Go probe directly on the origin server.", cdn, pinnedIP.String(), cdn)
-			} else {
-				obs.EdgeVsOrigin.Summary = fmt.Sprintf("No known CDN signature header was observed on %s. Absence of a CDN header does not prove direct origin termination (reverse proxies may strip headers).", pinnedIP.String())
-			}
-		}
-	} else {
+	if protoKind != "https" {
 		obs.EdgeVsOrigin.HTTPProbeStatus = "skipped"
 		obs.EdgeVsOrigin.Summary = fmt.Sprintf("Non-HTTPS TLS port (%d / %s): HTTP/HSTS/CDN edge checks are skipped.", port, protoKind)
-	}
-
-	// Real UDP HTTP/3 QUIC PQC handshake (HTTPS ports only, pinned IP, 2.8s budget)
-	if protoKind == "https" {
-		obs.HTTP3Quic = ProbePinnedHTTP3Quic(ctx, pinnedIP, host, port, pqcCurves)
-	} else {
 		obs.HTTP3Quic = HTTP3QuicObservation{
 			Status:  "skipped",
 			Summary: fmt.Sprintf("Non-HTTPS port (%d / %s): UDP HTTP/3 QUIC probe skipped.", port, protoKind),
 		}
 	}
 
+	// Phase 2: Bounded parallel optional subprobes under remaining end-to-end deadline (Codex P1-1).
+	remaining := time.Until(workDeadline)
+	if remaining < 1500*time.Millisecond {
+		obs.BudgetExhausted = true
+		if protoKind == "https" {
+			obs.EdgeVsOrigin.HTTPProbeStatus = "skipped"
+			obs.EdgeVsOrigin.Summary = "HTTP/CDN inspection skipped due to scan time budget."
+			obs.HTTP3Quic = HTTP3QuicObservation{Status: "skipped", Summary: "UDP HTTP/3 QUIC probe skipped due to scan time budget."}
+		}
+		sk := LegacyProtocolAttempt{Status: "skipped", ReasonCode: "budget_exhausted", Detail: "Skipped due to scan time budget."}
+		obs.LegacyTLS = &LegacyTLSObservation{
+			OverallStatus: "skipped",
+			TLS10:         sk,
+			TLS11:         sk,
+			Caveat:        "Phase 2 optional probes were skipped to preserve primary scan response deadline.",
+			Summary:       "Skipped TLS 1.0/1.1 probe due to scan time budget.",
+		}
+		obs.DualStack = buildDualStackObservation(pinnedIP, pqcState, pqcMs, secondaryIP, v4Count, v6Count, nil, 0, nil, true)
+		obs.DNSSecurity = &DNSSecurityObservation{
+			Status:  "skipped",
+			Summary: "DNS security record checks skipped due to scan time budget.",
+		}
+	} else {
+		var (
+			wg sync.WaitGroup
+			// HTTP / HTTP3 results (https only)
+			httpOk                                     bool
+			httpErr, cdn, srv                          string
+			sigs                                       []string
+			hsts, h3                                   bool
+			h3Obs                                      HTTP3QuicObservation
+			// DoT / DoQ results (dot only)
+			dotQueryObs DoTQueryObservation
+			doqCompObs  DoQObservation
+			// Shared Phase 2 results
+			legacyObs LegacyTLSObservation
+			secState  *tls.ConnectionState
+			secMs     int64
+			secErr    error
+			dnsSecObs DNSSecurityObservation
+		)
+
+		// Concurrency cap: 4 parallel Phase-2 lanes
+		if protoKind == "https" {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				var subWG sync.WaitGroup
+				subWG.Add(2)
+				go func() {
+					defer subWG.Done()
+					httpOk, httpErr, cdn, srv, sigs, hsts, h3 = probePinnedHTTPHeaders(workCtx, pinnedIP, host, port)
+				}()
+				go func() {
+					defer subWG.Done()
+					h3Obs = ProbePinnedHTTP3Quic(workCtx, pinnedIP, host, port, pqcCurves)
+				}()
+				subWG.Wait()
+			}()
+		} else if protoKind == "dot" {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				var subWG sync.WaitGroup
+				subWG.Add(2)
+				go func() {
+					defer subWG.Done()
+					dotQueryObs = ProbePinnedDoTQuery(workCtx, pinnedIP, host, port, pqcCurves)
+				}()
+				go func() {
+					defer subWG.Done()
+					doqCompObs, _ = ProbePinnedDoQ(workCtx, pinnedIP, host, port, pqcCurves)
+				}()
+				subWG.Wait()
+			}()
+		}
+
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			legacyObs = ProbePinnedLegacyTLS(workCtx, pinnedIP, host, port, protoKind)
+		}()
+
+		if secondaryIP != nil {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				secCtx, secCancel := context.WithTimeout(workCtx, 2500*time.Millisecond)
+				defer secCancel()
+				st, _, ms, _, _, _, err := dialPinnedProtocolTLS(secCtx, *secondaryIP, host, port, protoKind, pqcCurves)
+				secMs = ms
+				secErr = err
+				if err == nil {
+					stCopy := st
+					secState = &stCopy
+				}
+			}()
+		}
+
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			dnsSecObs = ProbeDNSSecurity(workCtx, host, port, protoKind, dnsResolver)
+		}()
+
+		wg.Wait()
+
+		if errors.Is(workCtx.Err(), context.DeadlineExceeded) {
+			obs.BudgetExhausted = true
+		}
+
+		if protoKind == "https" {
+			if !httpOk {
+				obs.EdgeVsOrigin.HTTPProbeStatus = "failed"
+				obs.EdgeVsOrigin.HTTPProbeError = httpErr
+				obs.EdgeVsOrigin.Summary = fmt.Sprintf("HTTP HEAD header inspection failed on %s (%s). CDN presence, HSTS, and HTTP/3 status are unknown.", pinnedIP.String(), httpErr)
+			} else {
+				obs.EdgeVsOrigin.HTTPProbeStatus = "ok"
+				obs.EdgeVsOrigin.CDNDetected = cdn
+				obs.EdgeVsOrigin.ServerHeader = srv
+				obs.EdgeVsOrigin.EdgeSignals = sigs
+				if hsts {
+					obs.EdgeVsOrigin.HSTS = "enabled"
+				} else {
+					obs.EdgeVsOrigin.HSTS = "not_set"
+				}
+				if h3 {
+					obs.EdgeVsOrigin.HTTP3Advertised = "advertised"
+				} else {
+					obs.EdgeVsOrigin.HTTP3Advertised = "not_detected"
+				}
+				obs.EdgeVsOrigin.OriginVisibilityWarning = cdn != ""
+				if cdn != "" {
+					obs.EdgeVsOrigin.Summary = fmt.Sprintf("Detected %s terminating the public TLS connection on %s. External probes cannot verify whether the %s → Origin leg negotiates ML-KEM; run the offline Go probe directly on the origin server.", cdn, pinnedIP.String(), cdn)
+				} else {
+					obs.EdgeVsOrigin.Summary = fmt.Sprintf("No known CDN signature header was observed on %s. Absence of a CDN header does not prove direct origin termination (reverse proxies may strip headers).", pinnedIP.String())
+				}
+			}
+			obs.HTTP3Quic = h3Obs
+		} else if protoKind == "dot" {
+			obs.DoTQuery = &dotQueryObs
+			obs.DoQ = &doqCompObs
+		}
+
+		obs.LegacyTLS = &legacyObs
+		obs.DualStack = buildDualStackObservation(pinnedIP, pqcState, pqcMs, secondaryIP, v4Count, v6Count, secState, secMs, secErr, false)
+		obs.DNSSecurity = &dnsSecObs
+	}
+
 	// Chrome 2027 VerifiedChains + RFC 6962 SCT ConstraintSet Analysis against embedded Chrome Root Store snapshot
 	obs.Chrome2027 = AnalyzeChrome2027WithSCTs(host, pqcState.PeerCertificates, pqcState.SignedCertificateTimestamps, time.Now())
 
 	// Dimension 5: Certificate authentication & Chrome 2027 trust path status
+	populateAuthDimension(obs)
+
+	obs.Limitations = []string{
+		fmt.Sprintf("Observation reflects a single client profile connecting to pinned IP %s at %s.", pinnedIP.String(), obs.ScannedAt),
+		"Other DNS A/AAAA records, Geo-routed CDN PoPs, or different client cipher/group lists may negotiate differently.",
+		"Classical X.509 authentication does not make a site unsafe today; hybrid ML-KEM protects session confidentiality against Harvest-Now-Decrypt-Later.",
+	}
+	if classicalNote != "" {
+		obs.Limitations = append(obs.Limitations, classicalNote)
+	}
+	if obs.BudgetExhausted {
+		obs.Limitations = append(obs.Limitations, "Scan time budget was reached during optional Phase-2 checks; response is marked non-cacheable.")
+	}
+
+	return obs, nil
+}
+
+func populateAuthDimension(obs *ScanObservation) {
 	obs.Dimensions.Authentication.LeafKeyDetail = obs.Chrome2027.LeafKeyDetail
 	obs.Dimensions.Authentication.LeafSigAlg = obs.Chrome2027.LeafSignatureAlgorithm
 	obs.Dimensions.Authentication.Chrome2027Status = obs.Chrome2027.Status
@@ -971,15 +1302,194 @@ func scanPinnedPublicHost(ctx context.Context, host string, port int, protoKind 
 	default:
 		obs.Dimensions.Authentication.Type = "unknown"
 	}
+}
+
+// scanPinnedDoQPrimary handles protocol="doq" with RFC 9250 UDP 853 QUIC as the authoritative primary channel
+// and projects the observed TLS 1.3 state into the standard ScanObservation fields (Codex P1-4).
+func scanPinnedDoQPrimary(ctx context.Context, workDeadline time.Time, host string, port int, pinnedIP netip.Addr, secondaryIP *netip.Addr, v4Count, v6Count int, allResolved []string, dnsResolver string, pqcCurves, classicalCurves []tls.CurveID, offeredNames []string) (*ScanObservation, error) {
+	doqObs, primaryTLS := ProbePinnedDoQ(ctx, pinnedIP, host, port, pqcCurves)
+	hybridFallback := false
+	hybridFailErr := ""
+	var fallbackClsTLS *tls.ConnectionState
+	var fallbackClsMs int64
+
+	if primaryTLS == nil {
+		clsDoQ, clsTLS := ProbePinnedDoQ(ctx, pinnedIP, host, port, classicalCurves)
+		if clsTLS == nil {
+			errMsg := doqObs.Error
+			if errMsg == "" {
+				errMsg = doqObs.Summary
+			}
+			return nil, fmt.Errorf("RFC 9250 DoQ (UDP/%d) handshake failed on %s: %s", port, pinnedIP.String(), errMsg)
+		}
+		hybridFallback = true
+		hybridFailErr = doqObs.Error
+		doqObs = clsDoQ
+		primaryTLS = clsTLS
+		fallbackClsTLS = clsTLS
+		fallbackClsMs = clsDoQ.HandshakeMs
+	}
+
+	obs := &ScanObservation{
+		Schema:        ScanSchemaVersion,
+		RulesVersion:  RulesVersion,
+		ProbeEngine:   fmt.Sprintf("UpdateTLS Unified Engine (%s)", runtime.Version()),
+		ClientProfile: fmt.Sprintf("RFC 9250 DoQ QUIC Hybrid PQC (%s)", strings.Join(offeredNames, ", ")),
+		ScannedAt:     time.Now().UTC().Format(time.RFC3339),
+		Host:          host,
+		Port:          port,
+		ProtocolKind:  "doq",
+		PinnedIP:      pinnedIP.String(),
+		AllResolvedIP: allResolved,
+		DoQ:           &doqObs,
+	}
+
+	grpName, isHybrid, isPure := curveInfo(primaryTLS.CurveID)
+	obs.TLS.Version = tlsVersionName(primaryTLS.Version)
+	obs.TLS.CipherSuite = tls.CipherSuiteName(primaryTLS.CipherSuite)
+	obs.TLS.NegotiatedGroup = grpName
+	obs.TLS.IsHybridMLKEM = !hybridFallback && isHybrid
+	obs.TLS.IsPureMLKEM = !hybridFallback && isPure
+	obs.TLS.HybridFallbackObserved = hybridFallback
+	if hybridFallback {
+		obs.TLS.HybridFailureKind = "handshake_error"
+		obs.TLS.HybridFailureError = hybridFailErr
+	}
+	obs.TLS.ALPN = primaryTLS.NegotiatedProtocol
+	obs.TLS.ChainVerifiedSystem = doqObs.CertVerified
+	obs.TLS.VerifyError = doqObs.CertVerifyError
+	obs.TLS.HandshakeMs = doqObs.HandshakeMs
+	obs.TLS.GroupsOffered = offeredNames
+
+	obs.Dimensions.DefaultKex.Group = grpName
+	switch {
+	case obs.TLS.IsHybridMLKEM:
+		obs.Dimensions.DefaultKex.Tier = "hybrid_pqc"
+		obs.Dimensions.HybridPQC.Supported = true
+		obs.Dimensions.HybridPQC.Group = grpName
+	case obs.TLS.IsPureMLKEM:
+		obs.Dimensions.DefaultKex.Tier = "pure_pqc"
+	default:
+		obs.Dimensions.DefaultKex.Tier = "classical"
+	}
+
+	// Classical DoQ fallback check
+	if hybridFallback && fallbackClsTLS != nil {
+		clsGrp, _, _ := curveInfo(fallbackClsTLS.CurveID)
+		obs.TLS.ClassicalHandshakeMs = fallbackClsMs
+		obs.Dimensions.ClassicalFallback.Supported = true
+		obs.Dimensions.ClassicalFallback.Group = clsGrp
+		obs.Dimensions.ClassicalFallback.Detail = fmt.Sprintf("Classical DoQ fallback negotiated %s in %dms", clsGrp, fallbackClsMs)
+	} else {
+		clsDoQ, clsTLS := ProbePinnedDoQ(ctx, pinnedIP, host, port, classicalCurves)
+		if clsTLS != nil {
+			clsGrp, _, _ := curveInfo(clsTLS.CurveID)
+			obs.TLS.ClassicalHandshakeMs = clsDoQ.HandshakeMs
+			obs.Dimensions.ClassicalFallback.Supported = true
+			obs.Dimensions.ClassicalFallback.Group = clsGrp
+			obs.Dimensions.ClassicalFallback.Detail = fmt.Sprintf("Classical DoQ client negotiated %s in %dms", clsGrp, clsDoQ.HandshakeMs)
+		} else {
+			obs.Dimensions.ClassicalFallback.Supported = false
+			obs.Dimensions.ClassicalFallback.Detail = fmt.Sprintf("Classical DoQ handshake did not complete (%s)", clsDoQ.Error)
+		}
+	}
+
+	// Pure-PQ MLKEM1024 DoQ check (only mark not_supported on real peer crypto rejection; timeouts => probe_failed, Codex P2-5)
+	pureDoQ, pureTLS := ProbePinnedDoQ(ctx, pinnedIP, host, port, []tls.CurveID{tls.MLKEM1024})
+	if pureTLS != nil {
+		pureGrp, _, negPure := curveInfo(pureTLS.CurveID)
+		if negPure {
+			obs.TLS.PureMLKEMSupported = true
+			obs.TLS.PureMLKEMGroup = pureGrp
+			obs.Dimensions.PurePQC.Status = "supported"
+			obs.Dimensions.PurePQC.Group = pureGrp
+			obs.Dimensions.PurePQC.Detail = fmt.Sprintf("DoQ negotiated pure post-quantum %s in %dms", pureGrp, pureDoQ.HandshakeMs)
+		} else {
+			obs.Dimensions.PurePQC.Status = "not_supported"
+			obs.Dimensions.PurePQC.Detail = fmt.Sprintf("DoQ declined MLKEM1024 and negotiated %s instead", pureGrp)
+		}
+	} else if pureDoQ.peerRejectedHandshake {
+		obs.Dimensions.PurePQC.Status = "not_supported"
+		obs.Dimensions.PurePQC.Detail = fmt.Sprintf("DoQ rejected pure-PQ MLKEM1024-only ClientHello (%s)", pureDoQ.Error)
+	} else {
+		obs.Dimensions.PurePQC.Status = "probe_failed"
+		obs.Dimensions.PurePQC.Detail = fmt.Sprintf("DoQ MLKEM1024 probe was inconclusive due to network/timeout error (%s)", pureDoQ.Error)
+	}
+
+	obs.HandshakeWire.MTURiskLevel = "unknown"
+	obs.HandshakeWire.Observation = "UDP QUIC (RFC 9250 DoQ): TCP ClientHello record-size/HRR tap metrics are not applicable to QUIC transport."
+
+	obs.EdgeVsOrigin.EdgeSignals = []string{}
+	obs.EdgeVsOrigin.HSTS = "unknown"
+	obs.EdgeVsOrigin.HTTP3Advertised = "unknown"
+	obs.EdgeVsOrigin.HTTPProbeStatus = "skipped"
+	obs.EdgeVsOrigin.Summary = "DoQ (UDP 853): HTTP/HSTS/CDN edge checks are skipped."
+
+	obs.HTTP3Quic = HTTP3QuicObservation{
+		Status:  "skipped",
+		Summary: "DoQ (UDP 853) primary probe active; HTTP/3 (h3) probe skipped.",
+	}
+
+	// Legacy TLS 1.0/1.1 is N/A for QUIC (TLS 1.3 mandatory)
+	legacyObs := ProbePinnedLegacyTLS(ctx, pinnedIP, host, port, "doq")
+	obs.LegacyTLS = &legacyObs
+
+	// Phase 2 bounded parallel checks: optional TCP DoT 853 comparison, Dual-Stack DoQ, DNS Security
+	remaining := time.Until(workDeadline)
+	if remaining < 1500*time.Millisecond {
+		obs.BudgetExhausted = true
+		obs.DualStack = buildDualStackObservation(pinnedIP, *primaryTLS, doqObs.HandshakeMs, secondaryIP, v4Count, v6Count, nil, 0, nil, true)
+		obs.DNSSecurity = &DNSSecurityObservation{Status: "skipped", Summary: "DNS security record checks skipped due to scan time budget."}
+	} else {
+		var (
+			wg        sync.WaitGroup
+			dotObs    DoTQueryObservation
+			secState  *tls.ConnectionState
+			secMs     int64
+			secErr    error
+			dnsSecObs DNSSecurityObservation
+		)
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			dotObs = ProbePinnedDoTQuery(ctx, pinnedIP, host, port, pqcCurves)
+		}()
+		go func() {
+			defer wg.Done()
+			dnsSecObs = ProbeDNSSecurity(ctx, host, port, "doq", dnsResolver)
+		}()
+		if secondaryIP != nil {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				secDoQ, sTLS := ProbePinnedDoQ(ctx, *secondaryIP, host, port, pqcCurves)
+				secMs = secDoQ.HandshakeMs
+				if sTLS != nil {
+					secState = sTLS
+				} else {
+					secErr = errors.New(secDoQ.Error)
+				}
+			}()
+		}
+		wg.Wait()
+
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			obs.BudgetExhausted = true
+		}
+		obs.DoTQuery = &dotObs
+		obs.DualStack = buildDualStackObservation(pinnedIP, *primaryTLS, doqObs.HandshakeMs, secondaryIP, v4Count, v6Count, secState, secMs, secErr, false)
+		obs.DNSSecurity = &dnsSecObs
+	}
+
+	obs.Chrome2027 = AnalyzeChrome2027WithSCTs(host, primaryTLS.PeerCertificates, primaryTLS.SignedCertificateTimestamps, time.Now())
+	populateAuthDimension(obs)
 
 	obs.Limitations = []string{
-		fmt.Sprintf("Observation reflects a single client profile connecting to pinned IP %s at %s.", pinnedIP.String(), obs.ScannedAt),
-		"Other DNS A/AAAA records, Geo-routed CDN PoPs, or different client cipher/group lists may negotiate differently.",
-		"Classical X.509 authentication does not make a site unsafe today; hybrid ML-KEM protects session confidentiality against Harvest-Now-Decrypt-Later.",
+		fmt.Sprintf("Observation reflects an RFC 9250 DoQ (UDP/%d) client connecting to pinned IP %s at %s.", port, pinnedIP.String(), obs.ScannedAt),
+		"Other DNS A/AAAA records or anycast PoPs may negotiate different QUIC/TLS parameters.",
 	}
-	if classicalNote != "" {
-		obs.Limitations = append(obs.Limitations, classicalNote)
+	if obs.BudgetExhausted {
+		obs.Limitations = append(obs.Limitations, "Scan time budget was reached during optional Phase-2 checks; response is marked non-cacheable.")
 	}
-
 	return obs, nil
 }

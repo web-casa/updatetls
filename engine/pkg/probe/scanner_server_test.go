@@ -92,4 +92,24 @@ func TestScannerServerAuthValidationAndSSRFGuard(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for SSRF private IP, got %d (%s)", rec.Code, rec.Body.String())
 	}
+
+	// 8. Unknown protocol -> 400 fail-closed
+	req = httptest.NewRequest(http.MethodPost, "/internal/scan", strings.NewReader(`{"host":"example.com","protocol":"ssh"}`))
+	req.Header.Set("Authorization", "Bearer "+validToken)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for unknown protocol, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// 9. Conflicting protocol + explicit port (doq on :443) -> 400 fail-closed
+	req = httptest.NewRequest(http.MethodPost, "/internal/scan", strings.NewReader(`{"host":"example.com:443","protocol":"doq"}`))
+	req.Header.Set("Authorization", "Bearer "+validToken)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for conflicting protocol/port, got %d (%s)", rec.Code, rec.Body.String())
+	}
 }

@@ -21,7 +21,8 @@ type ScannerServerConfig struct {
 }
 
 type scannerReq struct {
-	Host string `json:"host"`
+	Host     string `json:"host"`
+	Protocol string `json:"protocol,omitempty"`
 }
 
 // NewScannerServer constructs a hardened, auth-gated HTTP server exposing only:
@@ -117,6 +118,11 @@ func NewScannerServer(cfg ScannerServerConfig) (*http.Server, error) {
 			writeScannerJSON(w, http.StatusBadRequest, map[string]string{"error": "field host must be a non-empty domain string"})
 			return
 		}
+		proto := strings.TrimSpace(payload.Protocol)
+		if len(proto) > 32 {
+			writeScannerJSON(w, http.StatusBadRequest, map[string]string{"error": "field protocol exceeds max length"})
+			return
+		}
 
 		// Fail-fast concurrency gate
 		select {
@@ -131,7 +137,10 @@ func NewScannerServer(cfg ScannerServerConfig) (*http.Server, error) {
 		scanCtx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 
-		res, err := ScanPublicHost(scanCtx, host)
+		res, err := ScanPublicHostWithOptions(scanCtx, ScanOptions{
+			Host:     host,
+			Protocol: proto,
+		})
 		if err != nil {
 			writeScannerJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return

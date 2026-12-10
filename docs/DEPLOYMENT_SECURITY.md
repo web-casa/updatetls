@@ -20,7 +20,8 @@ Knowledge base (`/matrix/`, `/generator/`, `/chrome-2027/leaf-vs-ca/`, `/roadmap
 Although `updatetls scan` pins DNS once and blocks all RFC 6890 / private / link-local / CGNAT / metadata IPv4 & IPv6 ranges in Go:
 
 - Run the UpdateTLS container in an isolated network namespace or dedicated egress subnet with **zero route** to internal corporate networks, Proxmox/K8s management subnets, or cloud metadata endpoints (`169.254.169.254/32`, `fd00:ec2::254/128`).
-- Allow outbound egress strictly on **TCP `443, 8443, 853, 465, 993, 995`**, **UDP `443, 8443`** (HTTP/3 QUIC), and **DNS `53`** to a public resolver (e.g. `1.1.1.1` / `9.9.9.9`).
+- Allow outbound egress strictly on **TCP `443, 8443, 853, 465, 587, 993, 143, 995`** (HTTPS, DoT, SMTPS, SMTP STARTTLS, IMAPS, IMAP STARTTLS, POP3S), **UDP `443, 8443, 853`** (HTTP/3 QUIC + RFC 9250 DoQ), and **UDP/TCP `53`** strictly to the configured recursive resolver (`UPDATETLS_DNS_RESOLVER` or `/etc/resolv.conf`, e.g. `1.1.1.1` / `9.9.9.9`).
+- Keep **SSH (`22`), SMTP relay (`25`), PostgreSQL (`5432`), MySQL (`3306`), Redis (`6379`)** and all internal/RFC 1918/metadata destinations blocked on the public scanner worker; those protocols are audited exclusively via the offline `updatetls probe` CLI.
 - Drop all other egress traffic via `nftables` / `iptables` / Kubernetes `NetworkPolicy`.
 
 ## 3. Trusted Reverse Proxy & Browser PQC Check Headers

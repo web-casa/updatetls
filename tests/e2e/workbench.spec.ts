@@ -438,4 +438,132 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     // Verify <img onerror> payload was rendered strictly as escaped text (0 injected img elements)
     await expect(page.locator('#miping-controls img')).toHaveCount(0);
   });
+
+  test('Homepage online scanner exposes 8 protocols, rejects invalid protocol/port on /api/scan, and renders DNS/STARTTLS cards with zero XSS', async ({ page, request }) => {
+    // 1. Server-side fail-closed validation on /api/scan
+    const badProto = await request.post('/api/scan', {
+      data: { host: 'example.com', protocol: 'ssh' },
+    });
+    expect(badProto.status()).toBe(400);
+
+    const conflictPort = await request.post('/api/scan', {
+      data: { host: 'example.com:443', protocol: 'doq' },
+    });
+    expect(conflictPort.status()).toBe(400);
+
+    const blockedPort = await request.post('/api/scan', {
+      data: { host: 'example.com:5432' },
+    });
+    expect(blockedPort.status()).toBe(400);
+
+    // 2. UI protocol selector + security boundary notice + XSS-safe rendering via intercepted /api/scan
+    await page.goto('/zh/', { waitUntil: 'networkidle' });
+    await expect(page.locator('#protocol-selector .protocol-mode-btn')).toHaveCount(8);
+    await expect(page.locator('#scan-boundary-note')).toContainText('updatetls probe');
+
+    // Switch to SMTP STARTTLS (587)
+    await page.locator('[data-scan-protocol="smtp-starttls"]').click();
+    await expect(page.locator('#scan-protocol-prefix')).toHaveText('smtp://');
+
+    const capturedBodies: Array<{ host?: string; protocol?: string }> = [];
+    await page.route('**/api/scan', async (route) => {
+      capturedBodies.push(route.request().postDataJSON() as { host?: string; protocol?: string });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schema: 'updatetls.scan.v1',
+          probeEngine: 'UpdateTLS Unified Engine (go1.27.5)',
+          scannedAt: '2026-12-10T11:00:00Z',
+          host: 'mail.example.com',
+          port: 587,
+          protocolKind: 'smtp-starttls',
+          pinnedIp: '93.184.216.34',
+          allResolvedIps: ['93.184.216.34', '2606:2800:220:1:248:1893:25c8:1946'],
+          tls: {
+            version: 'TLSv1.3',
+            cipherSuite: 'TLS_AES_128_GCM_SHA256',
+            negotiatedGroup: 'X25519MLKEM768',
+            isHybridMlKem: true,
+            isPureMlKem: false,
+            alpn: '',
+            chainVerifiedSystem: true,
+            handshakeMs: 42,
+          },
+          dimensions: {
+            defaultKex: { group: 'X25519MLKEM768', tier: 'hybrid_pqc' },
+            hybridPqc: { supported: true, group: 'X25519MLKEM768' },
+            purePqc: { status: 'not_supported' },
+            classicalFallback: { supported: true, group: 'X25519' },
+            authentication: { type: 'classical_x509', leafKeyDetail: 'ECDSA P-256', chrome2027Status: 'not_affected_verified' },
+          },
+          handshakeWire: {
+            pqc: { clientHelloRecordBytes: 1520, helloRetryObserved: false },
+            classical: { clientHelloRecordBytes: 300 },
+            clientHelloDeltaBytes: 1220,
+            observation: 'Initial ClientHello measured 1520B.',
+          },
+          edgeVsOrigin: { httpProbeStatus: 'skipped', summary: 'Non-HTTPS port skipped.' },
+          http3Quic: { status: 'skipped' },
+          chrome2027: {
+            status: 'not_affected_verified',
+            statusLabel: 'Not Affected',
+            summary: 'Verified against Chrome Root Store.',
+            chromeRootStoreVersion: 'chrome-root-store-v45',
+            verifiedPathCount: 1,
+            servedChain: [],
+          },
+          starttls: {
+            protocol: 'smtp-starttls',
+            banner: '220 mail.example.com <img src=x onerror=window.__xss=1>',
+            starttlsAdvertised: true,
+            upgraded: true,
+            unexpectedPreTlsBytesObserved: false,
+          },
+          legacyTls: {
+            overallStatus: 'peer_rejected_version',
+            tls10: { status: 'rejected', reasonCode: 'alert_protocol_version' },
+            tls11: { status: 'rejected', reasonCode: 'alert_protocol_version' },
+            summary: 'Peer explicitly rejected TLS 1.0 and 1.1 with alert 70.',
+          },
+          dualStack: {
+            status: 'dual_stack_different',
+            ipv4Count: 1,
+            ipv6Count: 1,
+            primary: { ip: '93.184.216.34', family: 'ipv4', tlsVersion: 'TLSv1.3', negotiatedGroup: 'X25519MLKEM768' },
+            secondary: { ip: '2606:2800:220:1:248:1893:25c8:1946', family: 'ipv6', tlsVersion: 'TLSv1.3', negotiatedGroup: 'X25519' },
+            differences: ['negotiated_group (X25519MLKEM768 vs X25519) <script>window.__xss=2</script>'],
+            summary: 'Dual-stack endpoints exhibited observable differences.',
+          },
+          dnsSecurity: {
+            status: 'ok',
+            queriesUsed: 6,
+            dnssec: { status: 'observed_ad_from_configured_resolver', adBitObserved: true, dsAlgorithms: [{ algorithm: 13, name: 'ECDSAP256SHA256', weak: false }], dnskeyAlgorithms: [], weakAlgorithms: [] },
+            httpsSvcb: { status: 'skipped', alpns: [], records: [] },
+            caa: { status: 'present', matchedDomain: 'example.com', recordsCount: 1, issue: ['letsencrypt.org <img src=x onerror=window.__xss=3>'], issueWild: [], iodef: [] },
+            daneTlsa: { status: 'present', queryName: '_587._tcp.mail.example.com', records: [{ usage: 3, usageLabel: 'DANE-EE (3)', selector: 1, selectorLabel: 'SPKI (1)', matchingType: 1, matchingLabel: 'SHA-256 (1)', certDataLen: 32 }] },
+            mtaSts: { status: 'present', queryName: '_mta-sts.mail.example.com', version: 'STSv1', policyId: '20261210<svg onload=window.__xss=4>' },
+            summary: 'DNS security records checked.',
+          },
+        }),
+      });
+    });
+
+    await page.locator('#scan-host-input').fill('mail.example.com');
+    await page.locator('#scan-submit-btn').click();
+
+    await expect(page.locator('#obs-advanced-grid')).toBeVisible();
+    expect(capturedBodies[0]?.protocol).toBe('smtp-starttls');
+    await expect(page.locator('#obs-legacy-pill')).toContainText('Alert 70');
+    await expect(page.locator('#obs-ds-pill')).toContainText('Dual-Stack Differences');
+    await expect(page.locator('#obs-dns-rows')).toContainText('DANE-EE (3)');
+    await expect(page.locator('#obs-dns-rows')).toContainText('STSv1');
+    await expect(page.locator('#card-proto-extra')).toBeVisible();
+    await expect(page.locator('#obs-proto-extra-rows')).toContainText('220 mail.example.com');
+
+    // Verify zero XSS execution or injected HTML elements
+    const xssTriggered = await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss);
+    expect(xssTriggered).toBeUndefined();
+    await expect(page.locator('#obs-advanced-grid img, #obs-advanced-grid script, #obs-advanced-grid svg')).toHaveCount(0);
+  });
 });
