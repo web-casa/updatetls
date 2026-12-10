@@ -6,6 +6,7 @@ WORKDIR /src/engine
 COPY engine/go.mod engine/go.sum ./
 RUN go mod download
 COPY engine/ ./
+COPY tests/fixtures/cbom /src/tests/fixtures/cbom
 RUN CGO_ENABLED=0 go test ./... && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o /out/updatetls ./cmd/updatetls
 
