@@ -21,20 +21,6 @@ const local = isWiki ? localGraph(data.id, locale) : undefined;
 	</div>
 )}
 
-{related.length > 0 && (
-	<nav class="right-sidebar-panel sl-hidden lg:sl-block" aria-labelledby="wiki-related">
-		<h2 id="wiki-related">{t.related}</h2>
-		<ul class="related-list">
-			{related.map((r) => (
-				<li>
-					<span class="related-list__type">{r.label}</span>
-					<a href={r.entry.href} hreflang={r.translated ? undefined : 'en'}>{r.entry.title}{!r.translated && ' (EN)'}</a>
-				</li>
-			))}
-		</ul>
-	</nav>
-)}
-
 {local && (
 	<nav class="right-sidebar-panel sl-hidden lg:sl-block" aria-labelledby="wiki-graph">
 		<h2 id="wiki-graph">{t.graph}</h2>
@@ -53,6 +39,20 @@ const local = isWiki ? localGraph(data.id, locale) : undefined;
 			))}
 		</svg>
 		<a class="local-graph__more" href={hrefFor(locale, 'graph')}>{t.fullGraph}{local.more > 0 && ` (+${local.more})`}</a>
+	</nav>
+)}
+
+{related.length > 0 && (
+	<nav class="right-sidebar-panel sl-hidden lg:sl-block" aria-labelledby="wiki-related">
+		<h2 id="wiki-related">{t.related}</h2>
+		<ul class="related-list">
+			{related.slice(0, 8).map((r) => (
+				<li>
+					<span class="related-list__type">{r.label}</span>
+					<a href={r.entry.href} hreflang={r.translated ? undefined : 'en'}>{r.entry.title}{!r.translated && ' (EN)'}</a>
+				</li>
+			))}
+		</ul>
 	</nav>
 )}
 

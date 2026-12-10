@@ -1,60 +1,553 @@
 ---
-// Top navigation bar linking UpdateTLS Docs & main UpdateTLS tools.
-import LanguageSelect from 'virtual:starlight/components/LanguageSelect';
-import Search from 'virtual:starlight/components/Search';
-import SiteTitle from 'virtual:starlight/components/SiteTitle';
-import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
-import Icon from '../../components/Icon.astro';
-
+// 1:1 visual & structural match with main site AxnixLayout.astro:
+// - Top #111111 Chrome 2027 policy notice strip
+// - Sticky 72px navbar with UpdateTLS green ↗ mark, 5-group pill nav + dropdowns,
+//   exact-path EN/ZH language switch, and black Offline CLI CTA
+// - Mobile horizontal nav strip
 const locale = Astro.locals.starlightRoute.locale === 'zh' ? 'zh' : 'en';
-const docsBase = `/${locale}/docs/`;
-const mainBase = `/${locale}/`;
-const links = locale === 'zh'
-	? [
-			[docsBase + 'glossary/', 'A–Z 索引', 'sort-by-alphabet'],
-			[docsBase + 'graph/', '关系图谱', 'graph-new'],
-			[docsBase + 'methodology/', '方法论', 'shield-check'],
-			[mainBase + 'matrix/', '兼容矩阵', 'widget-5'],
-			[mainBase + 'generator/', '配置生成', 'settings'],
-			[mainBase, 'TLS 检测台', 'radar'],
-		]
-	: [
-			[docsBase + 'glossary/', 'A–Z Index', 'sort-by-alphabet'],
-			[docsBase + 'graph/', 'Knowledge Graph', 'graph-new'],
-			[docsBase + 'methodology/', 'Methodology', 'shield-check'],
-			[mainBase + 'matrix/', 'Matrix', 'widget-5'],
-			[mainBase + 'generator/', 'Configurator', 'settings'],
-			[mainBase, 'TLS Scanner', 'radar'],
-		];
-const path = Astro.url.pathname;
+const otherLocale = locale === 'zh' ? 'en' : 'zh';
+const currentPath = Astro.url.pathname;
+const switchPath = currentPath.startsWith(`/${locale}/`)
+	? `/${otherLocale}/${currentPath.slice(locale.length + 2)}`
+	: `/${otherLocale}/docs/`;
+
+const copy = locale === 'zh'
+	? {
+			brandTag: '免费开源 · 免登录',
+			alertPrefix: 'CHROME 计划政策（2027-03-15）：',
+			alertBody: 'Chrome 164+ 计划停信 ECDSA P-256 CA 密钥（影响约 25% 未过期链）· 基于内置 Chrome Root Store v45 实测信任路径',
+			alertLink: '立即检测证书链 →',
+			switchLabel: 'EN',
+			cta: '离线探针',
+			groups: [
+				{
+					id: 'check',
+					label: '检测 Check',
+					active: false,
+					items: [
+						{ id: 'diagnostics', href: '/zh/', label: '在线 TLS & QUIC' },
+						{ id: 'chrome2027', href: '/zh/chrome-2027/', label: 'Chrome 2027 证书检测' },
+						{ id: 'browser', href: '/zh/browser/', label: '浏览器 PQC 检测' },
+					],
+				},
+				{
+					id: 'knowledge',
+					label: '知识库',
+					active: true,
+					items: [
+						{ id: 'docs', href: '/zh/docs/', label: '知识库文档 (Docs)', active: true },
+						{ id: 'matrix', href: '/zh/matrix/', label: 'PQC 兼容矩阵' },
+						{ id: 'roadmap', href: '/zh/roadmap/', label: '标准跟踪中心' },
+						{ id: 'gm', href: '/zh/gm/', label: '国密 TLCP 专题' },
+					],
+				},
+				{
+					id: 'upgrade',
+					label: '升级配置',
+					active: false,
+					href: '/zh/generator/',
+				},
+				{
+					id: 'audit',
+					label: '离线审计',
+					active: false,
+					items: [
+						{ id: 'audit', href: '/zh/audit/', label: '离线主机探针' },
+						{ id: 'project', href: '/zh/project/', label: '依赖快速检查' },
+						{ id: 'fleet', href: '/zh/fleet/', label: '多主机 Fleet 汇总' },
+					],
+				},
+				{
+					id: 'developers',
+					label: '开发者',
+					active: false,
+					items: [
+						{ id: 'mcp', href: '/zh/roadmap/#mcp-server', label: 'MCP Server & Skill' },
+						{ id: 'api', href: '/api/v1/matrix', label: 'JSON API (/api/v1/matrix)' },
+						{ id: 'check-version', href: '/api/v1/check-version?product=openssl&version=3.5.0', label: 'Version API (/api/v1/check-version)' },
+						{ id: 'feeds', href: '/feeds/standards.json', label: 'Standards Feeds (Atom/RSS/JSON)' },
+						{ id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository ↗', external: true },
+					],
+				},
+			],
+			mobileNav: [
+				{ id: 'diagnostics', href: '/zh/', label: '在线 TLS & QUIC' },
+				{ id: 'chrome2027', href: '/zh/chrome-2027/', label: 'Chrome 2027 证书检测' },
+				{ id: 'docs', href: '/zh/docs/', label: '知识库 (Docs)', active: true },
+				{ id: 'matrix', href: '/zh/matrix/', label: 'PQC 兼容矩阵' },
+				{ id: 'generator', href: '/zh/generator/', label: '配置生成器' },
+				{ id: 'audit', href: '/zh/audit/', label: '离线主机探针' },
+				{ id: 'project', href: '/zh/project/', label: '依赖快速检查' },
+				{ id: 'fleet', href: '/zh/fleet/', label: '多主机 Fleet 汇总' },
+				{ id: 'browser', href: '/zh/browser/', label: '浏览器 PQC 检测' },
+				{ id: 'gm', href: '/zh/gm/', label: '国密 TLCP 专题' },
+				{ id: 'roadmap', href: '/zh/roadmap/', label: '标准跟踪中心' },
+			],
+		}
+	: {
+			brandTag: 'Free · Open-Source · No Login',
+			alertPrefix: 'CHROME POLICY (MAR 15, 2027):',
+			alertBody: 'Chrome 164+ plans to distrust ECDSA P-256 CA keys (~25% of unexpired chains) · Verify against Chrome Root Store v45',
+			alertLink: 'Check Your Chain →',
+			switchLabel: '中文',
+			cta: 'Offline CLI',
+			groups: [
+				{
+					id: 'check',
+					label: 'Check',
+					active: false,
+					items: [
+						{ id: 'diagnostics', href: '/en/', label: 'Live TLS & QUIC' },
+						{ id: 'chrome2027', href: '/en/chrome-2027/', label: 'Chrome 2027 Checker' },
+						{ id: 'browser', href: '/en/browser/', label: 'Browser PQC Check' },
+					],
+				},
+				{
+					id: 'knowledge',
+					label: 'Knowledge',
+					active: true,
+					items: [
+						{ id: 'docs', href: '/en/docs/', label: 'Knowledge Base (Docs)', active: true },
+						{ id: 'matrix', href: '/en/matrix/', label: 'PQC Matrix' },
+						{ id: 'roadmap', href: '/en/roadmap/', label: 'Standards Tracker' },
+						{ id: 'gm', href: '/en/gm/', label: 'GM/TLCP Hub' },
+					],
+				},
+				{
+					id: 'upgrade',
+					label: 'Upgrade',
+					active: false,
+					href: '/en/generator/',
+				},
+				{
+					id: 'audit',
+					label: 'Audit',
+					active: false,
+					items: [
+						{ id: 'audit', href: '/en/audit/', label: 'Offline Host CLI' },
+						{ id: 'project', href: '/en/project/', label: 'Dependency Quick Check' },
+						{ id: 'fleet', href: '/en/fleet/', label: 'Multi-Host Fleet' },
+					],
+				},
+				{
+					id: 'developers',
+					label: 'Developers',
+					active: false,
+					items: [
+						{ id: 'mcp', href: '/en/roadmap/#mcp-server', label: 'MCP Server & Skill' },
+						{ id: 'api', href: '/api/v1/matrix', label: 'JSON API (/api/v1/matrix)' },
+						{ id: 'check-version', href: '/api/v1/check-version?product=openssl&version=3.5.0', label: 'Version API (/api/v1/check-version)' },
+						{ id: 'feeds', href: '/feeds/standards.json', label: 'Standards Feeds (Atom/RSS/JSON)' },
+						{ id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository ↗', external: true },
+					],
+				},
+			],
+			mobileNav: [
+				{ id: 'diagnostics', href: '/en/', label: 'Live TLS & QUIC' },
+				{ id: 'chrome2027', href: '/en/chrome-2027/', label: 'Chrome 2027 Checker' },
+				{ id: 'docs', href: '/en/docs/', label: 'Docs Wiki', active: true },
+				{ id: 'matrix', href: '/en/matrix/', label: 'PQC Matrix' },
+				{ id: 'generator', href: '/en/generator/', label: 'Config Generator' },
+				{ id: 'audit', href: '/en/audit/', label: 'Offline Host CLI' },
+				{ id: 'project', href: '/en/project/', label: 'Dependency Quick Check' },
+				{ id: 'fleet', href: '/en/fleet/', label: 'Multi-Host Fleet' },
+				{ id: 'browser', href: '/en/browser/', label: 'Browser PQC Check' },
+				{ id: 'gm', href: '/en/gm/', label: 'GM/TLCP Hub' },
+				{ id: 'roadmap', href: '/en/roadmap/', label: 'Standards Tracker' },
+			],
+		};
 ---
 
-<div class="header casa-header">
-	<div class="title-wrapper sl-flex"><SiteTitle /></div>
-	<nav class="casa-nav sl-hidden md:sl-flex print:hidden" aria-label={locale === 'zh' ? '知识库导航' : 'Knowledge Base Navigation'}>
-		{links.map(([href, label, icon]) => (
-			<a href={href} aria-current={href !== mainBase && path.startsWith(href) ? 'page' : undefined}>
-				<Icon name={icon} size={16} />{label}
-			</a>
-		))}
-	</nav>
-	<div class="casa-tools sl-flex print:hidden">
-		<Search />
-		<div class="sl-hidden md:sl-flex casa-prefs"><ThemeSelect /><LanguageSelect /></div>
+<!-- Top Chrome 2027 Policy Notice Strip (1:1 match with homepage) -->
+<div class="ax-strip print:hidden">
+	<div class="ax-strip__inner">
+		<div class="ax-strip__msg">
+			<span class="ax-strip__dot" aria-hidden="true"></span>
+			<span>
+				<strong class="ax-strip__prefix">{copy.alertPrefix}</strong> {copy.alertBody}
+			</span>
+		</div>
+		<a href={`/${locale}/chrome-2027/`} class="ax-strip__link">{copy.alertLink}</a>
 	</div>
 </div>
 
+<!-- Sticky 72px Main Site Header (1:1 match with homepage) -->
+<header class="ax-nav-header print:hidden">
+	<div class="ax-nav-header__inner">
+		<a href={`/${locale}/`} class="ax-brand">
+			<span class="ax-brand__mark" aria-hidden="true">↗</span>
+			<span class="ax-brand__name">UpdateTLS</span>
+			<span class="ax-brand__tag">{copy.brandTag}</span>
+		</a>
+
+		<nav aria-label="Primary" class="ax-nav-pill">
+			{copy.groups.map((g) =>
+				'href' in g && g.href ? (
+					<a href={g.href} class:list={['ax-nav-pill__item', g.active && 'is-active']}>
+						{g.label}
+					</a>
+				) : (
+					<div class="ax-nav-dd" data-ax-dd>
+						<button
+							type="button"
+							class:list={['ax-nav-pill__item', g.active && 'is-active']}
+							aria-expanded="false"
+							aria-controls={`ax-dd-${g.id}`}
+							data-ax-dd-btn
+						>
+							<span>{g.label}</span>
+							<span class="ax-nav-dd__caret" aria-hidden="true">▾</span>
+						</button>
+						<div class="ax-nav-dd__menu" id={`ax-dd-${g.id}`}>
+							<div class="ax-nav-dd__card">
+								{(g.items ?? []).map((sub: any) => (
+									<a
+										href={sub.href}
+										target={sub.external ? '_blank' : undefined}
+										rel={sub.external ? 'noopener noreferrer' : undefined}
+										class:list={['ax-nav-dd__link', sub.active && 'is-active']}
+									>
+										{sub.label}
+									</a>
+								))}
+							</div>
+						</div>
+					</div>
+				)
+			)}
+		</nav>
+
+		<div class="ax-nav-actions">
+			<a
+				href={switchPath}
+				hreflang={otherLocale === 'en' ? 'en' : 'zh-Hans'}
+				data-ax-lang-switch
+				class="ax-lang-btn"
+			>
+				{copy.switchLabel}
+			</a>
+			<a href={`/${locale}/audit/`} class="ax-cta-btn">
+				{copy.cta}
+			</a>
+		</div>
+	</div>
+
+	<!-- Mobile horizontal nav (1:1 match with homepage) -->
+	<div class="ax-mobile-nav">
+		<div class="ax-mobile-nav__inner">
+			{copy.mobileNav.map((item: any) => (
+				<a href={item.href} class:list={['ax-mobile-nav__item', item.active && 'is-active']}>
+					{item.label}
+				</a>
+			))}
+		</div>
+	</div>
+</header>
+
 <style>
-	.casa-header { display: flex; align-items: center; gap: 1rem; height: 100%; max-width: 82rem; margin-inline: auto; }
-	.title-wrapper { flex: none; white-space: nowrap; overflow: clip; padding: 0.25rem; margin: -0.25rem; min-width: 0; }
-	.casa-nav { gap: 0.2rem; align-items: center; }
-	.casa-nav a { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.65rem; border-radius: 999px; font-size: 0.84rem; font-weight: 500; color: var(--sl-color-gray-2); text-decoration: none; transition: background-color 0.15s, color 0.15s; }
-	.casa-nav a :global(.icon) { color: var(--sl-color-gray-3); transition: color 0.15s; }
-	.casa-nav a:hover :global(.icon), .casa-nav a[aria-current='page'] :global(.icon) { color: var(--sl-color-accent); }
-	.casa-nav a:hover { background: var(--sl-color-gray-6); color: var(--sl-color-white); }
-	.casa-nav a[aria-current='page'] { background: var(--casa-soft); color: var(--sl-color-accent); }
-	.casa-tools { margin-inline-start: auto; align-items: center; gap: 0.6rem; }
-	.casa-prefs { align-items: center; gap: 0.5rem; padding-inline-start: 0.6rem; border-inline-start: 1px solid var(--sl-color-hairline); }
-	.casa-tools :global(site-search button[data-open-modal]) { width: 13rem; }
-	@media (max-width: 78rem) { .casa-tools :global(site-search button[data-open-modal]) { width: auto; } .casa-nav a :global(.icon) { display: none; } .casa-header { gap: 0.5rem; } }
+	/* Chrome 2027 Policy Strip */
+	.ax-strip {
+		background: #111111;
+		color: #c8c8c8;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+		font-family: var(--sl-font-mono);
+		font-size: 0.75rem;
+	}
+	.ax-strip__inner {
+		max-width: 1260px;
+		margin-inline: auto;
+		padding: 0.5rem 1rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	@media (min-width: 40rem) {
+		.ax-strip__inner { padding-inline: 2rem; }
+	}
+	.ax-strip__msg { display: flex; align-items: center; gap: 0.5rem; }
+	.ax-strip__dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: #40e910; flex-shrink: 0; }
+	.ax-strip__prefix { color: #a5fd02; font-weight: 700; }
+	.ax-strip__link { color: #a5fd02; text-decoration: underline; text-underline-offset: 4px; flex-shrink: 0; }
+	.ax-strip__link:hover { color: #ffffff; }
+
+	/* Main Sticky 72px Header */
+	.ax-nav-header {
+		position: sticky;
+		top: 0;
+		z-index: 50;
+		background: var(--sl-color-bg-nav);
+		backdrop-filter: blur(12px);
+		-webkit-backdrop-filter: blur(12px);
+		border-bottom: 1px solid var(--sl-color-hairline);
+	}
+	.ax-nav-header__inner {
+		max-width: 1260px;
+		margin-inline: auto;
+		padding-inline: 1rem;
+		height: 72px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	@media (min-width: 40rem) {
+		.ax-nav-header__inner { padding-inline: 2rem; }
+	}
+
+	.ax-brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.625rem;
+		text-decoration: none;
+		flex-shrink: 0;
+	}
+	.ax-brand__mark {
+		width: 2rem;
+		height: 2rem;
+		border-radius: 999px;
+		background: #3cd600;
+		color: #ffffff;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-weight: 700;
+		font-size: 1rem;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+	}
+	.ax-brand__name {
+		font-size: 20px;
+		font-weight: 800;
+		letter-spacing: -0.025em;
+		color: var(--sl-color-white);
+	}
+	.ax-brand__tag {
+		display: none;
+		align-items: center;
+		padding: 0.15rem 0.625rem;
+		border-radius: 999px;
+		background: var(--casa-card);
+		border: 1px solid var(--wiki-border);
+		font-family: var(--sl-font-mono);
+		font-size: 10px;
+		font-weight: 600;
+		color: var(--sl-color-gray-2);
+	}
+	@media (min-width: 80rem) {
+		.ax-brand__tag { display: inline-flex; }
+	}
+
+	/* 5-Group Center Pill Nav */
+	.ax-nav-pill {
+		display: none;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.25rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--casa-card) 92%, transparent);
+		border: 1px solid var(--wiki-border);
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+	}
+	@media (min-width: 64rem) {
+		.ax-nav-pill { display: flex; }
+	}
+	.ax-nav-pill__item {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.375rem 1rem;
+		border-radius: 999px;
+		border: 0;
+		background: transparent;
+		font-family: var(--sl-font);
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--sl-color-gray-2);
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 0.15s, color 0.15s;
+	}
+	.ax-nav-pill__item:hover { color: var(--sl-color-white); }
+	.ax-nav-pill__item.is-active {
+		background: #111111;
+		color: #ffffff;
+	}
+	:global([data-theme='dark']) .ax-nav-pill__item.is-active {
+		background: #a5fd02;
+		color: #111111;
+	}
+
+	.ax-nav-dd { position: relative; }
+	.ax-nav-dd__caret { font-size: 10px; opacity: 0.65; }
+	.ax-nav-dd__menu {
+		position: absolute;
+		left: 0;
+		top: 100%;
+		padding-top: 0.5rem;
+		width: 14.5rem;
+		z-index: 60;
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transition: opacity 0.15s, visibility 0.15s;
+	}
+	.ax-nav-dd:hover .ax-nav-dd__menu,
+	.ax-nav-dd:focus-within .ax-nav-dd__menu,
+	.ax-nav-dd.is-open .ax-nav-dd__menu {
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
+	}
+	.ax-nav-dd__card {
+		border-radius: 16px;
+		background: var(--casa-card);
+		border: 1px solid var(--wiki-border);
+		box-shadow: 0 14px 34px rgba(0, 0, 0, 0.08);
+		padding: 0.375rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+	}
+	.ax-nav-dd__link {
+		display: block;
+		padding: 0.5rem 0.75rem;
+		border-radius: 12px;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--sl-color-gray-1);
+		text-decoration: none;
+		transition: background-color 0.15s, color 0.15s;
+	}
+	.ax-nav-dd__link:hover {
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-white);
+	}
+	.ax-nav-dd__link.is-active {
+		background: #111111;
+		color: #ffffff;
+	}
+	:global([data-theme='dark']) .ax-nav-dd__link.is-active {
+		background: #a5fd02;
+		color: #111111;
+	}
+
+	/* Right Actions */
+	.ax-nav-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		flex-shrink: 0;
+	}
+	.ax-lang-btn {
+		padding: 0.375rem 0.75rem;
+		border-radius: 999px;
+		background: var(--casa-card);
+		border: 1px solid var(--wiki-border);
+		font-family: var(--sl-font-mono);
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--sl-color-white);
+		text-decoration: none;
+		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+	}
+	.ax-lang-btn:hover {
+		background: #111111;
+		color: #ffffff;
+		border-color: #111111;
+	}
+	:global([data-theme='dark']) .ax-lang-btn:hover {
+		background: #a5fd02;
+		color: #111111;
+		border-color: #a5fd02;
+	}
+	.ax-cta-btn {
+		display: none;
+		padding: 0.5rem 1rem;
+		border-radius: 999px;
+		background: #111111;
+		color: #ffffff;
+		font-size: 0.75rem;
+		font-weight: 700;
+		text-decoration: none;
+		transition: background-color 0.15s, color 0.15s;
+	}
+	@media (min-width: 40rem) {
+		.ax-cta-btn { display: inline-flex; align-items: center; }
+	}
+	.ax-cta-btn:hover {
+		background: #3cd600;
+		color: #111111;
+	}
+	:global([data-theme='dark']) .ax-cta-btn {
+		background: #a5fd02;
+		color: #111111;
+	}
+	:global([data-theme='dark']) .ax-cta-btn:hover {
+		background: #ffffff;
+	}
+
+	/* Mobile Nav Strip */
+	.ax-mobile-nav {
+		border-top: 1px solid var(--sl-color-hairline);
+		background: color-mix(in srgb, var(--casa-card) 86%, transparent);
+		overflow-x: auto;
+	}
+	@media (min-width: 64rem) {
+		.ax-mobile-nav { display: none; }
+	}
+	.ax-mobile-nav__inner {
+		max-width: 1260px;
+		margin-inline: auto;
+		padding: 0.5rem 1rem;
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		min-width: max-content;
+	}
+	.ax-mobile-nav__item {
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--sl-color-gray-2);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.ax-mobile-nav__item:hover { background: var(--sl-color-gray-6); }
+	.ax-mobile-nav__item.is-active { background: #111111; color: #ffffff; }
+	:global([data-theme='dark']) .ax-mobile-nav__item.is-active { background: #a5fd02; color: #111111; }
 </style>
+
+<script>
+	const dropdowns = [...document.querySelectorAll<HTMLElement>('[data-ax-dd]')];
+	const setOpen = (dd: HTMLElement, open: boolean) => {
+		dd.classList.toggle('is-open', open);
+		dd.querySelector<HTMLButtonElement>('[data-ax-dd-btn]')?.setAttribute('aria-expanded', String(open));
+	};
+	for (const dd of dropdowns) {
+		const btn = dd.querySelector<HTMLButtonElement>('[data-ax-dd-btn]');
+		btn?.addEventListener('click', () => {
+			const next = !dd.classList.contains('is-open');
+			for (const other of dropdowns) if (other !== dd) setOpen(other, false);
+			setOpen(dd, next);
+		});
+		dd.addEventListener('mouseenter', () => setOpen(dd, true));
+		dd.addEventListener('mouseleave', () => setOpen(dd, false));
+		dd.addEventListener('focusout', (e) => {
+			const nextTarget = e.relatedTarget as Node | null;
+			if (!nextTarget || !dd.contains(nextTarget)) setOpen(dd, false);
+		});
+	}
+	document.addEventListener('keydown', (e) => {
+		if (e.key !== 'Escape') return;
+		for (const dd of dropdowns) {
+			if (dd.classList.contains('is-open') || dd.matches(':focus-within')) {
+				setOpen(dd, false);
+				dd.querySelector<HTMLButtonElement>('[data-ax-dd-btn]')?.focus();
+				(document.activeElement as HTMLElement | null)?.blur();
+			}
+		}
+	});
+</script>

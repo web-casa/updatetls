@@ -136,7 +136,16 @@ const MAIN_SITE_ROUTES = new Set([
 	'/zh/browser/',
 	'/favicon.svg',
 	'/favicon.ico',
-	'/sitemap.xml',
+	'/sitemap-index.xml',
+	'/robots.txt',
+	'/llms.txt',
+	'/feeds/standards.xml',
+	'/feeds/standards.rss',
+	'/feeds/standards.json',
+	'/api/v1/matrix',
+	'/api/v1/check-version',
+	'/api/v1/policies',
+	'/api/v1/browser-tls',
 ]);
 
 for (const file of htmlFiles) {

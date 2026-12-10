@@ -1,125 +1,85 @@
 ---
-// Adapted from starlight-theme-obsidian's PageFrame, rebased on Starlight 0.42's
-// popover-based mobile menu. Obsidian changes: no top header when the page has a
-// sidebar; the site title, mobile ToC and menu button live in a mobile header
-// inside the main frame instead.
+// Unified UpdateTLS page frame:
+// - Full-width homepage Header (Chrome 2027 strip + 72px 5-group navbar)
+// - Always-visible Pagefind Search & ThemeSelect outside the collapsible mobile drawer
+//   so Ctrl/Cmd+K always opens a visible modal on every viewport width (Codex P1)
+// - Mobile TOC visible across < 72rem so 64rem..72rem never loses TOC (Codex P2)
+// - Explicit close button inside mobile drawer (Codex P2)
+// - Full-width homepage 12-column Footer
 import MobileTableOfContents from 'virtual:starlight/components/MobileTableOfContents';
-import MobileMenuToggle from 'virtual:starlight/components/MobileMenuToggle';
-import SiteTitle from 'virtual:starlight/components/SiteTitle';
+import Search from 'virtual:starlight/components/Search';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+import config from 'virtual:starlight/user-config';
+import SiteFooter from '../../components/SiteFooter.astro';
 
-const { hasSidebar } = Astro.locals.starlightRoute;
+const { hasSidebar, locale } = Astro.locals.starlightRoute;
+const isZh = locale === 'zh';
+const shouldRenderSearch = config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
 ---
 
-<div class="page sl-flex">
-	{hasSidebar && <header class="header header--app"><slot name="header" /></header>}
-	{
-		hasSidebar ? (
-			<nav class="sidebar print:hidden" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
+<div class="ax-shell">
+	<slot name="header" />
+
+	<div class:list={['ax-body-grid', !hasSidebar && 'ax-body-grid--splash']}>
+		{hasSidebar && (
+			<nav class="ax-sidebar print:hidden" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
+				<div class="ax-sidebar-tools">
+					<button
+						type="button"
+						class="ax-drawer-open-btn"
+						popovertarget="starlight__sidebar"
+						aria-controls="starlight__sidebar"
+					>
+						☰ {isZh ? '目录' : 'Menu'}
+					</button>
+					{shouldRenderSearch && <Search />}
+					<ThemeSelect />
+				</div>
+
 				<script>
-					// The mobile menu is a popover (works without JS). On desktop the
-					// popover attribute is removed; while open, trap focus in the menu.
 					class StarlightSidebarPane extends HTMLElement {
 						constructor() {
 							super();
-							const desktop = matchMedia('(min-width: 50em)');
+							const desktop = matchMedia('(min-width: 64rem)');
 							const reset = () => (this.popover = desktop.matches ? null : 'auto');
 							reset();
 							desktop.addEventListener('change', reset);
-							this.addEventListener('toggle', ({ newState }) => this.trapFocus(newState === 'open'));
-						}
-						/** Everything except the mobile header (which holds the close button) goes inert. */
-						trapFocus(shouldTrap: boolean) {
-							document.querySelectorAll<HTMLElement>('.main-frame > :not(.mobile-header), .sl-skip-link').forEach((el) => {
-								el.toggleAttribute('inert', shouldTrap);
-							});
 						}
 					}
-					customElements.define('sl-sidebar-pane', StarlightSidebarPane);
+					if (!customElements.get('sl-sidebar-pane')) {
+						customElements.define('sl-sidebar-pane', StarlightSidebarPane);
+					}
 				</script>
-				<sl-sidebar-pane popover="" id="starlight__sidebar" class="sidebar-pane">
-					<div class="sidebar-content sl-flex">
+
+				<sl-sidebar-pane popover="" id="starlight__sidebar" class="ax-sidebar-pane">
+					<div class="ax-drawer-head">
+						<span class="ax-drawer-head__title">{isZh ? '知识库导航' : 'Knowledge Base'}</span>
+						<button
+							type="button"
+							class="ax-drawer-close-btn"
+							popovertarget="starlight__sidebar"
+							popovertargetaction="hide"
+							aria-label={isZh ? '关闭导航菜单' : 'Close navigation menu'}
+						>
+							✕
+						</button>
+					</div>
+					<div class="ax-sidebar-content">
 						<slot name="sidebar" />
 					</div>
 				</sl-sidebar-pane>
 			</nav>
-		) : (
-			<header class="header"><slot name="header" /></header>
-		)
-	}
-	<div class="main-frame">
-		{hasSidebar && (
-			<div class="mobile-header">
-				<div class="title-wrapper"><SiteTitle /></div>
-				<MobileTableOfContents />
-				<MobileMenuToggle />
-			</div>
 		)}
-		<slot />
+
+		<div class="ax-main-frame">
+			{hasSidebar && (
+				<div class="ax-mobile-toc-bar print:hidden">
+					<MobileTableOfContents />
+				</div>
+			)}
+			<slot />
+		</div>
 	</div>
+
+	<SiteFooter />
 </div>
-
-<style>
-	@layer starlight.core {
-		.page {
-			flex-direction: column;
-			min-height: 100vh;
-		}
-
-		.header {
-			z-index: var(--sl-z-index-navbar);
-			position: fixed;
-			inset-inline-start: 0;
-			inset-block-start: 0;
-			width: 100%;
-			height: var(--sl-nav-height);
-			border-bottom: 1px solid var(--sl-color-hairline-shade);
-			padding: var(--sl-nav-pad-y) var(--sl-nav-pad-x);
-			background-color: var(--sl-color-bg-nav);
-		}
-
-		.sidebar-pane {
-			/* Reset user-agent popover styles. */
-			border: unset;
-			padding: unset;
-			height: unset;
-			color: unset;
-
-			position: fixed;
-			z-index: var(--sl-z-index-menu);
-			inset-block: var(--sl-nav-height) 0;
-			inset-inline-start: 0;
-			width: 100%;
-			background-color: var(--sl-color-black);
-			overflow-y: auto;
-			scrollbar-gutter: stable;
-		}
-
-		.sidebar-content {
-			height: 100%;
-			min-height: max-content;
-			padding: 1rem var(--sl-sidebar-pad-x) 0;
-			flex-direction: column;
-			gap: 1rem;
-		}
-
-		.main-frame {
-			padding-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
-			padding-inline-start: var(--sl-content-inline-start);
-		}
-
-		@media (min-width: 50rem) {
-			.sidebar-content::after {
-				content: '';
-				padding-bottom: 1px;
-			}
-			.sidebar-pane {
-				/* On desktop the sidebar is always visible, not a popover. */
-				display: block;
-				inset-block: 0;
-				width: var(--sl-sidebar-width);
-				background-color: var(--sl-color-bg-sidebar);
-				border-inline-end: 1px solid var(--sl-color-hairline-shade);
-			}
-		}
-	}
-</style>

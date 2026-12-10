@@ -1,0 +1,21 @@
+---
+// Override Starlight ThemeProvider so UpdateTLS Docs defaults to Light mode (1:1 match with main website),
+// while preserving explicit user Dark mode selection in localStorage (no FOUC).
+---
+
+<script is:inline>
+	window.StarlightThemeProvider = (() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme = storedTheme === 'dark' ? 'dark' : 'light';
+		document.documentElement.dataset.theme = theme;
+		return {
+			updatePickers(nextTheme = theme) {
+				const resolved = nextTheme === 'dark' ? 'dark' : 'light';
+				document.querySelectorAll('starlight-theme-select select').forEach((select) => {
+					select.value = resolved;
+				});
+			},
+		};
+	})();
+</script>

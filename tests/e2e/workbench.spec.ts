@@ -166,8 +166,12 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     expect(unknownProd.status()).toBe(404);
   });
 
-  test('Wiki article renders embedded VersionChecker, :::claim, WikiLinks, language switch, and .md twin', async ({ page, request }) => {
+  test('Wiki article renders homepage-matched header/footer, default light Axnix theme, VersionChecker, :::claim, WikiLinks, language switch, and .md twin', async ({ page, request }) => {
     await page.goto('/en/docs/libraries/openssl-3-5/', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('.ax-strip')).toContainText('CHROME POLICY (MAR 15, 2027)');
+    await expect(page.locator('.ax-nav-pill')).toBeVisible();
+    await expect(page.locator('footer.ax-footer')).toContainText('UpdateTLS');
     await expect(page.locator('aside.claim--live_tested')).toBeVisible();
     await expect(page.locator('a.wikilink').first()).toBeVisible();
 
@@ -177,12 +181,19 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     await expect(page.locator('[data-vc-out]')).toContainText('default_enabled');
     await expect(page.locator('[data-vc-out]')).toContainText('activation: unknown');
 
-    // Verify language switch points directly to Chinese twin
-    const langSelect = page.locator('starlight-lang-select select').first();
-    await expect(langSelect).toBeVisible();
-    await langSelect.selectOption('/zh/docs/libraries/openssl-3-5/');
+    // Verify manual dark mode toggle works and persists while defaulting to light
+    await page.locator('starlight-obsidian-theme-select button').first().click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.locator('starlight-obsidian-theme-select button').first().click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    // Verify homepage-style language switch points directly to Chinese twin
+    const langSwitch = page.locator('[data-ax-lang-switch]').first();
+    await expect(langSwitch).toBeVisible();
+    await langSwitch.click();
     await page.waitForURL('**/zh/docs/libraries/openssl-3-5/');
     await expect(page.locator('h1')).toContainText('OpenSSL 3.5 LTS');
+    await expect(page.locator('footer.ax-footer')).toContainText('隐私边界');
 
     // Verify plain-Markdown twin is served cleanly
     const mdRes = await request.get('/en/docs/libraries/openssl-3-5.md');
@@ -215,5 +226,24 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     const zhSitemap = await (await request.get('/sitemap-zh.xml')).text();
     expect(zhSitemap).toContain('/zh/docs/libraries/openssl-3-5/');
     expect(zhSitemap).not.toContain('/zh/matrix/openssl-3-5/');
+  });
+
+  test('Mobile & mid-width Wiki viewports keep Ctrl+K search modal, drawer close button, and TOC accessible', async ({ page }) => {
+    // 1100px (between 64rem=1024px and 72rem=1152px): mobile TOC bar stays visible
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.goto('/en/docs/libraries/openssl-3-5/', { waitUntil: 'networkidle' });
+    await expect(page.locator('.ax-mobile-toc-bar mobile-starlight-toc')).toBeVisible();
+
+    // 390px mobile viewport: Ctrl+K opens a visible Pagefind dialog even when drawer is closed
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/en/docs/libraries/openssl-3-5/', { waitUntil: 'networkidle' });
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('dialog[open]')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Open mobile drawer and verify explicit close button works
+    await page.locator('.ax-drawer-open-btn').click();
+    await expect(page.locator('.ax-drawer-close-btn')).toBeVisible();
+    await page.locator('.ax-drawer-close-btn').click();
   });
 });

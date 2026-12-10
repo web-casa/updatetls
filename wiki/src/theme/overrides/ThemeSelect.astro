@@ -2,20 +2,14 @@
 import crypto from 'node:crypto';
 
 const id = `moon-mask-${crypto.randomBytes(4).toString('hex')}`;
-
-// Original author: HiDeoo
-// Code source: https://github.com/HiDeoo/starlight-theme-rapide/blob/main/packages/starlight-theme-rapide/overrides/ThemeSelect.astro
-
-// Used links:
-// https://web.dev/building-a-theme-switch-component/
-// https://github.com/withastro/starlight/blob/9237581c766f68fbb3ce5f9401ca2046f106c7d5/packages/starlight/components/ThemeSelect.astro
 ---
 
 <starlight-obsidian-theme-select>
 	<button
+		type="button"
 		aria-label={Astro.locals.t('themeSelect.accessibleLabel')}
 		aria-live="polite"
-		class="sl-flex"
+		class="ax-theme-btn"
 		title={Astro.locals.t('themeSelect.accessibleLabel')}
 	>
 		<svg aria-hidden="true" height="16" viewBox="0 0 24 24" width="16">
@@ -39,166 +33,65 @@ const id = `moon-mask-${crypto.randomBytes(4).toString('hex')}`;
 </starlight-obsidian-theme-select>
 
 <style>
-	@layer obsidian {
-		starlight-obsidian-theme-select {
-			--sl-obsidian-theme-select-animation-duration: 400ms;
-			--sl-obsidian-theme-select-ease-elastic: cubic-bezier(0.5, 1.25, 0.75, 1.25);
-
-			align-self: stretch;
-		}
-
-		button {
-			align-items: center;
-			background-color: transparent;
-			border: none;
-			cursor: pointer;
-			height: 100%;
-			margin-inline: 0.5rem 0.5rem;
-			padding-inline: 0.75rem;
-		}
-
-		svg {
-			stroke-linecap: round;
-		}
-
-		svg :is(.moon, .sun, .sun-beams) {
-			transform-origin: center;
-		}
-
-		svg :is(.moon, .sun) {
-			fill: var(--sl-color-gray-2);
-		}
-
-		svg .sun-beams {
-			stroke: var(--sl-color-gray-2);
-			stroke-width: 2px;
-		}
-
-		button:is(:hover, :focus-visible) svg :is(.moon, .sun) {
-			fill: var(--sl-color-accent-high);
-		}
-
-		button:is(:hover, :focus-visible) svg .sun-beams {
-			stroke: var(--sl-color-accent-high);
-		}
-
-		:global([data-theme='dark']) svg .sun {
-			transform: scale(1.75);
-		}
-
-		:global([data-theme='dark']) svg .sun-beams {
-			opacity: 0;
-		}
-
-		:global([data-theme='dark']) svg .moon circle {
-			transform: translateX(-7px);
-		}
-
-		@supports (cx: 1) {
-			:global([data-theme='dark']) svg .moon circle {
-				cx: 17;
-				transform: translateX(0);
-			}
-		}
-
-		@media (prefers-reduced-motion: no-preference) {
-			svg .sun {
-				transition: transform var(--sl-obsidian-theme-select-animation-duration) var(--sl-obsidian-theme-select-ease-elastic);
-			}
-
-			svg .sun-beams {
-				transition: opacity var(--sl-obsidian-theme-select-animation-duration) ease,
-				transform var(--sl-obsidian-theme-select-animation-duration) var(--sl-obsidian-theme-select-ease-elastic);
-			}
-
-			svg .moon circle {
-				transition: transform calc(var(--sl-obsidian-theme-select-animation-duration) / 2) ease-out;
-			}
-
-			@supports (cx: 1) {
-				svg .moon circle {
-					transition: cx calc(var(--sl-obsidian-theme-select-animation-duration) / 2) ease-out;
-				}
-			}
-
-			:global([data-theme='dark']) svg .sun {
-				transform: scale(1.75);
-				transition-duration: calc(var(--sl-obsidian-theme-select-animation-duration) / 2);
-				transition-timing-function: ease;
-			}
-
-			:global([data-theme='dark']) svg .sun-beams {
-				transform: rotateZ(-25deg);
-				transition-duration: calc(var(--sl-obsidian-theme-select-animation-duration) / 4);
-			}
-
-			:global([data-theme='dark']) svg .moon circle {
-				transition-delay: calc(var(--sl-obsidian-theme-select-animation-duration) / 4);
-				transition-duration: var(--sl-obsidian-theme-select-animation-duration);
-			}
-		}
+	.ax-theme-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.35rem;
+		height: 2.35rem;
+		border-radius: 999px;
+		border: 1px solid var(--wiki-border);
+		background: var(--casa-card);
+		color: var(--sl-color-gray-2);
+		cursor: pointer;
+		flex-shrink: 0;
+		transition: border-color 0.15s, color 0.15s;
+	}
+	.ax-theme-btn:hover {
+		border-color: var(--ax-lime);
+		color: var(--sl-color-white);
+	}
+	svg { stroke-linecap: round; }
+	svg :is(.moon, .sun, .sun-beams) { transform-origin: center; }
+	svg :is(.moon, .sun) { fill: currentColor; }
+	svg .sun-beams { stroke: currentColor; stroke-width: 2px; }
+	:global([data-theme='dark']) svg .sun { transform: scale(1.75); }
+	:global([data-theme='dark']) svg .sun-beams { opacity: 0; }
+	@supports (cx: 1) {
+		:global([data-theme='dark']) svg .moon circle { cx: 17; }
 	}
 </style>
 
-{/* Inlined to avoid FOUC. Uses global scope from `ThemeProvider.astro` */}
-<script is:inline>
-	StarlightThemeProvider.updatePickers();
-</script>
-
 <script>
-	type Theme = 'auto' | 'dark' | 'light'
-
-	/** Key in `localStorage` to store color theme preference at. */
 	const storageKey = 'starlight-theme';
+	const loadTheme = (): 'light' | 'dark' =>
+		typeof localStorage !== 'undefined' && localStorage.getItem(storageKey) === 'dark' ? 'dark' : 'light';
 
-	/** Get a typesafe theme string from any JS value (unknown values are coerced to `'auto'`). */
-	function parseTheme(theme: unknown): Theme {
-		return theme === 'auto' || theme === 'dark' || theme === 'light' ? theme : 'auto';
-	}
-
-	/** Load the user’s preference from `localStorage`. */
-	function loadTheme(): Theme {
-		return parseTheme(typeof localStorage !== 'undefined' && localStorage.getItem(storageKey));
-	}
-
-	/** Store the user’s preference in `localStorage`. */
-	function storeTheme(theme: Theme): void {
+	function applyTheme(theme: 'light' | 'dark') {
+		document.documentElement.dataset.theme = theme;
 		if (typeof localStorage !== 'undefined') {
-			localStorage.setItem(storageKey, theme === 'light' || theme === 'dark' ? theme : '');
+			localStorage.setItem(storageKey, theme);
+		}
+		if (typeof (window as any).StarlightThemeProvider?.updatePickers === 'function') {
+			(window as any).StarlightThemeProvider.updatePickers(theme);
 		}
 	}
 
-	/** Get the preferred system color scheme. */
-	function getPreferredColorScheme(): Theme {
-		return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-	}
-
-	/** Update select menu UI, document theme, and local storage state. */
-	function onThemeChange(theme: Theme): void {
-		StarlightThemeProvider.updatePickers(theme);
-		document.documentElement.dataset['theme'] = theme === 'auto' ? getPreferredColorScheme() : theme;
-		storeTheme(theme);
-	}
-
-	// React to changes in system color scheme.
-	matchMedia(`(prefers-color-scheme: light)`).addEventListener('change', () => {
-		if (loadTheme() === 'auto') onThemeChange('auto');
-	});
-
-	customElements.define(
-		'starlight-obsidian-theme-select',
-		class StarlightObsidianThemeSelect extends HTMLElement {
-			constructor() {
-				super();
-				onThemeChange(loadTheme());
-				const button = this.querySelector('button');
-				button?.addEventListener('click', () => {
-					const theme = parseTheme(document.documentElement.dataset['theme']);
-					const newTheme = theme === 'dark' ? 'light' : theme === 'light' ? 'dark' : 'auto';
-					onThemeChange(newTheme);
-					button?.setAttribute('aria-label', `${newTheme} theme`);
-				});
+	if (!customElements.get('starlight-obsidian-theme-select')) {
+		customElements.define(
+			'starlight-obsidian-theme-select',
+			class StarlightObsidianThemeSelect extends HTMLElement {
+				constructor() {
+					super();
+					const btn = this.querySelector('button');
+					btn?.addEventListener('click', () => {
+						const cur = document.documentElement.dataset.theme === 'dark' ? 'dark' : loadTheme();
+						const next: 'light' | 'dark' = cur === 'dark' ? 'light' : 'dark';
+						applyTheme(next);
+						btn.setAttribute('aria-label', `${next} theme`);
+					});
+				}
 			}
-		}
-	);
+		);
+	}
 </script>

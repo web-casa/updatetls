@@ -1,19 +1,7 @@
 ---
+// Sidebar renders Starlight's domain navigation tree;
+// Search & ThemeSelect live in PageFrame outside the mobile drawer so Ctrl/Cmd+K is always visible.
 import Default from '@astrojs/starlight/components/Sidebar.astro';
-import Search from 'virtual:starlight/components/Search';
-import SiteTitle from 'virtual:starlight/components/SiteTitle';
-import MobileMenuFooter from 'virtual:starlight/components/MobileMenuFooter';
-import config from 'virtual:starlight/user-config';
-
-const shouldRenderSearch = config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
 ---
-
-<div class="sidebar-top">
-	<div class="title-wrapper">
-		<SiteTitle />
-	</div>
-	{shouldRenderSearch && <Search />}
-	<MobileMenuFooter />
-</div>
 
 <Default><slot /></Default>

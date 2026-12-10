@@ -36,12 +36,12 @@ export const onRequest = defineRouteMiddleware((context) => {
 	const locale = route.locale === 'zh' ? 'zh' : DEFAULT_LOCALE;
 	const { head } = route;
 
-	// Ensure hreflang alternates only point at pages that exist, and point sitemap link to main site's /sitemap.xml.
+	// Ensure hreflang alternates only point at pages that exist, and point sitemap link to main site's /sitemap-index.xml.
 	const generatedHrefs = new Set(LOCALES.flatMap((loc: string) => GENERATED_PAGES.map((slug: string) => hrefFor(loc, slug))));
 	route.head = head
 		.map((tag) => {
 			if (tag.tag === 'link' && tag.attrs?.rel === 'sitemap') {
-				return { ...tag, attrs: { ...tag.attrs, href: '/sitemap.xml' } };
+				return { ...tag, attrs: { ...tag.attrs, href: '/sitemap-index.xml' } };
 			}
 			return tag;
 		})

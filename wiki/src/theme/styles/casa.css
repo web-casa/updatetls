@@ -1,227 +1,372 @@
-/* "Casa" visual layer: warm paper background, content on a floating card,
-   one orange accent. Loaded last so it restyles the Obsidian-derived layout
-   without editing it. Structure and behaviour stay in the earlier layers. */
+/* UpdateTLS Axnix visual layer for the Starlight Knowledge Base.
+   Matches the main UpdateTLS site: #F6F6F6 canvas, #FFFFFF floating cards,
+   #141414 ink, #3CD600 / #1D8C00 / #A5FD02 acid-lime accents, and dark terminal code blocks. */
 @layer casa {
-	body { background: var(--sl-color-bg); -webkit-font-smoothing: antialiased; font-feature-settings: 'ss01', 'cv11'; }
-	::selection { background: var(--casa-soft); color: var(--sl-color-white); }
-	:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 2px; }
-
-	/* ---------- Brand ---------- */
-	.site-title { gap: 0.6rem; align-items: center; font-weight: 650; letter-spacing: -0.02em; color: var(--sl-color-white); font-size: 1.05rem; }
-	.site-title::before { content: ''; flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: radial-gradient(circle at 32% 30%, #ffd7a8 0 12%, #f39a3f 38%, #c2560e 78%, #8a3a07); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-color-accent) 16%, transparent); }
-
-	/* ---------- Top header (splash pages) ---------- */
-	header.header { background: color-mix(in srgb, var(--sl-color-bg) 78%, transparent); backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--sl-color-hairline); }
-
-	/* ---------- Search buttons ---------- */
-	site-search button[data-open-modal] { border-radius: 999px; border: 1px solid var(--sl-color-hairline-shade); background: var(--casa-card); color: var(--sl-color-gray-3); transition: border-color 0.2s var(--casa-ease), box-shadow 0.2s var(--casa-ease); }
-	site-search button[data-open-modal]:hover { border-color: var(--sl-color-gray-4); color: var(--sl-color-gray-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sl-color-accent) 10%, transparent); }
-	site-search kbd { font-family: var(--sl-font-mono); border-radius: 6px; background: var(--sl-color-bg); }
-
-	/* ---------- Left sidebar ---------- */
-	.sidebar-pane { background: var(--sl-color-bg); }
-	.sidebar-pane a { border-radius: 8px; transition: background-color 0.15s, color 0.15s; }
-	.sidebar-pane .top-level > li > a, .sidebar-pane summary .large { font-weight: 550; font-size: 0.875rem; color: var(--sl-color-gray-1); }
-	.sidebar-pane ul ul a { font-size: 0.8125rem; color: var(--sl-color-gray-2); }
-	.sidebar-pane a:not([aria-current='page']):hover { background: color-mix(in srgb, var(--sl-color-gray-5) 70%, transparent); color: var(--sl-color-white); }
-	.sidebar-pane a[aria-current='page'], .sidebar-pane a[aria-current='page']:hover { background: var(--casa-soft); color: var(--sl-color-accent-high); font-weight: 600; }
-	:root[data-theme='dark'] .sidebar-pane a[aria-current='page'] { color: var(--sl-color-accent); }
-	.sidebar-pane ul ul li:has(> a[aria-current='page']) { border-color: var(--sl-color-accent); }
-
-	.sidebar .mobile-preferences { justify-content: space-between; align-items: center; padding-inline: 0.25rem; }
-	.sidebar starlight-obsidian-theme-select, .sidebar starlight-theme-select { align-self: center; }
-
-	/* ---------- Floating content card ---------- */
-	@media (min-width: 50em) {
-		.main-frame { padding-block: 0.75rem; }
-		.main-pane { background: var(--casa-card); border: 1px solid var(--sl-color-hairline); border-radius: var(--casa-radius-card); box-shadow: var(--casa-shadow); margin-block-end: 0.75rem; }
-		.page:not(:has(>.sidebar)) .main-pane { background: none; border: 0; box-shadow: none; }
+	body {
+		background: var(--sl-color-bg);
+		color: var(--sl-color-white);
+		-webkit-font-smoothing: antialiased;
 	}
-	.right-sidebar { background: transparent; }
+
+	::selection {
+		background: #a5fd02;
+		color: #111111;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--ax-lime);
+		outline-offset: 2px;
+	}
+
+	/* ---------- Search trigger (Pagefind) ---------- */
+	site-search button[data-open-modal] {
+		border-radius: 999px;
+		border: 1px solid var(--wiki-border);
+		background: var(--casa-card);
+		color: var(--sl-color-gray-2);
+		height: 2.35rem;
+		padding-inline: 0.85rem 0.6rem;
+		font-size: 0.82rem;
+		transition: border-color 0.15s, box-shadow 0.15s, color 0.15s;
+	}
+
+	site-search button[data-open-modal]:hover {
+		border-color: var(--ax-lime);
+		color: var(--sl-color-white);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--ax-lime) 18%, transparent);
+	}
+
+	site-search kbd {
+		font-family: var(--sl-font-mono);
+		border-radius: 6px;
+		background: var(--sl-color-bg);
+		border: 1px solid var(--wiki-border);
+	}
+
+	/* ---------- Left sidebar navigation ---------- */
+	.ax-sidebar a {
+		border-radius: 10px;
+		transition: background-color 0.15s, color 0.15s;
+	}
+
+	.ax-sidebar .top-level > li > a,
+	.ax-sidebar summary .large {
+		font-weight: 700;
+		font-size: 0.84rem;
+		color: var(--sl-color-white);
+	}
+
+	.ax-sidebar ul ul a {
+		font-size: 0.8rem;
+		font-weight: 500;
+		color: var(--sl-color-gray-2);
+	}
+
+	.ax-sidebar a:not([aria-current='page']):hover {
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-white);
+	}
+
+	.ax-sidebar a[aria-current='page'],
+	.ax-sidebar a[aria-current='page']:hover {
+		background: #111111;
+		color: #ffffff;
+		font-weight: 700;
+	}
+
+	:root[data-theme='dark'] .ax-sidebar a[aria-current='page'],
+	:root[data-theme='dark'] .ax-sidebar a[aria-current='page']:hover {
+		background: #a5fd02;
+		color: #111111;
+	}
+
+	.ax-sidebar ul ul li:has(> a[aria-current='page']) {
+		border-inline-start-color: var(--ax-lime);
+	}
+
+	.ax-sidebar .top-level > li:has(> a.sidebar-tool):not(li:has(> a.sidebar-tool) ~ li) {
+		margin-top: 0.9rem;
+		padding-top: 0.9rem;
+		border-top: 1px dashed var(--sl-color-hairline-shade);
+	}
+
+	/* ---------- Floating white Axnix reading card ---------- */
+	.ax-body-grid:not(.ax-body-grid--splash) .main-pane {
+		background: var(--casa-card);
+		border: 1px solid var(--wiki-border);
+		border-radius: var(--casa-radius-card);
+		box-shadow: var(--casa-shadow);
+		padding-block: 0.35rem 1.25rem;
+	}
+
+	.ax-body-grid--splash .main-pane {
+		background: none;
+		border: 0;
+		box-shadow: none;
+	}
+
+	.ax-body-grid--splash .content-panel:has(> .sl-container > #_top:only-child) {
+		display: none;
+	}
+
+	.ax-body-grid--splash .sl-container {
+		max-width: none;
+		margin-inline: 0;
+		padding-inline: 0;
+	}
 
 	/* ---------- Typography ---------- */
-	.sl-markdown-content :is(h2, h3, h4) { letter-spacing: -0.015em; }
-	.sl-markdown-content h2 { color: var(--casa-heading); font-weight: 650; }
-	:root[data-theme='dark'] .sl-markdown-content h2 { color: var(--sl-color-white); }
-	h1#_top { color: var(--sl-color-white); letter-spacing: -0.025em; font-weight: 700; line-height: 1.15; }
-	.sl-markdown-content a:not(.not-content *) { color: var(--sl-color-accent); text-decoration-color: color-mix(in srgb, var(--sl-color-accent) 40%, transparent); text-underline-offset: 0.2em; transition: text-decoration-color 0.15s; }
-	.sl-markdown-content a:not(.not-content *):hover { text-decoration-color: currentColor; }
-	.sl-markdown-content code:not(pre code) { font-size: 0.86em; padding: 0.1em 0.35em; border-radius: 6px; background: var(--sl-color-gray-6); border: 1px solid var(--sl-color-hairline); }
-	.sl-markdown-content table { font-size: var(--sl-text-sm); }
-	.sl-markdown-content th { font-weight: 600; color: var(--sl-color-white); }
+	h1#_top {
+		color: var(--sl-color-white);
+		letter-spacing: -0.03em;
+		font-weight: 800;
+		line-height: 1.15;
+	}
 
-	/* ---------- Entry header ---------- */
-	.entry-meta__topic { color: var(--sl-color-accent); letter-spacing: 0.04em; }
-	.badge { background: var(--wiki-surface); border-color: var(--sl-color-hairline-shade); font-weight: 500; }
-	.entry-reviewed, .entry-meta__reviewed { font-family: var(--sl-font-mono); font-size: 0.72rem; }
+	.sl-markdown-content h2 {
+		font-size: 1.4rem;
+		font-weight: 800;
+		letter-spacing: -0.025em;
+		line-height: 1.3;
+		margin-top: 2.2rem;
+		color: var(--sl-color-white);
+	}
 
-	.entry-summary { position: relative; border: 1px solid color-mix(in srgb, var(--sl-color-accent) 22%, var(--sl-color-hairline)); border-inline-start-width: 1px; border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--casa-soft) 70%, var(--casa-card)), var(--casa-card)); padding: 1.1rem 1.35rem 1.2rem; }
-	.entry-summary::before { content: ''; position: absolute; inset-block: 1rem; inset-inline-start: -1px; width: 3px; border-radius: 3px; background: var(--verdict-color, var(--sl-color-accent)); }
-	.entry-summary .entry-summary__label { color: var(--sl-color-accent); letter-spacing: 0.06em; }
-	.entry-summary p { font-size: 1.0625rem; line-height: 1.7; }
-	.entry-summary p.entry-summary__label { font-size: 0.75rem; line-height: 1.4; font-weight: 600; margin-bottom: 0.45rem; }
+	.sl-markdown-content h3 {
+		font-size: 1.1rem;
+		font-weight: 700;
+		letter-spacing: -0.015em;
+		line-height: 1.4;
+		margin-top: 1.6rem;
+		color: var(--sl-color-white);
+	}
+
+	:lang(zh) .sl-markdown-content :is(p, li, td) {
+		line-height: 1.85;
+	}
+
+	.sl-markdown-content a:not(.not-content *) {
+		color: var(--sl-color-accent);
+		font-weight: 600;
+		text-decoration-color: color-mix(in srgb, var(--sl-color-accent) 45%, transparent);
+		text-underline-offset: 0.2em;
+		transition: text-decoration-color 0.15s;
+	}
+
+	.sl-markdown-content a:not(.not-content *):hover {
+		text-decoration-color: currentColor;
+	}
+
+	.sl-markdown-content code:not(pre code) {
+		font-size: 0.85em;
+		padding: 0.12em 0.4em;
+		border-radius: 6px;
+		background: var(--sl-color-gray-6);
+		border: 1px solid var(--sl-color-hairline);
+		color: var(--sl-color-white);
+	}
+
+	.sl-markdown-content pre,
+	.sl-markdown-content pre code {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	/* Match UpdateTLS .ax-terminal style for fenced code blocks */
+	.sl-markdown-content .expressive-code pre {
+		background: #141414 !important;
+		border-radius: 14px;
+		border: 1px solid rgba(255, 255, 255, 0.1);
+	}
+
+	/* ---------- Entry meta & Short Answer ---------- */
+	.entry-meta__topic {
+		color: var(--sl-color-accent);
+		font-family: var(--sl-font-mono);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+	}
+
+	.badge {
+		background: var(--sl-color-bg);
+		border-color: var(--wiki-border);
+		font-family: var(--sl-font-mono);
+		font-weight: 600;
+		font-size: 0.72rem;
+	}
+
+	.badge--pqc[data-pqc='default'],
+	.badge--evidence[data-level='live_tested'] {
+		background: var(--casa-soft);
+		border-color: color-mix(in srgb, var(--ax-lime) 45%, transparent);
+		color: var(--sl-color-accent);
+	}
+
+	.entry-meta__reviewed {
+		font-family: var(--sl-font-mono);
+		font-size: 0.72rem;
+	}
+
+	.entry-summary {
+		position: relative;
+		border: 1px solid color-mix(in srgb, var(--ax-lime) 35%, var(--wiki-border));
+		border-inline-start-width: 1px;
+		border-radius: 16px;
+		background: color-mix(in srgb, var(--casa-soft) 55%, var(--casa-card));
+		padding: 1rem 1.25rem 1.1rem;
+	}
+
+	.entry-summary::before {
+		content: '';
+		position: absolute;
+		inset-block: 0.85rem;
+		inset-inline-start: -1px;
+		width: 3px;
+		border-radius: 3px;
+		background: var(--ax-lime);
+	}
+
+	.entry-summary .entry-summary__label {
+		font-family: var(--sl-font-mono);
+		color: var(--sl-color-accent);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		margin-bottom: 0.35rem;
+	}
+
+	.entry-summary p {
+		font-size: 0.98rem;
+		line-height: 1.7;
+		color: var(--sl-color-white);
+	}
 
 	/* ---------- Claims ---------- */
-	.sl-markdown-content .claim { border: 1px solid var(--sl-color-hairline-shade); border-radius: 14px; background: var(--wiki-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.03); padding: 1rem 1.2rem; position: relative; overflow: hidden; }
-	.sl-markdown-content .claim::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--level-color); }
-	.sl-markdown-content .claim__level { color: var(--level-color); letter-spacing: 0.05em; }
-	.sl-markdown-content .claim__retest { border: 0; background: color-mix(in srgb, var(--wiki-topic-ai-search) 9%, transparent); color: var(--sl-color-gray-2); border-radius: 8px; }
-	.sl-markdown-content .claim__retest--differs { background: color-mix(in srgb, var(--wiki-disputed) 10%, transparent); }
-
-	.hub-listing a, .topic-card { border-radius: 14px; transition: border-color 0.2s var(--casa-ease), transform 0.2s var(--casa-ease), box-shadow 0.2s var(--casa-ease); }
-	.hub-listing a:hover { border-color: color-mix(in srgb, var(--sl-color-accent) 50%, var(--sl-color-hairline)); box-shadow: var(--casa-shadow); transform: translateY(-1px); }
-
-	/* ---------- Right sidebar / TOC ---------- */
-	.right-sidebar-panel h2 { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--sl-color-gray-3); }
-	starlight-toc ul ul, starlight-toc nav > ul { border-inline-start: 1px solid var(--sl-color-hairline-shade); }
-	starlight-toc a { font-size: 0.8125rem; color: var(--sl-color-gray-3); margin-inline-start: -1px; border-inline-start: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
-	starlight-toc a:hover { color: var(--sl-color-white); }
-	starlight-toc a[aria-current='true'] { color: var(--sl-color-accent); border-inline-start-color: var(--sl-color-accent); font-weight: 550; }
-
-	/* ---------- Pagination / footer ---------- */
-	.pagination-links a { border-radius: 14px; border-color: var(--sl-color-hairline-shade); background: var(--wiki-surface); transition: border-color 0.2s, box-shadow 0.2s; }
-	.pagination-links a:hover { border-color: var(--sl-color-accent); box-shadow: var(--casa-shadow); }
-
-	@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: 0s !important; animation-duration: 0s !important; } }
-}
-
-@layer casa {
-	/* Splash pages (the home page) use a wide canvas instead of the reading column. */
-	.page:not(:has(>.sidebar)) .main-pane { max-width: 80rem; }
-	.page:not(:has(>.sidebar)) .main-pane .sl-container { max-width: none; }
-	.page:not(:has(>.sidebar)) div.header { max-width: 80rem; }
-}
-
-@layer casa {
-	.page:not(:has(>.sidebar)) .content-panel:has(> .sl-container > #_top:only-child) { display: none; }
-	.page:not(:has(>.sidebar)) .main-pane { margin-top: calc(var(--sl-nav-height) + 0.5rem); }
-}
-
-@layer casa {
-	/* Geist Mono is wider than the old mono stack: wrap plain code blocks rather
-	   than leave a scroll region keyboard users can't reach. */
-	.sl-markdown-content pre, .sl-markdown-content pre code {  white-space: pre-wrap; overflow-wrap: anywhere; }
-}
-
-
-@layer casa {
-	/* The graph page gets a wider card: the figure needs the room more than prose does. */
-	@media (min-width: 72em) { .main-pane:has(.kg) { max-width: 64rem; } .main-pane:has(.kg) .sl-container { max-width: none; } }
-}
-
-@layer casa {
-	/* ---------- Top bar on pages with a sidebar (desktop) ----------
-	   The header is fixed; the scrolling page frame starts below it, and the
-	   sidebar drops its own title and search, which the top bar now carries. */
-	:root { --casa-nav: 3.5rem; }
-	.header--app { display: none; }
-	@media (min-width: 50em) {
-		.header--app { display: block; height: var(--casa-nav); background: color-mix(in srgb, var(--sl-color-bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--sl-color-hairline); }
-		.header--app .casa-header { max-width: none; }
-		.page:has(> .sidebar) { margin-top: var(--casa-nav); height: calc(100vh - var(--casa-nav)); }
-		.page:has(> .sidebar) .main-pane { margin-top: 0; }
-		.page:has(> .sidebar) .sidebar-top { display: none; }
-		.page:has(> .sidebar) .sidebar-content { padding-top: 1.25rem; }
-		.page:has(> .sidebar) .main-frame { padding-top: 0.75rem; }
+	.sl-markdown-content .claim {
+		margin-block: 1.15rem;
+		padding: 0.2rem 0 0.2rem 1rem;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+		position: relative;
 	}
-}
 
-@layer casa {
-	/* Market badge: China / outside China / both. */
-	.badge--market[data-market='cn'] { border-color: color-mix(in srgb, var(--wiki-disputed) 40%, var(--sl-color-hairline)); color: var(--wiki-disputed); }
-	.badge--market[data-market='global'] { border-color: color-mix(in srgb, var(--wiki-official) 40%, var(--sl-color-hairline)); color: var(--wiki-official); }
-}
+	.sl-markdown-content .claim::before {
+		content: '';
+		position: absolute;
+		inset-block: 0.25rem;
+		inset-inline-start: 0;
+		width: 3px;
+		border-radius: 3px;
+		background: var(--level-color);
+	}
 
-@layer casa {
-	/* ---------- Reading pass ----------
-	   Claims read as part of the text: a thin level-coloured rule on the left,
-	   no box, and one quiet line underneath with level, date and sources. Only
-	   hypotheses and disputed claims keep a tinted background, because those
-	   are the ones a reader must not skim past. */
-	.sl-markdown-content .claim { margin-block: 1.1rem; padding: 0.1rem 0 0.1rem 1rem; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
-	.sl-markdown-content .claim::before { width: 2px; border-radius: 2px; inset-block: 0.3rem; }
-	.sl-markdown-content .claim > * + * { margin-top: 0.4rem; }
-	.sl-markdown-content :is(.claim--hypothesis, .claim--disputed) { padding: 0.75rem 1rem 0.75rem 1.1rem; border-radius: 10px; background: color-mix(in srgb, var(--level-color) 8%, transparent); }
-	.sl-markdown-content .claim__source { margin-top: 0.35rem; font-size: 0.78rem; line-height: 1.5; color: var(--sl-color-gray-3); }
-	.sl-markdown-content .claim__source .claim__level { display: inline-flex; align-items: center; gap: 0.4em; font-size: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--level-color); }
-	.sl-markdown-content .claim__source .claim__level::before { content: ''; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--level-color); }
+	.sl-markdown-content .claim__source {
+		margin-top: 0.35rem;
+		font-family: var(--sl-font-mono);
+		font-size: 0.75rem;
+		color: var(--sl-color-gray-3);
+	}
 
-	/* Headings sit one step below the page title and stay in the text colour. */
-	.sl-markdown-content h2 { font-size: 1.45rem; line-height: 1.3; margin-top: 2.4rem; color: var(--sl-color-white); }
-	.sl-markdown-content h3 { font-size: 1.15rem; line-height: 1.4; margin-top: 1.8rem; }
+	.sl-markdown-content .claim__source .claim__level {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		font-weight: 700;
+		color: var(--level-color);
+	}
 
-	/* Chinese text needs more leading than Latin at the same size. */
-	:lang(zh) .sl-markdown-content :is(p, li, td) { line-height: 1.85; }
-	:lang(zh) .entry-summary p:not(.entry-summary__label) { line-height: 1.8; }
+	.sl-markdown-content .claim__source .claim__level::before {
+		content: '';
+		width: 0.5em;
+		height: 0.5em;
+		border-radius: 50%;
+		background: var(--level-color);
+	}
 
-	/* Short answer: lighter frame so the text, not the box, carries it. */
-	.entry-summary { background: color-mix(in srgb, var(--casa-soft) 45%, var(--casa-card)); }
-	.entry-summary p { font-size: 1rem; }
+	/* ---------- Tables ---------- */
+	.sl-markdown-content table {
+		font-size: 0.86rem;
+		line-height: 1.6;
+	}
 
-	/* Tables: wrap rather than squeeze short columns; stack rows on phones. */
-	.sl-markdown-content table { line-height: 1.6; }
-	.sl-markdown-content th { white-space: nowrap; }
+	.sl-markdown-content th {
+		font-weight: 700;
+		color: var(--sl-color-white);
+	}
+
 	@media (max-width: 40rem) {
 		.sl-markdown-content table.wiki-table { display: block; overflow: visible; border: 0; }
 		.sl-markdown-content table.wiki-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 		.sl-markdown-content table.wiki-table :is(tbody, tr, td) { display: block; }
-		.sl-markdown-content table.wiki-table tr { padding: 0.6rem 0.8rem; margin-bottom: 0.6rem; border: 1px solid var(--sl-color-hairline-shade); border-radius: 10px; background: var(--wiki-surface); }
+		.sl-markdown-content table.wiki-table tr { padding: 0.6rem 0.8rem; margin-bottom: 0.6rem; border: 1px solid var(--wiki-border); border-radius: 12px; background: var(--sl-color-bg); }
 		.sl-markdown-content table.wiki-table td { padding: 0.15rem 0; border: 0; }
 		.sl-markdown-content table.wiki-table td[data-label]:not([data-label='']) { display: grid; grid-template-columns: 5.5em 1fr; gap: 0.6em; }
-		.sl-markdown-content table.wiki-table td[data-label]:not([data-label=''])::before { content: attr(data-label); font-size: 0.75rem; line-height: 2.3; color: var(--sl-color-gray-3); }
-		.sl-markdown-content table.wiki-table td:first-child[data-label] { display: block; margin-bottom: 0.2rem; font-weight: 600; color: var(--sl-color-white); }
+		.sl-markdown-content table.wiki-table td[data-label]:not([data-label=''])::before { content: attr(data-label); font-size: 0.72rem; color: var(--sl-color-gray-3); }
+		.sl-markdown-content table.wiki-table td:first-child[data-label] { display: block; margin-bottom: 0.2rem; font-weight: 700; color: var(--sl-color-white); }
 		.sl-markdown-content table.wiki-table td:first-child[data-label]::before { content: none; }
-		.sl-markdown-content .claim { padding-inline-start: 0.85rem; }
 	}
-}
 
-@layer casa {
-	.related-mobile summary { cursor: pointer; list-style-position: outside; }
-	.related-mobile summary h2 { display: inline; margin: 0; }
-	.related-mobile__count { font-weight: 400; color: var(--sl-color-gray-3); }
-	.source-list ol { gap: 0.45rem; }
-}
+	/* ---------- Right sidebar / TOC ---------- */
+	.right-sidebar-panel {
+		padding: 0.75rem 0.5rem;
+	}
 
-@layer casa {
-	/* Browsing tools at the end of the sidebar: a rule above them and a small
-	   glyph before each, so they don't read as one more topic. */
-	.sidebar-pane .top-level > li:has(> a.sidebar-tool):not(li:has(> a.sidebar-tool) ~ li) { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px dashed var(--sl-color-hairline-shade); }
-	.sidebar-pane a.sidebar-tool { gap: 0.5rem; color: var(--sl-color-gray-2); }
-}
+	.right-sidebar-panel h2 {
+		font-family: var(--sl-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--sl-color-gray-3);
+	}
 
-@layer casa {
-	/* Pull quote (:::quote): one line worth remembering, set off from the text. */
-	.sl-markdown-content .pull-quote { margin-block: 2rem; padding: 0.2rem 0 0.2rem 1.25rem; border-inline-start: 3px solid var(--sl-color-accent); }
-	.sl-markdown-content .pull-quote p { margin: 0; font-size: 1.3rem; line-height: 1.55; font-weight: 600; letter-spacing: -0.01em; color: var(--sl-color-white); }
-	:lang(zh) .sl-markdown-content .pull-quote p { line-height: 1.7; letter-spacing: 0; }
-}
+	starlight-toc ul ul,
+	starlight-toc nav > ul {
+		border-inline-start: 1px solid var(--sl-color-hairline-shade);
+	}
 
-@layer casa {
-	.sidebar-pane .top-level > li > details > summary { display: flex; align-items: center; }
-	.sidebar-pane .top-level > li > a { display: flex; align-items: center; }
-}
+	starlight-toc a {
+		font-size: 0.8rem;
+		color: var(--sl-color-gray-3);
+		margin-inline-start: -1px;
+		border-inline-start: 2px solid transparent;
+		transition: color 0.15s, border-color 0.15s;
+	}
 
-@layer casa {
-	/* Diagrams (::figure): inline SVG drawn by scripts/build-diagrams.py, coloured here. */
-	.sl-markdown-content figure.diagram { margin: 2rem 0; }
-	.diagram svg { display: block; width: 100%; height: auto; }
-	.diagram figcaption { margin-top: 0.6rem; font-size: 0.82rem; color: var(--sl-color-gray-3); }
-	.dg { font-family: var(--__sl-font); }
-	.dg-box { fill: var(--wiki-surface); stroke: var(--sl-color-hairline-shade); stroke-width: 1.2; }
-	.dg-box.accent { stroke: var(--sl-color-accent); fill: color-mix(in srgb, var(--sl-color-accent) 9%, var(--wiki-surface)); }
-	.dg-box.good { stroke: var(--wiki-official); fill: color-mix(in srgb, var(--wiki-official) 9%, var(--wiki-surface)); }
-	.dg-box.bad { stroke: var(--wiki-disputed); fill: color-mix(in srgb, var(--wiki-disputed) 9%, var(--wiki-surface)); }
-	.dg-box.muted { stroke-dasharray: 5 4; }
-	.dg-t { fill: var(--sl-color-white); font-size: 14px; font-weight: 550; }
-	.dg-s { fill: var(--sl-color-gray-2); font-size: 12.5px; }
-	.dg-note { font-size: 13.5px; }
-	.dg-h { fill: var(--sl-color-white); font-size: 15px; font-weight: 650; }
-	.dg-l { fill: var(--sl-color-gray-2); font-size: 12.5px; font-weight: 600; }
-	.dg-a { fill: none; stroke: var(--sl-color-gray-3); stroke-width: 1.5; }
-	.dg-dash { stroke-dasharray: 3 3; }
-	.dg-m { fill: var(--sl-color-gray-3); }
-	.dg-grid { fill: none; stroke: var(--sl-color-hairline); stroke-width: 1; }
-	.dg-bar { fill: color-mix(in srgb, var(--sl-color-accent) 55%, transparent); }
-	.dg-bar.accent { fill: var(--wiki-official); }
-	@media (max-width: 40rem) { .diagram { overflow-x: auto; } .diagram svg { min-width: 40rem; } }
+	starlight-toc a:hover {
+		color: var(--sl-color-white);
+	}
+
+	starlight-toc a[aria-current='true'] {
+		color: var(--sl-color-accent);
+		border-inline-start-color: var(--ax-lime);
+		font-weight: 700;
+	}
+
+	/* ---------- Pagination ---------- */
+	.pagination-links {
+		gap: 0.85rem;
+	}
+
+	.pagination-links a {
+		border-radius: 16px;
+		border: 1px solid var(--wiki-border);
+		background: var(--sl-color-bg);
+		padding: 0.85rem 1rem;
+		transition: border-color 0.15s, background-color 0.15s;
+	}
+
+	.pagination-links a:hover {
+		border-color: var(--sl-color-white);
+		background: var(--casa-card);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		*, ::before, ::after {
+			transition-duration: 0s !important;
+			animation-duration: 0s !important;
+		}
+	}
 }

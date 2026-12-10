@@ -49,6 +49,7 @@ export default defineConfig({
 				'./src/theme/styles/casa.css',
 			],
 			components: {
+				ThemeProvider: './src/theme/overrides/ThemeProvider.astro',
 				PageFrame: './src/theme/overrides/PageFrame.astro',
 				Header: './src/theme/overrides/Header.astro',
 				SiteTitle: './src/theme/overrides/SiteTitle.astro',
