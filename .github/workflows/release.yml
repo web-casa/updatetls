@@ -77,26 +77,23 @@ jobs:
             dist-release/updatetls_*.tar.gz
             dist-release/SHA256SUMS
           body: |
-            ## UpdateTLS ${{ steps.meta.outputs.version }} — Static Go 1.27 Offline/Online PQC Probe
+            ## UpdateTLS ${{ steps.meta.outputs.version }} — Static Go 1.27.5 Offline/Online PQC Probe
 
-            Zero-dependency (`CGO_ENABLED=0`) static single binaries verified against `readelf -d` (0 `NEEDED` dynamic libraries) and `GOAMD64=v1` for legacy Linux servers (**Rocky Linux 8, Ubuntu 20.04, Debian 11–13, Alpine**) plus **macOS (Apple Silicon & Intel)**.
+            Zero-dependency (`CGO_ENABLED=0`) static single binaries verified against `readelf -d` (0 `NEEDED` dynamic libraries) and `GOAMD64=v1` for legacy & Xinchuang Linux servers (**Rocky Linux 8–10, Ubuntu 20.04–26.04, Debian 11–13, openEuler, Kylin, UOS, Alpine**) across **amd64, arm64 & loong64**, plus **macOS (Apple Silicon & Intel)**.
 
-            ### Quick Install & SHA-256 Verification (Linux)
+            ### 1. One-Line Verified Offline Host Audit (0 Bytes Uploaded)
+            ```bash
+            curl -fsSL https://updatetls.dev/probe.sh | sh
+            ```
+            Automatically verifies `SHA256SUMS` before extracting, discovers local loopback encrypted listeners (`22/443/8443/5432/3306/...`), and writes `0600` local reports (`./updatetls-report/report.html`, `report.json`, `cbom.cyclonedx.json`).
+
+            ### 2. Air-Gapped Manual Download & Verification
             ```bash
             VER="${{ steps.meta.outputs.version }}"
-            ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+            ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/;s/loongarch64/loong64/')"
             curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/${VER}/updatetls_${VER}_linux_${ARCH}.tar.gz"
             curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/${VER}/SHA256SUMS"
             grep "updatetls_${VER}_linux_${ARCH}.tar.gz" SHA256SUMS | sha256sum -c -
             tar -xzf "updatetls_${VER}_linux_${ARCH}.tar.gz" updatetls
-            ./updatetls version
-            ```
-
-            ### Offline Host Audit (0 Bytes Uploaded)
-            ```bash
-            ./updatetls probe \
-              --target 'https://127.0.0.1:443?sni=api.example.com' \
-              --target 'ssh://127.0.0.1:22' \
-              --target 'postgres://127.0.0.1:5432?mode=auto' \
-              --out ./before-fix --redact
+            ./updatetls probe --overwrite
             ```

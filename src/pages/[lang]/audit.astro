@@ -214,21 +214,28 @@ const copy = isZh
       desc: '面向 Rocky Linux 8、Ubuntu 20.04、Debian 11–13 的零依赖静态离线探针：本机生成 0600 权限审计报告与 CycloneDX 1.7 CBOM，支持浏览器纯本地升级前后对比，零数据上传。',
       pill: '静态单二进制离线探针 · 零数据上传 · 本地升级对比',
       h1: '离线主机探针与升级前后对比台',
-      sub: '无需宿主机预先安装新版 OpenSSL，也不会上传任何服务器数据。把探针生成的 report.json（或 Trivy / CBOMkit 导出的 CBOM）选入下方工作台，即可在浏览器本地核验密码证据与升级前后变化。',
-      viewerBadge: '纯浏览器本地解析与对比',
+      sub: '两步完成服务器后量子体检：先在主机运行一行只读体检命令生成本机报告，再把 report.json 选入下方工作台，即可在浏览器纯本地核验密码证据与升级前后变化。',
+      step1Badge: '第 1 步',
+      step1Title: '在服务器运行只读体检命令',
+      tabQuick: '一行命令直跑（推荐）',
+      tabOffline: '纯内网离线包',
+      tabAdv: '脱敏与升级对比',
+      copyBtn: '复制命令',
+      quickCheck1: '自动校验 SHA-256 并探测本机 22 / 443 / 5432 等加密端口',
+      quickCheck2: '免 root 免安装，仅在当前目录生成 ./updatetls-report/',
+      scriptSourceLink: '审阅脚本源码 (/probe.sh) ↗',
+      offlineHint: '内网断网服务器：直接下载下方零依赖静态单文件包（v2.16.0），上传至主机解压即跑：',
+      releasesLink: '全部平台与历史版本 (GitHub Releases) ↗',
+      cliBoundary: '只读安全边界：绝不修改线上配置文件、不重启任何服务、零遥测外发；报告均以 0600 权限写入本机目录。',
+      step2Badge: '第 2 步',
+      viewerBadge: '导入生成的 report.json 查看详情与升级对比',
       zeroUpload: '零字节上传',
       dropA: '导入升级前基线报告 (report.json)',
-      dropASub: '支持 UpdateTLS 报告或 CycloneDX 1.6/1.7 CBOM（≤ 5MB）',
+      dropASub: '位置：./updatetls-report/report.json（亦支持 CycloneDX 1.6/1.7 CBOM）',
       dropB: '导入升级后目标报告（自动触发对比）',
-      dropBSub: '可选导入修复后的报告，逐项对比升级成效',
+      dropBSub: '可选导入修复后的 report.json，逐项对比升级成效',
       clearDb: '清除本地缓存记录',
       loadDemoDiff: '体验升级前后对比示例',
-      storageNote: '隐私边界：导入的报告仅保存在当前浏览器本地 IndexedDB 中，零网络外发；在公共电脑查阅后可点击右侧清除。',
-      cliDrawerTitle: '展开 Linux 离线探针下载与一键扫描命令',
-      cliDrawerBadge: '静态编译 · 支持 amd64 / arm64 / loong64',
-      cliBoundary: '只读安全边界：绝不修改线上配置文件、不重启任何服务、默认不触碰 Docker Socket；所有报告以 0600 权限写入本机目录。',
-      releasesLink: '前往 GitHub Releases 下载离线二进制与校验文件 ↗',
-      copyBtn: '复制命令',
       demoTag: '示例数据（非当前主机）',
       printBtn: '打印或存为 PDF',
       cdx16Btn: '导出 CDX 1.6',
@@ -250,22 +257,29 @@ const copy = isZh
       title: 'Go 1.27 Static Offline Probe & Browser-Local Diff Viewer',
       desc: 'CGO_ENABLED=0 static Go 1.27 offline host probe for Rocky 8, Ubuntu 20.04 & Debian 11–13. Writes 0600 JSON/MD/HTML/CycloneDX 1.7 CBOM locally with zero telemetry and browser-local Before/After Diff.',
       pill: 'Go 1.27 Static Binary · Zero Telemetry · Local Before/After Diff',
-      h1: 'Go 1.27 Offline Probe & Local Diff Viewer',
-      sub: 'Runs natively on Rocky 8 (glibc 2.28), Ubuntu 20.04, and Debian 11–13 without needing host OpenSSL 3.5. Drag your report.json or CycloneDX CBOM below for 100% browser-local inspection and Before/After Diff.',
-      viewerBadge: 'Browser-Local Viewer & Diff',
+      h1: 'Offline Host Probe & Local Diff Viewer',
+      sub: 'Two steps to audit any Linux or macOS host: run the read-only probe command on your server to emit local 0600 artifacts, then load report.json below for 100% browser-local inspection and Before/After Diff.',
+      step1Badge: 'STEP 01',
+      step1Title: 'Run Read-Only Host Probe on Your Server',
+      tabQuick: 'One-Line Run (Recommended)',
+      tabOffline: 'Air-Gapped Binary',
+      tabAdv: 'Redact & Diff Flags',
+      copyBtn: 'Copy Command',
+      quickCheck1: 'Verifies SHA-256 & auto-probes local 22 / 443 / 5432 encrypted listeners',
+      quickCheck2: 'Zero install & no root required — writes ./updatetls-report/ locally',
+      scriptSourceLink: 'Audit script (/probe.sh) ↗',
+      offlineHint: 'Air-gapped servers: download the zero-glibc static archive (v2.16.0), copy to host, extract and run:',
+      releasesLink: 'All platforms & checksums (GitHub Releases) ↗',
+      cliBoundary: 'Read-only boundary: Never edits configs, never restarts services, zero telemetry uploaded; writes 0600 artifacts locally.',
+      step2Badge: 'STEP 02',
+      viewerBadge: 'Import report.json for Browser-Local Inspection & Diff',
       zeroUpload: '0B UPLOADED',
       dropA: 'Load Baseline (Before report.json)',
-      dropASub: 'report.json or CycloneDX 1.6/1.7 CBOM (Trivy / CBOMkit) · ≤ 5MB',
+      dropASub: 'Path: ./updatetls-report/report.json (or CycloneDX 1.6/1.7 CBOM · ≤ 5MB)',
       dropB: 'Load Target (After report.json for Diff)',
       dropBSub: 'Optional post-upgrade report.json / CBOM compare target',
       clearDb: 'Clear Local IndexedDB History',
       loadDemoDiff: 'Preview Demo Before/After Diff',
-      storageNote: 'Privacy boundary: Imported snapshots stay strictly in your browser IndexedDB (0 bytes uploaded). Clear when using shared machines.',
-      cliDrawerTitle: 'Show Linux Static Probe Download & Loopback Scan Commands',
-      cliDrawerBadge: 'CGO_ENABLED=0 · linux/amd64 · linux/arm64',
-      cliBoundary: 'Read-only boundary: Never edits configs, never restarts daemons, Docker checks disabled by default; writes 0700 dir / 0600 artifacts locally.',
-      releasesLink: 'GitHub Releases (linux/darwin · SHA256SUMS) ↗',
-      copyBtn: 'Copy Commands',
       demoTag: 'DEMO SAMPLE (NOT YOUR HOST)',
       printBtn: 'Print / Save PDF',
       cdx16Btn: 'Export CDX 1.6',
@@ -298,10 +312,173 @@ const copy = isZh
           <p class="mt-3 text-[16.5px] text-[#555555] leading-relaxed">{copy.sub}</p>
         </div>
 
-        <!-- Primary Action Card: 100% Browser-Local FileReader + IndexedDB Import -->
-        <div class="mt-8 ax-card rounded-[28px] p-6 sm:p-8">
+        <!-- STEP 1 (Always Expanded First-Screen): One-Line Command + Air-Gapped Binary + Advanced Flags -->
+        <div class="mt-8 rounded-[28px] bg-[#141414] text-white p-6 sm:p-8 shadow-[0_22px_55px_-20px_rgba(0,0,0,0.38)] space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-white/10">
+            <div class="flex items-center gap-3">
+              <span class="px-3 py-1 rounded-full bg-[#A5FD02] text-[#111111] text-[12.5px] font-extrabold shrink-0">
+                {copy.step1Badge}
+              </span>
+              <h2 class="text-[19px] sm:text-[21px] font-extrabold text-white tracking-tight">
+                {copy.step1Title}
+              </h2>
+            </div>
+
+            <div class="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white/8 border border-white/10" role="tablist">
+              <button
+                type="button"
+                data-audit-cli-tab="quick"
+                aria-selected="true"
+                class="px-4 py-1.5 rounded-full bg-[#A5FD02] text-[#111111] text-[13px] font-extrabold transition-colors cursor-pointer"
+              >
+                {copy.tabQuick}
+              </button>
+              <button
+                type="button"
+                data-audit-cli-tab="offline"
+                aria-selected="false"
+                class="px-4 py-1.5 rounded-full text-white/80 hover:text-white text-[13px] font-bold transition-colors cursor-pointer"
+              >
+                {copy.tabOffline}
+              </button>
+              <button
+                type="button"
+                data-audit-cli-tab="adv"
+                aria-selected="false"
+                class="px-4 py-1.5 rounded-full text-white/80 hover:text-white text-[13px] font-bold transition-colors cursor-pointer"
+              >
+                {copy.tabAdv}
+              </button>
+            </div>
+          </div>
+
+          <!-- Pane 1 (Default Visible): One-Line Verified Command -->
+          <div data-audit-cli-pane="quick" class="space-y-4">
+            <div class="p-4 sm:p-5 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <code id="cli-quick-cmd" class="font-mono text-[15px] sm:text-[16.5px] font-bold text-[#A5FD02] break-all select-all">curl -fsSL https://updatetls.dev/probe.sh | sh</code>
+              <button
+                type="button"
+                data-copy-cmd="cli-quick-cmd"
+                class="px-5 py-2.5 rounded-full bg-[#A5FD02] hover:bg-white text-[#111111] text-[13.5px] font-extrabold transition-colors shrink-0 cursor-pointer"
+              >
+                {copy.copyBtn}
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 text-[13.5px] text-white/80">
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="text-[#A5FD02] font-bold">✓</span>
+                  <span>{copy.quickCheck1}</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="text-[#A5FD02] font-bold">✓</span>
+                  <span>{copy.quickCheck2}</span>
+                </span>
+              </div>
+              <a href="/probe.sh" target="_blank" rel="noopener" class="text-[#A5FD02] hover:underline font-semibold shrink-0">
+                {copy.scriptSourceLink}
+              </a>
+            </div>
+          </div>
+
+          <!-- Pane 2: Air-Gapped Single Static Binary Direct Downloads -->
+          <div data-audit-cli-pane="offline" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="text-[14px] text-white/85">{copy.offlineHint}</p>
+              <a href="https://github.com/web-casa/updatetls/releases" target="_blank" rel="noopener" class="text-[13.5px] text-[#A5FD02] hover:underline font-semibold">
+                {copy.releasesLink}
+              </a>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <a
+                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/updatetls_v2.16.0_linux_amd64.tar.gz"
+                class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
+              >
+                ↓ Linux x86_64 (.tar.gz)
+              </a>
+              <a
+                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/updatetls_v2.16.0_linux_arm64.tar.gz"
+                class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
+              >
+                ↓ Linux ARM64 (.tar.gz)
+              </a>
+              <a
+                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/updatetls_v2.16.0_linux_loong64.tar.gz"
+                class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
+              >
+                ↓ LoongArch64 (.tar.gz)
+              </a>
+              <a
+                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/updatetls_v2.16.0_darwin_arm64.tar.gz"
+                class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
+              >
+                ↓ macOS Apple Silicon (.tar.gz)
+              </a>
+              <a
+                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/SHA256SUMS"
+                class="px-4 py-2 rounded-full border border-white/20 hover:border-[#A5FD02] text-white/85 hover:text-[#A5FD02] font-mono text-[12.5px] font-bold transition-colors"
+              >
+                SHA256SUMS
+              </a>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <pre id="cli-offline-cmd" class="font-mono text-[13.5px] text-[#A5FD02] overflow-x-auto leading-relaxed">{`tar -xzf updatetls_v2.16.0_*.tar.gz updatetls
+./updatetls probe --overwrite`}</pre>
+              <button
+                type="button"
+                data-copy-cmd="cli-offline-cmd"
+                class="px-4 py-2 rounded-full bg-white/12 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors shrink-0 cursor-pointer"
+              >
+                {copy.copyBtn}
+              </button>
+            </div>
+          </div>
+
+          <!-- Pane 3: Redaction, Format Filter & Before/After CLI Diff -->
+          <div data-audit-cli-pane="adv" class="hidden space-y-3">
+            <div class="p-4 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <pre id="cli-go-cmd" class="font-mono text-[13.5px] text-[#A5FD02] overflow-x-auto leading-relaxed">{isZh
+                ? `# 1. 全量脱敏直跑（隐藏主机名、内网 IP 与证书主体，适合外发评审）
+curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
+
+# 2. 按需指定输出格式（支持 json,html,md,cdx,sarif）或指定 SNI 端点
+./updatetls probe --format json,html,cdx --target 'https://127.0.0.1:443?sni=example.com' --out ./before-fix
+
+# 3. 升级修复后再次采样，直接在终端离线对比升级成效
+./updatetls probe --out ./after-fix && ./updatetls diff ./before-fix/report.json ./after-fix/report.json`
+                : `# 1. Full shareable redaction (scrubs hostname, internal IPs & cert subjects)
+curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
+
+# 2. Select specific output formats (json,html,md,cdx,sarif) or explicit SNI target
+./updatetls probe --format json,html,cdx --target 'https://127.0.0.1:443?sni=example.com' --out ./before-fix
+
+# 3. Re-run after upgrade and diff locally in terminal
+./updatetls probe --out ./after-fix && ./updatetls diff ./before-fix/report.json ./after-fix/report.json`}</pre>
+              <button
+                type="button"
+                id="copy-go-cli"
+                data-copy-cmd="cli-go-cmd"
+                class="px-4 py-2 rounded-full bg-white/12 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors shrink-0 cursor-pointer"
+              >
+                {copy.copyBtn}
+              </button>
+            </div>
+            <p class="text-[13px] text-white/70 leading-relaxed">{copy.cliBoundary}</p>
+          </div>
+        </div>
+
+        <!-- STEP 2: 100% Browser-Local FileReader + IndexedDB Import -->
+        <div class="mt-5 ax-card rounded-[28px] p-6 sm:p-8">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span class="text-[14px] font-bold text-[#1D8C00]">{copy.viewerBadge}</span>
+            <div class="flex items-center gap-2.5">
+              <span class="px-3 py-1 rounded-full bg-[#141414] text-[#A5FD02] text-[12.5px] font-extrabold">
+                {copy.step2Badge}
+              </span>
+              <span class="text-[15.5px] font-extrabold text-[#141414]">{copy.viewerBadge}</span>
+            </div>
             <span class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold">{copy.zeroUpload}</span>
           </div>
 
@@ -330,49 +507,6 @@ const copy = isZh
             </button>
           </div>
         </div>
-
-        <!-- Progressive Drawer: Static Go Probe Download & Scan Commands -->
-        <details class="mt-4 group rounded-[24px] bg-white border border-black/8 overflow-hidden shadow-xs">
-          <summary class="px-6 py-4 cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors">
-            <div class="flex items-center gap-3">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#3CD600]"></span>
-              <span class="text-[15px] font-bold text-[#141414]">{copy.cliDrawerTitle}</span>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#4A4A4A] font-mono text-[12.5px] font-semibold">{copy.cliDrawerBadge}</span>
-              <span class="text-[13px] font-semibold text-[#666666] group-open:rotate-180 transition-transform">▾</span>
-            </div>
-          </summary>
-
-          <div class="p-6 bg-[#111214] text-white border-t border-black/8">
-            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
-              <a href="https://github.com/web-casa/updatetls/releases" target="_blank" rel="noopener" class="text-[13.5px] text-white/85 hover:text-[#A5FD02] underline font-medium">
-                {copy.releasesLink}
-              </a>
-              <button type="button" id="copy-go-cli" class="px-4 py-1.5 rounded-full bg-[#A5FD02] text-[#111111] text-[13px] font-bold cursor-pointer">
-                {copy.copyBtn}
-              </button>
-            </div>
-            <pre id="cli-go-cmd" class="mt-4 p-4 rounded-2xl bg-black/45 border border-white/10 font-mono text-[13px] text-[#A5FD02] overflow-x-auto leading-relaxed">{`VER="v2.10.0"
-ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
-curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/updatetls_\${VER}_linux_\${ARCH}.tar.gz"
-curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/SHA256SUMS"
-grep "updatetls_\${VER}_linux_\${ARCH}.tar.gz" SHA256SUMS | sha256sum -c -
-tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
-
-# 本机只读探测（支持 TLS / SSH / PostgreSQL / MySQL / SMTP / IMAP / Redis，零数据外发）
-./updatetls probe \\
-  --target 'https://127.0.0.1:443?sni=api.example.com' \\
-  --target 'ssh://127.0.0.1:22' \\
-  --target 'postgres://127.0.0.1:5432?mode=auto' \\
-  --out ./before-fix --redact
-
-# 升级修复后再次采样并离线对比
-./updatetls probe --target 'https://127.0.0.1:443?sni=api.example.com' --out ./after-fix --redact
-./updatetls diff ./before-fix/report.json ./after-fix/report.json`}</pre>
-            <p class="mt-3 text-[13px] text-white/75 leading-relaxed">{copy.cliBoundary}</p>
-          </div>
-        </details>
       </div>
     </section>
 
@@ -1324,13 +1458,34 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
     document.getElementById('btn-export-cbom')?.addEventListener('click', () => exportCbom('1.7'));
     document.getElementById('btn-export-cbom-16')?.addEventListener('click', () => exportCbom('1.6'));
 
-    document.getElementById('copy-go-cli')?.addEventListener('click', async (e) => {
-      const btn = e.currentTarget as HTMLButtonElement | null;
-      if (!btn) return;
-      const orig = btn.textContent || '';
-      await navigator.clipboard.writeText(document.getElementById('cli-go-cmd')?.textContent || '');
-      btn.textContent = isZh ? '已复制' : 'Copied!';
-      setTimeout(() => (btn.textContent = orig), 1300);
+    const cliTabs = document.querySelectorAll<HTMLButtonElement>('[data-audit-cli-tab]');
+    const cliPanes = document.querySelectorAll<HTMLElement>('[data-audit-cli-pane]');
+    cliTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const key = tab.getAttribute('data-audit-cli-tab');
+        cliTabs.forEach((t) => {
+          const active = t.getAttribute('data-audit-cli-tab') === key;
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+          t.className = active
+            ? 'px-4 py-1.5 rounded-full bg-[#A5FD02] text-[#111111] text-[13px] font-extrabold transition-colors cursor-pointer'
+            : 'px-4 py-1.5 rounded-full text-white/80 hover:text-white text-[13px] font-bold transition-colors cursor-pointer';
+        });
+        cliPanes.forEach((p) => {
+          p.classList.toggle('hidden', p.getAttribute('data-audit-cli-pane') !== key);
+        });
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-cmd]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetId = btn.getAttribute('data-copy-cmd') || '';
+        const text = document.getElementById(targetId)?.textContent?.trim() || '';
+        if (!text) return;
+        const orig = btn.textContent || '';
+        await navigator.clipboard.writeText(text);
+        btn.textContent = isZh ? '已复制 ✓' : 'Copied ✓';
+        setTimeout(() => (btn.textContent = orig), 1400);
+      });
     });
 
     loadSlots();

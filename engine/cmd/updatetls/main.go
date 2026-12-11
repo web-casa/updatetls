@@ -26,7 +26,7 @@ import (
 )
 
 var (
-	version   = "2.0.0-dev"
+	version   = "2.16.0"
 	commit    = "local"
 	buildDate = "unknown"
 )
@@ -107,6 +107,8 @@ func main() {
 		fs := flag.NewFlagSet("probe", flag.ContinueOnError)
 		outDir := fs.String("out", "./updatetls-report", "Local output directory (0700; pass empty string to skip disk write with --json)")
 		overwrite := fs.Bool("overwrite", false, "Allow overwriting existing report artifacts in --out")
+		formatFlag := fs.String("format", "all", "Comma-separated output formats to write in --out (all | json,html,md,cdx,sarif)")
+		autoTargets := fs.Bool("auto-targets", true, "Automatically probe discovered local loopback encrypted services (22/443/8443/5432/3306/...) when --target is omitted")
 		var targets multiStringFlag
 		fs.Var(&targets, "target", "Repeatable local target URL (https/tls/rediss/ssh/postgres/mysql/smtp/imap/tlcp/gm-tls13://127.0.0.1:port)")
 		sni := fs.String("sni", "", "Legacy single-target SNI (use ?sni= in --target URL for multiple targets)")
@@ -138,10 +140,17 @@ func main() {
 			fmt.Fprintln(os.Stderr, "probe failed: --cbom-spec must be 1.7 or 1.6")
 			os.Exit(2)
 		}
+		selectedFormats, fmtErr := report.ParseArtifactFormats(*formatFlag)
+		if fmtErr != nil {
+			fmt.Fprintf(os.Stderr, "probe failed: %v\n", fmtErr)
+			os.Exit(2)
+		}
 
 		rep, err := probe.RunHostAudit(probe.ProbeOptions{
 			OutDir:           *outDir,
 			Overwrite:        *overwrite,
+			Formats:          selectedFormats,
+			AutoTargets:      *autoTargets,
 			Targets:          targets,
 			TargetSNI:        *sni,
 			AllowNonLoopback: *allowNonLoopback,
@@ -175,7 +184,7 @@ func main() {
 		fmt.Printf("Coverage: %d Observed Live · %d Configured · %d Capable · %d Classical · %d Unknown (Total %d)\n",
 			rep.Coverage.ObservedLive, rep.Coverage.Configured, rep.Coverage.Capable, rep.Coverage.ClassicalOnly, rep.Coverage.Unknown, rep.Coverage.TotalItems)
 		if *outDir != "" {
-			fmt.Printf("Local 0600 artifacts written to: %s (report.json, cbom.cyclonedx.json, report.sarif.json, report.md, report.html)\n", *outDir)
+			fmt.Printf("Local 0600 artifacts written to: %s (%s)\n", *outDir, strings.Join(selectedFormats, ", "))
 		}
 
 	case "diff":

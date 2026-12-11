@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -44,13 +45,15 @@ const (
 )
 
 // EngineVersion is overridden at build time via ldflags for tagged releases.
-var EngineVersion = "2.10.0-dev"
+var EngineVersion = "2.16.0"
 
 var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
 type ProbeOptions struct {
 	OutDir           string
 	Overwrite        bool
+	Formats          []string      // Optional subset of artifact formats/filenames (empty = all 5 artifacts)
+	AutoTargets      bool          // Automatically probe discovered local loopback encrypted services when Targets is empty
 	Targets          []string      // Repeatable --target specs (URL or legacy ip:port)
 	TargetAddr       string        // Legacy single target field (appended to Targets if non-empty)
 	TargetSNI        string        // Legacy --sni (valid only with single bare target)
@@ -514,6 +517,16 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	}
 
 	// 4. Bounded concurrent active local/explicit --target handshakes
+	// When --auto-targets is enabled (default on CLI) and no explicit --target or --host-root was given,
+	// safely auto-discover loopback-reachable encrypted listeners so zero-arg `./updatetls probe` produces real Observed Live evidence.
+	if len(specs) == 0 && opts.AutoTargets && hostRoot == "" {
+		autoRaw := discoverAutoLoopbackTargets(disc.Listeners, runtime.GOOS != "linux" && opts.ProcRoot == "")
+		if len(autoRaw) > 0 {
+			if autoSpecs, aErr := wire.ParseTargets(autoRaw, "", false); aErr == nil {
+				specs = autoSpecs
+			}
+		}
+	}
 	// Dynamic global timeout ensures up to MaxProbeTargets (32) all get a fair dial budget unless overridden.
 	if len(specs) > 0 {
 		timeout := opts.GlobalTimeout
@@ -623,11 +636,130 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 			OutDir:    opts.OutDir,
 			Overwrite: opts.Overwrite,
 			CBOMSpec:  opts.CBOMSpec,
+			Formats:   opts.Formats,
 		}); err != nil {
 			return rep, err
 		}
 	}
 	return rep, nil
+}
+
+// discoverAutoLoopbackTargets maps discovered wildcard or loopback LISTEN sockets on standard
+// encrypted service ports to strictly loopback target URLs (capped at 8 targets, deduplicated per port).
+func discoverAutoLoopbackTargets(listeners []host.ListenerEntry, allowFallbackDial bool) []string {
+	const maxAutoTargets = 8
+	type portCandidate struct {
+		ipv4Host string
+		ipv6Host string
+	}
+	byPort := make(map[int]*portCandidate)
+	recordPort := func(port int, dialHost string, isV6 bool) {
+		c, ok := byPort[port]
+		if !ok {
+			c = &portCandidate{}
+			byPort[port] = c
+		}
+		if isV6 {
+			if c.ipv6Host == "" {
+				c.ipv6Host = dialHost
+			}
+		} else {
+			if c.ipv4Host == "" {
+				c.ipv4Host = dialHost
+			}
+		}
+	}
+
+	for _, l := range listeners {
+		if _, ok := autoTargetURLForPort(l.Port, "127.0.0.1"); !ok {
+			continue
+		}
+		if l.Wildcard {
+			if l.Family == "tcp6" && !l.IPv4Mapped {
+				recordPort(l.Port, "[::1]", true)
+			} else {
+				recordPort(l.Port, "127.0.0.1", false)
+			}
+			continue
+		}
+		addr, err := netip.ParseAddr(strings.TrimSpace(l.IP))
+		if err != nil {
+			continue
+		}
+		unmapped := addr.Unmap()
+		if !unmapped.IsLoopback() {
+			continue
+		}
+		if unmapped.Is6() {
+			recordPort(l.Port, "["+unmapped.String()+"]", true)
+		} else {
+			recordPort(l.Port, unmapped.String(), false)
+		}
+	}
+
+	if len(byPort) == 0 && allowFallbackDial {
+		for _, port := range []int{22, 443, 8443, 5432, 3306} {
+			conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 100*time.Millisecond)
+			if err == nil {
+				_ = conn.Close()
+				recordPort(port, "127.0.0.1", false)
+			}
+		}
+	}
+
+	if len(byPort) == 0 {
+		return nil
+	}
+
+	orderedPorts := []int{443, 8443, 22, 5432, 3306, 6380, 465, 587, 993, 143}
+	out := make([]string, 0, len(byPort))
+	for _, port := range orderedPorts {
+		c, ok := byPort[port]
+		if !ok {
+			continue
+		}
+		dialHost := c.ipv4Host
+		if dialHost == "" {
+			dialHost = c.ipv6Host
+		}
+		if dialHost == "" {
+			continue
+		}
+		if u, ok := autoTargetURLForPort(port, dialHost); ok {
+			out = append(out, u)
+			if len(out) >= maxAutoTargets {
+				break
+			}
+		}
+	}
+	return out
+}
+
+func autoTargetURLForPort(port int, dialHost string) (string, bool) {
+	switch port {
+	case 22:
+		return fmt.Sprintf("ssh://%s:22", dialHost), true
+	case 443:
+		return fmt.Sprintf("https://%s:443", dialHost), true
+	case 8443:
+		return fmt.Sprintf("https://%s:8443", dialHost), true
+	case 5432:
+		return fmt.Sprintf("postgres://%s:5432?mode=auto", dialHost), true
+	case 3306:
+		return fmt.Sprintf("mysql://%s:3306", dialHost), true
+	case 6380:
+		return fmt.Sprintf("rediss://%s:6380", dialHost), true
+	case 465:
+		return fmt.Sprintf("tls://%s:465", dialHost), true
+	case 587:
+		return fmt.Sprintf("smtp://%s:587", dialHost), true
+	case 993:
+		return fmt.Sprintf("tls://%s:993", dialHost), true
+	case 143:
+		return fmt.Sprintf("imap://%s:143", dialHost), true
+	default:
+		return "", false
+	}
 }
 
 func buildSystemCryptoPolicyFinding(pol *host.SystemCryptoPolicyResult) AuditFinding {

@@ -261,13 +261,13 @@ const jsonLd = {
                 {isZh ? '零 glibc 依赖单二进制 · 完全离线运行（兼容 Debian 11 / Rocky 8+）' : 'Zero-glibc Static Binary · 100% Air-Gapped Ready'}
               </span>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full bg-white/10 font-mono text-[12px] text-[#A5FD02]">amd64 / arm64</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-white/10 font-mono text-[12.5px] text-[#A5FD02]">amd64 / arm64 / loong64</span>
           </div>
 
           <div class="p-4 rounded-xl bg-black/55 border border-white/10 font-mono text-[13.5px] text-[#E5E5E5] flex items-center justify-between gap-4 overflow-x-auto">
             <div>
-              <div class="text-[#8E8E8E]">{isZh ? '# 在服务器本地盘点密码资产并输出 HTML + CycloneDX 1.7 报告' : '# Run local cryptographic discovery & emit HTML + CycloneDX 1.7 CBOM'}</div>
-              <div id="hero-cli-cmd" class="text-[#A5FD02] mt-1">./updatetls probe --format json,html,cdx --out ./audit-report</div>
+              <div class="text-[#8E8E8E]">{isZh ? '# 自动校验 SHA-256 并只读体检本机 TLS / SSH / 数据库（0 字节外发）' : '# Verify SHA-256 & run local read-only host audit (0 bytes uploaded)'}</div>
+              <div id="hero-cli-cmd" class="text-[#A5FD02] mt-1 font-bold select-all">curl -fsSL https://updatetls.dev/probe.sh | sh</div>
             </div>
             <button
               type="button"

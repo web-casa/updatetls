@@ -64,7 +64,7 @@ const copy = isZh
 				<h3 class="ax-footer__cta-title">{copy.ctaTitle}</h3>
 			</div>
 			<div class="ax-footer__cta-actions">
-				<code class="ax-footer__cta-cmd">./updatetls probe --format html,cdx</code>
+				<code class="ax-footer__cta-cmd">curl -fsSL https://updatetls.dev/probe.sh | sh</code>
 				<a href={`/${locale}/audit/`} class="ax-footer__cta-btn">{copy.ctaBtn}</a>
 			</div>
 		</div>
@@ -173,7 +173,7 @@ const copy = isZh
 	}
 	.ax-footer__cta-title {
 		margin: 0;
-		font-size: 1.55rem;
+		font-size: 1.45rem;
 		font-weight: 800;
 		line-height: 1.3;
 		color: #ffffff;
@@ -183,24 +183,29 @@ const copy = isZh
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
+		flex-shrink: 0;
 	}
 	.ax-footer__cta-cmd {
-		padding: 0.72rem 1.1rem;
+		padding: 0.72rem 1.05rem;
 		border-radius: 999px;
 		background: rgba(0, 0, 0, 0.55);
 		border: 1px solid rgba(255, 255, 255, 0.12);
 		font-family: var(--sl-font-mono);
 		font-size: 13.5px;
 		color: #a5fd02;
+		white-space: nowrap;
+		max-width: 100%;
+		overflow-x: auto;
 	}
 	.ax-footer__cta-btn {
-		padding: 0.75rem 1.45rem;
+		padding: 0.75rem 1.35rem;
 		border-radius: 999px;
 		background: #a5fd02;
 		color: #111111;
 		font-size: 14px;
 		font-weight: 800;
 		text-decoration: none;
+		white-space: nowrap;
 		transition: background-color 0.15s;
 	}
 	.ax-footer__cta-btn:hover { background: #ffffff; }

@@ -140,6 +140,7 @@ const MAIN_SITE_ROUTES = new Set([
 	'/zh/browser/',
 	'/favicon.svg',
 	'/favicon.ico',
+	'/probe.sh',
 	'/sitemap-index.xml',
 	'/robots.txt',
 	'/llms.txt',

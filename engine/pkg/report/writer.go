@@ -13,11 +13,12 @@ import (
 	"syscall"
 )
 
-// WriteOptions controls local artifact output security, CBOM spec version, and overwrite behavior.
+// WriteOptions controls local artifact output security, CBOM spec version, selected formats, and overwrite behavior.
 type WriteOptions struct {
 	OutDir    string
 	Overwrite bool
-	CBOMSpec  string // "1.7" (default) | "1.6"
+	CBOMSpec  string   // "1.7" (default) | "1.6"
+	Formats   []string // Optional subset of artifact formats/filenames (empty or "all" writes all 5 artifacts)
 }
 
 var artifactFilenames = []string{
@@ -26,6 +27,55 @@ var artifactFilenames = []string{
 	"report.sarif.json",
 	"report.md",
 	"report.html",
+}
+
+// ParseArtifactFormats normalizes a comma-separated --format string (e.g. "all", "html,cdx", "json,html,cdx")
+// into the canonical ordered slice of artifact filenames to write. Unknown tokens fail closed.
+func ParseArtifactFormats(raw string) ([]string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.EqualFold(trimmed, "all") {
+		return append([]string{}, artifactFilenames...), nil
+	}
+	want := make(map[string]bool, len(artifactFilenames))
+	for _, part := range strings.Split(trimmed, ",") {
+		tok := strings.ToLower(strings.TrimSpace(part))
+		if tok == "" {
+			continue
+		}
+		switch tok {
+		case "all":
+			return append([]string{}, artifactFilenames...), nil
+		case "json", "report.json":
+			want["report.json"] = true
+		case "cdx", "cbom", "cyclonedx", "cbom.cyclonedx.json":
+			want["cbom.cyclonedx.json"] = true
+		case "sarif", "report.sarif.json":
+			want["report.sarif.json"] = true
+		case "md", "markdown", "report.md":
+			want["report.md"] = true
+		case "html", "report.html":
+			want["report.html"] = true
+		default:
+			return nil, fmt.Errorf("unknown --format token %q (allowed: all, json, html, md, cdx, sarif)", part)
+		}
+	}
+	if len(want) == 0 {
+		return nil, errors.New("--format cannot be empty (allowed: all, json, html, md, cdx, sarif)")
+	}
+	out := make([]string, 0, len(want))
+	for _, canonical := range artifactFilenames {
+		if want[canonical] {
+			out = append(out, canonical)
+		}
+	}
+	return out, nil
+}
+
+func resolveSelectedArtifacts(formats []string) ([]string, error) {
+	if len(formats) == 0 {
+		return append([]string{}, artifactFilenames...), nil
+	}
+	return ParseArtifactFormats(strings.Join(formats, ","))
 }
 
 // WriteOfflineArtifacts writes report.json, cbom.cyclonedx.json, report.md, and zero-external-link report.html
@@ -64,6 +114,11 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 		}
 	}
 
+	selectedNames, err := resolveSelectedArtifacts(opts.Formats)
+	if err != nil {
+		return err
+	}
+
 	// 2. Open held os.Root handle so every subsequent file op stays strictly confined inside outDir.
 	root, err := os.OpenRoot(outDir)
 	if err != nil {
@@ -73,55 +128,65 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 
 	// 3. Enforce no-overwrite-by-default before touching disk.
 	if !opts.Overwrite {
-		for _, name := range artifactFilenames {
+		for _, name := range selectedNames {
 			if _, statErr := root.Lstat(name); statErr == nil {
 				return fmt.Errorf("artifact %s already exists in %s (pass --overwrite to replace existing files)", name, outDir)
 			}
 		}
 	}
 
-	// 4. Render all payloads in memory first so partial failures never leave half-written sets.
-	jsonBytes, err := json.MarshalIndent(r, "", "  ")
-	if err != nil {
-		return err
+	// 4. Render requested payloads in memory first so partial failures never leave half-written sets.
+	need := make(map[string]bool, len(selectedNames))
+	for _, n := range selectedNames {
+		need[n] = true
 	}
-	cbomSpec := opts.CBOMSpec
-	if cbomSpec == "" {
-		cbomSpec = "1.7"
+	files := make(map[string][]byte, len(selectedNames))
+	if need["report.json"] {
+		jsonBytes, jErr := json.MarshalIndent(r, "", "  ")
+		if jErr != nil {
+			return jErr
+		}
+		files["report.json"] = jsonBytes
 	}
-	cbomObj, err := BuildCycloneDXCBOM(r, cbomSpec)
-	if err != nil {
-		return err
+	if need["cbom.cyclonedx.json"] {
+		cbomSpec := opts.CBOMSpec
+		if cbomSpec == "" {
+			cbomSpec = "1.7"
+		}
+		cbomObj, cErr := BuildCycloneDXCBOM(r, cbomSpec)
+		if cErr != nil {
+			return cErr
+		}
+		cbomBytes, cErr := json.MarshalIndent(cbomObj, "", "  ")
+		if cErr != nil {
+			return cErr
+		}
+		files["cbom.cyclonedx.json"] = cbomBytes
 	}
-	cbomBytes, err := json.MarshalIndent(cbomObj, "", "  ")
-	if err != nil {
-		return err
+	if need["report.sarif.json"] {
+		sarifObj := BuildSARIF210(r)
+		sarifBytes, sErr := json.MarshalIndent(sarifObj, "", "  ")
+		if sErr != nil {
+			return sErr
+		}
+		files["report.sarif.json"] = sarifBytes
 	}
-	sarifObj := BuildSARIF210(r)
-	sarifBytes, err := json.MarshalIndent(sarifObj, "", "  ")
-	if err != nil {
-		return err
+	if need["report.md"] {
+		files["report.md"] = []byte(RenderMarkdown(r))
 	}
-	mdBytes := []byte(RenderMarkdown(r))
-	htmlBytes := []byte(RenderSelfContainedHTML(r))
-
-	files := map[string][]byte{
-		"report.json":         jsonBytes,
-		"cbom.cyclonedx.json": cbomBytes,
-		"report.sarif.json":   sarifBytes,
-		"report.md":           mdBytes,
-		"report.html":         htmlBytes,
+	if need["report.html"] {
+		files["report.html"] = []byte(RenderSelfContainedHTML(r))
 	}
 
 	// 5. Two-phase atomic commit: stage & fsync ALL temp files first, then rename all, then fsync parent dir (Pi P2-1 & P2-2).
-	staged := make(map[string]string, len(artifactFilenames))
+	staged := make(map[string]string, len(selectedNames))
 	cleanupStaged := func() {
 		for _, tmp := range staged {
 			_ = root.Remove(tmp)
 		}
 	}
 
-	for _, name := range artifactFilenames {
+	for _, name := range selectedNames {
 		tmpName, err := stageTempInRoot(root, name, files[name], opts.Overwrite)
 		if err != nil {
 			cleanupStaged()
@@ -130,7 +195,7 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 		staged[name] = tmpName
 	}
 
-	for _, name := range artifactFilenames {
+	for _, name := range selectedNames {
 		tmpName := staged[name]
 		if err := root.Rename(tmpName, name); err != nil {
 			cleanupStaged()

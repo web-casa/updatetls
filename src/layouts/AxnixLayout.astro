@@ -302,21 +302,21 @@ const footerTools = [
       <div class="max-w-[1220px] mx-auto px-4 sm:px-8 space-y-5">
         <!-- F2 Top Dark Terminal CTA Banner -->
         <div class="rounded-[28px] bg-[#141414] text-white p-7 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.3)]">
-          <div class="space-y-1.5 max-w-xl">
+          <div class="space-y-1.5">
             <span class="text-[13px] font-bold text-[#A5FD02]">{isZh ? '内网主机离线体检' : 'AIR-GAPPED HOST AUDIT'}</span>
-            <h3 class="text-[23px] sm:text-[27px] font-extrabold leading-snug">
+            <h3 class="text-[21px] sm:text-[24px] font-extrabold leading-snug">
               {isZh ? '一行命令盘点 Linux 服务器后量子就绪状态' : 'Audit any Linux server locally with zero network uploads'}
             </h3>
           </div>
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <code class="px-4 py-3 rounded-full bg-black/55 border border-white/12 font-mono text-[13.5px] text-[#A5FD02]">
-              ./updatetls probe --format html,cdx
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+            <code class="px-4 py-3 rounded-full bg-black/55 border border-white/12 font-mono text-[13px] sm:text-[13.5px] text-[#A5FD02] sm:whitespace-nowrap select-all">
+              curl -fsSL https://updatetls.dev/probe.sh | sh
             </code>
             <a
               href={buildCanonicalPath(lang, 'audit')}
-              class="px-6 py-3 rounded-full bg-[#A5FD02] hover:bg-white text-[#111111] text-[14px] font-extrabold text-center transition-colors shrink-0"
+              class="px-5 py-3 rounded-full bg-[#A5FD02] hover:bg-white text-[#111111] text-[14px] font-extrabold text-center whitespace-nowrap transition-colors shrink-0"
             >
-              {isZh ? '获取离线探针 →' : 'Get Offline CLI →'}
+              {isZh ? '打开本地工作台 →' : 'Open Local Workbench →'}
             </a>
           </div>
         </div>

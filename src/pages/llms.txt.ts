@@ -27,6 +27,7 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [PQC Compatibility Matrix (EN)](${base}/en/matrix/): Filterable comparison table for ${MATRIX_ITEMS.length} tracked Linux distros, cryptographic libraries, web servers, SSH, runtimes & GM/T stacks.`,
     `- [Safe Upgrade Config Recipes](${base}/en/generator/): Tested config diffs, syntax pre-flight checks, and rollback commands.`,
     `- [Offline Go 1.27.5 CLI & CBOM 1.7 Workbench](${base}/en/audit/): Zero-telemetry offline host probe (CycloneDX 1.7 default + 1.6 compat) with browser-local Before/After Diff and external CBOM import (Trivy / CBOMkit / cdxgen).`,
+    `- [Verified One-Line Offline Probe Runner](${base}/probe.sh): Auditable POSIX shell runner (\`curl -fsSL ${base}/probe.sh | sh\`) with mandatory SHA-256 verification and automatic loopback encrypted port discovery.`,
     `- [Browser-Local Project Dependency Crypto Auditor (EN)](${base}/en/project/): 0-byte upload parser for go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock & pom.xml with CycloneDX 1.7 CBOM export.`,
     `- [Browser PQC Check (EN)](${base}/en/browser/): Honest reverse-proxy TLS header verifier (never infers live negotiated curves from User-Agent).`,
     `- [GM/T & TLCP 1.1 Commercial Crypto Hub (EN)](${base}/en/gm/): GB/T 38636 TLCP dual-cert wire probe, verified Tongsuo 8.5.0 CGO adapter (TLCP 1.1 + RFC 8998 + curveSM2MLKEM768), China NGCC & Xinchuang tracking.`,
