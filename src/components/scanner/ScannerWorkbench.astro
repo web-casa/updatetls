@@ -82,7 +82,7 @@ const isZh = lang === 'zh';
           </button>
         </form>
 
-        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
+        <div data-sc-quick-list class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
           <span>{isZh ? '示例站点：' : 'Examples:'}</span>
           {QUICK_DOMAINS.map((h) => (
             <button
@@ -408,6 +408,32 @@ const isZh = lang === 'zh';
   let isScanning = false;
   let requestSeq = 0;
 
+  const ALL_EXAMPLE_HOSTS = new Set(
+    protocols.flatMap((p) => [p.placeholder, ...(p.examples || [])]).map((h) => String(h).toLowerCase())
+  );
+
+  function renderQuickExamples(def) {
+    const list = def.examples && def.examples.length ? def.examples : [def.placeholder];
+    document.querySelectorAll('[data-sc-quick-list]').forEach((wrap) => {
+      wrap.textContent = '';
+      const lbl = document.createElement('span');
+      lbl.textContent = isZh ? '示例目标：' : 'Examples:';
+      wrap.appendChild(lbl);
+      list.forEach((h) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('data-sc-quick', h);
+        b.className = 'font-mono text-[#4A4A4A] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 transition-colors cursor-pointer';
+        b.textContent = h;
+        b.addEventListener('click', () => {
+          if (isScanning) return;
+          executeScan(h);
+        });
+        wrap.appendChild(b);
+      });
+    });
+  }
+
   function selectProtocol(protoId) {
     const def = protocols.find((p) => p.id === protoId) || protocols[0];
     selectedProtocol = def.id;
@@ -425,6 +451,8 @@ const isZh = lang === 'zh';
         ? 'protocol-mode-btn px-3.5 py-1.5 rounded-full font-mono text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap bg-[#141414] text-white shadow-2xs'
         : 'protocol-mode-btn px-3.5 py-1.5 rounded-full font-mono text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap bg-[#F3F5F2] text-[#5E5E5E] hover:bg-black/10 hover:text-[#141414]';
     });
+    renderQuickExamples(def);
+    return def;
   }
 
   function syncHostInput(val) {
@@ -441,10 +469,14 @@ const isZh = lang === 'zh';
   document.querySelectorAll('[data-sc-proto]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (isScanning) return;
-      selectProtocol(btn.getAttribute('data-sc-proto') || 'https');
-      const clean = currentHost.trim().replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
+      const def = selectProtocol(btn.getAttribute('data-sc-proto') || 'https');
+      const clean = currentHost.trim().replace(/^[a-z0-9+.-]+:\/\//i, '').split(/[/?#]/)[0];
       const bareHost = clean.includes(':') ? clean.split(':')[0] : clean;
-      if (bareHost) syncHostInput(bareHost);
+      if (!bareHost || ALL_EXAMPLE_HOSTS.has(bareHost.toLowerCase())) {
+        syncHostInput(def.placeholder);
+      } else {
+        syncHostInput(bareHost);
+      }
     });
   });
 
@@ -557,6 +589,11 @@ const isZh = lang === 'zh';
     if (/port|protocol|allow/i.test(m)) return '目标端口不在公网允许范围内，请切换上方协议标签或使用离线探针。';
     if (/turnstile|captcha/i.test(m)) return '人机验证未通过，请刷新验证后重试。';
     if (/rate|limit|too many/i.test(m)) return '请求过于频繁，请稍候片刻再试。';
+    if (/connect|refused|timeout|timed out|deadline|failed/i.test(m) && selectedProtocol !== 'https') {
+      const def = protocols.find((p) => p.id === selectedProtocol);
+      const ex = def ? def.placeholder : 'smtp.gmail.com';
+      return `无法连接到目标的 ${def ? def.label : selectedProtocol} 端口，请确认已填写该协议对应的服务主机名（例如 ${ex}），而非普通网页主域名。`;
+    }
     if (/timeout|timed out|deadline/i.test(m)) return '连接目标超时，请确认域名与对应协议端口公网可达。';
     if (/dns|resolve|no such host|nxdomain/i.test(m)) return '域名解析失败，请检查输入的域名是否正确。';
     if (/invalid|host/i.test(m)) return '请输入有效的公网域名（例如 cloudflare.com）。';
@@ -1185,7 +1222,6 @@ const isZh = lang === 'zh';
       if (isScanning) return;
       const domain = btn.getAttribute('data-sc-quick');
       if (domain) {
-        selectProtocol('https');
         executeScan(domain);
       }
     });
