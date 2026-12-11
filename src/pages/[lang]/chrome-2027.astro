@@ -943,8 +943,18 @@ const jsonLd = {
       errorBox?.classList.add('hidden');
       setBusy(true);
 
-      const tsField = document.querySelector('input[name="cf-turnstile-response"]');
-      const turnstileToken = tsField ? tsField.value : undefined;
+      const waitTs = async () => {
+        if (!document.querySelector('.cf-turnstile')) return undefined;
+        const end = Date.now() + 2800;
+        while (Date.now() < end) {
+          const f = document.querySelector('input[name="cf-turnstile-response"]');
+          if (f && f.value && f.value.trim()) return f.value.trim();
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        const f = document.querySelector('input[name="cf-turnstile-response"]');
+        return f && f.value ? f.value.trim() : undefined;
+      };
+      const turnstileToken = await waitTs();
       try {
         const res = await fetch('/api/scan', {
           method: 'POST',

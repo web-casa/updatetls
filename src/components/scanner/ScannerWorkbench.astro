@@ -1170,6 +1170,19 @@ const isZh = lang === 'zh';
     });
   }
 
+  async function waitForTurnstileToken(maxWaitMs = 2800) {
+    const widget = document.querySelector('.cf-turnstile');
+    if (!widget) return undefined;
+    const deadline = Date.now() + maxWaitMs;
+    while (Date.now() < deadline) {
+      const f = document.querySelector('input[name="cf-turnstile-response"]');
+      if (f && f.value && f.value.trim().length > 0) return f.value.trim();
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    const last = document.querySelector('input[name="cf-turnstile-response"]');
+    return last && last.value ? last.value.trim() : undefined;
+  }
+
   async function executeScan(rawHost) {
     const host = String(rawHost || '').trim();
     if (!host || isScanning) return;
@@ -1178,8 +1191,8 @@ const isZh = lang === 'zh';
     document.querySelectorAll('[data-sc-error]').forEach((e) => e.classList.add('hidden'));
     setBusy(true);
 
-    const tsField = document.querySelector('input[name="cf-turnstile-response"]');
-    const turnstileToken = tsField ? tsField.value : undefined;
+    const turnstileToken = await waitForTurnstileToken();
+    if (mySeq !== requestSeq) return;
 
     try {
       const res = await fetch('/api/scan', {

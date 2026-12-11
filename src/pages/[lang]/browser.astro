@@ -477,30 +477,45 @@ proxy_set_header X-CF-TLS-Curve            "";`,
           setText('br-cipher', rawCipher ? (isZh ? `加密套件：${rawCipher}` : `Cipher: ${rawCipher}`) : (isZh ? '对称加密套件：待补充' : 'Cipher: pending'));
         } else {
           if (banner) {
-            banner.className = 'rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+            banner.className = uaInfo.capable
+              ? 'rounded-2xl bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border border-[#1D8C00]/20 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors'
+              : 'rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
           }
           if (pill) {
-            pill.textContent = isZh ? '未透传' : 'Unverified';
-            pill.className = 'px-3 py-0.5 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[12.5px] font-bold';
+            pill.textContent = uaInfo.capable ? (isZh ? '版本基线支持' : 'Capable Browser') : (isZh ? '版本参考' : 'UA Reference');
+            pill.className = uaInfo.capable
+              ? 'px-3 py-0.5 rounded-full bg-white text-[#1D8C00] border border-[#1D8C00]/20 text-[12.5px] font-bold'
+              : 'px-3 py-0.5 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[12.5px] font-bold';
           }
-          setText('br-source-meta', isZh ? '当前为本地或直连入口（未配置边缘反代透传）' : 'Direct / local endpoint without edge TLS headers');
-          setText('br-headline', isZh ? '当前入口未透传底层握手头，已展示浏览器参考基线' : 'Edge TLS metadata not configured on this endpoint');
+          setText('br-source-meta', isZh ? '浏览器版本基线评估（边缘曲线透传未启用）' : 'Browser version baseline (edge TLS curve header not enabled)');
+          setText(
+            'br-headline',
+            uaInfo.capable
+              ? (isZh ? `当前浏览器版本（${uaInfo.label}）已原生支持混合后量子 TLS 1.3` : `Your browser (${uaInfo.label}) natively supports hybrid PQC TLS 1.3`)
+              : (isZh ? `已识别当前浏览器基线：${uaInfo.label}` : `Detected browser baseline: ${uaInfo.label}`)
+          );
           setText(
             'br-note',
-            isZh
-              ? '当前服务未收到前置反向代理的 TLS 终结头部（例如处于本地直连预览环境）。遵循零伪造原则，本页不会仅凭浏览器型号虚报“已启用”，可在下方抽屉查看接入方式。'
-              : 'This Node server did not receive trusted reverse-proxy TLS termination headers. Following our zero-fake-evidence policy, we never claim PQC active from User-Agent alone.'
+            uaInfo.capable
+              ? (isZh
+                  ? '该浏览器版本默认支持 X25519MLKEM768 混合密钥交换。遵循零伪造原则，因当前网关未透传单次连接曲线头，此处仅标注版本能力而非实时抓包证明；如需实测任意公网域名，请使用首页在线检测。'
+                  : 'This browser version supports X25519MLKEM768 by default. Because this gateway does not forward per-connection TLS curve headers, we report version capability honestly rather than faking wire proof.')
+              : (isZh
+                  ? '建议升级至最新版 Chrome / Edge / Firefox / Safari 以默认启用混合后量子密钥交换；下方可查阅完整主流浏览器支持基线。'
+                  : 'Upgrade to a current Chrome, Edge, Firefox, or Safari release for default hybrid ML-KEM support. See the baseline table below.')
           );
-          setText('br-kex', isZh ? '待反代透传' : 'Pending Proxy');
-          setText('br-kex-sub', isZh ? '需前置 Nginx 或边缘网关透传' : 'Requires trusted reverse proxy');
-          setText('br-tls-http', isZh ? '待反代透传' : 'Pending Proxy');
-          setText('br-cipher', isZh ? '对称加密套件：待透传' : 'Cipher suite: pending');
+          setText('br-kex', uaInfo.capable ? 'X25519MLKEM768 (基线)' : (isZh ? '待升级核验' : 'Needs Update'));
+          setText('br-kex-sub', isZh ? '基于浏览器内核默认能力（非边缘抓包）' : 'Based on browser baseline (not edge-captured)');
+          setText('br-tls-http', 'TLS 1.3 · HTTPS');
+          setText('br-cipher', isZh ? '如需实测网站端握手请使用首页在线检测' : 'Use the homepage scanner to test any website live');
           if (kexPill) {
-            kexPill.textContent = isZh ? '未透传' : 'Unverified';
-            kexPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
+            kexPill.textContent = uaInfo.capable ? (isZh ? '内核支持' : 'Capable') : (isZh ? '待核验' : 'Unverified');
+            kexPill.className = uaInfo.capable
+              ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold'
+              : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
           }
           if (protoPill) {
-            protoPill.textContent = isZh ? '未透传' : 'Unverified';
+            protoPill.textContent = isZh ? '基线参考' : 'Baseline';
             protoPill.className = 'px-3 py-1 rounded-full bg-[#F2F4F1] text-[#5E5E5E] text-[12.5px] font-bold';
           }
         }

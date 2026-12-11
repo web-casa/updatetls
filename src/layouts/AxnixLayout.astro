@@ -106,11 +106,11 @@ const footerTools = [
   <body class="ax-body min-h-screen flex flex-col bg-[#F6F6F6] text-[#141414] antialiased selection:bg-[#A5FD02] selection:text-[#111111]">
     <!-- Top Chrome 2027 Policy Notice Strip -->
     <div class="bg-[#111111] text-[#D4D4D4] border-b border-white/10">
-      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px]">
-        <div class="flex items-center gap-2">
+      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 py-1.5 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] sm:text-[13px]">
+        <div class="flex items-center gap-2 min-w-0">
           <span class="w-2 h-2 rounded-full bg-[#40E910] shrink-0"></span>
-          <span>
-            <strong class="text-[#A5FD02]">{t.alert.prefix}</strong> {t.alert.body}
+          <span class="truncate sm:whitespace-normal">
+            <strong class="text-[#A5FD02]">{t.alert.prefix}</strong> <span class="hidden sm:inline">{t.alert.body}</span>
           </span>
         </div>
         <a href={buildCanonicalPath(lang, 'chrome-2027')} class="text-[#A5FD02] hover:text-white underline underline-offset-4 shrink-0">
@@ -121,7 +121,7 @@ const footerTools = [
 
     <!-- M1 Floating Dual-Pane MegaMenu Top Navbar -->
     <header class="sticky top-0 z-40 bg-[#F6F6F6]/90 backdrop-blur-md border-b border-black/6" data-ax-mega-header>
-      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 h-[74px] flex items-center justify-between gap-4 relative">
+      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 h-[58px] lg:h-[74px] flex items-center justify-between gap-4 relative">
         <a href={buildCanonicalPath(lang, '')} class="flex items-center gap-2.5 shrink-0">
           <svg class="w-8 h-8 shrink-0" viewBox="0 0 36 36" fill="none" aria-hidden="true">
             <rect width="36" height="36" rx="10" fill="#141414" />
@@ -276,8 +276,8 @@ const footerTools = [
       </div>
 
       <!-- Mobile horizontal nav -->
-      <div class="lg:hidden border-t border-black/6 bg-white/80 overflow-x-auto">
-        <div class="max-w-[1260px] mx-auto px-4 py-2 flex items-center gap-1.5 min-w-max">
+      <div class="lg:hidden border-t border-black/6 bg-white/85 overflow-x-auto">
+        <div class="max-w-[1260px] mx-auto px-4 py-1.5 flex items-center gap-1.5 min-w-max">
           {flatMobileNav.map((item) => (
             <a
               href={item.href}
