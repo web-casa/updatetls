@@ -4,7 +4,7 @@
 
 Designed for modern and legacy production servers across **7 release targets**: Linux (`amd64`, `arm64`, `loong64` — Rocky/Alma/RHEL 8–10, Ubuntu 20.04–26.04, Debian 11–13, Alpine, openEuler, Kylin, UOS), **macOS** (`arm64`, `amd64`), and **Windows / Windows Server 2016–2025** (`amd64`, `arm64`).
 
-## Highlights (`v2.18.0`)
+## Highlights (`v2.19.0`)
 
 - **Single Static Binary (`CGO_ENABLED=0`)**: Zero glibc or host OpenSSL 3.5 dependencies (CI-verified `0 NEEDED` dynamic libraries and `GOAMD64=v1`).
 - **8-Protocol Live Cryptographic Observation**:
@@ -35,7 +35,7 @@ Designed for modern and legacy production servers across **7 release targets**: 
 Run Steps 1–2 on a connected jump/build workstation, then copy the verified binary to your isolated host. Every GitHub Release includes `SHA256SUMS` and **GitHub SLSA Build Provenance Attestations** (`actions/attest-build-provenance@v2`):
 
 ```bash
-VER="v2.18.0" # or latest: gh release view --repo web-casa/updatetls --json tagName -q .tagName
+VER="v2.19.0" # or latest: gh release view --repo web-casa/updatetls --json tagName -q .tagName
 ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/;s/loongarch64/loong64/')"
 
 curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/${VER}/updatetls_${VER}_linux_${ARCH}.tar.gz"
@@ -88,7 +88,7 @@ curl -fsSL https://updatetls.com/probe.sh | sh
 
 ```bash
 # Build all 7 cross-platform static release archives (Linux amd64/arm64/loong64, macOS arm64/amd64, Windows amd64/arm64)
-VERSION=v2.18.0 ./scripts/build-release.sh
+VERSION=v2.19.0 ./scripts/build-release.sh
 
 # Run Go test suite
 cd engine && go vet ./... && go test -race ./...

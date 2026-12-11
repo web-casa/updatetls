@@ -22,7 +22,10 @@ export const onRequest = defineMiddleware(async ({ url }, next) => {
     "base-uri 'self'",
     "form-action 'self'",
   ].join('; ');
-  response.headers.set('Content-Security-Policy', csp);
+  // Only set default site CSP when the route has not already specified a stricter policy (e.g. sandboxed SVG badge)
+  if (!response.headers.has('Content-Security-Policy')) {
+    response.headers.set('Content-Security-Policy', csp);
+  }
 
   // Prevent duplicate search indexing of plain-Markdown AI twins while keeping them open for AI agents
   if ((url.pathname.startsWith('/en/docs/') || url.pathname.startsWith('/zh/docs/')) && url.pathname.endsWith('.md')) {
@@ -31,10 +34,12 @@ export const onRequest = defineMiddleware(async ({ url }, next) => {
     response.headers.set('Link', `<${htmlCanonical}>; rel="canonical"`);
   }
 
-  // Explicit CDN caching rules: never cache /api/scan or error pages; allow edge cache on public GET content pages
+  // Explicit CDN caching rules: never cache /api/scan or error pages; default /api/v1/* to no-store unless route opts in
   if (url.pathname === '/api/scan' || url.pathname.startsWith('/api/scan/')) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   } else if (response.status >= 400) {
+    response.headers.set('Cache-Control', 'no-store');
+  } else if (url.pathname.startsWith('/api/v1/') && !response.headers.has('Cache-Control')) {
     response.headers.set('Cache-Control', 'no-store');
   } else if ((url.pathname.startsWith('/en/') || url.pathname.startsWith('/zh/')) && !response.headers.has('Cache-Control')) {
     response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');

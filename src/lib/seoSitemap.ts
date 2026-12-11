@@ -6,6 +6,18 @@ export const STATIC_SITEMAP_PATHS = [
   'chrome-2027/leaf-vs-ca',
   'chrome-2027/check-chain',
   'certificate-readiness',
+  'observatory',
+  'vendors',
+  'vendors/cloudflare',
+  'vendors/google-cloud',
+  'vendors/aws',
+  'vendors/microsoft',
+  'vendors/tencent-cloud',
+  'vendors/alibaba-cloud',
+  'vendors/huawei-cloud',
+  'vendors/akamai',
+  'vendors/fastly',
+  'vendors/apple',
   'guides/nist-ir-8547',
   'docs',
   'docs/guides/legacy-os-custom-openssl',
@@ -49,7 +61,8 @@ export function resolveDocHrefForItem(
               : 'edge-clients';
   const fallback = `${fallbackTopic}/${item.slug}`;
   const clean = (item.docPath ?? fallback).replace(/^\/+|\/+$/g, '').replace(/^docs\/?/, '');
-  return `/${lang}/docs/${clean}/`;
+  const safeClean = /^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(clean) ? clean : fallback;
+  return `/${lang}/docs/${safeClean}/`;
 }
 
 export interface SitemapEntry {
@@ -64,6 +77,7 @@ const KNOWN_STATIC_LASTMOD: Partial<Record<(typeof STATIC_SITEMAP_PATHS)[number]
 
 export function escapeXml(value: string): string {
   return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

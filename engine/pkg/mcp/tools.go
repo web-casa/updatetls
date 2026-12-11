@@ -20,6 +20,7 @@ var (
 	matrixJSON    = catalog.MatrixJSON
 	policiesJSON  = catalog.PoliciesJSON
 	standardsJSON = catalog.StandardsJSON
+	vendorsJSON   = catalog.VendorsJSON
 )
 
 type kbMatrixEntry struct {
@@ -95,26 +96,64 @@ type kbStandardsDoc struct {
 	Standards []kbStandardEntry `json:"standards"`
 }
 
+type kbVendorEntry struct {
+	Slug             string            `json:"slug"`
+	Name             map[string]string `json:"name"`
+	Category         string            `json:"category"`
+	CommitmentType   string            `json:"commitmentType"`
+	TargetYear       string            `json:"targetYear"`
+	TargetScope      map[string]string `json:"targetScope"`
+	Summary          map[string]string `json:"summary"`
+	Algorithms       map[string]any    `json:"algorithms"`
+	Products         []map[string]any  `json:"products"`
+	OfficialSources  []map[string]any  `json:"officialSources"`
+	ObservedEndpoint map[string]any    `json:"observedEndpoint"`
+	VerifiedAt       string            `json:"verifiedAt"`
+}
+
+type kbVendorsDoc struct {
+	Schema          string            `json:"schema"`
+	UpdatedAt       string            `json:"updatedAt"`
+	MethodologyNote map[string]string `json:"methodologyNote"`
+	Vendors         []kbVendorEntry   `json:"vendors"`
+}
+
 var (
 	kbOnce      sync.Once
+	kbErr       error
 	kbMatrix    kbMatrixDoc
 	kbPolicies  kbPoliciesDoc
 	kbStandards kbStandardsDoc
+	kbVendors   kbVendorsDoc
 )
 
-func loadKB() {
+func loadKB() error {
 	kbOnce.Do(func() {
-		_ = json.Unmarshal(matrixJSON, &kbMatrix)
-		_ = json.Unmarshal(policiesJSON, &kbPolicies)
-		_ = json.Unmarshal(standardsJSON, &kbStandards)
+		if err := json.Unmarshal(matrixJSON, &kbMatrix); err != nil {
+			kbErr = fmt.Errorf("embedded matrix KB corrupted: %w", err)
+			return
+		}
+		if err := json.Unmarshal(policiesJSON, &kbPolicies); err != nil {
+			kbErr = fmt.Errorf("embedded policies KB corrupted: %w", err)
+			return
+		}
+		if err := json.Unmarshal(standardsJSON, &kbStandards); err != nil {
+			kbErr = fmt.Errorf("embedded standards KB corrupted: %w", err)
+			return
+		}
+		if err := json.Unmarshal(vendorsJSON, &kbVendors); err != nil {
+			kbErr = fmt.Errorf("embedded vendors KB corrupted: %w", err)
+			return
+		}
 	})
+	return kbErr
 }
 
 func toolDefinitions() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "get_pqc_matrix",
-			"description": "Search UpdateTLS embedded PQC compatibility knowledge base (59 OS distros, crypto libraries, servers, browsers, and GM/T stacks). Read-only.",
+			"description": "Search UpdateTLS embedded PQC compatibility knowledge base (64 OS distros, crypto libraries, servers, browsers, and GM/T stacks). Read-only.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -242,6 +281,18 @@ func toolDefinitions() []map[string]any {
 				},
 			},
 		},
+		{
+			"name":        "get_vendor_readiness",
+			"description": "Query UpdateTLS Global PQC Vendor Readiness Tracker (10 major cloud, CDN, and platform vendors) combining traceable official roadmaps with empirical public-endpoint TLS observations. Read-only.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"vendor":     map[string]any{"type": "string", "description": "Optional vendor slug (e.g. cloudflare, aws, google-cloud, microsoft, tencent-cloud, alibaba-cloud, akamai, fastly, apple, huawei-cloud)"},
+					"category":   map[string]any{"type": "string", "description": "Optional category filter: cloud, cdn, platform"},
+					"capability": map[string]any{"type": "string", "description": "Optional product capability filter: edge_tls, lb_api_gateway, kms_hsm, pki_ca"},
+				},
+			},
+		},
 	}
 }
 
@@ -259,7 +310,9 @@ func decodeToolArgs(raw json.RawMessage, dst any) error {
 }
 
 func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
-	loadKB()
+	if err := loadKB(); err != nil {
+		return map[string]string{"error": err.Error()}, true
+	}
 	switch name {
 	case "get_pqc_matrix":
 		var args struct {
@@ -582,6 +635,69 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 					"cliHint":   "updatetls probe --policy gmt-tlcp --out ./miping-audit --redact",
 				},
 			},
+		}, false
+
+	case "get_vendor_readiness":
+		var rawMap map[string]json.RawMessage
+		if err := decodeToolArgs(rawArgs, &rawMap); err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		for k, v := range rawMap {
+			if k != "vendor" && k != "category" && k != "capability" {
+				return map[string]string{"error": "unknown argument: " + k}, true
+			}
+			if bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
+				return map[string]string{"error": fmt.Sprintf("argument %q must be a string, not null", k)}, true
+			}
+		}
+		var args struct {
+			Vendor     string `json:"vendor"`
+			Category   string `json:"category"`
+			Capability string `json:"capability"`
+		}
+		if err := decodeToolArgs(rawArgs, &args); err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		vSlug := strings.ToLower(strings.TrimSpace(args.Vendor))
+		vCat := strings.ToLower(strings.TrimSpace(args.Category))
+		vCap := strings.ToLower(strings.TrimSpace(args.Capability))
+		if len(vSlug) > 64 || len(vCat) > 32 || len(vCap) > 32 {
+			return map[string]string{"error": "filter parameter exceeds max length"}, true
+		}
+		if vCat != "" && vCat != "cloud" && vCat != "cdn" && vCat != "platform" {
+			return map[string]string{"error": "invalid category (expected cloud|cdn|platform)"}, true
+		}
+		if vCap != "" && vCap != "edge_tls" && vCap != "lb_api_gateway" && vCap != "kms_hsm" && vCap != "pki_ca" {
+			return map[string]string{"error": "invalid capability (expected edge_tls|lb_api_gateway|kms_hsm|pki_ca)"}, true
+		}
+		out := make([]kbVendorEntry, 0)
+		for _, v := range kbVendors.Vendors {
+			if vSlug != "" && v.Slug != vSlug {
+				continue
+			}
+			if vCat != "" && v.Category != vCat {
+				continue
+			}
+			if vCap != "" {
+				matched := false
+				for _, p := range v.Products {
+					if c, _ := p["category"].(string); c == vCap {
+						matched = true
+						break
+					}
+				}
+				if !matched {
+					continue
+				}
+			}
+			out = append(out, v)
+		}
+		return map[string]any{
+			"schema":          kbVendors.Schema,
+			"updatedAt":       kbVendors.UpdatedAt,
+			"methodologyNote": kbVendors.MethodologyNote["en"],
+			"count":           len(out),
+			"vendors":         out,
 		}, false
 
 	default:

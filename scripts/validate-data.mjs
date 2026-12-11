@@ -205,7 +205,7 @@ for (const e of verified.entries) {
 }
 
 // Enforce byte-identical parity between root data/*.json and shared Go catalog embedded copies
-for (const file of ['pqc-matrix.json', 'tls-policies.json', 'recipe-templates.json', 'standards.json', 'verified-recipes.json']) {
+for (const file of ['pqc-matrix.json', 'tls-policies.json', 'recipe-templates.json', 'standards.json', 'verified-recipes.json', 'vendors.json']) {
   const srcBytes = fs.readFileSync(path.join(root, 'data', file));
   const embBytes = fs.readFileSync(path.join(root, 'engine/pkg/catalog/data', file));
   if (!srcBytes.equals(embBytes)) {

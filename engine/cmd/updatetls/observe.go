@@ -1,0 +1,196 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/updatetls/updatetls/engine/pkg/probe"
+)
+
+func runObserveCmd(args []string) {
+	fs := flag.NewFlagSet("observe", flag.ContinueOnError)
+	inputPath := fs.String("input", "", "Path to Tranco CSV file (rank,domain per line)")
+	listID := fs.String("list-id", "", "Reproducible Tranco list ID (e.g. 66NX)")
+	limit := fs.Int("limit", 1000, "Maximum number of domains to scan (1-10000)")
+	concurrency := fs.Int("concurrency", 8, "Worker concurrency (1-32)")
+	timeoutSec := fs.Int("timeout", 12, "Per-host timeout in seconds (3-60)")
+	totalBudgetMin := fs.Int("total-budget", 45, "Global scan budget in minutes (1-240)")
+	region := fs.String("region", "US-East (ColoCrossing)", "Scanner vantage point label")
+	outPath := fs.String("out", "", "Output JSON path (atomic write; stdout if empty)")
+	retryOnce := fs.Bool("retry", true, "Retry failed hosts once")
+
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			os.Exit(0)
+		}
+		os.Exit(2)
+	}
+	if strings.TrimSpace(*inputPath) == "" {
+		fmt.Fprintln(os.Stderr, `{"error":"missing --input <tranco.csv>"}`)
+		os.Exit(2)
+	}
+	if *limit < 1 || *limit > 10000 {
+		fmt.Fprintln(os.Stderr, `{"error":"--limit must be between 1 and 10000"}`)
+		os.Exit(2)
+	}
+	if *concurrency < 1 || *concurrency > 32 {
+		fmt.Fprintln(os.Stderr, `{"error":"--concurrency must be between 1 and 32"}`)
+		os.Exit(2)
+	}
+	if *timeoutSec < 3 || *timeoutSec > 60 {
+		fmt.Fprintln(os.Stderr, `{"error":"--timeout must be between 3 and 60 seconds"}`)
+		os.Exit(2)
+	}
+	if *totalBudgetMin < 1 || *totalBudgetMin > 240 {
+		fmt.Fprintln(os.Stderr, `{"error":"--total-budget must be between 1 and 240 minutes"}`)
+		os.Exit(2)
+	}
+
+	targets, err := readTrancoCSV(*inputPath, *limit)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "observe input error: %v\n", err)
+		os.Exit(1)
+	}
+	if len(targets) == 0 {
+		fmt.Fprintln(os.Stderr, "observe input error: zero valid targets loaded")
+		os.Exit(1)
+	}
+
+	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(sigCtx, time.Duration(*totalBudgetMin)*time.Minute)
+	defer cancel()
+
+	listURL := ""
+	if strings.TrimSpace(*listID) != "" {
+		listURL = fmt.Sprintf("https://tranco-list.eu/list/%s", strings.TrimSpace(*listID))
+	}
+
+	snap, err := probe.RunObservatoryBatch(ctx, targets, probe.ObserveOptions{
+		Concurrency:    *concurrency,
+		PerHostTimeout: time.Duration(*timeoutSec) * time.Second,
+		ScannerRegion:  strings.TrimSpace(*region),
+		SourceDataset:  "Tranco",
+		TrancoListID:   strings.TrimSpace(*listID),
+		TrancoListURL:  listURL,
+		RetryOnce:      *retryOnce,
+		ProgressFn: func(done, total int) {
+			if done%50 == 0 || done == total {
+				fmt.Fprintf(os.Stderr, "[observe] progress: %d/%d\n", done, total)
+			}
+		},
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "observe error: %v\n", err)
+		os.Exit(1)
+	}
+
+	raw, err := json.MarshalIndent(snap, "", "  ")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "marshal error: %v\n", err)
+		os.Exit(1)
+	}
+	raw = append(raw, '\n')
+
+	if strings.TrimSpace(*outPath) == "" {
+		_, _ = os.Stdout.Write(raw)
+		return
+	}
+
+	if err := writeFileAtomic(*outPath, raw); err != nil {
+		fmt.Fprintf(os.Stderr, "write error: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stderr, "[observe] wrote %s (targets=%d evaluated=%d failed=%d)\n",
+		*outPath, snap.Metadata.TargetCount, snap.Metadata.EvaluatedCount, snap.Metadata.FailedCount)
+}
+
+func readTrancoCSV(path string, limit int) ([]probe.ObservatoryTarget, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	var out []probe.ObservatoryTarget
+	seen := make(map[string]bool)
+	sc := bufio.NewScanner(f)
+	lineNo := 0
+	for sc.Scan() {
+		if len(out) >= limit {
+			break
+		}
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		lineNo++
+		rank := lineNo
+		domain := line
+		if parts := strings.SplitN(line, ",", 2); len(parts) == 2 {
+			if r, err := strconv.Atoi(strings.TrimSpace(parts[0])); err == nil && r > 0 {
+				rank = r
+			}
+			domain = strings.TrimSpace(parts[1])
+		}
+		domain = strings.ToLower(strings.TrimSuffix(domain, "."))
+		if domain == "" || !strings.Contains(domain, ".") || seen[domain] {
+			continue
+		}
+		seen[domain] = true
+		out = append(out, probe.ObservatoryTarget{Rank: rank, Host: domain})
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func writeFileAtomic(dst string, data []byte) error {
+	dir := filepath.Dir(dst)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".updatetls-observe-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmp)
+		}
+	}()
+	if err := f.Chmod(0o644); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}

@@ -26,7 +26,7 @@ import (
 )
 
 var (
-	version   = "2.18.0"
+	version   = "2.19.0"
 	commit    = "local"
 	buildDate = "unknown"
 )
@@ -68,6 +68,9 @@ func main() {
 		} else {
 			fmt.Printf("updatetls %s (commit=%s, built=%s, CGO_ENABLED=%s, tongsuo=false unified PQC engine)\n", version, commit, buildDate, cgoState)
 		}
+
+	case "observe":
+		runObserveCmd(os.Args[2:])
 
 	case "scan":
 		fs := flag.NewFlagSet("scan", flag.ContinueOnError)

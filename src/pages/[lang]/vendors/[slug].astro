@@ -1,0 +1,189 @@
+---
+import AxnixLayout from '../../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../../i18n/config';
+import vendorsData from '../../../../data/vendors.json';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+const isZh = lang === 'zh';
+
+const slug = (Astro.params.slug ?? '').trim().toLowerCase();
+const vendor = vendorsData.vendors.find((v) => v.slug === slug);
+if (!vendor) return new Response('Vendor not found', { status: 404 });
+
+const title = isZh
+  ? `${vendor.name.zh} 后量子密码（PQC）就绪度与实测证据`
+  : `${vendor.name.en} Post-Quantum (PQC) Readiness & Live Evidence`;
+
+const desc = vendor.summary[lang];
+const pageUrl = `https://updatetls.com/${lang}/vendors/${vendor.slug}/`;
+const vendorsIndexUrl = `https://updatetls.com/${lang}/vendors/`;
+const homeUrl = `https://updatetls.com/${lang}/`;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'TechArticle',
+      headline: title,
+      description: desc,
+      url: pageUrl,
+      dateModified: vendor.verifiedAt,
+      inLanguage: isZh ? 'zh-Hans' : 'en',
+      author: { '@type': 'Organization', name: 'UpdateTLS', url: homeUrl, logo: 'https://updatetls.com/og-card.png' },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: isZh ? 'UpdateTLS 首页' : 'UpdateTLS Home', item: homeUrl },
+        { '@type': 'ListItem', position: 2, name: isZh ? '云厂商 PQC 追踪' : 'Vendor Tracker', item: vendorsIndexUrl },
+        { '@type': 'ListItem', position: 3, name: vendor.name[lang], item: pageUrl },
+      ],
+    },
+  ],
+};
+
+const obs = vendor.observedEndpoint;
+---
+
+<AxnixLayout
+  lang={lang}
+  title={title}
+  description={desc}
+  subPath={`vendors/${vendor.slug}`}
+  activeNav="matrix"
+  jsonLd={jsonLd}
+>
+  <section class="ax-hero-bloom pt-10 pb-12 border-b border-black/6">
+    <div class="max-w-[1040px] mx-auto px-4 sm:px-6 space-y-5">
+      <div class="flex flex-wrap items-center gap-2 text-[13px] font-bold text-[#6E6E6E]">
+        <a href={buildCanonicalPath(lang, 'vendors')} class="hover:text-[#141414]">
+          ← {isZh ? '返回 10 家厂商全景追踪' : 'All 10 Cloud & CDN Vendors'}
+        </a>
+        <span>·</span>
+        <span class="font-mono">{isZh ? `最后核验 ${vendor.verifiedAt}` : `Verified ${vendor.verifiedAt}`}</span>
+      </div>
+
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="space-y-2 max-w-2xl">
+          <h1 class="text-[34px] sm:text-[46px] font-extrabold tracking-[-0.035em] leading-[1.1] text-[#141414]">
+            {vendor.name[lang]}
+          </h1>
+          <p class="text-[16px] text-[#555555] leading-relaxed">{vendor.summary[lang]}</p>
+        </div>
+        <div class="rounded-2xl bg-[#141414] text-white px-5 py-3.5 text-right shrink-0">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-white/65">{isZh ? '官方目标时间' : 'Published Target'}</div>
+          <div class="font-mono text-[26px] font-extrabold text-[#A5FD02]">{vendor.targetYear}</div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-white border border-black/8 p-4 sm:p-5 text-[14px] text-[#4A4A4A] leading-relaxed">
+        <strong class="text-[#141414]">{isZh ? '目标范围与边界：' : 'Target Scope & Caveat: '}</strong>
+        {vendor.targetScope[lang]}
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-[1040px] mx-auto px-4 sm:px-6 py-10 space-y-8">
+    <!-- UpdateTLS Live Endpoint Empirical Observation -->
+    <div class="rounded-[24px] bg-white border border-black/8 shadow-[0_12px_36px_-18px_rgba(0,0,0,0.08)] p-6 sm:p-7 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-[20px] font-extrabold text-[#141414]">
+            {isZh ? 'UpdateTLS 真实公网端点握手实测' : 'UpdateTLS Live Endpoint Observation'}
+          </h2>
+          <p class="text-[13.5px] text-[#6E6E6E] mt-0.5">
+            {isZh
+              ? `实测目标：${obs.host} · 时间：${obs.scannedAt}（仅反映该公开端点观测，不代表厂商全部产品线）`
+              : `Observed target: ${obs.host} at ${obs.scannedAt} (reflects this public endpoint only, not all vendor services)`}
+          </p>
+        </div>
+        <img src={`/api/v1/badge?host=${encodeURIComponent(obs.host)}&metric=pqc`} alt={`${vendor.name.en} PQC badge`} class="h-[22px]" />
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-4 space-y-1">
+          <div class="text-[12px] font-bold text-[#6E6E6E]">{isZh ? '协商密钥交换' : 'Negotiated Group'}</div>
+          <div class={`font-mono text-[17px] font-extrabold ${obs.isHybridMlKem ? 'text-[#1D8C00]' : 'text-[#B45309]'}`}>
+            {obs.negotiatedGroup}
+          </div>
+          <div class="text-[12px] text-[#6E6E6E]">{obs.tlsVersion}</div>
+        </div>
+        <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-4 space-y-1">
+          <div class="text-[12px] font-bold text-[#6E6E6E]">HTTP/3 QUIC</div>
+          <div class="font-mono text-[17px] font-extrabold text-[#141414]">
+            {obs.http3Status === 'negotiated' ? (isZh ? '已协商 (h3)' : 'Negotiated (h3)') : (isZh ? '未开启/不可达' : 'Not Observed')}
+          </div>
+        </div>
+        <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-4 space-y-1">
+          <div class="text-[12px] font-bold text-[#6E6E6E]">Chrome 2027</div>
+          <div class={`font-mono text-[15px] font-extrabold ${obs.chrome2027Status === 'not_affected_verified' ? 'text-[#1D8C00]' : 'text-[#C81E1E]'}`}>
+            {obs.chrome2027Status}
+          </div>
+        </div>
+        <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-4 space-y-1">
+          <div class="text-[12px] font-bold text-[#6E6E6E]">{isZh ? '证书周期 (SC-081v3)' : 'Cert Span (SC-081v3)'}</div>
+          <div class="font-mono text-[17px] font-extrabold text-[#141414]">{obs.issuedValidityDays}d</div>
+          <div class="font-mono text-[12px] text-[#6E6E6E]">{obs.lifecycleStatus}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Product Capability Matrix -->
+    <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-4">
+      <h2 class="text-[20px] font-extrabold text-[#141414]">{isZh ? '产品与服务 PQC 支持明细' : 'Product & Service PQC Support'}</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[13.5px]">
+          <thead>
+            <tr class="border-b border-black/10 text-[#6E6E6E] text-[12px] uppercase">
+              <th class="py-2.5 pr-4">{isZh ? '产品 / 服务' : 'Product / Service'}</th>
+              <th class="py-2.5 pr-4">{isZh ? '状态' : 'Status'}</th>
+              <th class="py-2.5 pr-4">{isZh ? '算法' : 'Algorithms'}</th>
+              <th class="py-2.5">{isZh ? '说明与一手来源' : 'Notes & Source'}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-black/7">
+            {vendor.products.map((p) => (
+              <tr>
+                <td class="py-3.5 pr-4 font-bold text-[#141414]">{p.name}</td>
+                <td class="py-3.5 pr-4 font-mono text-[12.5px]">
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#F3F5F2] text-[#141414] font-bold">{p.pqcStatus}</span>
+                </td>
+                <td class="py-3.5 pr-4 font-mono text-[12.5px] text-[#1D8C00]">{p.algorithms.join(', ')}</td>
+                <td class="py-3.5 text-[#555555]">
+                  <span>{p.notes[lang]}</span>{' '}
+                  <a href={p.sourceUrl} target="_blank" rel="noopener" class="text-[#1D8C00] font-bold hover:underline">
+                    {isZh ? '官方文档 ↗' : 'Official Doc ↗'}
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Official Sources & Developer API / MCP -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 space-y-3">
+        <h2 class="text-[18px] font-extrabold text-[#141414]">{isZh ? '官方一手参考来源' : 'Official Primary Sources'}</h2>
+        <ul class="space-y-2 text-[14px]">
+          {vendor.officialSources.map((src) => (
+            <li>
+              <a href={src.url} target="_blank" rel="noopener" class="font-bold text-[#1D8C00] hover:underline">
+                {src.title} ↗
+              </a>
+              <span class="font-mono text-[12px] text-[#787878] ml-2">({src.publishedAt})</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div class="rounded-[24px] bg-[#141414] text-white p-6 space-y-3">
+        <h2 class="text-[18px] font-extrabold text-white">{isZh ? 'JSON API 与 MCP 查询' : 'JSON API & MCP Query'}</h2>
+        <pre class="p-3.5 rounded-xl bg-black/50 border border-white/10 font-mono text-[12px] text-[#A5FD02] overflow-x-auto">{`curl -s "https://updatetls.com/api/v1/vendors?vendor=${vendor.slug}"
+# MCP tool: get_vendor_readiness {"vendor":"${vendor.slug}"}`}</pre>
+      </div>
+    </div>
+  </section>
+</AxnixLayout>

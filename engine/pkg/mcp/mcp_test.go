@@ -45,12 +45,23 @@ func TestMCPStdioInitializeListAndTools(t *testing.T) {
 		t.Fatalf("unexpected protocolVersion: %v", res1["protocolVersion"])
 	}
 
-	// Check tools/list returns all 11 read-only tools
+	// Check tools/list returns all 12 read-only tools
+	const wantToolCount = 12
 	var r2 map[string]any
 	_ = json.Unmarshal([]byte(lines[1]), &r2)
 	tools := r2["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 11 {
-		t.Fatalf("expected 11 MCP tools, got %d", len(tools))
+	if len(tools) != wantToolCount {
+		t.Fatalf("expected %d MCP tools, got %d", wantToolCount, len(tools))
+	}
+
+	// Verify get_vendor_readiness returns cloudflare with real observedEndpoint
+	vRes, isErr := dispatchTool("get_vendor_readiness", json.RawMessage(`{"vendor":"cloudflare"}`))
+	if isErr {
+		t.Fatalf("get_vendor_readiness failed: %v", vRes)
+	}
+	vMap := vRes.(map[string]any)
+	if vMap["count"] != 1 {
+		t.Fatalf("expected 1 vendor for cloudflare, got %v", vMap["count"])
 	}
 
 	// Check gm-crypto matrix query returned non-empty result

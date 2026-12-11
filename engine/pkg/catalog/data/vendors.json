@@ -1,0 +1,656 @@
+{
+  "schema": "updatetls.vendors.v1",
+  "updatedAt": "2026-12-12",
+  "methodologyNote": {
+    "en": "Each vendor profile separates verifiable public documentation (official roadmap & product announcements) from UpdateTLS's live handshake observation of a single representative public endpoint. A live observation reflects only that public hostname from our US-East scanner and does not certify all services or regions of a vendor.",
+    "zh": "每家厂商档案严格区分“可溯源的公开官方路线图/产品文档”与“UpdateTLS 对单一代表性公网端点的实时握手实测”。单端点实测仅反映该公开域名的当前状态，不代表厂商全部产品线或所有可用区。"
+  },
+  "vendors": [
+    {
+      "slug": "cloudflare",
+      "name": { "en": "Cloudflare", "zh": "Cloudflare" },
+      "category": "cdn",
+      "commitmentType": "official_target",
+      "targetYear": "2027",
+      "targetScope": {
+        "en": "Accelerated from 2029 to end of 2027 across Cloudflare products, internal infrastructure, and critical vendor dependencies (Project Quantum Leap); Q1 2027 Merkle Tree Certificate (MTC) pilot.",
+        "zh": "原 2029 目标已加速至 2027 年底，覆盖 Cloudflare 产品线、内部基础设施及关键依赖（Project Quantum Leap），并计划 2027 Q1 试点 MTC 证书。"
+      },
+      "summary": {
+        "en": "Enabled hybrid X25519MLKEM768 by default on edge TLS 1.3 and origin connections; operates Post-Quantum Radar and targets full PQC transition by end of 2027.",
+        "zh": "边缘 TLS 1.3 与回源连接已默认启用混合 X25519MLKEM768，运营 Post-Quantum Radar 并计划 2027 年底完成全线迁移。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": true, "pureAvailable": false, "status": "default" },
+        "mlDsa": { "status": "planned" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "Edge TLS / CDN & HTTP/3",
+          "category": "edge_tls",
+          "pqcStatus": "default",
+          "activationMode": "default_on",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "Hybrid ML-KEM enabled by default for modern TLS 1.3 browsers and clients.",
+            "zh": "面向现代 TLS 1.3 浏览器与客户端默认启用混合 ML-KEM。"
+          },
+          "sourceUrl": "https://developers.cloudflare.com/ssl/post-quantum-cryptography/"
+        },
+        {
+          "name": "Origin TLS (Cloudflare → Origin)",
+          "category": "lb_api_gateway",
+          "pqcStatus": "default",
+          "activationMode": "default_on",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "Automatic hybrid ML-KEM negotiation when origin servers advertise support.",
+            "zh": "源站支持时自动协商混合 ML-KEM 回源加密。"
+          },
+          "sourceUrl": "https://developers.cloudflare.com/ssl/post-quantum-cryptography/"
+        },
+        {
+          "name": "Merkle Tree Certificates (MTC) CA",
+          "category": "pki_ca",
+          "pqcStatus": "planned",
+          "activationMode": "pilot_2027",
+          "algorithms": ["ML-DSA"],
+          "notes": {
+            "en": "Planned Q1 2027 pilot alongside Google Chrome Quantum-Resistant Root Program.",
+            "zh": "计划 2027 Q1 配合 Chrome 抗量子根计划开展 MTC 试点。"
+          },
+          "sourceUrl": "https://blog.cloudflare.com/pq-your-domain/"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "Cloudflare SSL/TLS Post-Quantum Cryptography Docs",
+          "url": "https://developers.cloudflare.com/ssl/post-quantum-cryptography/",
+          "publishedAt": "2026-12-01"
+        },
+        {
+          "title": "Cloudflare Post-Quantum Radar",
+          "url": "https://radar.cloudflare.com/post-quantum",
+          "publishedAt": "2026-12-01"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "cloudflare.com",
+        "scannedAt": "2026-12-11T19:48:42Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "negotiated",
+        "chrome2027Status": "affected_all_paths",
+        "lifecycleStatus": "ready_100d",
+        "issuedValidityDays": 91
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "google-cloud",
+      "name": { "en": "Google Cloud", "zh": "Google Cloud（谷歌云）" },
+      "category": "cloud",
+      "commitmentType": "official_target",
+      "targetYear": "2029",
+      "targetScope": {
+        "en": "Phased Google Cloud platform migration targeting late-2027 data-in-transit hybrid TLS, 2028 KMS/CAS foundations, and 2029 full platform readiness.",
+        "zh": "分阶段推进：2027 年底完成传输层混合 TLS、2028 年完成 KMS 与 CAS 基础设施升级、2029 年达成平台级全量 PQC 就绪。"
+      },
+      "summary": {
+        "en": "Google Front End (GFE) and Cloud Load Balancing negotiate X25519MLKEM768 by default; Google Trust Services plans January 2027 MTC ACME test endpoints.",
+        "zh": "Google Front End 与云负载均衡已默认协商 X25519MLKEM768；Google Trust Services 计划 2027 年 1 月开放 MTC ACME 测试端点。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": true, "pureAvailable": false, "status": "default" },
+        "mlDsa": { "status": "preview" },
+        "slhDsa": { "status": "preview" }
+      },
+      "products": [
+        {
+          "name": "Google Front End (GFE) / Cloud Load Balancing",
+          "category": "edge_tls",
+          "pqcStatus": "default",
+          "activationMode": "default_on",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "Hybrid ML-KEM negotiated by default on TLS 1.3 and HTTP/3 QUIC.",
+            "zh": "TLS 1.3 与 HTTP/3 QUIC 默认协商混合 ML-KEM。"
+          },
+          "sourceUrl": "https://cloud.google.com/security/resources/post-quantum-cryptography"
+        },
+        {
+          "name": "Cloud KMS",
+          "category": "kms_hsm",
+          "pqcStatus": "preview",
+          "activationMode": "opt_in",
+          "algorithms": ["ML-DSA", "SLH-DSA", "ML-KEM"],
+          "notes": {
+            "en": "PQC signing & key encapsulation primitives rolling out through 2027–2028.",
+            "zh": "后量子签名与密钥封装原语按 2027–2028 路线图分批推出。"
+          },
+          "sourceUrl": "https://cloud.google.com/security/resources/post-quantum-cryptography"
+        },
+        {
+          "name": "Google Trust Services / Chrome MTC",
+          "category": "pki_ca",
+          "pqcStatus": "planned",
+          "activationMode": "test_endpoint_2027",
+          "algorithms": ["ML-DSA"],
+          "notes": {
+            "en": "Public MTC test endpoint planned for Jan 2027; Chrome P-256 CA distrust effective Mar 15, 2027.",
+            "zh": "计划 2027 年 1 月提供 MTC 测试端点；2027-03-15 执行 Chrome P-256 CA 停信。"
+          },
+          "sourceUrl": "https://blog.google/security/keeping-https-connections-safe-in-chrome/"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "Google Cloud Post-Quantum Cryptography Hub",
+          "url": "https://cloud.google.com/security/resources/post-quantum-cryptography",
+          "publishedAt": "2026-11-01"
+        },
+        {
+          "title": "Google Security Blog: Keeping HTTPS Connections Safe in Chrome",
+          "url": "https://blog.google/security/keeping-https-connections-safe-in-chrome/",
+          "publishedAt": "2026-12-03"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "cloud.google.com",
+        "scannedAt": "2026-12-11T19:48:42Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "negotiated",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_100d",
+        "issuedValidityDays": 84
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "aws",
+      "name": { "en": "Amazon Web Services (AWS)", "zh": "Amazon Web Services (AWS)" },
+      "category": "cloud",
+      "commitmentType": "service_ga",
+      "targetYear": "Phased",
+      "targetScope": {
+        "en": "Multi-workstream phased migration aligned with NIST/CNSA timelines without a single universal completion date; CloudFront, KMS, S3, and Private CA already expose production PQC capabilities.",
+        "zh": "按多工作流分阶段推进（未承诺单一全量完成日期），CloudFront、KMS、S3 与 Private CA 已提供生产级 PQC 能力。"
+      },
+      "summary": {
+        "en": "Backed by AWS-LC; leads on early KMS & Private CA ML-DSA digital signatures alongside hybrid ML-KEM TLS across CloudFront, KMS, and Secrets Manager.",
+        "zh": "基于自研 AWS-LC 密码库，在 KMS 与 Private CA 的 ML-DSA 数字签名支持上进展领先，CloudFront/KMS/S3 已支持混合 ML-KEM TLS。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": true, "pureAvailable": false, "status": "default" },
+        "mlDsa": { "status": "opt_in" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "Amazon CloudFront & Public Service Endpoints",
+          "category": "edge_tls",
+          "pqcStatus": "default",
+          "activationMode": "default_on",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "Hybrid ML-KEM supported on CloudFront and major AWS service TLS endpoints.",
+            "zh": "CloudFront 及核心 AWS 服务端点已支持混合 ML-KEM 握手。"
+          },
+          "sourceUrl": "https://aws.amazon.com/security/post-quantum-cryptography/"
+        },
+        {
+          "name": "AWS KMS & AWS Private CA",
+          "category": "kms_hsm",
+          "pqcStatus": "opt_in",
+          "activationMode": "opt_in",
+          "algorithms": ["ML-DSA", "X25519MLKEM768"],
+          "notes": {
+            "en": "GA support for ML-DSA digital signatures in KMS and Private CA certificate issuance.",
+            "zh": "KMS 与 Private CA 已正式支持 ML-DSA 数字签名与私有证书签发。"
+          },
+          "sourceUrl": "https://aws.amazon.com/security/post-quantum-cryptography/migrating-to-post-quantum-cryptography/"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "AWS Post-Quantum Cryptography Portal",
+          "url": "https://aws.amazon.com/security/post-quantum-cryptography/",
+          "publishedAt": "2026-10-15"
+        },
+        {
+          "title": "Migrating to Post-Quantum Cryptography on AWS",
+          "url": "https://aws.amazon.com/security/post-quantum-cryptography/migrating-to-post-quantum-cryptography/",
+          "publishedAt": "2026-10-15"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "aws.amazon.com",
+        "scannedAt": "2026-12-11T19:48:42Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "unreachable_or_disabled",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_200d",
+        "issuedValidityDays": 198
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "microsoft",
+      "name": { "en": "Microsoft Azure", "zh": "Microsoft Azure（微软云）" },
+      "category": "cloud",
+      "commitmentType": "official_target",
+      "targetYear": "2029",
+      "targetScope": {
+        "en": "Microsoft Quantum Safe Program (QSP) accelerated on June 30, 2026 to target 2029 across critical products and services under the Secure Future Initiative (SFI).",
+        "zh": "2026-06-30 官方宣布将 Quantum Safe Program (QSP) 加速至 2029 年，纳入 SFI 覆盖关键产品与云服务。"
+      },
+      "summary": {
+        "en": "Azure Front Door and Microsoft edge services negotiate hybrid X25519MLKEM768; SymCrypt & Windows Server 2025 ship native ML-KEM/ML-DSA primitives.",
+        "zh": "Azure Front Door 等边缘服务已支持混合 X25519MLKEM768；SymCrypt 与 Windows Server 2025 已内置 ML-KEM/ML-DSA 原语。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": true, "pureAvailable": false, "status": "default" },
+        "mlDsa": { "status": "preview" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "Azure Front Door & Edge TLS",
+          "category": "edge_tls",
+          "pqcStatus": "default",
+          "activationMode": "default_on",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "Hybrid ML-KEM enabled across Microsoft edge frontends.",
+            "zh": "微软边缘入口已支持混合 ML-KEM 密钥交换。"
+          },
+          "sourceUrl": "https://www.microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts/"
+        },
+        {
+          "name": "Windows / SymCrypt / Edge Browser",
+          "category": "pki_ca",
+          "pqcStatus": "opt_in",
+          "activationMode": "opt_in",
+          "algorithms": ["ML-KEM", "ML-DSA"],
+          "notes": {
+            "en": "Windows Server 2025 supports X25519_MLKEM768 via Enable-TlsEccCurve; Windows P-256 CA cutoff Feb 23, 2027.",
+            "zh": "Windows Server 2025 支持开启 X25519_MLKEM768；Windows P-256 CA 停信节点为 2027-02-23。"
+          },
+          "sourceUrl": "https://www.microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts/"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "Microsoft Advances Quantum-Safe Security as the Risk Timeline Shifts",
+          "url": "https://www.microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts/",
+          "publishedAt": "2026-06-30"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "azure.microsoft.com",
+        "scannedAt": "2026-12-11T19:48:44Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "unreachable_or_disabled",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_200d",
+        "issuedValidityDays": 199
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "tencent-cloud",
+      "name": { "en": "Tencent Cloud", "zh": "腾讯云（Tencent Cloud）" },
+      "category": "cloud",
+      "commitmentType": "roadmap_milestone",
+      "targetYear": "2029",
+      "targetScope": {
+        "en": "Published 2026–2029 PQC Migration Roadmap on Nov 18, 2026: 2027 management plane, EdgeOne, and CLB introduce hybrid X25519MLKEM768; 2029 full product coverage (roadmap explicitly not a binding SLA).",
+        "zh": "2026-11-18 官方发布 2026–2029 迁移路线图：2027 年管理面、EdgeOne 与 CLB 引入混合 X25519MLKEM768，2029 年覆盖全产品（公告明确不构成约束性 SLA）。"
+      },
+      "summary": {
+        "en": "Operates Tencent PQC InfoHub (pqc.tencent.com) for component compatibility & benchmarks; live probe on cloud.tencent.com currently negotiates classical X25519.",
+        "zh": "运营腾讯 PQC InfoHub 知识门户；当前实测 cloud.tencent.com 仍协商传统 X25519，核心边缘与负载均衡计划 2027 年推进混合 ML-KEM。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": false, "pureAvailable": false, "status": "planned" },
+        "mlDsa": { "status": "planned" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "EdgeOne / CLB / Management Plane",
+          "category": "edge_tls",
+          "pqcStatus": "planned",
+          "activationMode": "roadmap_2027",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "Targeted for 2027 hybrid X25519MLKEM768 rollout per official announcement.",
+            "zh": "官方公告规划于 2027 年引入混合 X25519MLKEM768。"
+          },
+          "sourceUrl": "https://www.tencentcloud.com/announce/detail/101596"
+        },
+        {
+          "name": "Tencent PQC InfoHub",
+          "category": "pki_ca",
+          "pqcStatus": "opt_in",
+          "activationMode": "public_portal",
+          "algorithms": ["ML-KEM", "ML-DSA"],
+          "notes": {
+            "en": "Public knowledge portal tracking PQC standards, software components, and performance.",
+            "zh": "公开后量子信息门户，提供组件选型与性能评估参考。"
+          },
+          "sourceUrl": "https://pqc.tencent.com/"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "Tencent Cloud Post-Quantum Cryptography Migration Roadmap",
+          "url": "https://www.tencentcloud.com/announce/detail/101596",
+          "publishedAt": "2026-11-18"
+        },
+        {
+          "title": "Tencent PQC InfoHub",
+          "url": "https://pqc.tencent.com/",
+          "publishedAt": "2026-12-01"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "cloud.tencent.com",
+        "scannedAt": "2026-12-11T19:48:45Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519",
+        "isHybridMlKem": false,
+        "http3Status": "unreachable_or_disabled",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_200d",
+        "issuedValidityDays": 199
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "alibaba-cloud",
+      "name": { "en": "Alibaba Cloud", "zh": "阿里云（Alibaba Cloud）" },
+      "category": "cloud",
+      "commitmentType": "service_ga",
+      "targetYear": "Unannounced",
+      "targetScope": {
+        "en": "No single company-wide PQC completion year published; Edge Security Acceleration (ESA) publicly documents X25519MLKEM768 hybrid TLS support.",
+        "zh": "尚未公布统一的集团级全量完成年份；边缘安全加速（ESA）已公开文档化 X25519MLKEM768 混合后量子加密能力。"
+      },
+      "summary": {
+        "en": "Alibaba Cloud ESA offers hybrid X25519MLKEM768 edge encryption; live probe on www.alibabacloud.com confirms both X25519MLKEM768 and HTTP/3 QUIC.",
+        "zh": "阿里云 ESA 已上线混合 X25519MLKEM768 边缘加密；实测 www.alibabacloud.com 已协商 X25519MLKEM768 与 HTTP/3 QUIC。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": true, "pureAvailable": false, "status": "default" },
+        "mlDsa": { "status": "unknown" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "Edge Security Acceleration (ESA)",
+          "category": "edge_tls",
+          "pqcStatus": "default",
+          "activationMode": "default_on",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "Documented hybrid X25519MLKEM768 support for client-to-edge HTTPS traffic.",
+            "zh": "官方文档支持客户端至边缘节点的 X25519MLKEM768 混合加密。"
+          },
+          "sourceUrl": "https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/post-quantum-encryption"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "Alibaba Cloud ESA Post-Quantum Encryption Documentation",
+          "url": "https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/post-quantum-encryption",
+          "publishedAt": "2026-11-01"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "www.alibabacloud.com",
+        "scannedAt": "2026-12-11T19:48:46Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "negotiated",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_200d",
+        "issuedValidityDays": 200
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "huawei-cloud",
+      "name": { "en": "Huawei Cloud", "zh": "华为云（Huawei Cloud）" },
+      "category": "cloud",
+      "commitmentType": "none",
+      "targetYear": "Unannounced",
+      "targetScope": {
+        "en": "No standalone public cloud PQC migration deadline portal confirmed; Huawei co-maintains the open-source openHiTLS cryptographic library (which implements ML-KEM & ML-DSA).",
+        "zh": "暂未确认独立的公有云全量 PQC 时间表门户；华为联合社区维护开源密码库 openHiTLS（含 ML-KEM 与 ML-DSA 实现）。"
+      },
+      "summary": {
+        "en": "Public cloud-wide PQC timetable remains unannounced, though live probe on www.huaweicloud.com already negotiates hybrid X25519MLKEM768 over TLS 1.3.",
+        "zh": "公有云整体 PQC 时间表尚未公开，但实测 www.huaweicloud.com 门户已在 TLS 1.3 握手层协商混合 X25519MLKEM768。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": false, "pureAvailable": false, "status": "unknown" },
+        "mlDsa": { "status": "unknown" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "openHiTLS (Open-Source Crypto Library)",
+          "category": "kms_hsm",
+          "pqcStatus": "opt_in",
+          "activationMode": "open_source_sdk",
+          "algorithms": ["ML-KEM", "ML-DSA", "SLH-DSA"],
+          "notes": {
+            "en": "Open-source library supporting NIST PQC & Chinese GM/T algorithms.",
+            "zh": "开源密码套件，同时支持 NIST 后量子算法与中国商用密码算法。"
+          },
+          "sourceUrl": "https://openhitls.net/"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "openHiTLS Official Project",
+          "url": "https://openhitls.net/",
+          "publishedAt": "2026-10-01"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "www.huaweicloud.com",
+        "scannedAt": "2026-12-11T19:48:47Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "unreachable_or_disabled",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_200d",
+        "issuedValidityDays": 200
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "akamai",
+      "name": { "en": "Akamai", "zh": "Akamai" },
+      "category": "cdn",
+      "commitmentType": "service_ga",
+      "targetYear": "Phased",
+      "targetScope": {
+        "en": "End-to-end hybrid ML-KEM generally available on Enhanced TLS (client-to-edge, mid-tier, and edge-to-origin); broader PKI/signature milestones are phased.",
+        "zh": "Enhanced TLS 已正式发布端到端混合 ML-KEM（客户端至边缘、中间层及回源），签名与 PKI 阶段按标准演进推进。"
+      },
+      "summary": {
+        "en": "Provides default hybrid X25519MLKEM768 across Enhanced TLS edge delivery; live probe on www.akamai.com confirms X25519MLKEM768 and HTTP/3 QUIC.",
+        "zh": "Enhanced TLS 边缘分发已支持混合 X25519MLKEM768；实测 www.akamai.com 同时协商 X25519MLKEM768 与 HTTP/3 QUIC。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": true, "pureAvailable": false, "status": "default" },
+        "mlDsa": { "status": "unknown" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "Enhanced TLS Network",
+          "category": "edge_tls",
+          "pqcStatus": "default",
+          "activationMode": "default_on",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "End-to-end hybrid ML-KEM across edge and origin legs.",
+            "zh": "覆盖边缘与回源链路的端到端混合 ML-KEM。"
+          },
+          "sourceUrl": "https://www.akamai.com/"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "Akamai Official Security & Delivery Platform",
+          "url": "https://www.akamai.com/",
+          "publishedAt": "2026-11-01"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "www.akamai.com",
+        "scannedAt": "2026-12-11T19:48:47Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "negotiated",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_200d",
+        "issuedValidityDays": 199
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "fastly",
+      "name": { "en": "Fastly", "zh": "Fastly" },
+      "category": "cdn",
+      "commitmentType": "service_ga",
+      "targetYear": "Unannounced",
+      "targetScope": {
+        "en": "No standalone universal completion year published; Fastly TLS 1.3 edge natively negotiates hybrid X25519MLKEM768 and already issues short-lived 30-day certs (2029 47-day ready).",
+        "zh": "未公布统一全量年份；Fastly 边缘 TLS 1.3 已原生协商混合 X25519MLKEM768，且实测已采用 30 天短期证书（提前满足 2029 47 天上限）。"
+      },
+      "summary": {
+        "en": "Live probe on www.fastly.com verifies X25519MLKEM768, HTTP/3 QUIC, Chrome 2027 clear trust path, and a 30-day short-lived certificate (ready_47d).",
+        "zh": "实测 www.fastly.com 同时满足 X25519MLKEM768、HTTP/3 QUIC、Chrome 2027 路径合规与 30 天短期证书（2029 47 天上限已就绪）。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": true, "pureAvailable": false, "status": "default" },
+        "mlDsa": { "status": "unknown" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "Fastly Edge TLS & HTTP/3",
+          "category": "edge_tls",
+          "pqcStatus": "default",
+          "activationMode": "default_on",
+          "algorithms": ["X25519MLKEM768"],
+          "notes": {
+            "en": "Hybrid ML-KEM negotiated on Fastly edge endpoints alongside short-lived automated certificates.",
+            "zh": "Fastly 边缘已支持混合 ML-KEM 并配合高度自动化的短期证书。"
+          },
+          "sourceUrl": "https://www.fastly.com/"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "Fastly Edge Cloud Platform",
+          "url": "https://www.fastly.com/",
+          "publishedAt": "2026-11-01"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "www.fastly.com",
+        "scannedAt": "2026-12-11T19:48:47Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "negotiated",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_47d",
+        "issuedValidityDays": 30
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "slug": "apple",
+      "name": { "en": "Apple (iOS / macOS / Services)", "zh": "Apple（苹果生态）" },
+      "category": "platform",
+      "commitmentType": "client_default",
+      "targetYear": "Unannounced",
+      "targetScope": {
+        "en": "Client-side default: iOS 26 & macOS 26 URLSession/Network.framework enable hybrid ML-KEM TLS by default and CryptoKit exposes ML-DSA-65/87; server-side global timeline is unannounced.",
+        "zh": "客户端默认启用：iOS 26 / macOS 26 系统网络栈（URLSession/Network）默认启用混合 ML-KEM TLS，CryptoKit 提供 ML-DSA-65/87；服务端全量时间表未公布。"
+      },
+      "summary": {
+        "en": "Ships client-side hybrid ML-KEM TLS by default in iOS 26/macOS 26 plus iMessage PQ3; live probe on www.apple.com negotiates X25519MLKEM768.",
+        "zh": "iOS 26 / macOS 26 客户端默认启用混合 ML-KEM TLS 并部署 iMessage PQ3；实测 www.apple.com 已协商 X25519MLKEM768。"
+      },
+      "algorithms": {
+        "mlKem": { "hybridDefault": true, "pureAvailable": false, "status": "default" },
+        "mlDsa": { "status": "opt_in" },
+        "slhDsa": { "status": "unknown" }
+      },
+      "products": [
+        {
+          "name": "iOS 26 / macOS 26 TLS (URLSession & Network)",
+          "category": "edge_tls",
+          "pqcStatus": "default",
+          "activationMode": "default_on_client",
+          "algorithms": ["X25519MLKEM768", "ML-KEM-1024"],
+          "notes": {
+            "en": "Default on Apple OS clients; does not imply uniform server-side migration across all Apple web properties.",
+            "zh": "苹果操作系统客户端默认启用，不代表苹果全部服务端统一完成迁移。"
+          },
+          "sourceUrl": "https://support.apple.com/en-md/guide/security/secc7c82e533/1/web/1"
+        },
+        {
+          "name": "Apple CryptoKit (ML-DSA / ML-KEM)",
+          "category": "kms_hsm",
+          "pqcStatus": "opt_in",
+          "activationMode": "sdk_api",
+          "algorithms": ["ML-KEM", "ML-DSA"],
+          "notes": {
+            "en": "Developer cryptographic APIs for ML-KEM and ML-DSA-65/87.",
+            "zh": "面向开发者提供 ML-KEM 与 ML-DSA-65/87 原生 API。"
+          },
+          "sourceUrl": "https://support.apple.com/en-md/guide/security/secc7c82e533/1/web/1"
+        }
+      ],
+      "officialSources": [
+        {
+          "title": "Apple Platform Security: Quantum-Secure Cryptography",
+          "url": "https://support.apple.com/en-md/guide/security/secc7c82e533/1/web/1",
+          "publishedAt": "2026-09-15"
+        }
+      ],
+      "observedEndpoint": {
+        "host": "www.apple.com",
+        "scannedAt": "2026-12-11T19:48:48Z",
+        "tlsVersion": "TLSv1.3",
+        "negotiatedGroup": "X25519MLKEM768",
+        "isHybridMlKem": true,
+        "http3Status": "unreachable_or_disabled",
+        "chrome2027Status": "not_affected_verified",
+        "lifecycleStatus": "ready_200d",
+        "issuedValidityDays": 183
+      },
+      "verifiedAt": "2026-12-12"
+    }
+  ]
+}
