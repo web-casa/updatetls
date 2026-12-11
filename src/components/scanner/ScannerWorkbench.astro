@@ -1,0 +1,1194 @@
+---
+import { buildCanonicalPath, type Lang } from '../../i18n/config';
+import { QUICK_DOMAINS, SCAN_PROTOCOLS } from './scannerConfig';
+
+interface Props {
+  lang: Lang;
+  turnstileSiteKey?: string;
+  turnstileEnforced?: boolean;
+  hideCommandDeck?: boolean;
+}
+
+const { lang, turnstileSiteKey = '', hideCommandDeck = false } = Astro.props;
+const isZh = lang === 'zh';
+---
+
+<div id="probe-workbench" class:list={['max-w-[1060px] mx-auto px-4 sm:px-6', hideCommandDeck ? 'mt-7' : 'mt-10']}>
+  <div
+    class="rounded-[30px] bg-white border border-black/8 shadow-[0_32px_90px_-22px_rgba(0,0,0,0.12)] overflow-hidden"
+  >
+    <div data-sc-beam class="h-[3px] w-full bg-transparent"></div>
+
+    <div class="p-6 sm:p-9 space-y-7">
+      <!-- Centered Spotlight Command Deck (V3-A) -->
+      {!hideCommandDeck && (
+      <div data-sc-command-deck class="max-w-3xl mx-auto space-y-4 text-center">
+        <div
+          id="protocol-selector"
+          class="flex flex-wrap items-center justify-center gap-1.5"
+          role="radiogroup"
+          aria-label={isZh ? '公网检测协议' : 'Public scan protocol'}
+        >
+          {SCAN_PROTOCOLS.map((p, idx) => (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={idx === 0 ? 'true' : 'false'}
+              data-scan-protocol={p.id}
+              data-sc-proto={p.id}
+              data-protocol-prefix={p.prefix}
+              data-protocol-placeholder={p.placeholder}
+              class:list={[
+                'protocol-mode-btn px-3.5 py-1.5 rounded-full font-mono text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap',
+                idx === 0
+                  ? 'bg-[#141414] text-white shadow-2xs'
+                  : 'bg-[#F3F5F2] text-[#5E5E5E] hover:bg-black/10 hover:text-[#141414]',
+              ]}
+            >
+              {p.shortLabel}
+            </button>
+          ))}
+        </div>
+
+        <form
+          id="live-scan-form"
+          data-sc-form
+          class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2 rounded-2xl sm:rounded-full bg-[#F6F8F5] border border-black/10 focus-within:bg-white focus-within:border-[#3CD600] focus-within:shadow-[0_14px_38px_-10px_rgba(60,214,0,0.32)] transition-all"
+        >
+          <div class="flex-1 flex items-center pl-4 pr-2 min-w-0">
+            <svg width="17" height="17" viewBox="0 0 16 16" fill="none" class="text-[#787878] shrink-0 mr-2" aria-hidden="true">
+              <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.5" />
+              <path d="M10.8 10.8L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <span id="scan-protocol-prefix" data-sc-prefix class="font-mono text-[14px] text-[#787878] select-none shrink-0">https://</span>
+            <input
+              id="scan-host-input"
+              data-sc-input
+              type="text"
+              value="cloudflare.com"
+              placeholder="cloudflare.com"
+              autocomplete="off"
+              spellcheck="false"
+              class="w-full py-2.5 pl-1.5 pr-2 bg-transparent font-mono text-[16px] font-semibold text-[#141414] focus:outline-none"
+            />
+          </div>
+          <button
+            id="scan-submit-btn"
+            data-sc-submit
+            type="submit"
+            class="px-8 py-3 rounded-full bg-[#3CD600] hover:bg-[#141414] hover:text-white text-[#111111] text-[15px] font-extrabold transition-colors cursor-pointer shrink-0"
+          >
+            <span data-sc-submit-label>{isZh ? '立即检测' : 'Scan Now'}</span>
+          </button>
+        </form>
+
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
+          <span>{isZh ? '示例站点：' : 'Examples:'}</span>
+          {QUICK_DOMAINS.map((h) => (
+            <button
+              type="button"
+              data-sc-quick={h}
+              class="font-mono text-[#4A4A4A] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 transition-colors cursor-pointer"
+            >
+              {h}
+            </button>
+          ))}
+        </div>
+
+        {turnstileSiteKey && (
+          <div class="flex justify-center pt-1">
+            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
+          </div>
+        )}
+
+        <p id="scan-boundary-note" class="sr-only">
+          {isZh
+            ? '公网开放 8 项协议；内网 SSH / 数据库 / 国密 TLCP 请运行离线探针 updatetls probe。'
+            : 'Public scanner allows 8 TLS/QUIC protocols; audit internal services offline via updatetls probe.'}
+        </p>
+
+        <div data-sc-error class="hidden px-4 py-3 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[14px] text-[#C81E1E] font-medium text-left"></div>
+      </div>
+      )}
+
+      <!-- Soft-Lime Executive Verdict Banner -->
+      <div
+        data-sc-verdict-banner
+        class="rounded-2xl bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border border-[#1D8C00]/18 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors"
+      >
+        <div class="space-y-2 min-w-0">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span data-sc-mode class="px-3 py-0.5 rounded-full bg-white text-[#1D8C00] border border-[#1D8C00]/20 text-[12.5px] font-bold">
+              {isZh ? '示例数据' : 'DEMO'}
+            </span>
+            <span data-sc-meta class="font-mono text-[13.5px] text-[#4A5548] truncate">
+              {isZh ? 'cloudflare.com:443 · 节点 104.16.132.229 · 耗时 148 ms' : 'cloudflare.com:443 · IP 104.16.132.229 · 148 ms'}
+            </span>
+          </div>
+          <h2 data-sc-verdict-title class="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#141414] leading-snug break-words">
+            {isZh ? '已启用混合后量子密钥交换 · X25519MLKEM768' : 'Hybrid post-quantum key exchange active · X25519MLKEM768'}
+          </h2>
+        </div>
+
+        <a
+          data-sc-next-link
+          href={buildCanonicalPath(lang, 'chrome-2027')}
+          class="shrink-0 self-start md:self-auto inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[14px] font-extrabold transition-colors"
+        >
+          <span data-sc-next-text>{isZh ? '查看 2027 证书风险' : 'Chrome 2027 Risk'}</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M3 7h8M7.5 3.5L11 7l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </a>
+      </div>
+
+      <!-- 3 Elevated Spotlight Metric Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[14px] font-bold text-[#5E5E5E]">{isZh ? '后量子密钥交换' : 'Key Exchange'}</span>
+            <span data-sc-pill="kex" class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold">{isZh ? '已启用' : 'Active'}</span>
+          </div>
+          <div data-sc-val="kex" class="font-mono text-[19px] font-extrabold text-[#141414] truncate">X25519MLKEM768</div>
+          <div data-sc-proto-alpn class="font-mono text-[13.5px] text-[#6E6E6E]">TLS 1.3 · HTTP/2</div>
+        </div>
+
+        <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[14px] font-bold text-[#5E5E5E] whitespace-nowrap">{isZh ? 'HTTP/3 与边缘' : 'HTTP/3 & Edge'}</span>
+            <span data-sc-cdn class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold whitespace-nowrap shrink-0">{isZh ? 'Cloudflare 边缘' : 'Cloudflare Edge'}</span>
+          </div>
+          <div data-sc-quic-short class="font-mono text-[19px] font-extrabold text-[#1D8C00] truncate">{isZh ? '支持后量子 · 121 ms' : 'HTTP/3 PQC · 121 ms'}</div>
+          <div data-sc-edge-flags class="text-[13.5px] text-[#6E6E6E]">{isZh ? 'HSTS 已开启 · 已声明 HTTP/3' : 'HSTS Enabled · HTTP/3 Advertised'}</div>
+        </div>
+
+        <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[14px] font-bold text-[#5E5E5E]">{isZh ? 'Chrome 2027 政策' : 'Chrome 2027 Policy'}</span>
+            <span data-sc-pill="auth" class="px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold">{isZh ? '受影响' : 'Affected'}</span>
+          </div>
+          <div data-sc-val="auth" class="font-mono text-[19px] font-extrabold text-[#C81E1E] truncate">
+            {isZh ? 'P-256 中间 CA' : 'P-256 CA Chain'}
+          </div>
+          <div data-sc-chrome-store class="text-[13.5px] text-[#6E6E6E]">
+            {isZh ? 'Chrome 根证书库 · 1 条有效路径' : 'Chrome Root Store · 1 verified path'}
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 All-Closed-By-Default Progressive Drawers with Crisp Summary Capsules -->
+      <div class="rounded-2xl border border-black/8 divide-y divide-black/7 overflow-hidden bg-[#FAFBF9]">
+        <details class="group">
+          <summary class="px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-white transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+              <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="text-[15.5px] font-bold text-[#141414]">{isZh ? '证书信任路径与 Chrome 2027 详情' : 'Certificate Trust Path & Chrome 2027'}</span>
+            </div>
+            <span data-sc-ca-pill class="px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/20 text-[12.5px] font-bold shrink-0">
+              {isZh ? '受影响' : 'Affected'}
+            </span>
+          </summary>
+          <div class="px-6 pb-6 pt-3 bg-white space-y-4">
+            <p data-sc-ca-summary class="text-[14.5px] text-[#4A4A4A] leading-[1.7]"></p>
+            <div data-sc-chain-list class="rounded-2xl bg-[#FAFAFA] border border-black/6 p-4 space-y-2"></div>
+            <div class="flex justify-end">
+              <a data-sc-c27-link href={buildCanonicalPath(lang, 'chrome-2027')} class="text-[13.5px] font-bold text-[#1D8C00] hover:underline">
+                {isZh ? '前往 Chrome 2027 专项页查看完整路径与 SCT 详情 →' : 'Inspect Full Trust Paths & SCTs →'}
+              </a>
+            </div>
+          </div>
+        </details>
+
+        <details class="group">
+          <summary class="px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-white transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+              <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="text-[15.5px] font-bold text-[#141414]">{isZh ? '握手首包体积对比与传统兼容' : 'ClientHello Wire Size & Classical Fallback'}</span>
+            </div>
+            <span data-sc-acc="wire" class="font-mono text-[13.5px] font-semibold text-[#5E5E5E] shrink-0">
+              {isZh ? '后量子 1,532 B / 传统 302 B' : 'PQC 1,532 B vs 302 B'}
+            </span>
+          </summary>
+          <div class="px-6 pb-6 pt-3 bg-white space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-black/6">
+                <div class="flex justify-between text-[13.5px] text-[#6E6E6E] mb-2">
+                  <span>{isZh ? '后量子握手首包' : 'PQC ClientHello'}</span>
+                  <span data-sc-pqc-bytes class="font-mono font-bold text-[#141414]">1,532 B</span>
+                </div>
+                <div class="h-2 rounded-full bg-black/8 overflow-hidden"><div data-sc-pqc-bar class="h-full bg-[#3CD600]" style="width: 77%"></div></div>
+              </div>
+              <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-black/6">
+                <div class="flex justify-between text-[13.5px] text-[#6E6E6E] mb-2">
+                  <span>{isZh ? '传统握手首包' : 'Classical ClientHello'}</span>
+                  <span data-sc-cls-bytes class="font-mono font-bold text-[#141414]">302 B</span>
+                </div>
+                <div class="h-2 rounded-full bg-black/8 overflow-hidden"><div data-sc-cls-bar class="h-full bg-[#141414]/55" style="width: 16%"></div></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[14px]">
+              <div class="px-4 py-3 rounded-xl bg-[#FAFAFA] border border-black/6 flex items-center justify-between gap-2">
+                <span class="text-[#6E6E6E]">{isZh ? '纯后量子协商' : 'Pure PQ'}</span>
+                <span data-sc-val="pure" class="font-mono font-bold text-[#5E5E5E]">{isZh ? '暂不支持' : 'Not Supported'}</span>
+              </div>
+              <div class="px-4 py-3 rounded-xl bg-[#FAFAFA] border border-black/6 flex items-center justify-between gap-2">
+                <span class="text-[#6E6E6E]">{isZh ? '传统客户端回退' : 'Classical'}</span>
+                <span data-sc-val="cls" class="font-mono font-bold text-[#1D8C00]">{isZh ? 'X25519 正常' : 'X25519 OK'}</span>
+              </div>
+              <div class="px-4 py-3 rounded-xl bg-[#FAFAFA] border border-black/6 flex items-center justify-between gap-2">
+                <span class="text-[#6E6E6E]">{isZh ? '对称加密套件' : 'Cipher'}</span>
+                <span data-sc-cipher class="font-mono font-bold text-[#141414] truncate">AES-128-GCM · 148 ms</span>
+              </div>
+            </div>
+            <p data-sc-wire-note class="text-[14px] text-[#5E5E5E] leading-[1.7]"></p>
+          </div>
+        </details>
+
+        <details class="group">
+          <summary class="px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-white transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+              <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="text-[15.5px] font-bold text-[#141414]">{isZh ? 'IPv4 / IPv6 双栈与旧版 TLS 1.0/1.1' : 'Dual-Stack IPv4/IPv6 & Legacy TLS'}</span>
+            </div>
+            <span data-sc-ds-pill data-pill-badge class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold shrink-0">
+              {isZh ? '双栈一致' : 'Consistent'}
+            </span>
+          </summary>
+          <div class="px-6 pb-6 pt-3 bg-white space-y-2.5 text-[14.5px] text-[#4A4A4A]">
+            <div class="flex items-center justify-between py-2 border-b border-black/6">
+              <span class="text-[#6E6E6E]">{isZh ? '旧版 TLS 1.0 / 1.1 协议' : 'Legacy TLS 1.0 / 1.1'}</span>
+              <span data-sc-legacy-pill data-pill-badge class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold">
+                {isZh ? '已拒绝' : 'Rejected'}
+              </span>
+            </div>
+            <div data-sc-ds-primary class="py-1 font-mono text-[14px] truncate"></div>
+            <div data-sc-ds-secondary class="py-1 font-mono text-[14px] truncate"></div>
+          </div>
+        </details>
+
+        <details class="group">
+          <summary class="px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-white transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+              <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="text-[15.5px] font-bold text-[#141414]">{isZh ? 'DNS 密码学与证书授权记录' : 'DNS Cryptographic & CAA Records'}</span>
+            </div>
+            <span data-sc-dns-pill class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold shrink-0">
+              {isZh ? '解析正常' : 'Verified'}
+            </span>
+          </summary>
+          <div class="px-6 pb-6 pt-3 bg-white space-y-4">
+            <div data-sc-dns-grid class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+            <div data-sc-extra-wrap class="hidden pt-3 border-t border-black/8 space-y-2">
+              <div class="flex items-center justify-between text-[14px]">
+                <span data-sc-extra-title class="font-bold text-[#141414]"></span>
+                <span data-sc-extra-pill class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold"></span>
+              </div>
+              <div data-sc-extra-rows class="space-y-2"></div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- Canonical Screen-Reader / E2E Live Summary (Zero <svg>, <img>, <script> inside #obs-advanced-grid) -->
+    <div id="obs-advanced-grid" class="hidden sr-only" aria-live="polite">
+      <div id="card-legacy-tls">
+        <span id="obs-legacy-pill">Explicitly Rejected (Alert 70)</span>
+      </div>
+      <div id="card-dual-stack">
+        <span id="obs-ds-pill">Dual-Stack Consistent</span>
+      </div>
+      <div id="card-dns-sec">
+        <div id="obs-dns-rows"></div>
+      </div>
+      <div id="card-proto-extra" class="hidden">
+        <span id="obs-proto-extra-title">PROTOCOL SPECIFICS</span>
+        <span id="obs-proto-extra-pill">OK</span>
+        <div id="obs-proto-extra-rows"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script
+  define:vars={{
+    isZh,
+    protocols: SCAN_PROTOCOLS,
+    c27Base: buildCanonicalPath(lang, 'chrome-2027'),
+    genHref: buildCanonicalPath(lang, 'generator'),
+    auditHref: buildCanonicalPath(lang, 'audit'),
+  }}
+>
+  const DEMO_BASELINE = {
+    isDemo: true,
+    host: 'cloudflare.com',
+    port: 443,
+    protocolKind: 'https',
+    pinnedIp: '104.16.132.229',
+    probeEngine: 'Go 1.27.5',
+    tls: {
+      version: 'TLSv1.3',
+      cipherSuite: 'TLS_AES_128_GCM_SHA256',
+      negotiatedGroup: 'X25519MLKEM768',
+      isHybridMlKem: true,
+      isPureMlKem: false,
+      alpn: 'h2',
+      chainVerifiedSystem: true,
+      handshakeMs: 148,
+    },
+    dimensions: {
+      defaultKex: { group: 'X25519MLKEM768', tier: 'hybrid_pqc' },
+      hybridPqc: { supported: true, group: 'X25519MLKEM768' },
+      purePqc: { status: 'not_supported' },
+      classicalFallback: { supported: true, group: 'X25519' },
+      authentication: { type: 'classical_x509', leafKeyDetail: 'ECDSA P-256', chrome2027Status: 'observed_p256_ca' },
+    },
+    handshakeWire: {
+      pqc: { clientHelloRecordBytes: 1532, helloRetryObserved: false },
+      classical: { clientHelloRecordBytes: 302 },
+      clientHelloDeltaBytes: 1230,
+    },
+    edgeVsOrigin: {
+      httpProbeStatus: 'ok',
+      cdnDetected: 'Cloudflare Edge',
+      hsts: 'enabled',
+      http3Advertised: 'advertised',
+    },
+    http3Quic: {
+      status: 'negotiated',
+      quicVersion: 'v1',
+      alpn: 'h3',
+      negotiatedGroup: 'X25519MLKEM768',
+      isHybridMlKem: true,
+      certVerified: true,
+      handshakeMs: 121,
+    },
+    chrome2027: {
+      status: 'observed_p256_ca',
+      statusLabel: 'P-256 CA Observed',
+      chromeRootStoreVersion: 'chrome-root-store-v45',
+      verifiedPathCount: 1,
+      servedChain: [
+        { depth: 0, role: 'leaf', subject: 'CN=cloudflare.com', keyDetail: 'ECDSA P-256', isAffectedP256CAKey: false },
+        { depth: 1, role: 'intermediate_ca', subject: 'CN=WE1, O=Google Trust Services', keyDetail: 'ECDSA P-256', isAffectedP256CAKey: true },
+        { depth: 2, role: 'root_ca', subject: 'CN=GTS Root R4, O=Google Trust Services LLC', keyDetail: 'ECDSA P-384', isAffectedP256CAKey: false },
+      ],
+    },
+    legacyTls: {
+      overallStatus: 'peer_rejected_version',
+      tls10: { status: 'rejected' },
+      tls11: { status: 'rejected' },
+    },
+    dualStack: {
+      status: 'dual_stack_consistent',
+      primary: { family: 'ipv4', ip: '104.16.132.229', tlsVersion: 'TLSv1.3', negotiatedGroup: 'X25519MLKEM768' },
+      secondary: { family: 'ipv6', ip: '2606:4700::6810:84e5', tlsVersion: 'TLSv1.3', negotiatedGroup: 'X25519MLKEM768' },
+      differences: [],
+    },
+    dnsSecurity: {
+      status: 'ok',
+      queriesUsed: 5,
+      dnssec: { status: 'observed_ad_from_configured_resolver', dsAlgorithms: [{ name: 'ECDSAP256SHA256' }], weakAlgorithms: [] },
+      httpsSvcb: { recordType: 'HTTPS', status: 'present', echPublished: false, alpns: ['h3', 'h2'] },
+      caa: { status: 'present', recordsCount: 4, matchedDomain: 'cloudflare.com', issue: ['letsencrypt.org', 'pki.goog'] },
+      daneTlsa: { status: 'not_found', queryName: '_443._tcp.cloudflare.com', records: [] },
+    },
+  };
+
+  let selectedProtocol = 'https';
+  let currentHost = 'cloudflare.com';
+  let isScanning = false;
+  let requestSeq = 0;
+
+  function selectProtocol(protoId) {
+    const def = protocols.find((p) => p.id === protoId) || protocols[0];
+    selectedProtocol = def.id;
+
+    document.querySelectorAll('[data-sc-prefix]').forEach((el) => {
+      el.textContent = def.prefix;
+    });
+    document.querySelectorAll('[data-sc-input]').forEach((inp) => {
+      inp.setAttribute('placeholder', def.placeholder);
+    });
+    document.querySelectorAll('[data-sc-proto]').forEach((btn) => {
+      const active = btn.getAttribute('data-sc-proto') === selectedProtocol;
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      btn.className = active
+        ? 'protocol-mode-btn px-3.5 py-1.5 rounded-full font-mono text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap bg-[#141414] text-white shadow-2xs'
+        : 'protocol-mode-btn px-3.5 py-1.5 rounded-full font-mono text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap bg-[#F3F5F2] text-[#5E5E5E] hover:bg-black/10 hover:text-[#141414]';
+    });
+  }
+
+  function syncHostInput(val) {
+    currentHost = val;
+    document.querySelectorAll('[data-sc-input]').forEach((inp) => {
+      if (inp.value !== val) inp.value = val;
+    });
+  }
+
+  document.querySelectorAll('[data-sc-input]').forEach((inp) => {
+    inp.addEventListener('input', (e) => syncHostInput(e.target.value));
+  });
+
+  document.querySelectorAll('[data-sc-proto]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (isScanning) return;
+      selectProtocol(btn.getAttribute('data-sc-proto') || 'https');
+      const clean = currentHost.trim().replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
+      const bareHost = clean.includes(':') ? clean.split(':')[0] : clean;
+      if (bareHost) syncHostInput(bareHost);
+    });
+  });
+
+  function setAllText(selector, text) {
+    document.querySelectorAll(selector).forEach((el) => {
+      el.textContent = String(text ?? '');
+    });
+  }
+
+  function formatTlsVersion(raw) {
+    const s = String(raw || 'TLS');
+    if (s === 'TLSv1.3') return 'TLS 1.3';
+    if (s === 'TLSv1.2') return 'TLS 1.2';
+    if (s === 'TLSv1.1') return 'TLS 1.1';
+    if (s === 'TLSv1.0') return 'TLS 1.0';
+    return s;
+  }
+
+  function formatCipherShort(raw) {
+    const s = String(raw || '—');
+    if (s === 'TLS_AES_128_GCM_SHA256') return 'AES-128-GCM';
+    if (s === 'TLS_AES_256_GCM_SHA384') return 'AES-256-GCM';
+    if (s === 'TLS_CHACHA20_POLY1305_SHA256') return 'ChaCha20-Poly1305';
+    return s.replace(/^TLS_/, '');
+  }
+
+  function formatCdnName(raw, httpSt) {
+    if (httpSt === 'failed') return isZh ? '探测未果' : 'Probe Failed';
+    if (httpSt === 'skipped') return isZh ? '非网页端口' : 'Skipped';
+    if (!raw || /^no cdn/i.test(raw)) return isZh ? '源站直连' : 'Direct / No CDN';
+    if (!isZh) return String(raw);
+    const s = String(raw);
+    if (/cloudflare/i.test(s)) return 'Cloudflare 边缘';
+    if (/fastly/i.test(s)) return 'Fastly 边缘';
+    if (/akamai/i.test(s)) return 'Akamai 边缘';
+    if (/cloudfront/i.test(s)) return 'CloudFront 边缘';
+    if (/aliyun|alibaba|tengine/i.test(s)) return '阿里云边缘';
+    if (/tencent|edgeone/i.test(s)) return '腾讯云边缘';
+    if (/google|gws/i.test(s)) return 'Google 边缘';
+    return s.replace(/\s*Edge$/i, ' 边缘');
+  }
+
+  function parseCertSubject(rawSubject, fallbackHost) {
+    const s = String(rawSubject || '').trim();
+    const cnMatch = s.match(/(?:^|,\s*)CN=([^,]+)/i);
+    const orgMatch = s.match(/(?:^|,\s*)O=([^,]+)/i);
+    const cn = cnMatch ? cnMatch[1].trim() : (s || fallbackHost || 'Certificate');
+    const org = orgMatch ? orgMatch[1].trim() : '';
+    return {
+      cn,
+      org: org && org.toLowerCase() !== cn.toLowerCase() ? org : '',
+    };
+  }
+
+  function formatCertRole(role) {
+    const r = String(role || '').toLowerCase();
+    if (isZh) {
+      if (r === 'leaf') return '站点证书';
+      if (r === 'intermediate_ca') return '中间 CA';
+      if (r === 'root_ca') return '根证书';
+      return '证书节点';
+    }
+    if (r === 'leaf') return 'Leaf Cert';
+    if (r === 'intermediate_ca') return 'Intermediate CA';
+    if (r === 'root_ca') return 'Root CA';
+    return 'Certificate';
+  }
+
+  function formatChrome2027Summary(c27St, rawSummary) {
+    if (!isZh && rawSummary) return rawSummary;
+    if (c27St === 'affected_all_paths' || c27St === 'observed_p256_ca') {
+      return isZh
+        ? '当前信任链的中间 CA 仍使用 ECDSA P-256 密钥，Chrome 计划自 2027-03-15 起停信，请在截止前确认签发商完成轮换。'
+        : 'Intermediate CA uses an ECDSA P-256 key; Chrome plans to distrust P-256 CA paths starting March 15, 2027.';
+    }
+    if (c27St === 'affected_partial_paths') {
+      return isZh
+        ? '部分信任路径包含 ECDSA P-256 中间 CA，虽存在备用路径，仍建议在 2027-03-15 前清理旧交叉签名链。'
+        : 'Some trust paths include an ECDSA P-256 CA; consider pruning legacy cross-signed paths before March 2027.';
+    }
+    if (c27St === 'not_affected_verified') {
+      return isZh
+        ? '已通过 Chrome 根证书库路径核验，中间 CA 与根证书均不受 2027 年 P-256 停信政策影响。'
+        : 'Verified against Chrome Root Store: intermediate and root CAs are unaffected by the 2027 P-256 policy.';
+    }
+    return isZh
+      ? '暂未构建完整的 Chrome 根证书信任路径，请查看完整路径报告进一步核实。'
+      : (rawSummary || 'Could not verify full Chrome Root Store path; inspect full report for details.');
+  }
+
+  function formatWireSummary(pqcB, clsB, rawObs) {
+    if (!isZh && rawObs) return rawObs;
+    if (pqcB > 1460) {
+      return isZh
+        ? `后量子握手首包为 ${pqcB.toLocaleString()} B（略超 1,460 B 常规单包阈值），建议保留传统算法回退以兼容老旧网络设备。`
+        : `PQC ClientHello is ${pqcB.toLocaleString()} B (above typical 1,460 B MSS); keep classical fallback enabled.`;
+    }
+    if (pqcB > 0) {
+      return isZh
+        ? `后量子握手首包 ${pqcB.toLocaleString()} B（传统握手 ${clsB.toLocaleString()} B），实测一次往返完成，无分片丢包。`
+        : `PQC ClientHello measured ${pqcB.toLocaleString()} B vs ${clsB.toLocaleString()} B classical with zero retry.`;
+    }
+    return isZh ? '已完成握手报文体积对比采样。' : 'ClientHello wire size comparison completed.';
+  }
+
+  function localizeApiError(rawMsg) {
+    const m = String(rawMsg || '');
+    if (!isZh) return m || 'Observation failed.';
+    if (/private|loopback|internal|reserved|ssrf/i.test(m)) return '安全限制：公网检测不支持内网或保留地址，请使用离线探针。';
+    if (/port|protocol|allow/i.test(m)) return '目标端口不在公网允许范围内，请切换上方协议标签或使用离线探针。';
+    if (/turnstile|captcha/i.test(m)) return '人机验证未通过，请刷新验证后重试。';
+    if (/rate|limit|too many/i.test(m)) return '请求过于频繁，请稍候片刻再试。';
+    if (/timeout|timed out|deadline/i.test(m)) return '连接目标超时，请确认域名与对应协议端口公网可达。';
+    if (/dns|resolve|no such host|nxdomain/i.test(m)) return '域名解析失败，请检查输入的域名是否正确。';
+    if (/invalid|host/i.test(m)) return '请输入有效的公网域名（例如 cloudflare.com）。';
+    return '探测未完成，请确认目标域名与所选协议端口公网可达。';
+  }
+
+  function renderResult(d, isLiveScan) {
+    const hasPqc = Boolean(d.tls?.isHybridMlKem || d.tls?.isPureMlKem);
+    const c27St = d.chrome2027?.status || 'unknown';
+    const c27Bad = c27St === 'affected_all_paths' || c27St === 'observed_p256_ca';
+    const ms = d.tls?.handshakeMs ?? 0;
+
+    // 1. Mode badge, metadata & banner tone
+    const modeLabel = d.isDemo
+      ? (isZh ? '示例数据' : 'DEMO')
+      : (isZh ? (d.cached ? '实时实测 · 缓存' : '实时实测') : (d.cached ? 'LIVE · CACHED' : 'LIVE SCAN'));
+    setAllText('[data-sc-mode]', modeLabel);
+
+    const metaLine = isZh
+      ? `${d.host}:${d.port}${d.pinnedIp ? ` · 节点 ${d.pinnedIp}` : ''} · 耗时 ${ms} ms`
+      : `${d.host}:${d.port}${d.pinnedIp ? ` · IP ${d.pinnedIp}` : ''} · ${ms} ms`;
+    setAllText('[data-sc-meta]', metaLine);
+
+    const banner = document.querySelector('[data-sc-verdict-banner]');
+    if (banner) {
+      banner.className = d.tls?.pqcMiddleboxIntolerance
+        ? 'rounded-2xl bg-gradient-to-r from-[#FEF2F2] to-[#FFFBFB] border border-[#C81E1E]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors'
+        : hasPqc
+          ? 'rounded-2xl bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border border-[#1D8C00]/18 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors'
+          : 'rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+    }
+
+    // 2. Verdict headline & primary action button
+    const group = d.tls?.negotiatedGroup || (isZh ? '未知算法' : 'Unknown');
+    const verdictText = d.tls?.pqcMiddleboxIntolerance
+      ? (isZh ? `后量子握手受链路阻断，已回退至 ${group}` : `Hybrid PQC dropped on wire · fallback to ${group}`)
+      : d.tls?.isPureMlKem
+        ? (isZh ? `已启用纯后量子密钥交换 · ${group}` : `Pure post-quantum key exchange active · ${group}`)
+        : d.tls?.isHybridMlKem
+          ? (isZh ? `已启用混合后量子密钥交换 · ${group}` : `Hybrid post-quantum key exchange active · ${group}`)
+          : (isZh ? `当前仅使用传统密钥交换 · ${group}` : `Classical key exchange only · ${group}`);
+    setAllText('[data-sc-verdict-title]', verdictText);
+
+    const nextHref = c27Bad
+      ? `${c27Base}?host=${encodeURIComponent(d.host || '')}`
+      : !hasPqc
+        ? genHref
+        : auditHref;
+    const nextText = c27Bad
+      ? (isZh ? '查看 2027 证书风险' : 'Chrome 2027 Risk')
+      : !hasPqc
+        ? (isZh ? '生成升级配置' : 'Upgrade Config')
+        : (isZh ? '离线核验源站' : 'Audit Origin');
+    document.querySelectorAll('[data-sc-next-link]').forEach((a) => a.setAttribute('href', nextHref));
+    setAllText('[data-sc-next-text]', nextText);
+
+    // 3. Core Dimensions & Crisp 2-4 Char Pills
+    const dims = d.dimensions || {};
+    const defVal = dims.defaultKex?.group || group;
+    const pSt = dims.purePqc?.status || 'not_supported';
+    const pureVal = pSt === 'supported'
+      ? (dims.purePqc.group || 'MLKEM1024')
+      : pSt === 'probe_failed'
+        ? (isZh ? '探测异常' : 'Probe Failed')
+        : (isZh ? '暂不支持' : 'Not Supported');
+    const clsVal = dims.classicalFallback?.supported
+      ? `${dims.classicalFallback.group || 'X25519'} ${isZh ? '正常' : 'OK'}`
+      : (isZh ? '回退失败' : 'Failed');
+    const leafKey = dims.authentication?.leafKeyDetail || 'X.509';
+    const authVal = isZh
+      ? (c27St === 'not_affected_verified'
+          ? '信任链正常'
+          : c27Bad
+            ? 'P-256 中间 CA'
+            : c27St === 'affected_partial_paths'
+              ? '部分路径受限'
+              : leafKey)
+      : (c27St === 'not_affected_verified'
+          ? 'Trust Chain OK'
+          : c27Bad
+            ? 'P-256 CA Chain'
+            : c27St === 'affected_partial_paths'
+              ? 'Partial CA Risk'
+              : leafKey);
+
+    setAllText('[data-sc-val="kex"]', defVal);
+    setAllText('[data-sc-val="pure"]', pureVal);
+    setAllText('[data-sc-val="cls"]', clsVal);
+    setAllText('[data-sc-val="auth"]', authVal);
+    document.querySelectorAll('[data-sc-val="auth"]').forEach((el) => {
+      el.className = c27Bad
+        ? 'font-mono text-[19px] font-extrabold text-[#C81E1E] truncate'
+        : c27St === 'not_affected_verified'
+          ? 'font-mono text-[19px] font-extrabold text-[#1D8C00] truncate'
+          : 'font-mono text-[19px] font-extrabold text-[#B45309] truncate';
+    });
+
+    const pillPalette = {
+      ok: 'bg-[#E8FDE0] text-[#1D8C00]',
+      warn: 'bg-[#FFFBEB] text-[#B45309]',
+      bad: 'bg-[#FEF2F2] text-[#C81E1E]',
+    };
+    const updatePills = (key, label, tone) => {
+      document.querySelectorAll(`[data-sc-pill="${key}"]`).forEach((el) => {
+        el.textContent = label;
+        el.className = `px-3 py-1 rounded-full text-[12.5px] font-bold shrink-0 ${pillPalette[tone]}`;
+      });
+    };
+    updatePills(
+      'kex',
+      hasPqc ? (isZh ? '已启用' : 'Active') : d.tls?.pqcMiddleboxIntolerance ? (isZh ? '链路受阻' : 'Blocked') : (isZh ? '传统算法' : 'Classical'),
+      hasPqc ? 'ok' : d.tls?.pqcMiddleboxIntolerance ? 'bad' : 'warn'
+    );
+    updatePills(
+      'auth',
+      c27St === 'not_affected_verified'
+        ? (isZh ? '不受影响' : 'Clear')
+        : c27Bad
+          ? (isZh ? '受影响' : 'Affected')
+          : c27St === 'affected_partial_paths'
+            ? (isZh ? '部分受限' : 'Partial')
+            : (isZh ? '待核验' : 'Check'),
+      c27St === 'not_affected_verified' ? 'ok' : c27Bad ? 'bad' : 'warn'
+    );
+
+    // 4. Transport, QUIC, Edge & Wire
+    const tlsVer = formatTlsVersion(d.tls?.version);
+    const alpnLabel = d.tls?.alpn === 'h2' ? 'HTTP/2' : d.tls?.alpn === 'http/1.1' ? 'HTTP/1.1' : (d.tls?.alpn || '');
+    setAllText('[data-sc-proto-alpn]', `${tlsVer}${alpnLabel ? ' · ' + alpnLabel : ''}`);
+    setAllText('[data-sc-cipher]', `${formatCipherShort(d.tls?.cipherSuite)} · ${ms} ms`);
+
+    const q = d.http3Quic;
+    let quicShort = isZh ? '非网页端口' : 'Non-HTTPS';
+    let quicToneClass = 'font-mono text-[19px] font-extrabold text-[#5E5E5E] truncate';
+    if (q && q.status === 'negotiated') {
+      const isPq = Boolean(q.isHybridMlKem || q.isPureMlKem);
+      quicShort = isZh
+        ? `${isPq ? '支持后量子' : '传统密钥'} · ${q.handshakeMs} ms`
+        : `HTTP/3 ${isPq ? 'PQC' : 'Classical'} · ${q.handshakeMs} ms`;
+      quicToneClass = isPq
+        ? 'font-mono text-[19px] font-extrabold text-[#1D8C00] truncate'
+        : 'font-mono text-[19px] font-extrabold text-[#141414] truncate';
+    } else if (q && q.status === 'timeout') {
+      quicShort = isZh ? '连接超时' : 'Timeout';
+    } else if (q && q.status && q.status !== 'skipped') {
+      quicShort = isZh ? '未开启' : 'Disabled';
+    }
+    setAllText('[data-sc-quic-short]', quicShort);
+    document.querySelectorAll('[data-sc-quic-short]').forEach((el) => { el.className = quicToneClass; });
+
+    const httpSt = d.edgeVsOrigin?.httpProbeStatus || 'unknown';
+    const cdnTxt = formatCdnName(d.edgeVsOrigin?.cdnDetected, httpSt);
+    setAllText('[data-sc-cdn]', cdnTxt);
+
+    const hstsTxt = isZh
+      ? (d.edgeVsOrigin?.hsts === 'enabled' ? 'HSTS 已开启' : d.edgeVsOrigin?.hsts === 'not_set' ? '未设置 HSTS' : 'HSTS 未知')
+      : (d.edgeVsOrigin?.hsts === 'enabled' ? 'HSTS Enabled' : d.edgeVsOrigin?.hsts === 'not_set' ? 'HSTS Not Set' : 'HSTS Unknown');
+    const h3Adv = isZh
+      ? (d.edgeVsOrigin?.http3Advertised === 'advertised' ? '已声明 HTTP/3' : '未声明 HTTP/3')
+      : (d.edgeVsOrigin?.http3Advertised === 'advertised' ? 'HTTP/3 Advertised' : 'No Alt-Svc h3');
+    setAllText('[data-sc-edge-flags]', `${hstsTxt} · ${h3Adv}`);
+
+    const pqcB = d.handshakeWire?.pqc?.clientHelloRecordBytes || 0;
+    const clsB = d.handshakeWire?.classical?.clientHelloRecordBytes || 0;
+    const delta = d.handshakeWire?.clientHelloDeltaBytes;
+    setAllText(
+      '[data-sc-pqc-bytes]',
+      pqcB ? `${pqcB.toLocaleString()} B${delta != null ? ` (${delta >= 0 ? '+' : ''}${delta.toLocaleString()} B)` : ''}` : (isZh ? '未采样' : 'N/A')
+    );
+    setAllText('[data-sc-cls-bytes]', clsB ? `${clsB.toLocaleString()} B` : (isZh ? '未采样' : 'N/A'));
+    setAllText('[data-sc-wire-note]', formatWireSummary(pqcB, clsB, d.handshakeWire?.observation));
+    setAllText(
+      '[data-sc-acc="wire"]',
+      isZh
+        ? `后量子 ${pqcB ? pqcB.toLocaleString() + ' B' : '—'} / 传统 ${clsB ? clsB.toLocaleString() + ' B' : '—'}`
+        : `PQC ${pqcB ? pqcB.toLocaleString() + ' B' : '—'} vs ${clsB ? clsB.toLocaleString() + ' B' : '—'}`
+    );
+
+    const pqcPct = `${Math.min(100, Math.max(8, Math.round((pqcB / 2000) * 100)))}%`;
+    const clsPct = `${Math.min(100, Math.max(8, Math.round((clsB / 2000) * 100)))}%`;
+    document.querySelectorAll('[data-sc-pqc-bar]').forEach((b) => { b.style.width = pqcPct; });
+    document.querySelectorAll('[data-sc-cls-bar]').forEach((b) => { b.style.width = clsPct; });
+
+    // 5. Chrome 2027 Trust Chain
+    const caPillText = isZh
+      ? (c27Bad ? '受影响' : c27St === 'not_affected_verified' ? '不受影响' : c27St === 'affected_partial_paths' ? '部分受限' : '待核验')
+      : (c27Bad ? 'Affected' : c27St === 'not_affected_verified' ? 'Clear' : c27St === 'affected_partial_paths' ? 'Partial' : 'Check');
+    setAllText('[data-sc-ca-pill]', caPillText);
+    document.querySelectorAll('[data-sc-ca-pill]').forEach((el) => {
+      el.className = c27Bad
+        ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] border border-[#C81E1E]/20 text-[12.5px] font-bold shrink-0'
+        : c27St === 'not_affected_verified'
+          ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] border border-[#1D8C00]/20 text-[12.5px] font-bold shrink-0'
+          : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/20 text-[12.5px] font-bold shrink-0';
+    });
+    setAllText('[data-sc-ca-summary]', formatChrome2027Summary(c27St, d.chrome2027?.summary));
+
+    const pathCount = d.chrome2027?.verifiedPathCount ?? 0;
+    setAllText(
+      '[data-sc-chrome-store]',
+      isZh
+        ? `Chrome 根证书库 · ${pathCount} 条有效路径`
+        : `Chrome Root Store · ${pathCount} verified path(s)`
+    );
+    document.querySelectorAll('[data-sc-c27-link]').forEach((a) => {
+      if (d.host) a.setAttribute('href', `${c27Base}?host=${encodeURIComponent(d.host)}`);
+    });
+
+    const chainNodes = (d.chrome2027?.verifiedPaths && d.chrome2027.verifiedPaths[0]?.certs) || d.chrome2027?.servedChain || [];
+    document.querySelectorAll('[data-sc-chain-list]').forEach((listEl) => {
+      listEl.textContent = '';
+      if (!chainNodes.length) {
+        const empty = document.createElement('div');
+        empty.className = 'text-[14px] text-[#4A4A4A] py-1';
+        empty.textContent = isZh ? '已通过 Chrome 根证书库校验，未检出受影响中间 CA。' : 'Verified against Chrome Root Store.';
+        listEl.appendChild(empty);
+        return;
+      }
+      chainNodes.forEach((c) => {
+        const parsed = parseCertSubject(c.subject, d.host);
+        const bad = Boolean(c.isAffectedP256CAKey);
+        const row = document.createElement('div');
+        row.className = bad
+          ? 'flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/20'
+          : 'flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-black/6';
+
+        const left = document.createElement('div');
+        left.className = 'flex flex-wrap items-center gap-2 min-w-0';
+        const roleTag = document.createElement('span');
+        roleTag.className = bad
+          ? 'px-2.5 py-0.5 rounded-md bg-white text-[#C81E1E] text-[12px] font-bold shrink-0'
+          : 'px-2.5 py-0.5 rounded-md bg-[#F2F4F1] text-[#5E5E5E] text-[12px] font-bold shrink-0';
+        roleTag.textContent = formatCertRole(c.role);
+
+        const cnSpan = document.createElement('span');
+        cnSpan.className = 'text-[14px] font-bold text-[#141414] truncate';
+        cnSpan.textContent = parsed.cn;
+        left.appendChild(roleTag);
+        left.appendChild(cnSpan);
+
+        if (parsed.org) {
+          const orgSpan = document.createElement('span');
+          orgSpan.className = 'text-[13px] text-[#6E6E6E] truncate';
+          orgSpan.textContent = `· ${parsed.org}`;
+          left.appendChild(orgSpan);
+        }
+
+        const right = document.createElement('div');
+        right.className = 'flex items-center gap-2 shrink-0';
+        const keySpan = document.createElement('span');
+        keySpan.className = bad ? 'font-mono text-[13px] font-bold text-[#C81E1E]' : 'font-mono text-[13px] font-semibold text-[#4A4A4A]';
+        keySpan.textContent = c.keyDetail || 'X.509';
+        right.appendChild(keySpan);
+
+        if (bad) {
+          const warnBadge = document.createElement('span');
+          warnBadge.className = 'px-2.5 py-0.5 rounded-full bg-[#C81E1E] text-white text-[12px] font-bold';
+          warnBadge.textContent = isZh ? '2027 停信' : '2027 Distrust';
+          right.appendChild(warnBadge);
+        }
+
+        row.appendChild(left);
+        row.appendChild(right);
+        listEl.appendChild(row);
+      });
+    });
+
+    // 6. Legacy TLS
+    const lt = d.legacyTls;
+    if (lt) {
+      const legShort = isZh
+        ? (lt.overallStatus === 'legacy_protocol_accepted'
+            ? '允许旧版'
+            : lt.overallStatus === 'peer_rejected_version'
+              ? '已拒绝'
+              : lt.overallStatus === 'skipped'
+                ? '已跳过'
+                : '未确定')
+        : (lt.overallStatus === 'legacy_protocol_accepted'
+            ? 'Accepted'
+            : lt.overallStatus === 'peer_rejected_version'
+              ? 'Rejected'
+              : lt.overallStatus === 'skipped'
+                ? 'Skipped'
+                : 'Unknown');
+      setAllText('[data-sc-legacy-pill]', legShort);
+      document.querySelectorAll('[data-sc-legacy-pill]').forEach((el) => {
+        el.className = lt.overallStatus === 'legacy_protocol_accepted'
+          ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold shrink-0'
+          : lt.overallStatus === 'peer_rejected_version'
+            ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold shrink-0'
+            : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold shrink-0';
+      });
+
+      const canonicalLegEl = document.getElementById('obs-legacy-pill');
+      if (canonicalLegEl) {
+        canonicalLegEl.textContent = lt.overallStatus === 'legacy_protocol_accepted'
+          ? 'LEGACY ACCEPTED'
+          : lt.overallStatus === 'peer_rejected_version'
+            ? 'Explicitly Rejected (Alert 70)'
+            : lt.overallStatus === 'skipped'
+              ? 'Skipped (N/A)'
+              : 'Inconclusive';
+      }
+    }
+
+    // 7. Dual-Stack IPv4 / IPv6
+    const ds = d.dualStack;
+    if (ds) {
+      const dsShortMap = isZh
+        ? {
+            dual_stack_consistent: '双栈一致',
+            dual_stack_different: '双栈差异',
+            dual_stack_secondary_unreachable: '副栈不通',
+            single_stack_v4: '单栈 IPv4',
+            single_stack_v6: '单栈 IPv6',
+            skipped_budget: '已跳过',
+          }
+        : {
+            dual_stack_consistent: 'Consistent',
+            dual_stack_different: 'Differences',
+            dual_stack_secondary_unreachable: 'Unreachable',
+            single_stack_v4: 'IPv4 Only',
+            single_stack_v6: 'IPv6 Only',
+            skipped_budget: 'Skipped',
+          };
+      setAllText('[data-sc-ds-pill]', dsShortMap[ds.status] || (isZh ? '待核实' : 'Unknown'));
+      document.querySelectorAll('[data-sc-ds-pill]').forEach((el) => {
+        const ok = ds.status === 'dual_stack_consistent';
+        const bad = ds.status === 'dual_stack_secondary_unreachable';
+        el.className = ok
+          ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold shrink-0'
+          : bad
+            ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold shrink-0'
+            : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold shrink-0';
+      });
+
+      const canonicalDsEl = document.getElementById('obs-ds-pill');
+      if (canonicalDsEl) {
+        const canonicalDsMap = {
+          dual_stack_consistent: 'Dual-Stack Consistent',
+          dual_stack_different: 'Dual-Stack Differences',
+          dual_stack_secondary_unreachable: 'Secondary Unreachable',
+          single_stack_v4: 'Single Stack (IPv4)',
+          single_stack_v6: 'Single Stack (IPv6)',
+          skipped_budget: 'Skipped (Budget)',
+        };
+        canonicalDsEl.textContent = canonicalDsMap[ds.status] || String(ds.status || 'Unknown');
+      }
+
+      if (ds.primary) {
+        const fam = String(ds.primary.family || 'ipv4').toUpperCase();
+        setAllText(
+          '[data-sc-ds-primary]',
+          isZh
+            ? `主栈 ${fam}（${ds.primary.ip}）· ${formatTlsVersion(ds.primary.tlsVersion)} · ${ds.primary.negotiatedGroup || '—'}`
+            : `Primary ${fam} (${ds.primary.ip}) · ${formatTlsVersion(ds.primary.tlsVersion)} · ${ds.primary.negotiatedGroup || '—'}`
+        );
+      }
+      document.querySelectorAll('[data-sc-ds-secondary]').forEach((secEl) => {
+        if (ds.secondary) {
+          const fam = String(ds.secondary.family || 'ipv6').toUpperCase();
+          secEl.classList.remove('hidden');
+          secEl.textContent = ds.secondary.error
+            ? (isZh ? `副栈 ${fam}（${ds.secondary.ip}）· 连接未通` : `Secondary ${fam} (${ds.secondary.ip}) · Unreachable`)
+            : (isZh
+                ? `副栈 ${fam}（${ds.secondary.ip}）· ${formatTlsVersion(ds.secondary.tlsVersion)} · ${ds.secondary.negotiatedGroup || '—'}`
+                : `Secondary ${fam} (${ds.secondary.ip}) · ${formatTlsVersion(ds.secondary.tlsVersion)} · ${ds.secondary.negotiatedGroup || '—'}`);
+        } else {
+          secEl.classList.add('hidden');
+        }
+      });
+    }
+
+    // 8. DNS Security Records
+    const dn = d.dnsSecurity;
+    if (dn) {
+      setAllText('[data-sc-dns-pill]', isZh ? (dn.status === 'ok' ? '解析正常' : '部分完成') : (dn.status === 'ok' ? 'Verified' : 'Partial'));
+
+      const tiles = [];
+      if (dn.dnssec) {
+        const algs = [...(dn.dnssec.dsAlgorithms || []), ...(dn.dnssec.dnskeyAlgorithms || [])].map((a) => a.name);
+        const uniq = [...new Set(algs)];
+        const weak = (dn.dnssec.weakAlgorithms || []).length > 0;
+        const signed = dn.dnssec.status === 'observed_ad_from_configured_resolver' || uniq.length > 0;
+        tiles.push({
+          title: isZh ? 'DNSSEC 域名签名' : 'DNSSEC',
+          val: isZh ? (weak ? '含弱算法' : signed ? '已开启' : '未开启') : (weak ? 'Weak Alg' : signed ? 'Signed' : 'Unsigned'),
+          sub: weak
+            ? (isZh ? `弱算法：${dn.dnssec.weakAlgorithms.join(', ')}` : `Weak: ${dn.dnssec.weakAlgorithms.join(', ')}`)
+            : uniq.length
+              ? uniq.join(', ')
+              : (isZh ? '未发布 DS 记录' : 'No DS record'),
+          warn: weak,
+          ok: signed && !weak,
+        });
+      }
+      if (dn.httpsSvcb && dn.httpsSvcb.status !== 'skipped') {
+        const hasRec = dn.httpsSvcb.status === 'present';
+        tiles.push({
+          title: isZh ? 'HTTPS / ECH 记录' : 'HTTPS / ECH',
+          val: dn.httpsSvcb.echPublished
+            ? (isZh ? '已开启 ECH' : 'ECH Active')
+            : hasRec
+              ? (isZh ? '已配置' : 'Present')
+              : (isZh ? '未配置' : 'Not Found'),
+          sub: (dn.httpsSvcb.alpns || []).length
+            ? (isZh ? `协议：${dn.httpsSvcb.alpns.join(', ')}` : `ALPN: ${dn.httpsSvcb.alpns.join(', ')}`)
+            : (isZh ? '未发布服务绑定记录' : 'No HTTPS record'),
+          warn: false,
+          ok: hasRec,
+        });
+      }
+      if (dn.caa) {
+        const hasCaa = dn.caa.status === 'present';
+        const issuers = [...(dn.caa.issue || []), ...(dn.caa.issueWild || [])];
+        tiles.push({
+          title: isZh ? 'CAA 签发限制' : 'CAA Policy',
+          val: hasCaa
+            ? (isZh ? `已限制（${dn.caa.recordsCount} 条）` : `${dn.caa.recordsCount} Record(s)`)
+            : (isZh ? '未限制' : 'Not Set'),
+          sub: hasCaa && issuers.length
+            ? issuers.slice(0, 2).join(', ')
+            : (isZh ? '未限制签发 CA' : 'Any CA allowed'),
+          warn: false,
+          ok: hasCaa,
+        });
+      }
+      if (dn.daneTlsa) {
+        const hasDane = dn.daneTlsa.status === 'present';
+        const first = (dn.daneTlsa.records || [])[0];
+        tiles.push({
+          title: isZh ? 'DANE TLSA 记录' : 'DANE TLSA',
+          val: hasDane
+            ? (isZh ? `已配置（${dn.daneTlsa.records.length} 条）` : `${dn.daneTlsa.records.length} Record(s)`)
+            : (isZh ? '未配置' : 'Not Set'),
+          sub: first
+            ? `${first.usageLabel} / ${first.matchingLabel}`
+            : (isZh ? '常规网站无需开启' : 'Optional for HTTPS'),
+          warn: false,
+          ok: hasDane,
+        });
+      }
+      if (dn.mtaSts && dn.mtaSts.status !== 'skipped') {
+        const hasSts = dn.mtaSts.status === 'present';
+        tiles.push({
+          title: isZh ? 'MTA-STS 邮件策略' : 'MTA-STS',
+          val: hasSts ? (isZh ? '已启用 STSv1' : 'STSv1 Active') : (isZh ? '未配置' : 'Not Set'),
+          sub: hasSts && dn.mtaSts.policyId ? `ID: ${String(dn.mtaSts.policyId).slice(0, 40)}` : (dn.mtaSts.queryName || ''),
+          warn: false,
+          ok: hasSts,
+        });
+      }
+
+      document.querySelectorAll('[data-sc-dns-grid]').forEach((grid) => {
+        grid.textContent = '';
+        tiles.forEach((tile) => {
+          const box = document.createElement('div');
+          box.className = 'p-4 rounded-2xl bg-white border border-black/7 space-y-1';
+          const t = document.createElement('div');
+          t.className = 'text-[13px] font-semibold text-[#6E6E6E]';
+          t.textContent = tile.title;
+          const v = document.createElement('div');
+          v.className = tile.warn
+            ? 'text-[15px] font-extrabold text-[#C81E1E] break-words'
+            : tile.ok
+              ? 'text-[15px] font-extrabold text-[#1D8C00] break-words'
+              : 'text-[15px] font-extrabold text-[#141414] break-words';
+          v.textContent = String(tile.val).slice(0, 80);
+          box.appendChild(t);
+          box.appendChild(v);
+          if (tile.sub) {
+            const s = document.createElement('div');
+            s.className = 'font-mono text-[12.5px] text-[#6E6E6E] truncate';
+            s.textContent = String(tile.sub).slice(0, 120);
+            box.appendChild(s);
+          }
+          grid.appendChild(box);
+        });
+      });
+
+      const canonicalDnsRows = document.getElementById('obs-dns-rows');
+      if (canonicalDnsRows) {
+        canonicalDnsRows.textContent = '';
+        tiles.forEach((tile) => {
+          const r = document.createElement('div');
+          r.textContent = `${tile.title}: ${tile.val} (${tile.sub || ''})`;
+          canonicalDnsRows.appendChild(r);
+        });
+      }
+    }
+
+    // 9. Protocol Extra (STARTTLS / DoQ / DoT)
+    const hasExtra = Boolean(d.starttls || d.doq || d.dotQuery);
+    document.querySelectorAll('[data-sc-extra-wrap]').forEach((wrap) => {
+      wrap.classList.toggle('hidden', !hasExtra);
+    });
+    const canonicalExtraCard = document.getElementById('card-proto-extra');
+    if (canonicalExtraCard) {
+      canonicalExtraCard.classList.toggle('hidden', !hasExtra);
+    }
+
+    if (hasExtra) {
+      setAllText(
+        '[data-sc-extra-title]',
+        d.starttls
+          ? (isZh ? 'STARTTLS 协议升级校验' : 'STARTTLS Upgrade Check')
+          : (isZh ? '加密 DNS 专项校验（DoT / DoQ）' : 'Encrypted DNS (DoT / DoQ)')
+      );
+      const extraStatus = d.starttls
+        ? (d.starttls.unexpectedPreTlsBytesObserved
+            ? (isZh ? '明文异常' : 'Pre-TLS Alert')
+            : d.starttls.upgraded
+              ? (isZh ? '升级正常' : 'Upgraded')
+              : (isZh ? '升级失败' : 'Failed'))
+        : (d.doq?.status === 'verified_dns_response'
+            ? (isZh ? 'DoQ 已验证' : 'DoQ Verified')
+            : d.dotQuery?.status === 'ok'
+              ? (isZh ? 'DoT 正常' : 'DoT Live')
+              : (isZh ? '已采样' : 'Observed'));
+      setAllText('[data-sc-extra-pill]', extraStatus);
+
+      const buildExtraRows = (container) => {
+        container.textContent = '';
+        const pushRow = (label, val, alert) => {
+          const r = document.createElement('div');
+          r.className = alert
+            ? 'p-3 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[13.5px] text-[#C81E1E] font-semibold break-words'
+            : 'p-3 rounded-xl bg-white border border-black/6 text-[13.5px] text-[#141414] break-words';
+          r.textContent = `${label}：${String(val).slice(0, 240)}`;
+          container.appendChild(r);
+        };
+        if (d.starttls) {
+          if (d.starttls.banner) pushRow(isZh ? '明文服务横幅' : 'Banner', d.starttls.banner, false);
+          pushRow(
+            isZh ? '声明支持 STARTTLS' : 'STARTTLS Advertised',
+            d.starttls.starttlsAdvertised ? (isZh ? '已声明' : 'Yes') : (isZh ? '未声明' : 'No'),
+            !d.starttls.starttlsAdvertised
+          );
+          pushRow(
+            isZh ? '加密前夹带异常字节' : 'Pre-TLS Bytes',
+            d.starttls.unexpectedPreTlsBytesObserved ? (isZh ? '检出异常（已中止）' : 'Observed') : (isZh ? '未检出' : 'None'),
+            d.starttls.unexpectedPreTlsBytesObserved
+          );
+        } else {
+          if (d.doq) pushRow('DoQ (UDP 853)', d.doq.negotiatedGroup || d.doq.status, false);
+          if (d.dotQuery) pushRow('DoT (TCP 853)', d.dotQuery.rcode || d.dotQuery.status, false);
+        }
+      };
+
+      document.querySelectorAll('[data-sc-extra-rows]').forEach(buildExtraRows);
+      const canonicalExtraRows = document.getElementById('obs-proto-extra-rows');
+      if (canonicalExtraRows) buildExtraRows(canonicalExtraRows);
+    }
+
+    const canonicalAdv = document.getElementById('obs-advanced-grid');
+    if (canonicalAdv && isLiveScan) {
+      const hasAdv = Boolean(d.legacyTls || d.dualStack || d.dnsSecurity || hasExtra);
+      canonicalAdv.classList.toggle('hidden', !hasAdv);
+    }
+  }
+
+  function setBusy(busy) {
+    isScanning = busy;
+    document.querySelectorAll('[data-sc-beam]').forEach((b) => b.classList.toggle('ut-scan-beam', busy));
+    document.querySelectorAll('[data-sc-submit]').forEach((btn) => { btn.disabled = busy; });
+    document.querySelectorAll('[data-sc-submit-label]').forEach((lbl) => {
+      lbl.textContent = busy ? (isZh ? '检测中…' : 'Scanning…') : (isZh ? '立即检测' : 'Scan Now');
+    });
+    document.querySelectorAll('[data-sc-quick], [data-sc-proto]').forEach((btn) => {
+      btn.disabled = busy;
+      btn.classList.toggle('opacity-50', busy);
+    });
+  }
+
+  async function executeScan(rawHost) {
+    const host = String(rawHost || '').trim();
+    if (!host || isScanning) return;
+    syncHostInput(host);
+    const mySeq = ++requestSeq;
+    document.querySelectorAll('[data-sc-error]').forEach((e) => e.classList.add('hidden'));
+    setBusy(true);
+
+    const tsField = document.querySelector('input[name="cf-turnstile-response"]');
+    const turnstileToken = tsField ? tsField.value : undefined;
+
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ host, protocol: selectedProtocol, turnstileToken }),
+      });
+      const data = await res.json();
+      if (mySeq !== requestSeq) return;
+      if (!res.ok) throw new Error(data.error || 'Observation failed.');
+      renderResult(data, true);
+    } catch (err) {
+      if (mySeq !== requestSeq) return;
+      const rawMsg = err instanceof Error ? err.message : 'Network error.';
+      const msg = localizeApiError(rawMsg);
+      document.querySelectorAll('[data-sc-error]').forEach((e) => {
+        e.textContent = msg;
+        e.classList.remove('hidden');
+      });
+    } finally {
+      if (mySeq === requestSeq) {
+        setBusy(false);
+        if (window.turnstile && typeof window.turnstile.reset === 'function') {
+          window.turnstile.reset();
+        }
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-sc-form]').forEach((f) => {
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = f.querySelector('[data-sc-input]');
+      executeScan(inp ? inp.value : currentHost);
+    });
+  });
+
+  document.querySelectorAll('[data-sc-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (isScanning) return;
+      const domain = btn.getAttribute('data-sc-quick');
+      if (domain) {
+        selectProtocol('https');
+        executeScan(domain);
+      }
+    });
+  });
+
+  renderResult(DEMO_BASELINE, false);
+</script>

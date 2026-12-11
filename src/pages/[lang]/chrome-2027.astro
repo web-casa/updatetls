@@ -1,7 +1,7 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
-import { getTurnstileSiteKey, isTurnstileEnforced } from '../../lib/scanGate';
+import { getTurnstileSiteKey } from '../../lib/scanGate';
 import rawCqrp from '../../../data/cqrp-cosigners.json';
 
 interface CqrpOperator { name: string; email?: string[] }
@@ -20,111 +20,120 @@ const cqrpIssuers = (rawCqrp.issuers || []) as CqrpIssuer[];
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
+const isZh = lang === 'zh';
 
 const turnstileSiteKey = getTurnstileSiteKey();
-const turnstileEnforced = isTurnstileEnforced();
+const quickDomains = ['cloudflare.com', 'letsencrypt.org', 'google.com', 'github.com'];
 
 const copy =
-  lang === 'zh'
+  isZh
     ? {
-        title: 'Chrome 2027 ECDSA P-256 CA 证书兼容检测',
-        desc: '基于内置 Chrome Root Store v45（95 个信任根）真实构建 VerifiedChains（含根证书与交叉签名替代路径），提前排查 Google Chrome 2027-03-15 ECDSA P-256 CA 停信影响。',
-        pill: 'Chrome 164+ · 2027-03-15 政策专项检测 · Chrome Root Store v45',
+        title: 'Chrome 2027 证书链兼容检测',
+        desc: '基于内置 Chrome 根证书库（95 个信任根）构建真实信任路径，提前排查 2027-03-15 ECDSA P-256 CA 停信影响。',
+        pill: 'Chrome 164+ · 2027-03-15 证书停信专项检测',
         h1: 'Chrome 2027 证书链兼容检测',
-        sub: 'Google 计划于 2027 年 3 月 15 日起停止信任链上包含 ECDSA P-256 密钥的 CA（约影响全球 25% 未过期证书，且 HSTS 站点将出现无法跳过的全屏阻断）。本工具直接用内置 Chrome Root Store v45 跑通真实 VerifiedChains，补全服务端省略的根证书与交叉签名路径。',
-        placeholder: '输入公网域名（如 cloudflare.com 或 yoursite.com）',
-        btn: '检测 Chrome 2027 信任路径',
-        probing: '验证信任链中...',
-        quickLabel: '快捷实测：',
-        ruleTitle: '三条核心规则边界（别被误导）',
+        sub: 'Google 计划自 2027 年 3 月 15 日起停止信任链上包含 ECDSA P-256 密钥的中间 CA 与根 CA。本工具使用内置 Chrome 根证书库还原真实浏览器信任路径，补全服务端省略的根证书与交叉签名链。',
+        placeholder: 'cloudflare.com',
+        btn: '立即检测',
+        probing: '检测中…',
+        quickLabel: '示例站点：',
+        ruleTitle: '三条核心判定边界',
         rules: [
           {
-            badge: '受阻断',
+            badge: '受影响',
             tone: 'red',
-            title: '任意中间 CA / 根 CA / 交叉签名 CA 使用 ECDSA P-256',
-            body: '只要 Chrome 构建出的信任路径中存在 IsCA=true 且公钥为 ECDSA P-256 (secp256r1) 的证书（例如部分 Google Trust Services WE1、Let’s Encrypt 早期链或老旧托管中间 CA），2027-03-15 起将被停信。',
+            title: '中间 CA 或根 CA 使用 ECDSA P-256 密钥',
+            body: '只要浏览器构建的信任路径中存在公钥为 ECDSA P-256 的 CA 证书（如 Google Trust Services WE1），2027-03-15 起将在 Chrome 164+ 中被停止信任。',
           },
           {
             badge: '暂不阻断',
             tone: 'amber',
-            title: '网站自身的叶子证书（Leaf）使用 ECDSA P-256',
-            body: '2027-03-15 规则针对的是 CA 密钥而非叶子密钥；但 Google 同样建议逐步把服务器叶子密钥升级至 P-384 或 RSA-3072+（并搭配混合 ML-KEM 保护会话机密性）。',
+            title: '站点自身证书使用 ECDSA P-256 密钥',
+            body: '2027 年 3 月停信规则仅针对签发机构 CA 密钥，网站自身的服务器证书暂不受阻断；建议后续按计划平滑升级至 P-384 或 RSA-3072+。',
           },
           {
-            badge: '为什么必须用 Chrome Root Store',
+            badge: '核验原理',
             tone: 'green',
-            title: '服务器下发链 ≠ Chrome 最终信任链',
-            body: '绝大多数服务器不会下发根证书，且存在交叉签名替代链。仅扫描服务器发来的 PeerCertificates 会漏掉 P-256 根证书或误判替代链；本引擎内置 Chrome Root Store v45（95 个官方根）实测全部 VerifiedChains。',
+            title: '服务端下发链不等于浏览器最终信任链',
+            body: '服务器通常不下发根证书，且存在多条交叉签名路径。本引擎内置官方 95 个信任根实测完整路径，避免漏判根证书或误判备用链。',
           },
         ],
-        remediationTitle: '按证书颁发方 / CDN 的实操应对方案',
+        remediationTitle: '不同证书来源的应对方案',
         remediations: [
           {
-            provider: 'Cloudflare Universal SSL / Google Trust Services (WE1)',
-            action: 'Cloudflare 免费证书目前大量由 GTS WE1（ECDSA P-256 中间 CA）签发。无需手工换链，但请在 2027 年 1–2 月复测确认 Cloudflare 是否已自动轮换至 P-384/RSA 链，或提前在 Advanced Certificate Manager 指定非 P-256 签发方。',
+            tag: '托管 CDN',
+            provider: 'Cloudflare 免费证书 / Google Trust Services (WE1)',
+            action: '当前大量 Cloudflare 托管证书由 GTS WE1（P-256 中间 CA）签发。无需手动替换服务器文件，建议在 2027 年初复测确认平台自动轮换进度，或在高级证书管理中指定非 P-256 签发商。',
           },
           {
-            provider: 'Let’s Encrypt（E5/E6 vs R10/R11/R12）',
-            action: 'Let’s Encrypt ECDSA 中间 CA（E5/E6）采用 ECDSA P-384、根证书 ISRG Root X2 为 P-384（交叉签名 ISRG Root X1 为 RSA-4096），均不受 2027 P-256 CA 停信影响。使用 certbot/acme.sh 保持默认链并定期复测即可。',
+            tag: '免费自动签发',
+            provider: 'Let’s Encrypt（E5 / E6 与 R10 / R11）',
+            action: 'Let’s Encrypt 现行 ECDSA 中间 CA（E5 / E6）采用 P-384，根证书 ISRG Root X2 为 P-384（交叉签名 X1 为 RSA-4096），均不受本次停信政策影响，保持自动续期即可。',
           },
           {
-            provider: 'DigiCert / Sectigo / GlobalSign / 自建托管证书',
-            action: '若下方 Verified Path 标红了中间 CA 或根 CA，请联系 CA 申请重新签发（Reissue）至 P-384 或 RSA-3072/4096 中间 CA，更新 Nginx/HAProxy/ALB 的 fullchain.pem 后立刻用本页复测。',
+            tag: '商业证书',
+            provider: 'DigiCert / Sectigo / GlobalSign 等独立部署证书',
+            action: '若上方验证路径标红了中间 CA，请在 2027-03-15 前向证书商申请重签（Reissue）至 P-384 或 RSA-3072/4096 签发链，更新 fullchain.pem 后重新检测。',
           },
           {
-            provider: '不完整链（Unknown — Trust Path Not Verified）',
-            action: '若本页返回 Unknown 且提示 unknown authority，说明服务器可能漏配了中间证书（Nginx 误用 cert.pem 而非 fullchain.pem）或为私有 CA。请补全中间链后复测，切勿误判为安全。',
+            tag: '链不完整',
+            provider: '提示“未能构建完整信任路径”的站点',
+            action: '通常因为 Nginx / 负载均衡器仅配置了站点单证书而漏配中间证书链（误用 cert.pem 而非 fullchain.pem）。请补全完整证书链后复测，切勿将“待核验”视为安全。',
           },
         ],
       }
     : {
         title: 'Chrome 2027 ECDSA P-256 CA Certificate Compatibility Checker',
-        desc: 'Verify real TLS certificate trust paths against the embedded Chrome Root Store v45 (95 roots) to detect Chrome’s planned March 15, 2027 ECDSA P-256 CA distrust before it breaks HSTS sites.',
-        pill: 'Chrome 164+ · March 15, 2027 Policy Checker · Chrome Root Store v45',
-        h1: 'Chrome 2027 Certificate Compatibility Checker',
-        sub: 'Starting March 15, 2027 (Chrome 164+), Chrome plans to distrust TLS chains where any root, intermediate, or cross-signed CA uses an ECDSA P-256 key (~25% of unexpired chains; hard-blocking HSTS sites). This tool builds real VerifiedChains against embedded Chrome Root Store v45 instead of guessing from raw served certs.',
-        placeholder: 'Enter public domain (e.g. cloudflare.com or yoursite.com)',
-        btn: 'Check Chrome 2027 Paths',
-        probing: 'Verifying Trust Paths...',
-        quickLabel: 'Quick checks:',
-        ruleTitle: 'Three Exact Policy Boundaries (No FUD)',
+        desc: 'Verify real TLS certificate trust paths against the embedded Chrome Root Store (95 roots) to detect Chrome’s planned March 15, 2027 ECDSA P-256 CA distrust.',
+        pill: 'Chrome 164+ · March 15, 2027 Policy Checker',
+        h1: 'Chrome 2027 Certificate Checker',
+        sub: 'Starting March 15, 2027 (Chrome 164+), Chrome plans to distrust TLS chains where any root or intermediate CA uses an ECDSA P-256 key. This tool verifies full paths against the embedded Chrome Root Store.',
+        placeholder: 'cloudflare.com',
+        btn: 'Scan Now',
+        probing: 'Scanning…',
+        quickLabel: 'Examples:',
+        ruleTitle: 'Three Exact Policy Boundaries',
         rules: [
           {
-            badge: 'DISTRUSTED',
+            badge: 'Affected',
             tone: 'red',
-            title: 'Any Intermediate, Root, or Cross-Signed CA Using ECDSA P-256',
-            body: 'If Chrome builds a trust path containing any CA certificate (IsCA=true) with an ECDSA P-256 (secp256r1) key — such as Google Trust Services WE1 or older P-256 intermediates — Chrome 164+ will show a full-page security block starting March 15, 2027.',
+            title: 'Intermediate or Root CA Using ECDSA P-256',
+            body: 'If Chrome builds a trust path containing any CA certificate with an ECDSA P-256 key (such as GTS WE1), Chrome 164+ plans to distrust that path starting March 15, 2027.',
           },
           {
-            badge: 'NOT BLOCKED YET',
+            badge: 'Not Blocked',
             tone: 'amber',
-            title: 'End-Entity (Leaf) Server Certificate Using ECDSA P-256',
-            body: 'The March 15, 2027 distrust targets CA keys, not leaf server keys. Google still encourages migrating leaf keys to P-384 or RSA-3072+ over time, alongside hybrid ML-KEM key exchange.',
+            title: 'Leaf Server Certificate Using ECDSA P-256',
+            body: 'The March 2027 distrust targets CA keys, not leaf server keys. Google still recommends migrating server keys to P-384 or RSA-3072+ over time.',
           },
           {
-            badge: 'WHY CHROME ROOT STORE MATTERS',
+            badge: 'Verification',
             tone: 'green',
-            title: 'Served Chain ≠ Chrome Verified Trust Path',
-            body: 'Servers omit root anchors and cross-signatures can create alternate chains. Inspecting only PeerCertificates misses P-256 roots and alternate paths. Our Go 1.27 engine embeds Chrome Root Store v45 (95 roots) and runs real x509.Verify().',
+            title: 'Served Chain ≠ Browser Verified Path',
+            body: 'Servers omit root anchors and cross-signatures create alternate paths. Our Go 1.27 engine embeds all 95 Chrome roots to verify real trust chains.',
           },
         ],
         remediationTitle: 'Provider-Specific Action Playbook',
         remediations: [
           {
+            tag: 'Managed CDN',
             provider: 'Cloudflare Universal SSL / Google Trust Services (WE1)',
-            action: 'Many Cloudflare-managed certificates currently chain through GTS WE1 (ECDSA P-256 intermediate). Monitor your CDN provider’s automatic chain rotation in early 2027 and re-test before March 15, 2027, or select a non-P-256 issuer via Advanced Certificate Manager.',
+            action: 'Many Cloudflare certificates currently chain through GTS WE1 (P-256 intermediate). Re-verify in early 2027 to confirm automatic issuer rotation, or pick a non-P-256 CA in Advanced Certificate Manager.',
           },
           {
-            provider: 'Let’s Encrypt (E5/E6 & R10/R11/R12)',
-            action: 'Let’s Encrypt ECDSA intermediates (E5/E6) use P-384 under ISRG Root X2 (P-384) / ISRG Root X1 (RSA-4096) and are not affected by the P-256 CA distrust rule.',
+            tag: 'ACME / Free',
+            provider: 'Let’s Encrypt (E5 / E6 & R10 / R11)',
+            action: 'Let’s Encrypt ECDSA intermediates (E5/E6) use P-384 under ISRG Root X2 (P-384) / ISRG Root X1 (RSA-4096) and are unaffected by the P-256 CA distrust.',
           },
           {
-            provider: 'DigiCert / Sectigo / GlobalSign / Commercial CAs',
-            action: 'If any verified path below flags a P-256 intermediate or root CA, request a certificate reissue onto a P-384 or RSA-3072/4096 issuing CA, deploy the updated fullchain.pem, and re-verify here.',
+            tag: 'Commercial CA',
+            provider: 'DigiCert / Sectigo / GlobalSign / Self-Managed',
+            action: 'If your verified path flags a P-256 CA, request a certificate reissue onto a P-384 or RSA-3072/4096 intermediate, update fullchain.pem, and re-test.',
           },
           {
-            provider: 'Incomplete Chain (Unknown — Trust Path Not Verified)',
-            action: 'If this checker returns Unknown with unknown authority, your server may be missing an intermediate certificate (e.g., serving cert.pem instead of fullchain.pem) or using a private CA. Never treat Unknown as safe.',
+            tag: 'Missing Chain',
+            provider: 'Incomplete Chain (Trust Path Unverified)',
+            action: 'Usually caused by serving cert.pem instead of fullchain.pem without intermediates. Install the full intermediate bundle and re-verify.',
           },
         ],
       };
@@ -137,7 +146,7 @@ const jsonLd = {
   operatingSystem: 'Web',
   url: `https://updatetls.dev/${lang}/chrome-2027/`,
   description: copy.desc,
-  inLanguage: lang === 'zh' ? 'zh-Hans' : 'en',
+  inLanguage: isZh ? 'zh-Hans' : 'en',
 };
 ---
 
@@ -150,127 +159,214 @@ const jsonLd = {
   jsonLd={jsonLd}
   includeTurnstileScript={Boolean(turnstileSiteKey)}
 >
-  <section class="ax-hero-bloom pt-10 sm:pt-14 pb-16 border-b border-black/8">
-    <div class="max-w-[1120px] mx-auto px-4 sm:px-8">
-      <div class="max-w-3xl">
-        <h1 class="text-[32px] sm:text-[46px] font-extrabold tracking-[-0.034em] leading-[1.1] text-[#111418]">
+  <section class="ax-hero-bloom pt-12 pb-20 border-b border-black/6">
+    <div class="max-w-[1060px] mx-auto px-4 sm:px-6">
+      <div class="text-center max-w-3xl mx-auto">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 border border-black/8 text-[13px] font-bold text-[#141414] shadow-2xs">
+          <span class="w-2 h-2 rounded-full bg-[#C81E1E]"></span>
+          <span>{copy.pill}</span>
+        </div>
+        <h1 class="mt-6 text-[38px] sm:text-[54px] font-extrabold tracking-[-0.036em] leading-[1.08] text-[#141414]">
           {copy.h1}
         </h1>
-        <p class="mt-4 text-[14.5px] sm:text-[16px] text-[#3D4550] leading-[1.75]">
+        <p class="mt-4 text-[16px] sm:text-[17.5px] text-[#3E3E3E] leading-[1.68]">
           {copy.sub}
         </p>
-        <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[13px]">
-          <a href={buildCanonicalPath(lang, 'chrome-2027/leaf-vs-ca')} class="text-[#111418] hover:text-[#1F7A3A] font-semibold transition-colors">
-            {lang === 'zh' ? '指南：P-256 叶子证书 vs CA 密钥区别 →' : 'Guide: P-256 Leaf vs CA Keys →'}
+        <div class="mt-6 flex flex-wrap justify-center gap-2.5 text-[13.5px]">
+          <a href={buildCanonicalPath(lang, 'chrome-2027/leaf-vs-ca')} class="px-4 py-2 rounded-full bg-white/95 hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            {isZh ? '指南：站点证书与 CA 密钥区别 →' : 'Guide: Leaf vs CA Keys →'}
           </a>
-          <a href={buildCanonicalPath(lang, 'chrome-2027/check-chain')} class="text-[#3D4550] hover:text-[#111418] font-semibold transition-colors">
-            {lang === 'zh' ? '指南：如何用 CLI / OpenSSL 排查证书链 →' : 'Guide: Audit Chain via CLI / OpenSSL →'}
+          <a href={buildCanonicalPath(lang, 'chrome-2027/check-chain')} class="px-4 py-2 rounded-full bg-white/95 hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            {isZh ? '指南：命令行排查证书链方法 →' : 'Guide: CLI Chain Audit →'}
+          </a>
+          <a href={buildCanonicalPath(lang, '')} class="px-4 py-2 rounded-full bg-white/95 hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            {isZh ? '返回完整后量子握手检测 →' : 'Full PQC TLS Scanner →'}
           </a>
         </div>
       </div>
 
-      <!-- Interactive Chrome 2027 Checker Sheet -->
-      <div class="mt-8 rounded-[4px] bg-white border border-black/10 overflow-hidden">
-        <div class="px-5 py-3 bg-[#F7F8FA] border-b border-black/8 flex flex-wrap items-center justify-between gap-2 text-[13px] font-mono text-[#5F6873]">
-          <span>Go 1.27 x509.Verify() × Chrome Root Store v45 (95 Roots)</span>
-          <a href={buildCanonicalPath(lang, '')} class="text-[#111418] hover:text-[#1F7A3A] font-semibold">
-            {lang === 'zh' ? '切换完整 PQC TLS 观测 →' : 'Full PQC TLS Probe →'}
-          </a>
-        </div>
+      <!-- V3-A Style Chrome 2027 Workbench Card -->
+      <div class="mt-10 rounded-[30px] bg-white border border-black/8 shadow-[0_32px_90px_-22px_rgba(0,0,0,0.12)] overflow-hidden">
+        <div id="c27-beam" class="h-[3px] w-full bg-transparent"></div>
 
-        <div class="p-5 sm:p-6">
-          <form id="c27-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-[3px] bg-[#F4F5F7] border border-black/10 focus-within:border-[#1F7A3A] focus-within:bg-white transition-colors">
-            <input
-              id="c27-host"
-              type="text"
-              value="cloudflare.com"
-              placeholder={copy.placeholder}
-              autocomplete="off"
-              class="flex-1 px-3 py-2 bg-transparent outline-none font-mono text-[14px] text-[#111418]"
-              required
-            />
-            <button
-              id="c27-submit"
-              type="submit"
-              class="ut-press px-6 py-2.5 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] text-white font-bold text-[13px] cursor-pointer shrink-0"
+        <div class="p-6 sm:p-9 space-y-7">
+          <!-- Centered Spotlight Search Deck -->
+          <div class="max-w-3xl mx-auto space-y-4 text-center">
+            <form
+              id="c27-form"
+              class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2 rounded-2xl sm:rounded-full bg-[#F6F8F5] border border-black/10 focus-within:bg-white focus-within:border-[#3CD600] focus-within:shadow-[0_14px_38px_-10px_rgba(60,214,0,0.32)] transition-all"
             >
-              {copy.btn}
-            </button>
-          </form>
+              <div class="flex-1 flex items-center pl-4 pr-2 min-w-0">
+                <svg width="17" height="17" viewBox="0 0 16 16" fill="none" class="text-[#787878] shrink-0 mr-2" aria-hidden="true">
+                  <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.5" />
+                  <path d="M10.8 10.8L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+                <span class="font-mono text-[14px] text-[#787878] select-none shrink-0">https://</span>
+                <input
+                  id="c27-host"
+                  type="text"
+                  value="cloudflare.com"
+                  placeholder={copy.placeholder}
+                  autocomplete="off"
+                  spellcheck="false"
+                  class="w-full py-2.5 pl-1.5 pr-2 bg-transparent font-mono text-[16px] font-semibold text-[#141414] focus:outline-none"
+                  required
+                />
+              </div>
+              <button
+                id="c27-submit"
+                type="submit"
+                class="px-8 py-3 rounded-full bg-[#3CD600] hover:bg-[#141414] hover:text-white text-[#111111] text-[15px] font-extrabold transition-colors cursor-pointer shrink-0"
+              >
+                {copy.btn}
+              </button>
+            </form>
 
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-              <span class="text-[#5F6873] mr-1">{copy.quickLabel}</span>
-              {['cloudflare.com', 'google.com', 'github.com', 'letsencrypt.org', 'nginx.org'].map((h) => (
+            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
+              <span>{copy.quickLabel}</span>
+              {quickDomains.map((h) => (
                 <button
                   type="button"
                   data-c27-domain={h}
-                  class="c27-quick-btn px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white text-[#3D4550] transition-colors cursor-pointer"
+                  class="c27-quick-btn font-mono text-[#4A4A4A] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 transition-colors cursor-pointer"
                 >
                   {h}
                 </button>
               ))}
             </div>
-            {turnstileSiteKey ? (
-              <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
-            ) : (
-              <span class="font-mono text-[12.5px] text-[#5F6873]">
-                {turnstileEnforced
-                  ? lang === 'zh' ? 'Turnstile 强制校验' : 'Turnstile Enforced'
-                  : lang === 'zh' ? '开发模式 · 免 Turnstile · 5m 缓存' : 'Dev Mode · No Turnstile · 5m Cache'}
-              </span>
+
+            {turnstileSiteKey && (
+              <div class="flex justify-center pt-1">
+                <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
+              </div>
             )}
+
+            <div id="c27-error" class="hidden px-4 py-3 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[14px] text-[#C81E1E] font-medium text-left"></div>
           </div>
 
-          <div id="c27-error" class="hidden mt-4 p-3.5 rounded-[4px] bg-[#FCEBEE] border border-[#C8102E]/25 font-mono text-xs text-[#C8102E]"></div>
-
-          <!-- Result Surface -->
-          <div id="c27-result" class="hidden mt-6 space-y-5">
-            <!-- Verdict Header -->
-            <div id="c27-verdict-box" class="rounded-[4px] p-5 border">
+          <!-- Result Surface (Visible by Default with Sample Baseline, Updates Live on Scan) -->
+          <div id="c27-result" class="space-y-6">
+            <!-- Executive Verdict Banner -->
+            <div
+              id="c27-verdict-box"
+              class="rounded-2xl bg-gradient-to-r from-[#FEF2F2] to-[#FFFBFB] border border-[#C81E1E]/22 p-6 sm:p-7 space-y-3 transition-colors"
+            >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div class="text-[12.5px] text-[#4B5563] font-semibold" id="c27-target-meta"></div>
-                  <h2 id="c27-verdict-label" class="mt-1 text-xl sm:text-2xl font-extrabold"></h2>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <span id="c27-mode-pill" class="px-3 py-0.5 rounded-full bg-white text-[#141414] border border-black/12 text-[12.5px] font-bold">
+                    {isZh ? '示例数据' : 'DEMO'}
+                  </span>
+                  <span id="c27-target-meta" class="font-mono text-[13.5px] text-[#5E5E5E]">
+                    {isZh ? 'cloudflare.com:443 · 节点 104.16.132.229' : 'cloudflare.com:443 · IP 104.16.132.229'}
+                  </span>
                 </div>
-                <span id="c27-status-pill" class="px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold"></span>
+                <span id="c27-status-pill" class="px-3.5 py-1 rounded-full bg-[#C81E1E] text-white text-[13px] font-bold shrink-0">
+                  {isZh ? '受影响' : 'Affected'}
+                </span>
               </div>
-              <p id="c27-summary" class="mt-3 text-sm leading-relaxed text-[#1F242B]"></p>
-              <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
-                <div class="p-3 rounded-[3px] bg-white/90 border border-black/8">
-                  <div class="text-[11.5px] text-[#5F6873]">CHROME ROOT STORE</div>
-                  <div id="c27-store-ver" class="font-bold text-[#111418] mt-1">-</div>
+
+              <h2 id="c27-verdict-label" class="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#141414] leading-snug">
+                {isZh ? '信任链包含 P-256 中间 CA，2027 年将被停信' : 'Trust chain uses an ECDSA P-256 CA (distrusted Mar 2027)'}
+              </h2>
+              <p id="c27-summary" class="text-[14.5px] text-[#4A4A4A] leading-[1.7]">
+                {isZh
+                  ? '当前验证路径中的中间 CA（WE1）采用 ECDSA P-256 密钥，Chrome 164+ 计划自 2027-03-15 起停止信任，请在截止前确认签发机构完成轮换。'
+                  : 'Intermediate CA (WE1) uses an ECDSA P-256 key; Chrome 164+ plans to distrust P-256 CA paths starting March 15, 2027.'}
+              </p>
+            </div>
+
+            <!-- 3 Elevated Spotlight Metric Cards (V3-A) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[14px] font-bold text-[#5E5E5E]">{isZh ? '有效信任路径' : 'Verified Trust Paths'}</span>
+                  <span id="c27-card-path-pill" class="px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold">
+                    {isZh ? '受影响' : 'Affected'}
+                  </span>
                 </div>
-                <div class="p-3 rounded-[3px] bg-white/90 border border-black/8">
-                  <div class="text-[11.5px] text-[#5F6873]">VERIFIED PATHS</div>
-                  <div id="c27-path-counts" class="font-bold text-[#111418] mt-1">-</div>
+                <div id="c27-path-counts" class="text-[19px] font-extrabold text-[#141414] truncate">
+                  {isZh ? '1 条路径（含 P-256 CA）' : '1 Path (P-256 CA)'}
                 </div>
-                <div class="p-3 rounded-[3px] bg-white/90 border border-black/8">
-                  <div class="text-[11.5px] text-[#5F6873]">LEAF SERVER KEY</div>
-                  <div id="c27-leaf-key" class="font-bold text-[#111418] mt-1">-</div>
+                <div id="c27-store-ver" class="text-[13.5px] text-[#6E6E6E]">
+                  {isZh ? 'Chrome 根证书库 · 95 个官方根' : 'Chrome Root Store · 95 roots'}
                 </div>
-                <div class="p-3 rounded-[3px] bg-white/90 border border-black/8">
-                  <div class="text-[11.5px] text-[#5F6873]">HSTS BLOCK RISK</div>
-                  <div id="c27-hsts-risk" class="font-bold text-[#111418] mt-1">-</div>
+              </div>
+
+              <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[14px] font-bold text-[#5E5E5E]">{isZh ? '站点自身证书' : 'Leaf Server Key'}</span>
+                  <span id="c27-card-leaf-pill" class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold">
+                    {isZh ? '暂不阻断' : 'Allowed'}
+                  </span>
+                </div>
+                <div id="c27-leaf-key" class="font-mono text-[19px] font-extrabold text-[#141414] truncate">
+                  ECDSA P-256
+                </div>
+                <div id="c27-leaf-sub" class="text-[13.5px] text-[#6E6E6E]">
+                  {isZh ? '停信规则仅针对 CA 签发密钥' : '2027 rule applies to CA keys only'}
+                </div>
+              </div>
+
+              <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[14px] font-bold text-[#5E5E5E]">{isZh ? '浏览器拦截风险' : 'Browser Block Risk'}</span>
+                  <span id="c27-card-hsts-pill" class="px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold">
+                    {isZh ? '高风险' : 'High Risk'}
+                  </span>
+                </div>
+                <div id="c27-hsts-risk" class="text-[19px] font-extrabold text-[#C81E1E] truncate">
+                  {isZh ? 'HSTS 全屏阻断' : 'HSTS Hard Block'}
+                </div>
+                <div class="text-[13.5px] text-[#6E6E6E]">
+                  {isZh ? '生效时间：2027-03-15' : 'Enforced: March 15, 2027'}
                 </div>
               </div>
             </div>
 
-            <!-- Verified Chrome Trust Paths -->
-            <div>
-              <h3 class="text-xs text-[#2F4A6D] font-bold mb-3">
-                {lang === 'zh' ? 'Chrome Root Store 验证路径（VerifiedChains）' : 'Verified Chrome Trust Paths (VerifiedChains)'}
-              </h3>
-              <div id="c27-paths-container" class="space-y-3"></div>
+            <!-- Structured Verified Trust Path Cards -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between px-1">
+                <h3 class="text-[15.5px] font-extrabold text-[#141414]">
+                  {isZh ? '浏览器构建的完整信任路径' : 'Verified Browser Trust Paths'}
+                </h3>
+              </div>
+              <div id="c27-paths-container" class="space-y-4"></div>
             </div>
 
-            <!-- Raw Served Chain -->
-            <div class="rounded-[4px] bg-[#F7F8FA] border border-black/8 p-5">
-              <h3 class="text-xs text-[#2F4A6D] font-bold mb-2.5">
-                {lang === 'zh' ? '服务器原始下发证书链（PeerCertificates）' : 'Raw Certificates Sent by Server (PeerCertificates)'}
-              </h3>
-              <div id="c27-served-list" class="space-y-1.5 font-mono text-xs text-[#3D4550]"></div>
-              <p id="c27-caveat" class="mt-3 pt-3 border-t border-black/6 font-mono text-[12.5px] text-[#5F6873]"></p>
+            <!-- Progressive Drawers for Secondary Technical Evidence (Closed by Default) -->
+            <div class="rounded-2xl border border-black/8 divide-y divide-black/7 overflow-hidden bg-[#FAFBF9]">
+              <details class="group">
+                <summary class="px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-white transition-colors">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                      <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span class="text-[15.5px] font-bold text-[#141414]">{isZh ? '证书透明度（SCT）与到期窗口校验' : 'Certificate Transparency (SCT) & Expiry Notes'}</span>
+                  </div>
+                  <span id="c27-sct-pill" class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold shrink-0">
+                    {isZh ? '已校验' : 'Verified'}
+                  </span>
+                </summary>
+                <div id="c27-sct-drawer" class="px-6 pb-6 pt-3 bg-white space-y-2.5 text-[14px] text-[#4A4A4A]"></div>
+              </details>
+
+              <details class="group">
+                <summary class="px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-white transition-colors">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                      <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span class="text-[15.5px] font-bold text-[#141414]">{isZh ? '服务器原始下发证书链（对比参考）' : 'Raw Certificates Sent by Server'}</span>
+                  </div>
+                  <span id="c27-served-pill" class="px-3 py-1 rounded-full bg-[#F2F4F1] text-[#5E5E5E] text-[12.5px] font-bold shrink-0">
+                    {isZh ? '2 张证书' : '2 Certs'}
+                  </span>
+                </summary>
+                <div class="px-6 pb-6 pt-3 bg-white space-y-3">
+                  <div id="c27-served-list" class="space-y-2"></div>
+                  <p id="c27-caveat" class="text-[13.5px] text-[#6E6E6E] leading-[1.65]"></p>
+                </div>
+              </details>
             </div>
           </div>
         </div>
@@ -278,111 +374,178 @@ const jsonLd = {
     </div>
   </section>
 
-  <!-- Policy Boundaries & Remediation Playbook -->
-  <section class="max-w-5xl mx-auto px-4 sm:px-6 py-16 space-y-14">
+  <!-- Policy Boundaries, Remediation Playbook & CQRP MTC Ecosystem -->
+  <section class="max-w-[1060px] mx-auto px-4 sm:px-6 py-16 space-y-16">
     <div>
-      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#111418] mb-6">{copy.ruleTitle}</h2>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#141414] mb-6">{copy.ruleTitle}</h2>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
         {copy.rules.map((r) => (
-          <div class="rounded-[4px] bg-white border border-black/8 p-6 shadow-2xs">
+          <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 shadow-2xs space-y-3">
             <span class:list={[
-              'inline-block px-2.5 py-1 rounded-[2px] font-mono text-[11.5px] font-bold',
-              r.tone === 'red' ? 'bg-[#FCEBEE] text-[#C8102E] border border-[#C8102E]/25'
-                : r.tone === 'amber' ? 'bg-[#FBF3E2] text-[#8A5A00] border border-[#8A5A00]/25'
-                : 'bg-[#E8F3EC] text-[#1F7A3A] border border-[#1F7A3A]/25',
+              'inline-block px-3 py-1 rounded-full text-[12.5px] font-bold',
+              r.tone === 'red' ? 'bg-[#FEF2F2] text-[#C81E1E]'
+                : r.tone === 'amber' ? 'bg-[#FFFBEB] text-[#B45309]'
+                : 'bg-[#E8FDE0] text-[#1D8C00]',
             ]}>
               {r.badge}
             </span>
-            <h3 class="mt-3 text-base font-bold text-[#111418] leading-snug">{r.title}</h3>
-            <p class="mt-2 text-xs sm:text-sm text-[#4B5563] leading-relaxed">{r.body}</p>
+            <h3 class="text-[18px] font-extrabold text-[#141414] leading-snug">{r.title}</h3>
+            <p class="text-[14.5px] text-[#5E5E5E] leading-[1.7]">{r.body}</p>
           </div>
         ))}
       </div>
     </div>
 
     <div>
-      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#111418] mb-6">{copy.remediationTitle}</h2>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#141414] mb-6">{copy.remediationTitle}</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         {copy.remediations.map((item) => (
-          <div class="rounded-[4px] bg-white border border-black/8 p-6">
-            <div class="font-mono text-xs font-bold text-[#111418]">{item.provider}</div>
-            <p class="mt-2 text-xs sm:text-sm text-[#4B5563] leading-relaxed">{item.action}</p>
+          <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-[16.5px] font-extrabold text-[#141414]">{item.provider}</div>
+              <span class="px-3 py-0.5 rounded-full bg-[#F4F6F3] text-[#4A4A4A] text-[12.5px] font-bold">{item.tag}</span>
+            </div>
+            <p class="text-[14.5px] text-[#5E5E5E] leading-[1.7]">{item.action}</p>
           </div>
         ))}
       </div>
     </div>
 
     <!-- Chrome Quantum-resistant Root Program (CQRP) MTC Ecosystem Snapshot -->
-    <div id="cqrp-mtc" class="rounded-[4px] bg-white border border-black/10 p-6 sm:p-8 space-y-5">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[12.5px] font-bold">
-            <span>CQRP Policy 1.0.0 · MTC Cosigners v{cqrpVersion}</span>
+    <div id="cqrp-mtc" class="rounded-[28px] bg-white border border-black/10 p-6 sm:p-9 space-y-6">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="space-y-2.5">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold">
+            <span>{isZh ? `抗量子根计划 · CQRP Policy 1.0.0（v${cqrpVersion}）` : `CQRP Policy 1.0.0 · MTC Cosigners v${cqrpVersion}`}</span>
           </div>
-          <h2 class="mt-3 text-xl sm:text-2xl font-extrabold text-[#111418]">
-            {lang === 'zh'
-              ? '下一阶段：Chrome 抗量子根证书计划（CQRP / Merkle Tree Certificates）生态实时快照'
-              : 'Next Horizon: Chrome Quantum-resistant Root Program (CQRP / MTC) Live Snapshot'}
+          <h2 class="text-[22px] sm:text-[26px] font-extrabold text-[#141414]">
+            {isZh
+              ? '下一阶段：Chrome 抗量子根证书计划（MTC 默克尔树证书）生态快照'
+              : 'Next Horizon: Chrome Quantum-resistant Root Program (CQRP / MTC) Snapshot'}
           </h2>
-          <p class="mt-2 text-xs sm:text-sm text-[#4B5563] leading-relaxed max-w-3xl">
-            {lang === 'zh'
-              ? `Chrome 已并行启动传统根计划与抗量子 MTC（Merkle Tree Certificates）计划。以下数据同步自 Google 官方 cosigners.json（快照时间：${cqrpTimestamp}），展示当前已入驻测试网的 ${cqrpOperators.length} 家运营方与 ${cqrpIssuers.length} 个 MTC 签发日志（最长证书有效期 7 天）。`
-              : `Chrome now operates two parallel root programs: classical CRP and the Quantum-resistant Root Program (CQRP) powered by Merkle Tree Certificates (MTCs). Snapshot synced from Google’s official cosigners.json (${cqrpTimestamp}): ${cqrpOperators.length} operators and ${cqrpIssuers.length} staging MTC issuers (7-day max cert lifetime).`}
+          <p class="text-[14.5px] text-[#5E5E5E] leading-[1.7] max-w-3xl">
+            {isZh
+              ? `Chrome 已同步启动抗量子默克尔树证书（MTC）根计划。以下数据同步自官方快照（${cqrpTimestamp}），已入驻 ${cqrpOperators.length} 家签发运营机构与 ${cqrpIssuers.length} 个测试网日志（单张证书最长有效期 7 天）。`
+              : `Chrome operates the parallel Quantum-resistant Root Program (CQRP) powered by Merkle Tree Certificates (MTCs). Synced from Google’s cosigners.json (${cqrpTimestamp}): ${cqrpOperators.length} operators and ${cqrpIssuers.length} staging MTC logs.`}
           </p>
         </div>
         <a
           href="https://googlechrome.github.io/chromerootprogram/cqrp/policy"
           target="_blank"
           rel="noopener"
-          class="px-4 py-2 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] hover:text-[#111418] text-white font-mono text-xs font-bold transition-colors shrink-0"
+          class="px-5 py-2.5 rounded-full bg-[#111111] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[13.5px] font-bold transition-colors shrink-0"
         >
-          {lang === 'zh' ? 'CQRP Policy 1.0.0 ↗' : 'CQRP Policy 1.0.0 ↗'}
+          {isZh ? '官方规范 CQRP Policy 1.0.0 ↗' : 'CQRP Policy 1.0.0 ↗'}
         </a>
       </div>
 
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2.5">
         {cqrpOperators.map((op) => (
-          <span class="px-3 py-1 rounded-[2px] bg-[#F4F5F7] border border-black/8 font-mono text-xs font-semibold text-[#111418]">
+          <span class="px-3.5 py-1.5 rounded-full bg-[#F4F6F3] border border-black/8 text-[13.5px] font-bold text-[#141414]">
             {op.name}
           </span>
         ))}
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse font-mono text-xs">
-          <thead>
-            <tr class="border-b border-black/10 text-[#5F6873]">
-              <th class="py-2 pr-4">{lang === 'zh' ? 'MTC 签发节点' : 'MTC Issuer'}</th>
-              <th class="py-2 pr-4">Base ID</th>
-              <th class="py-2 pr-4">{lang === 'zh' ? '阶段' : 'Realm'}</th>
-              <th class="py-2 pr-4">{lang === 'zh' ? '最大有效期' : 'Max Lifetime'}</th>
-              <th class="py-2">{lang === 'zh' ? '协议草案' : 'Spec'}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-black/6">
-            {cqrpIssuers.slice(0, 8).map((iss) => (
-              <tr>
-                <td class="py-2.5 pr-4 font-bold text-[#111418] whitespace-nowrap">{iss.friendly_name}</td>
-                <td class="py-2.5 pr-4 text-[#4B5563] whitespace-nowrap">{iss.base_id}</td>
-                <td class="py-2.5 pr-4 whitespace-nowrap">
-                  <span class="px-2 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] text-[11.5px] font-bold">{iss.realm}</span>
-                </td>
-                <td class="py-2.5 pr-4 whitespace-nowrap">{Math.round((iss.max_cert_lifetime_seconds || 0) / 86400)}d</td>
-                <td class="py-2.5 whitespace-nowrap">{iss.spec_version}</td>
+      <details class="group rounded-2xl border border-black/8 bg-[#FAFBF9] overflow-hidden">
+        <summary class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer list-none hover:bg-white transition-colors">
+          <div class="flex items-center gap-2.5">
+            <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+              <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="text-[15px] font-bold text-[#141414]">
+              {isZh ? `查看入驻测试网的 ${Math.min(8, cqrpIssuers.length)} 个 MTC 签发节点明细` : `Inspect ${Math.min(8, cqrpIssuers.length)} Staging MTC Issuer Logs`}
+            </span>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold">
+            {isZh ? '测试网' : 'Staging'}
+          </span>
+        </summary>
+        <div class="px-5 pb-5 pt-2 bg-white overflow-x-auto">
+          <table class="w-full text-left border-collapse text-[13.5px]">
+            <thead>
+              <tr class="border-b border-black/10 text-[#6E6E6E]">
+                <th class="py-2.5 pr-4 font-bold">{isZh ? '签发机构节点' : 'MTC Issuer'}</th>
+                <th class="py-2.5 pr-4 font-bold">{isZh ? '节点标识' : 'Base ID'}</th>
+                <th class="py-2.5 pr-4 font-bold">{isZh ? '运行阶段' : 'Stage'}</th>
+                <th class="py-2.5 pr-4 font-bold">{isZh ? '最长有效期' : 'Max Lifetime'}</th>
+                <th class="py-2.5 font-bold">{isZh ? '规范版本' : 'Spec'}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody class="divide-y divide-black/6">
+              {cqrpIssuers.slice(0, 8).map((iss) => (
+                <tr>
+                  <td class="py-3 pr-4 font-bold text-[#141414] whitespace-nowrap">{iss.friendly_name}</td>
+                  <td class="py-3 pr-4 font-mono text-[#5E5E5E] whitespace-nowrap">{iss.base_id}</td>
+                  <td class="py-3 pr-4 whitespace-nowrap">
+                    <span class="px-2.5 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12px] font-bold">
+                      {isZh && iss.realm === 'staging' ? '测试网' : iss.realm}
+                    </span>
+                  </td>
+                  <td class="py-3 pr-4 whitespace-nowrap">
+                    {Math.round((iss.max_cert_lifetime_seconds || 0) / 86400)} {isZh ? '天' : 'days'}
+                  </td>
+                  <td class="py-3 font-mono text-[#5E5E5E] whitespace-nowrap">{iss.spec_version}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   </section>
 
-  <script define:vars={{ btnText: copy.btn, probingText: copy.probing, lang }}>
+  <script define:vars={{ btnText: copy.btn, probingText: copy.probing, isZh }}>
+    const DEMO_C27 = {
+      isDemo: true,
+      host: 'cloudflare.com',
+      port: 443,
+      pinnedIp: '104.16.132.229',
+      edgeVsOrigin: { hsts: 'enabled' },
+      chrome2027: {
+        status: 'affected_all_paths',
+        chromeRootStoreVersion: 'chrome-root-store-v45',
+        chromeRootCount: 95,
+        verifiedPathCount: 1,
+        safePathCount: 0,
+        constrainedPathCount: 0,
+        affectedPathCount: 1,
+        leafKeyDetail: 'ECDSA P-256',
+        leafIsP256: true,
+        leafExpiresBeforeEnforcement: true,
+        verifiedPaths: [
+          {
+            chainIndex: 1,
+            rootSubject: 'CN=GTS Root R4, O=Google Trust Services LLC',
+            rootKeyDetail: 'ECDSA P-384',
+            hasAffectedP256CA: true,
+            hasChromeConstraints: false,
+            sctVerification: {
+              totalObserved: 2,
+              verifiedCount: 2,
+              constraintEligibleCount: 2,
+              distinctOperators: ['Google', 'Cloudflare'],
+              snapshotVersion: '45',
+            },
+            certs: [
+              { depth: 0, role: 'leaf', subject: 'CN=cloudflare.com', keyDetail: 'ECDSA P-256', notAfter: '2027-02-25T23:59:59Z', isAffectedP256CAKey: false },
+              { depth: 1, role: 'intermediate_ca', subject: 'CN=WE1, O=Google Trust Services', keyDetail: 'ECDSA P-256', notAfter: '2029-02-20T14:00:00Z', isAffectedP256CAKey: true },
+              { depth: 2, role: 'root_ca', subject: 'CN=GTS Root R4, O=Google Trust Services LLC', keyDetail: 'ECDSA P-384', notAfter: '2036-06-22T00:00:00Z', isAffectedP256CAKey: false },
+            ],
+          },
+        ],
+        servedChain: [
+          { depth: 0, role: 'leaf', subject: 'CN=cloudflare.com', keyDetail: 'ECDSA P-256', notAfter: '2027-02-25T23:59:59Z', isAffectedP256CAKey: false },
+          { depth: 1, role: 'intermediate_ca', subject: 'CN=WE1, O=Google Trust Services', keyDetail: 'ECDSA P-256', notAfter: '2029-02-20T14:00:00Z', isAffectedP256CAKey: true },
+        ],
+      },
+    };
+
     const form = document.getElementById('c27-form');
     const hostInput = document.getElementById('c27-host');
     const submitBtn = document.getElementById('c27-submit');
+    const beam = document.getElementById('c27-beam');
     const errorBox = document.getElementById('c27-error');
-    const resultBox = document.getElementById('c27-result');
     const quickBtns = Array.from(document.querySelectorAll('.c27-quick-btn'));
 
     let isBusy = false;
@@ -390,11 +553,49 @@ const jsonLd = {
 
     function setText(id, val) {
       const el = document.getElementById(id);
-      if (el) el.textContent = val;
+      if (el) el.textContent = String(val ?? '');
+    }
+
+    function parseCertSubject(rawSubject, fallbackHost) {
+      const s = String(rawSubject || '').trim();
+      const cnMatch = s.match(/(?:^|,\s*)CN=([^,]+)/i);
+      const orgMatch = s.match(/(?:^|,\s*)O=([^,]+)/i);
+      const cn = cnMatch ? cnMatch[1].trim() : (s || fallbackHost || 'Certificate');
+      const org = orgMatch ? orgMatch[1].trim() : '';
+      return {
+        cn,
+        org: org && org.toLowerCase() !== cn.toLowerCase() ? org : '',
+      };
+    }
+
+    function formatCertRole(role) {
+      const r = String(role || '').toLowerCase();
+      if (isZh) {
+        if (r === 'leaf') return '站点证书';
+        if (r === 'intermediate_ca') return '中间 CA';
+        if (r === 'root_ca') return '根证书';
+        return '证书节点';
+      }
+      if (r === 'leaf') return 'Leaf Cert';
+      if (r === 'intermediate_ca') return 'Intermediate CA';
+      if (r === 'root_ca') return 'Root CA';
+      return 'Certificate';
+    }
+
+    function localizeApiError(rawMsg) {
+      const m = String(rawMsg || '');
+      if (!isZh) return m || 'Verification failed.';
+      if (/private|loopback|internal|reserved|ssrf/i.test(m)) return '安全限制：公网检测不支持内网或保留地址，请使用离线探针。';
+      if (/turnstile|captcha/i.test(m)) return '人机验证未通过，请刷新后重试。';
+      if (/rate|limit|too many/i.test(m)) return '请求过于频繁，请稍候再试。';
+      if (/timeout|timed out|deadline/i.test(m)) return '连接目标超时，请确认该域名 443 端口公网可达。';
+      if (/dns|resolve|no such host|nxdomain/i.test(m)) return '域名解析失败，请检查输入的域名是否正确。';
+      return '检测未完成，请确认目标域名公网 HTTPS 可达。';
     }
 
     function setBusy(busy) {
       isBusy = busy;
+      if (beam) beam.classList.toggle('ut-scan-beam', busy);
       if (submitBtn) {
         submitBtn.disabled = busy;
         submitBtn.textContent = busy ? probingText : btnText;
@@ -405,164 +606,339 @@ const jsonLd = {
       });
     }
 
+    function buildCertRow(node, fallbackHost) {
+      const parsed = parseCertSubject(node.subject, fallbackHost);
+      const bad = Boolean(node.isAffectedP256CAKey);
+      const row = document.createElement('div');
+      row.className = bad
+        ? 'flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/22'
+        : 'flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-xl bg-[#FAFAFA] border border-black/6';
+
+      const left = document.createElement('div');
+      left.className = 'flex flex-wrap items-center gap-2 min-w-0';
+      const roleBadge = document.createElement('span');
+      roleBadge.className = bad
+        ? 'px-2.5 py-0.5 rounded-md bg-white text-[#C81E1E] text-[12.5px] font-bold shrink-0'
+        : 'px-2.5 py-0.5 rounded-md bg-white border border-black/6 text-[#5E5E5E] text-[12.5px] font-bold shrink-0';
+      roleBadge.textContent = formatCertRole(node.role);
+
+      const cnEl = document.createElement('span');
+      cnEl.className = 'text-[14.5px] font-bold text-[#141414] truncate';
+      cnEl.textContent = parsed.cn;
+      left.appendChild(roleBadge);
+      left.appendChild(cnEl);
+
+      if (parsed.org) {
+        const orgEl = document.createElement('span');
+        orgEl.className = 'text-[13.5px] text-[#6E6E6E] truncate';
+        orgEl.textContent = `· ${parsed.org}`;
+        left.appendChild(orgEl);
+      }
+
+      const right = document.createElement('div');
+      right.className = 'flex flex-wrap items-center gap-2.5 shrink-0';
+      if (node.notAfter) {
+        const expEl = document.createElement('span');
+        expEl.className = 'text-[13px] text-[#6E6E6E]';
+        expEl.textContent = isZh ? `至 ${String(node.notAfter).slice(0, 10)}` : `Exp ${String(node.notAfter).slice(0, 10)}`;
+        right.appendChild(expEl);
+      }
+      const keyEl = document.createElement('span');
+      keyEl.className = bad ? 'font-mono text-[13.5px] font-bold text-[#C81E1E]' : 'font-mono text-[13.5px] font-semibold text-[#141414]';
+      keyEl.textContent = node.keyDetail || 'X.509';
+      right.appendChild(keyEl);
+
+      if (bad) {
+        const alertPill = document.createElement('span');
+        alertPill.className = 'px-2.5 py-0.5 rounded-full bg-[#C81E1E] text-white text-[12px] font-bold';
+        alertPill.textContent = isZh ? '2027 停信' : '2027 Distrust';
+        right.appendChild(alertPill);
+      }
+
+      row.appendChild(left);
+      row.appendChild(right);
+      return row;
+    }
+
     function renderChrome2027(d) {
       const c = d.chrome2027;
       if (!c) return;
-      resultBox?.classList.remove('hidden');
 
-      setText('c27-target-meta', `${d.host}:${d.port} · Pinned IP ${d.pinnedIp} · ${d.scannedAt} · ${d.rulesVersion || ''}`);
-      setText('c27-verdict-label', c.statusLabel);
-      setText('c27-summary', c.summary);
-      setText('c27-store-ver', `${c.chromeRootStoreVersion || 'chrome-root-store'} (${c.chromeRootCount || 0} roots)`);
-      setText('c27-path-counts', `${c.verifiedPathCount || 0} total · ${c.safePathCount || 0} safe · ${c.constrainedPathCount || 0} constrained · ${c.affectedPathCount || 0} P-256`);
-      setText('c27-leaf-key', `${c.leafKeyDetail || 'Unknown'}${c.leafIsP256 ? (lang === 'zh' ? ' (叶子不阻断)' : ' (leaf OK for Mar 2027)') : ''}`);
+      const st = c.status || 'unknown';
+      const isAffected = st === 'affected_all_paths' || st === 'observed_p256_ca';
+      const isClear = st === 'not_affected_verified';
+      const isPartial = st === 'affected_partial_paths' || st === 'constrained_verified';
 
-      const hstsEnabled = d.edgeVsOrigin?.hsts === 'enabled';
-      const isAffected = c.status === 'affected_all_paths' || c.status === 'observed_p256_ca';
+      // Mode & meta
+      setText('c27-mode-pill', d.isDemo ? (isZh ? '示例数据' : 'DEMO') : (isZh ? (d.cached ? '实时实测 · 缓存' : '实时实测') : 'LIVE SCAN'));
       setText(
-        'c27-hsts-risk',
-        isAffected && hstsEnabled
-          ? (lang === 'zh' ? 'HIGH · HSTS 硬阻断' : 'HIGH · HSTS Hard Block')
-          : hstsEnabled
-            ? (lang === 'zh' ? 'HSTS 已启用' : 'HSTS Enabled')
-            : (lang === 'zh' ? '未检测到 HSTS' : 'No HSTS Observed')
+        'c27-target-meta',
+        isZh
+          ? `${d.host}:${d.port || 443}${d.pinnedIp ? ` · 节点 ${d.pinnedIp}` : ''}`
+          : `${d.host}:${d.port || 443}${d.pinnedIp ? ` · IP ${d.pinnedIp}` : ''}`
       );
 
+      // Verdict Banner styling, 2-4 char pill, headline & summary
       const box = document.getElementById('c27-verdict-box');
       const pill = document.getElementById('c27-status-pill');
       if (box && pill) {
-        if (c.status === 'affected_all_paths' || c.status === 'observed_p256_ca') {
-          box.className = 'rounded-[4px] p-5 border bg-[#FCEBEE] border-[#C8102E]/30';
-          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#C8102E] text-white';
-          pill.textContent = lang === 'zh' ? '受 2027-03-15 停信影响' : 'AFFECTED (MAR 15, 2027)';
-        } else if (c.status === 'affected_partial_paths') {
-          box.className = 'rounded-[4px] p-5 border bg-[#FBF3E2] border-[#8A5A00]/30';
-          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#8A5A00] text-white';
-          const hasUnconstrainedSafe = (c.safePathCount || 0) > 0;
-          pill.textContent = hasUnconstrainedSafe
-            ? (lang === 'zh' ? '存在替代验证路径（部分路径受影响）' : 'ALTERNATE PATH AVAILABLE (PARTIAL)')
-            : (lang === 'zh' ? '潜在受影响（替代路径带 Chrome 约束/未确认）' : 'POTENTIALLY AFFECTED (ALT CONSTRAINED)');
-        } else if (c.status === 'constrained_verified') {
-          box.className = 'rounded-[4px] p-5 border bg-[#FBF3E2] border-[#8A5A00]/30';
-          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#8A5A00] text-white';
-          pill.textContent = lang === 'zh' ? '潜在受影响 / 需核验 Chrome CT/SCT 根约束' : 'POTENTIALLY AFFECTED (ROOT CONSTRAINED)';
-        } else if (c.status === 'not_affected_verified') {
-          box.className = 'rounded-[4px] p-5 border bg-[#E8F3EC] border-[#1F7A3A]/30';
-          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#1F7A3A] text-white';
-          pill.textContent = lang === 'zh' ? '当前验证路径未发现受影响 CA' : 'NO AFFECTED CA OBSERVED';
+        if (isAffected) {
+          box.className = 'rounded-2xl bg-gradient-to-r from-[#FEF2F2] to-[#FFFBFB] border border-[#C81E1E]/22 p-6 sm:p-7 space-y-3 transition-colors';
+          pill.className = 'px-3.5 py-1 rounded-full bg-[#C81E1E] text-white text-[13px] font-bold shrink-0';
+          pill.textContent = isZh ? '受影响' : 'Affected';
+        } else if (isClear) {
+          box.className = 'rounded-2xl bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border border-[#1D8C00]/20 p-6 sm:p-7 space-y-3 transition-colors';
+          pill.className = 'px-3.5 py-1 rounded-full bg-[#1D8C00] text-white text-[13px] font-bold shrink-0';
+          pill.textContent = isZh ? '不受影响' : 'Clear';
+        } else if (isPartial) {
+          box.className = 'rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/25 p-6 sm:p-7 space-y-3 transition-colors';
+          pill.className = 'px-3.5 py-1 rounded-full bg-[#B45309] text-white text-[13px] font-bold shrink-0';
+          pill.textContent = isZh ? '部分受限' : 'Partial';
         } else {
-          box.className = 'rounded-[4px] p-5 border bg-[#F4F5F7] border-black/15';
-          pill.className = 'px-3.5 py-1.5 rounded-[2px] font-mono text-xs font-bold bg-[#3D4550] text-white';
-          pill.textContent = lang === 'zh' ? '未知（未能构建 Chrome 信任链）' : 'UNKNOWN (UNVERIFIED)';
+          box.className = 'rounded-2xl bg-[#F6F8F5] border border-black/12 p-6 sm:p-7 space-y-3 transition-colors';
+          pill.className = 'px-3.5 py-1 rounded-full bg-[#4A4A4A] text-white text-[13px] font-bold shrink-0';
+          pill.textContent = isZh ? '待核验' : 'Unverified';
         }
       }
 
-      // Render VerifiedPaths safely with DOM APIs (zero innerHTML)
+      const headline = isZh
+        ? (isAffected
+            ? '信任链包含 P-256 中间 CA，2027 年将被停信'
+            : isClear
+              ? '当前信任链未包含受影响 CA，符合 2027 政策要求'
+              : st === 'affected_partial_paths'
+                ? '部分路径含 P-256 CA，但存在可用备用信任链'
+                : st === 'constrained_verified'
+                  ? '信任链带根证书附加约束，请核验透明度记录'
+                  : '未能构建完整信任路径，请排查中间证书是否缺失')
+        : (c.statusLabel || 'Trust Path Verification Result');
+      setText('c27-verdict-label', headline);
+
+      const summary = isZh
+        ? (isAffected
+            ? '浏览器构建的全部有效信任路径均经过 ECDSA P-256 CA 密钥签发。Chrome 164+ 计划自 2027-03-15 起停止信任该路径，请在截止前确认证书商完成签发链轮换。'
+            : isClear
+              ? '已通过内置 Chrome 根证书库完整路径校验，所有中间 CA 与根证书均采用 P-384 或 RSA 密钥，不受 2027-03-15 停信政策影响。'
+              : st === 'affected_partial_paths'
+                ? '存在至少一条不含 P-256 CA 的备用交叉签名路径，但仍建议在 2027-03-15 前清理旧的 P-256 交叉签名证书。'
+                : st === 'constrained_verified'
+                  ? '信任路径不含 P-256 CA，但命中的根证书受 Chrome 证书透明度（SCT）或域名约束限制，请展开下方抽屉确认。'
+                  : '服务端下发的证书未能与 Chrome 根证书库闭合（常见原因为漏配中间证书或使用私有 CA），切勿直接视为安全。')
+        : (c.summary || '');
+      setText('c27-summary', summary);
+
+      // 3 Spotlight Cards
+      const totalPaths = c.verifiedPathCount ?? 0;
+      const badPaths = c.affectedPathCount ?? 0;
+      const safePaths = c.safePathCount ?? 0;
+      const rootCount = c.chromeRootCount || 95;
+
+      const cardPathPill = document.getElementById('c27-card-path-pill');
+      if (cardPathPill) {
+        cardPathPill.textContent = isAffected
+          ? (isZh ? '受影响' : 'Affected')
+          : isClear
+            ? (isZh ? '路径正常' : 'Safe')
+            : isPartial
+              ? (isZh ? '部分安全' : 'Partial')
+              : (isZh ? '未闭合' : 'Unverified');
+        cardPathPill.className = isAffected
+          ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold'
+          : isClear
+            ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold'
+            : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
+      }
+
+      setText(
+        'c27-path-counts',
+        isZh
+          ? (totalPaths === 0
+              ? '0 条有效路径'
+              : badPaths > 0
+                ? `${totalPaths} 条路径（${badPaths} 条含 P-256 CA）`
+                : `${safePaths || totalPaths} 条路径全部合规`)
+          : `${totalPaths} Verified (${safePaths} Safe / ${badPaths} P-256)`
+      );
+      setText('c27-store-ver', isZh ? `Chrome 根证书库 · ${rootCount} 个官方根` : `Chrome Root Store · ${rootCount} roots`);
+
+      setText('c27-leaf-key', c.leafKeyDetail || (isZh ? '未知密钥' : 'Unknown'));
+      setText(
+        'c27-leaf-sub',
+        c.leafExpiresBeforeEnforcement
+          ? (isZh ? '将于 2027-03-15 前到期自动续签' : 'Current leaf expires before Mar 15, 2027')
+          : (isZh ? '停信规则仅针对 CA 签发密钥' : '2027 rule applies to CA keys only')
+      );
+
+      const hstsEnabled = d.edgeVsOrigin?.hsts === 'enabled';
+      const hstsPill = document.getElementById('c27-card-hsts-pill');
+      const hstsValEl = document.getElementById('c27-hsts-risk');
+      if (isAffected && hstsEnabled) {
+        if (hstsPill) {
+          hstsPill.textContent = isZh ? '高风险' : 'High Risk';
+          hstsPill.className = 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold';
+        }
+        if (hstsValEl) {
+          hstsValEl.textContent = isZh ? 'HSTS 全屏阻断' : 'HSTS Hard Block';
+          hstsValEl.className = 'text-[19px] font-extrabold text-[#C81E1E] truncate';
+        }
+      } else if (isAffected) {
+        if (hstsPill) {
+          hstsPill.textContent = isZh ? '需轮换' : 'Action Needed';
+          hstsPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
+        }
+        if (hstsValEl) {
+          hstsValEl.textContent = isZh ? '浏览器安全拦截' : 'Browser Warning';
+          hstsValEl.className = 'text-[19px] font-extrabold text-[#B45309] truncate';
+        }
+      } else if (isClear) {
+        if (hstsPill) {
+          hstsPill.textContent = isZh ? '无风险' : 'No Risk';
+          hstsPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold';
+        }
+        if (hstsValEl) {
+          hstsValEl.textContent = isZh ? '正常放行' : 'Trusted';
+          hstsValEl.className = 'text-[19px] font-extrabold text-[#1D8C00] truncate';
+        }
+      } else {
+        if (hstsPill) {
+          hstsPill.textContent = isZh ? '需关注' : 'Review';
+          hstsPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
+        }
+        if (hstsValEl) {
+          hstsValEl.textContent = isZh ? '视备用链而定' : 'Path Dependent';
+          hstsValEl.className = 'text-[19px] font-extrabold text-[#B45309] truncate';
+        }
+      }
+
+      // Verified Trust Path Cards
       const pathsEl = document.getElementById('c27-paths-container');
+      const sctDrawer = document.getElementById('c27-sct-drawer');
+      const sctPill = document.getElementById('c27-sct-pill');
       if (pathsEl) {
         pathsEl.textContent = '';
+        if (sctDrawer) sctDrawer.textContent = '';
         const paths = c.verifiedPaths || [];
+        let sctCount = 0;
+
         if (paths.length === 0) {
           const empty = document.createElement('div');
-          empty.className = 'rounded-[4px] bg-[#F7F8FA] border border-black/10 p-4 font-mono text-xs text-[#4B5563]';
-          empty.textContent = c.chromeVerifyError
-            ? `Chrome Root Store verification error: ${c.chromeVerifyError}`
-            : (lang === 'zh' ? '未能针对内置 Chrome Root Store 构建任何有效信任路径。' : 'No verified trust path could be constructed against the embedded Chrome Root Store.');
+          empty.className = 'rounded-2xl bg-[#FAFAFA] border border-black/8 p-5 text-[14.5px] text-[#5E5E5E]';
+          empty.textContent = isZh
+            ? '未能针对内置 Chrome 根证书库构建出闭合信任路径（可能缺少中间证书或为私有签发机构）。'
+            : (c.chromeVerifyError || 'No verified trust path could be constructed against the Chrome Root Store.');
           pathsEl.appendChild(empty);
         } else {
           paths.forEach((p) => {
+            const rootParsed = parseCertSubject(p.rootSubject, 'Root CA');
             const card = document.createElement('div');
             card.className = p.hasAffectedP256CA
-              ? 'rounded-[4px] bg-white border border-[#C8102E]/35 p-5'
-              : 'rounded-[4px] bg-white border border-[#1F7A3A]/30 p-5';
+              ? 'rounded-2xl bg-white border border-[#C81E1E]/28 p-5 sm:p-6 space-y-4'
+              : 'rounded-2xl bg-white border border-black/10 p-5 sm:p-6 space-y-4';
 
             const head = document.createElement('div');
-            head.className = 'flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/6';
+            head.className = 'flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-black/6';
             const title = document.createElement('div');
-            title.className = 'font-mono text-xs font-bold text-[#111418]';
-            title.textContent = `Path #${p.chainIndex} → Anchor: ${p.rootSubject} (${p.rootKeyDetail})`;
-            const tag = document.createElement('span');
-            tag.className = p.hasAffectedP256CA
+            title.className = 'text-[15px] font-extrabold text-[#141414]';
+            title.textContent = isZh
+              ? `路径 #${p.chainIndex} · 信任锚点：${rootParsed.cn}（${p.rootKeyDetail}）`
+              : `Path #${p.chainIndex} · Root Anchor: ${rootParsed.cn} (${p.rootKeyDetail})`;
+
             const evalStatus = p.constraintEvaluation?.status || (p.hasChromeConstraints ? 'unknown' : 'satisfied');
             const isConstraintSatisfied = !p.hasChromeConstraints || evalStatus === 'satisfied';
+            const tag = document.createElement('span');
             tag.className = p.hasAffectedP256CA
-              ? 'px-2.5 py-0.5 rounded-[2px] bg-[#FCEBEE] text-[#C8102E] font-mono text-[12.5px] font-bold'
+              ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold'
               : !isConstraintSatisfied
-                ? 'px-2.5 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-mono text-[12.5px] font-bold'
-                : 'px-2.5 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[12.5px] font-bold';
+                ? 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold'
+                : 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold';
             tag.textContent = p.hasAffectedP256CA
-              ? 'P-256 CA IN PATH'
+              ? (isZh ? '含 P-256 CA' : 'P-256 CA')
               : !isConstraintSatisfied
-                ? 'ROOT CONSTRAINT UNRESOLVED'
-                : p.hasChromeConstraints
-                  ? 'NO P-256 CA · ROOT SCT SATISFIED'
-                  : 'NO P-256 CA';
+                ? (isZh ? '约束待核验' : 'Constrained')
+                : (isZh ? '路径正常' : 'Path OK');
+
             head.appendChild(title);
             head.appendChild(tag);
             card.appendChild(head);
 
-            if (p.chromeConstraintNote) {
-              const cn = document.createElement('div');
-              cn.className = isConstraintSatisfied
-                ? 'mt-2.5 p-2.5 rounded-[3px] bg-[#E8F3EC] border border-[#1F7A3A]/20 font-mono text-[12.5px] text-[#166534]'
-                : 'mt-2.5 p-2.5 rounded-[3px] bg-[#FBF3E2] border border-[#8A5A00]/25 font-mono text-[12.5px] text-[#7A4F00]';
-              cn.textContent = `${isConstraintSatisfied ? '✓' : '⚠'} ${p.chromeConstraintNote}`;
-              card.appendChild(cn);
-            }
-
-            if (p.sctVerification && p.sctVerification.totalObserved > 0) {
-              const sctBox = document.createElement('div');
-              sctBox.className = 'mt-2 p-2.5 rounded-[3px] bg-[#F4F5F7] border border-black/6 font-mono text-[12.5px] text-[#2E3540]';
-              const ops = (p.sctVerification.distinctOperators || []).join(', ') || 'none';
-              sctBox.textContent = `RFC 6962 SCTs: ${p.sctVerification.verifiedCount}/${p.sctVerification.totalObserved} cryptographically verified (${p.sctVerification.constraintEligibleCount} eligible · operators: ${ops} · Chrome CT Log List v${p.sctVerification.snapshotVersion || '?'})`;
-              card.appendChild(sctBox);
-            }
-
-            if (c.leafExpiresBeforeEnforcement && c.leafEnforcementNote) {
-              const expNote = document.createElement('div');
-              expNote.className = 'mt-2 p-2.5 rounded-[3px] bg-[#EAF0F7] border border-[#2F4A6D]/20 font-mono text-[12.5px] text-[#1E40AF]';
-              expNote.textContent = `ℹ ${c.leafEnforcementNote}`;
-              card.appendChild(expNote);
-            }
-
             const list = document.createElement('div');
-            list.className = 'mt-3 space-y-2 font-mono text-xs';
+            list.className = 'space-y-2.5';
             (p.certs || []).forEach((node) => {
-              const row = document.createElement('div');
-              row.className = node.isAffectedP256CAKey
-                ? 'p-2.5 rounded-[3px] bg-[#FCEBEE] border border-[#C8102E]/25 text-[#A00D25]'
-                : 'p-2.5 rounded-[3px] bg-[#F7F8FA] border border-black/6 text-[#2E3540]';
-              const l1 = document.createElement('div');
-              l1.className = 'font-semibold';
-              l1.textContent = `#${node.depth} [${node.role}] ${node.subject}`;
-              const l2 = document.createElement('div');
-              l2.className = 'text-[12.5px] mt-0.5 opacity-85';
-              l2.textContent = `Key: ${node.keyDetail} · Sig: ${node.signatureAlgorithm} · Expires: ${(node.notAfter || '').slice(0, 10)}${node.isAffectedP256CAKey ? '  ⚠ AFFECTED ECDSA P-256 CA' : ''}`;
-              row.appendChild(l1);
-              row.appendChild(l2);
-              list.appendChild(row);
+              list.appendChild(buildCertRow(node, d.host));
             });
             card.appendChild(list);
             pathsEl.appendChild(card);
+
+            // Populate SCT Drawer cleanly in localized prose
+            if (sctDrawer) {
+              if (p.sctVerification && p.sctVerification.totalObserved > 0) {
+                sctCount += p.sctVerification.verifiedCount || 0;
+                const ops = (p.sctVerification.distinctOperators || []).join('、') || (isZh ? '未知运营方' : 'none');
+                const item = document.createElement('div');
+                item.className = 'p-3.5 rounded-xl bg-[#FAFAFA] border border-black/6';
+                item.textContent = isZh
+                  ? `路径 #${p.chainIndex} 证书透明度（SCT）：共观测到 ${p.sctVerification.totalObserved} 条嵌签记录，其中 ${p.sctVerification.verifiedCount} 条通过密码学签名核验（运营机构：${ops}）。`
+                  : `Path #${p.chainIndex} SCTs: ${p.sctVerification.verifiedCount}/${p.sctVerification.totalObserved} cryptographically verified (operators: ${ops}).`;
+                sctDrawer.appendChild(item);
+              }
+              if (p.hasChromeConstraints) {
+                const cItem = document.createElement('div');
+                cItem.className = 'p-3.5 rounded-xl bg-[#FFFBEB] border border-[#B45309]/20 text-[#92400E]';
+                cItem.textContent = isZh
+                  ? `路径 #${p.chainIndex} 命中根证书附加策略约束（校验状态：${isConstraintSatisfied ? '已满足' : '待人工核实'}）。`
+                  : (p.chromeConstraintNote || 'Root store constraint applies to this path.');
+                sctDrawer.appendChild(cItem);
+              }
+            }
           });
+        }
+
+        if (sctDrawer) {
+          if (c.leafExpiresBeforeEnforcement) {
+            const expItem = document.createElement('div');
+            expItem.className = 'p-3.5 rounded-xl bg-[#EFF6FF] border border-[#1D4ED8]/18 text-[#1E40AF]';
+            expItem.textContent = isZh
+              ? '到期窗口提示：当前站点证书将在 2027-03-15 政策生效前自然到期，下次自动续签时签发机构可能会自动切换至新中间 CA。'
+              : 'Expiry window: Current leaf certificate expires before March 15, 2027 and will be renewed prior to enforcement.';
+            sctDrawer.appendChild(expItem);
+          }
+          if (!sctDrawer.childNodes.length) {
+            const note = document.createElement('div');
+            note.textContent = isZh ? '当前信任链无额外的根证书特殊约束。' : 'No special root constraints observed on this chain.';
+            sctDrawer.appendChild(note);
+          }
+        }
+        if (sctPill) {
+          sctPill.textContent = sctCount > 0
+            ? (isZh ? `${sctCount} 条已核验` : `${sctCount} Verified`)
+            : (isZh ? '常规路径' : 'Standard');
         }
       }
 
+      // Raw Served Chain Drawer
       const servedEl = document.getElementById('c27-served-list');
+      const servedPill = document.getElementById('c27-served-pill');
+      const servedNodes = c.servedChain || [];
+      if (servedPill) {
+        servedPill.textContent = isZh ? `${servedNodes.length} 张证书` : `${servedNodes.length} Cert(s)`;
+      }
       if (servedEl) {
         servedEl.textContent = '';
-        (c.servedChain || []).forEach((node) => {
-          const row = document.createElement('div');
-          row.textContent = `#${node.depth} [${node.role}] ${node.subject} · ${node.keyDetail} · ${node.signatureAlgorithm}${node.isAffectedP256CAKey ? ' ⚠ P-256 CA' : ''}`;
-          if (node.isAffectedP256CAKey) row.className = 'text-[#C8102E] font-semibold';
-          servedEl.appendChild(row);
+        servedNodes.forEach((node) => {
+          servedEl.appendChild(buildCertRow(node, d.host));
         });
       }
-      setText('c27-caveat', c.caveat || '');
+      setText(
+        'c27-caveat',
+        isZh
+          ? '说明：此处展示服务端在 TLS 握手中原始发送的证书列表（通常不包含根证书）；上方“完整信任路径”才是 Chrome 结合本地根证书库最终构建的权威判定依据。'
+          : 'Note: Above are the raw certificates sent by the server during handshake; Chrome builds its final trust decision using the verified paths shown in the main view.'
+      );
     }
 
     async function runCheck(host) {
-      if (isBusy) return;
+      const cleanHost = String(host || '').trim();
+      if (!cleanHost || isBusy) return;
       const mySeq = ++reqSeq;
       errorBox?.classList.add('hidden');
       setBusy(true);
@@ -573,7 +949,7 @@ const jsonLd = {
         const res = await fetch('/api/scan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ host, turnstileToken }),
+          body: JSON.stringify({ host: cleanHost, turnstileToken }),
         });
         const data = await res.json();
         if (mySeq !== reqSeq) return;
@@ -582,7 +958,8 @@ const jsonLd = {
       } catch (err) {
         if (mySeq !== reqSeq) return;
         if (errorBox) {
-          errorBox.textContent = err instanceof Error ? err.message : 'Network error.';
+          const rawMsg = err instanceof Error ? err.message : 'Network error.';
+          errorBox.textContent = localizeApiError(rawMsg);
           errorBox.classList.remove('hidden');
         }
       } finally {
@@ -611,7 +988,8 @@ const jsonLd = {
       });
     });
 
-    // Auto-run if ?host= query param is provided
+    renderChrome2027(DEMO_C27);
+
     const urlHost = new URLSearchParams(window.location.search).get('host');
     if (urlHost && hostInput) {
       hostInput.value = urlHost;

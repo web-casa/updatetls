@@ -8,6 +8,8 @@ import {
   type Lang,
 } from '../i18n/config';
 import { safeJsonForScript } from '../lib/safeJson';
+import GlobalSearchModal from '../components/GlobalSearchModal.astro';
+import { getMegaNavGroups, megaIconPaths, type MegaNavGroup } from '../data/megaNav';
 
 interface Props {
   lang: Lang;
@@ -29,6 +31,7 @@ const {
   includeTurnstileScript = false,
 } = Astro.props;
 
+const isZh = lang === 'zh';
 const t = UI_COPY[lang];
 const otherLang: Lang = lang === 'en' ? 'zh' : 'en';
 const siteBase = normalizeSiteBase(Astro.site, Astro.url.origin);
@@ -36,68 +39,20 @@ const canonicalUrl = `${siteBase}${buildCanonicalPath(lang, subPath)}`;
 const hreflangs = buildHreflangLinks(siteBase, subPath);
 const switchPath = buildCanonicalPath(otherLang, subPath);
 
-const checkActive = activeNav === 'diagnostics' || activeNav === 'chrome2027' || activeNav === 'browser';
-const knowledgeActive = activeNav === 'matrix' || activeNav === 'roadmap' || activeNav === 'gm';
-const upgradeActive = activeNav === 'generator';
-const auditActive = activeNav === 'audit' || activeNav === 'project' || activeNav === 'fleet';
+const megaGroups = getMegaNavGroups(lang);
 
-const navGroups = [
-  {
-    id: 'check',
-    label: t.nav.groups.check,
-    active: checkActive,
-    items: [
-      { id: 'diagnostics', href: buildCanonicalPath(lang, ''), label: t.nav.diagnostics },
-      { id: 'chrome2027', href: buildCanonicalPath(lang, 'chrome-2027'), label: t.nav.chrome2027 },
-      { id: 'browser', href: buildCanonicalPath(lang, 'browser'), label: t.nav.browser },
-    ],
-  },
-  {
-    id: 'knowledge',
-    label: t.nav.groups.knowledge,
-    active: knowledgeActive,
-    items: [
-      { id: 'docs', href: buildCanonicalPath(lang, 'docs'), label: lang === 'zh' ? '知识库文档 (Docs)' : 'Knowledge Base (Docs)' },
-      { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
-      { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
-      { id: 'gm', href: buildCanonicalPath(lang, 'gm'), label: t.nav.gm },
-    ],
-  },
-  {
-    id: 'upgrade',
-    label: t.nav.groups.upgrade,
-    active: upgradeActive,
-    href: buildCanonicalPath(lang, 'generator'),
-    items: [],
-  },
-  {
-    id: 'audit',
-    label: t.nav.groups.audit,
-    active: auditActive,
-    items: [
-      { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },
-      { id: 'project', href: buildCanonicalPath(lang, 'project'), label: t.nav.project },
-      { id: 'fleet', href: buildCanonicalPath(lang, 'fleet'), label: t.nav.fleet },
-    ],
-  },
-  {
-    id: 'developers',
-    label: t.nav.groups.developers,
-    active: false,
-    items: [
-      { id: 'mcp', href: `${buildCanonicalPath(lang, 'roadmap')}#mcp-server`, label: 'MCP Server & Skill' },
-      { id: 'api', href: '/api/v1/matrix', label: 'JSON API (/api/v1/matrix)' },
-      { id: 'check-version', href: '/api/v1/check-version?product=openssl&version=3.5.0', label: 'Version API (/api/v1/check-version)' },
-      { id: 'feeds', href: '/feeds/standards.json', label: 'Standards Feeds (Atom/RSS/JSON)' },
-      { id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository', external: true },
-    ],
-  },
-] as const;
+function isGroupActive(id: MegaNavGroup['id']): boolean {
+  if (id === 'check') return activeNav === 'diagnostics' || activeNav === 'chrome2027' || activeNav === 'browser';
+  if (id === 'knowledge') return activeNav === 'matrix' || activeNav === 'roadmap' || activeNav === 'gm';
+  if (id === 'upgrade') return activeNav === 'generator';
+  if (id === 'audit') return activeNav === 'audit' || activeNav === 'project' || activeNav === 'fleet';
+  return false;
+}
 
 const flatMobileNav = [
   { id: 'diagnostics', href: buildCanonicalPath(lang, ''), label: t.nav.diagnostics },
   { id: 'chrome2027', href: buildCanonicalPath(lang, 'chrome-2027'), label: t.nav.chrome2027 },
-  { id: 'docs', href: buildCanonicalPath(lang, 'docs'), label: lang === 'zh' ? '知识库 (Docs)' : 'Docs Wiki' },
+  { id: 'docs', href: buildCanonicalPath(lang, 'docs'), label: isZh ? '知识库文档' : 'Docs Wiki' },
   { id: 'matrix', href: buildCanonicalPath(lang, 'matrix'), label: t.nav.matrix },
   { id: 'generator', href: buildCanonicalPath(lang, 'generator'), label: t.nav.generator },
   { id: 'audit', href: buildCanonicalPath(lang, 'audit'), label: t.nav.audit },
@@ -108,10 +63,18 @@ const flatMobileNav = [
   { id: 'roadmap', href: buildCanonicalPath(lang, 'roadmap'), label: t.nav.roadmap },
 ] as const;
 
-const compactAlert =
-  lang === 'zh'
-    ? 'Chrome 164+ 计划停信 ECDSA P-256 CA 密钥（内置 Chrome Root Store v45 实测）'
-    : 'Chrome 164+ plans to distrust ECDSA P-256 CA keys (verified via Chrome Root Store v45)';
+const footerTools = [
+  [buildCanonicalPath(lang, ''), isZh ? '在线协议检测' : 'Live Scanner'],
+  [buildCanonicalPath(lang, 'march-2027'), isZh ? '2027.03 打得开吗' : 'March 2027 Check'],
+  [buildCanonicalPath(lang, 'ai-era-security'), isZh ? 'AI 时代通信安全' : 'AI-Era Security'],
+  [buildCanonicalPath(lang, 'chrome-2027'), 'Chrome 2027'],
+  [buildCanonicalPath(lang, 'docs'), isZh ? '知识库文档' : 'Docs Wiki'],
+  [buildCanonicalPath(lang, 'matrix'), isZh ? '兼容矩阵' : 'PQC Matrix'],
+  [buildCanonicalPath(lang, 'generator'), isZh ? '配置生成器' : 'Config Recipes'],
+  [buildCanonicalPath(lang, 'audit'), isZh ? '离线主机探针' : 'Offline Probe'],
+  [buildCanonicalPath(lang, 'project'), isZh ? '项目依赖快查' : 'Dep Quick Check'],
+  [buildCanonicalPath(lang, 'gm'), isZh ? '国密与信创' : 'GM / TLCP Hub'],
+] as const;
 ---
 
 <!doctype html>
@@ -126,6 +89,7 @@ const compactAlert =
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" hreflang="en" href={hreflangs.en} />
     <link rel="alternate" hreflang="zh-Hans" href={hreflangs.zh} />
@@ -139,119 +103,187 @@ const compactAlert =
       <script type="application/ld+json" set:html={safeJsonForScript(jsonLd)} />
     )}
   </head>
-  <body class="ax-body min-h-screen flex flex-col bg-[#E9EBEE] text-[#111418] antialiased">
-    <!-- Notice band: the one standing policy notice, set like a report circular -->
-    <div class="ax-strip bg-[#2F4A6D] text-[#E6ECF4]">
-      <div class="max-w-[1280px] mx-auto px-5 sm:px-10 h-9 flex items-center justify-between gap-4 text-[12px]">
-        <p class="flex items-center gap-3 min-w-0">
-          <span class="font-mono font-semibold tracking-[0.02em] text-white shrink-0">{t.alert.prefix.replace(/[：:]\s*$/, '')}</span>
-          <span class="hidden md:inline truncate text-[#C9D6E6]">{compactAlert}</span>
-        </p>
-        <a
-          href={buildCanonicalPath(lang, 'chrome-2027')}
-          class="shrink-0 inline-flex items-center gap-1.5 whitespace-nowrap text-white underline decoration-white/40 hover:decoration-white"
-        >
-          <span>{t.alert.link.replace(/\s*→\s*$/, '')}</span>
-          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-            <path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
-          </svg>
+  <body class="ax-body min-h-screen flex flex-col bg-[#F6F6F6] text-[#141414] antialiased selection:bg-[#A5FD02] selection:text-[#111111]">
+    <!-- Top Chrome 2027 Policy Notice Strip -->
+    <div class="bg-[#111111] text-[#D4D4D4] border-b border-white/10">
+      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#40E910] shrink-0"></span>
+          <span>
+            <strong class="text-[#A5FD02]">{t.alert.prefix}</strong> {t.alert.body}
+          </span>
+        </div>
+        <a href={buildCanonicalPath(lang, 'chrome-2027')} class="text-[#A5FD02] hover:text-white underline underline-offset-4 shrink-0">
+          {t.alert.link}
         </a>
       </div>
     </div>
 
-    <!-- Letterhead -->
-    <header class="sticky top-0 z-40 bg-[#E9EBEE] border-b border-[#D5DAE1]">
-      <div class="max-w-[1280px] mx-auto px-5 sm:px-10 h-[68px] flex items-center justify-between gap-6">
-        <a href={buildCanonicalPath(lang, '')} class="flex items-center gap-2.5 shrink-0" aria-label="UpdateTLS">
-          <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-            <rect x="1" y="1" width="24" height="24" stroke="#111418" stroke-width="2" />
-            <path d="M1 8.5h24" stroke="#111418" stroke-width="2" />
-            <path d="M7.5 15.5l3.5 3.5 7.5-7.5" stroke="#1F7A3A" stroke-width="2.4" stroke-linecap="square" />
+    <!-- M1 Floating Dual-Pane MegaMenu Top Navbar -->
+    <header class="sticky top-0 z-40 bg-[#F6F6F6]/90 backdrop-blur-md border-b border-black/6" data-ax-mega-header>
+      <div class="max-w-[1260px] mx-auto px-4 sm:px-8 h-[74px] flex items-center justify-between gap-4 relative">
+        <a href={buildCanonicalPath(lang, '')} class="flex items-center gap-2.5 shrink-0">
+          <svg class="w-8 h-8 shrink-0" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#141414" />
+            <rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="#FFFFFF" stroke-opacity="0.14" />
+            <rect x="8.5" y="18.5" width="19" height="10.5" rx="3.5" fill="#FFFFFF" />
+            <circle cx="18" cy="23.8" r="2" fill="#141414" />
+            <path d="M12.5 18.5V14.5C12.5 11.4624 14.9624 9 18 9C21.0376 9 23.5 11.4624 23.5 14.5V15.5" stroke="#A5FD02" stroke-width="3.2" stroke-linecap="round" />
+            <path d="M20.2 13.2L23.5 16.5L26.8 13.2" stroke="#A5FD02" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          <span class="text-[19px] font-bold tracking-[-0.02em] text-[#111418]">UpdateTLS</span>
+          <span class="text-[20px] font-extrabold tracking-tight text-[#141414]">UpdateTLS</span>
+          <span class="hidden xl:inline-flex items-center px-3 py-0.5 rounded-full bg-white border border-black/8 text-[12px] font-semibold text-[#4A4A4A]">
+            {t.brandTag}
+          </span>
         </a>
 
-        <nav aria-label="Primary" class="ax-nav-pill hidden lg:flex items-stretch h-full">
-          {navGroups.map((g) =>
-            'href' in g ? (
-              <a
-                href={g.href}
-                class:list={[
-                  'relative flex items-center px-4 text-[14px] font-medium transition-colors whitespace-nowrap',
-                  g.active ? 'text-[#111418] after:absolute after:left-4 after:right-4 after:bottom-0 after:h-[2px] after:bg-[#2F4A6D]' : 'text-[#3D4550] hover:text-[#111418]',
-                ]}
-              >
-                {g.label}
-              </a>
-            ) : (
-              <div class="relative group flex">
+        <!-- Desktop 5-Group M1 MegaMenu Pill -->
+        <nav aria-label="Primary" class="ax-m1-nav hidden lg:flex items-center gap-1 p-1.5 rounded-full bg-white border border-black/8 shadow-2xs relative">
+          {megaGroups.map((g) => {
+            const active = isGroupActive(g.id);
+            return (
+              <div class="static" data-mega-item>
                 <button
                   type="button"
+                  data-mega-trigger
+                  aria-expanded="false"
                   class:list={[
-                    'relative flex items-center gap-1.5 px-4 text-[14px] font-medium transition-colors whitespace-nowrap cursor-pointer',
-                    g.active ? 'text-[#111418] after:absolute after:left-4 after:right-4 after:bottom-0 after:h-[2px] after:bg-[#2F4A6D]' : 'text-[#3D4550] hover:text-[#111418]',
+                    'px-4 py-1.5 rounded-full text-[13.5px] font-bold transition-all duration-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+                    active ? 'bg-[#141414] text-white is-route-active' : 'text-[#4A4A4A] hover:text-[#141414] hover:bg-[#F3F5F2]',
                   ]}
                 >
                   <span>{g.label}</span>
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" class="opacity-60 transition-transform duration-200 group-hover:rotate-180" aria-hidden="true">
-                    <path d="M2.25 3.75L5 6.5l2.75-2.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
+                  <svg width="11" height="11" viewBox="0 0 12 12" fill="none" class="opacity-65 transition-transform duration-200 data-open-caret" aria-hidden="true">
+                    <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
                 </button>
-                <div class="invisible opacity-0 -translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute left-0 top-full w-64 z-50">
-                  <div class="rpt-sheet border-t-2 border-[#2F4A6D] py-2">
-                    {g.items.map((sub) => (
-                      <a
-                        href={sub.href}
-                        target={'external' in sub && sub.external ? '_blank' : undefined}
-                        rel={'external' in sub && sub.external ? 'noopener noreferrer' : undefined}
-                        class:list={[
-                          'flex items-center justify-between gap-3 px-4 py-2.5 text-[13.5px] transition-colors',
-                          sub.id === activeNav ? 'text-[#111418] font-semibold bg-[#EAF0F7]' : 'text-[#3D4550] hover:bg-[#F4F5F7] hover:text-[#111418]',
-                        ]}
-                      >
-                        <span>{sub.label}</span>
-                        {'external' in sub && sub.external && (
-                          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" class="opacity-60" aria-hidden="true">
-                            <path d="M4.5 2.5h5v5M9.5 2.5L3 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="square" />
-                          </svg>
-                        )}
-                      </a>
-                    ))}
+
+                <!-- Floating Dual-Pane Double-Bezel MegaCard -->
+                <div data-mega-panel class="ax-mega-panel absolute left-1/2 top-full pt-3 w-[760px] z-50">
+                  <div class="p-1.5 rounded-[28px] bg-black/[0.04] ring-1 ring-black/8 shadow-[0_28px_72px_-16px_rgba(0,0,0,0.16)] backdrop-blur-xl">
+                    <div class="rounded-[22px] bg-white grid grid-cols-12 overflow-hidden border border-black/5">
+                      <div class="col-span-7 p-4 space-y-1">
+                        {g.items.map((item) => (
+                          <a
+                            href={item.href}
+                            target={item.external ? '_blank' : undefined}
+                            rel={item.external ? 'noopener noreferrer' : undefined}
+                            class="group/link flex items-start gap-3.5 p-3 rounded-2xl hover:bg-[#F5F7F4] transition-colors"
+                          >
+                            <span class="w-10 h-10 rounded-xl bg-[#F2F4F1] text-[#141414] group-hover/link:bg-[#3CD600] group-hover/link:text-[#111111] flex items-center justify-center shrink-0 transition-colors">
+                              <svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true" set:html={megaIconPaths(item.icon)} />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-center gap-2">
+                                <span class="text-[14.5px] font-extrabold text-[#141414] group-hover/link:text-[#1D8C00] transition-colors">
+                                  {item.title}
+                                </span>
+                                {item.badge && (
+                                  <span class="px-2 py-0.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[11.5px] font-bold shrink-0">
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </div>
+                              <p class="mt-0.5 text-[13px] text-[#666666] leading-snug line-clamp-2">{item.desc}</p>
+                            </div>
+                          </a>
+                        ))}
+                      </div>
+
+                      <!-- Right Spotlight Feature Card -->
+                      <div class="col-span-5 p-4 bg-[#FAFBF9] border-l border-black/6 flex flex-col justify-between">
+                        <div
+                          class:list={[
+                            'rounded-[18px] p-5 h-full flex flex-col justify-between gap-4',
+                            g.spotlight.tone === 'dark'
+                              ? 'bg-[#141414] text-white'
+                              : g.spotlight.tone === 'lime'
+                                ? 'bg-gradient-to-br from-[#EAFDE2] via-[#F4FCEF] to-white border border-[#3CD600]/30 text-[#141414]'
+                                : 'bg-white border border-black/8 text-[#141414]',
+                          ]}
+                        >
+                          <div class="space-y-2.5">
+                            <span
+                              class:list={[
+                                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold',
+                                g.spotlight.tone === 'dark' ? 'bg-white/10 text-[#A5FD02]' : 'bg-[#141414] text-white',
+                              ]}
+                            >
+                              <span class="w-1.5 h-1.5 rounded-full bg-[#3CD600]"></span>
+                              {g.spotlight.eyebrow}
+                            </span>
+                            <h4 class="text-[17px] font-extrabold leading-snug">{g.spotlight.title}</h4>
+                            <p
+                              class:list={[
+                                'text-[13.5px] leading-relaxed',
+                                g.spotlight.tone === 'dark' ? 'text-[#B8B8B8]' : 'text-[#585858]',
+                              ]}
+                            >
+                              {g.spotlight.desc}
+                            </p>
+
+                            {g.spotlight.pills && (
+                              <div class="pt-1 flex flex-wrap gap-1.5">
+                                {g.spotlight.pills.map((p) => (
+                                  <a
+                                    href={p.href}
+                                    class="px-2.5 py-1 rounded-lg bg-[#F3F5F2] hover:bg-[#141414] hover:text-white text-[12.5px] font-mono font-bold text-[#141414] transition-colors"
+                                  >
+                                    {p.label}
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <a
+                            href={g.spotlight.ctaHref}
+                            class:list={[
+                              'inline-flex items-center justify-between px-4 py-2.5 rounded-full text-[13.5px] font-extrabold transition-colors',
+                              g.spotlight.tone === 'dark'
+                                ? 'bg-[#A5FD02] hover:bg-white text-[#111111]'
+                                : 'bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white',
+                            ]}
+                          >
+                            <span>{g.spotlight.ctaLabel}</span>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-            )
-          )}
+            );
+          })}
         </nav>
 
         <div class="flex items-center gap-2 shrink-0">
+          <GlobalSearchModal lang={lang} />
           <a
             href={switchPath}
             hreflang={otherLang === 'en' ? 'en' : 'zh-Hans'}
-            class="ut-press px-3 h-9 inline-flex items-center text-[13px] font-medium text-[#3D4550] hover:text-[#111418]"
+            class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#141414] hover:text-white border border-black/10 text-[13.5px] font-bold text-[#141414] transition-colors"
           >
             {t.nav.switchLabel}
           </a>
           <a
             href={buildCanonicalPath(lang, 'audit')}
-            class="ut-press hidden sm:inline-flex items-center gap-2 h-9 px-4 border border-[#111418] text-[13px] font-semibold text-[#111418] hover:bg-[#111418] hover:text-white"
+            class="hidden sm:inline-flex px-4 py-2 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[13.5px] font-bold transition-colors"
           >
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-              <path d="M7 1.5v8M3.5 6.5L7 10l3.5-3.5M2 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
-            </svg>
-            <span>{t.nav.cta}</span>
+            {t.nav.cta}
           </a>
         </div>
       </div>
 
-      <div class="lg:hidden border-t border-[#D5DAE1] overflow-x-auto">
-        <div class="px-5 flex items-stretch gap-1 min-w-max h-11">
+      <!-- Mobile horizontal nav -->
+      <div class="lg:hidden border-t border-black/6 bg-white/80 overflow-x-auto">
+        <div class="max-w-[1260px] mx-auto px-4 py-2 flex items-center gap-1.5 min-w-max">
           {flatMobileNav.map((item) => (
             <a
               href={item.href}
               class:list={[
-                'relative flex items-center px-2.5 text-[13px] whitespace-nowrap',
-                item.id === activeNav ? 'text-[#111418] font-semibold after:absolute after:left-2.5 after:right-2.5 after:bottom-0 after:h-[2px] after:bg-[#2F4A6D]' : 'text-[#3D4550]',
+                'px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap',
+                item.id === activeNav ? 'bg-[#141414] text-white' : 'text-[#525252] hover:bg-black/5',
               ]}
             >
               {item.label}
@@ -265,62 +297,171 @@ const compactAlert =
       <slot />
     </main>
 
-    <!-- Colophon: the report's back matter -->
-    <footer class="ax-footer mt-28 bg-[#E9EBEE]">
-      <div class="max-w-[1280px] mx-auto px-5 sm:px-10">
-        <div class="border-t-2 border-[#2F4A6D] pt-10 pb-14 grid grid-cols-1 md:grid-cols-12 gap-10">
-          <div class="md:col-span-5 space-y-4">
-            <div class="flex items-center gap-2.5">
-              <svg width="22" height="22" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-                <rect x="1" y="1" width="24" height="24" stroke="#111418" stroke-width="2" />
-                <path d="M1 8.5h24" stroke="#111418" stroke-width="2" />
-                <path d="M7.5 15.5l3.5 3.5 7.5-7.5" stroke="#1F7A3A" stroke-width="2.4" stroke-linecap="square" />
-              </svg>
-              <span class="font-bold text-[16px] tracking-[-0.02em] text-[#111418]">UpdateTLS</span>
-              <span class="font-mono text-[12px] text-[#5F6873]">v2.15.0</span>
+    <!-- Combined Footer: F2 Top Dark CLI CTA Banner + F3 Bento 3-Card Grid + F6 Badges -->
+    <footer class="mt-20 pb-14 pt-6">
+      <div class="max-w-[1220px] mx-auto px-4 sm:px-8 space-y-5">
+        <!-- F2 Top Dark Terminal CTA Banner -->
+        <div class="rounded-[28px] bg-[#141414] text-white p-7 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.3)]">
+          <div class="space-y-1.5 max-w-xl">
+            <span class="text-[13px] font-bold text-[#A5FD02]">{isZh ? '内网主机离线体检' : 'AIR-GAPPED HOST AUDIT'}</span>
+            <h3 class="text-[23px] sm:text-[27px] font-extrabold leading-snug">
+              {isZh ? '一行命令盘点 Linux 服务器后量子就绪状态' : 'Audit any Linux server locally with zero network uploads'}
+            </h3>
+          </div>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <code class="px-4 py-3 rounded-full bg-black/55 border border-white/12 font-mono text-[13.5px] text-[#A5FD02]">
+              ./updatetls probe --format html,cdx
+            </code>
+            <a
+              href={buildCanonicalPath(lang, 'audit')}
+              class="px-6 py-3 rounded-full bg-[#A5FD02] hover:bg-white text-[#111111] text-[14px] font-extrabold text-center transition-colors shrink-0"
+            >
+              {isZh ? '获取离线探针 →' : 'Get Offline CLI →'}
+            </a>
+          </div>
+        </div>
+
+        <!-- F3 Bento Three-Card Grid + F6 Crisp Privacy Badges -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Card 1: Brand & F6 Zero-Upload Badges -->
+          <div class="lg:col-span-4 rounded-[28px] bg-white border border-black/8 p-7 flex flex-col justify-between gap-6">
+            <div class="space-y-3.5">
+              <div class="flex items-center gap-2.5">
+                <svg class="w-7 h-7 shrink-0" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                  <rect width="36" height="36" rx="10" fill="#141414" />
+                  <rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="#FFFFFF" stroke-opacity="0.14" />
+                  <rect x="8.5" y="18.5" width="19" height="10.5" rx="3.5" fill="#FFFFFF" />
+                  <circle cx="18" cy="23.8" r="2" fill="#141414" />
+                  <path d="M12.5 18.5V14.5C12.5 11.4624 14.9624 9 18 9C21.0376 9 23.5 11.4624 23.5 14.5V15.5" stroke="#A5FD02" stroke-width="3.2" stroke-linecap="round" />
+                  <path d="M20.2 13.2L23.5 16.5L26.8 13.2" stroke="#A5FD02" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="font-extrabold text-[19px] text-[#141414]">UpdateTLS</span>
+                <span class="font-mono text-[12px] text-[#787878]">v2.16.0</span>
+              </div>
+              <p class="text-[14px] text-[#555555] leading-relaxed">{t.footer.desc}</p>
             </div>
-            <p class="text-[14px] leading-[1.75] text-[#3D4550] max-w-md">{t.footer.desc}</p>
-            <p class="text-[12.5px] leading-[1.7] text-[#5F6873] max-w-md">{t.footer.privacy}</p>
+
+            <div class="flex flex-wrap gap-2">
+              <span class="px-3 py-1.5 rounded-xl bg-[#EFFCEB] text-[#1D8C00] text-[13px] font-bold">
+                {isZh ? '✓ 离线探针 0 字节外发' : '✓ 0-Byte Offline Probe'}
+              </span>
+              <span class="px-3 py-1.5 rounded-xl bg-[#F4F6F3] text-[#333333] text-[13px] font-bold">
+                {isZh ? '✓ 免注册免登录' : '✓ No Account Required'}
+              </span>
+            </div>
           </div>
 
-          <div class="md:col-span-3">
-            <h2 class="text-[12px] font-semibold text-[#2F4A6D] pb-3 border-b border-[#D5DAE1]">{t.footer.modules}</h2>
-            <ul class="mt-3 grid grid-cols-2 md:grid-cols-1 gap-y-2 gap-x-4 text-[13.5px]">
-              {flatMobileNav.map((item) => (
-                <li><a href={item.href} class="text-[#3D4550] hover:text-[#111418] hover:underline">{item.label}</a></li>
-              ))}
-            </ul>
-          </div>
-
-          <div class="md:col-span-4">
-            <h2 class="text-[12px] font-semibold text-[#2F4A6D] pb-3 border-b border-[#D5DAE1]">{t.footer.endpoints}</h2>
-            <dl class="divide-y divide-[#D5DAE1] text-[13px]">
-              <div class="py-3 flex items-center justify-between gap-3">
-                <dt class="font-mono text-[#111418]">POST /api/scan</dt>
-                <dd class="text-[#5F6873]">8 protocols · Go 1.27.5</dd>
-              </div>
-              <div class="py-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12.5px]">
-                <a href="/api/v1/matrix" class="text-[#3D4550] hover:text-[#111418] hover:underline">/api/v1/matrix</a>
-                <a href="/api/v1/check-version?product=openssl&version=3.5.0" class="text-[#3D4550] hover:text-[#111418] hover:underline">/check-version</a>
-                <a href="/api/v1/policies" class="text-[#3D4550] hover:text-[#111418] hover:underline">/policies</a>
-              </div>
-              <div class="py-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-                <a href="/feeds/standards.xml" class="text-[#3D4550] hover:text-[#111418] hover:underline">Atom</a>
-                <a href="/feeds/standards.rss" class="text-[#3D4550] hover:text-[#111418] hover:underline">RSS</a>
-                <a href="/feeds/standards.json" class="text-[#3D4550] hover:text-[#111418] hover:underline">JSON Feed</a>
-                <a href="/llms.txt" class="font-mono text-[12.5px] text-[#3D4550] hover:text-[#111418] hover:underline">llms.txt</a>
-                <a href="/sitemap-index.xml" class="font-mono text-[12.5px] text-[#3D4550] hover:text-[#111418] hover:underline">sitemap</a>
-              </div>
-              <div class="py-3">
-                <a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 font-semibold text-[#111418] hover:underline">
-                  <span>github.com/web-casa/updatetls</span>
-                  <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 2.5h5v5M9.5 2.5L3 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="square" /></svg>
+          <!-- Card 2: Core Workbenches Pill Matrix -->
+          <div class="lg:col-span-4 rounded-[28px] bg-white border border-black/8 p-7 flex flex-col justify-between gap-5">
+            <div class="text-[15px] font-extrabold text-[#141414]">{isZh ? '核心工作台直达' : 'Core Workbenches'}</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              {footerTools.map(([href, label]) => (
+                <a
+                  href={href}
+                  class="px-3.5 py-2.5 rounded-xl bg-[#F6F7F5] hover:bg-[#141414] hover:text-white text-[13.5px] font-bold text-[#141414] transition-colors truncate"
+                >
+                  {label}
                 </a>
-              </div>
-            </dl>
+              ))}
+            </div>
+          </div>
+
+          <!-- Card 3: Open Data APIs & Source -->
+          <div class="lg:col-span-4 rounded-[28px] bg-[#141414] text-white p-7 flex flex-col justify-between gap-5">
+            <div class="space-y-1.5">
+              <div class="text-[15px] font-extrabold text-white">{isZh ? '公开数据接口与开源源码' : 'Open Data APIs & Source'}</div>
+              <p class="text-[13.5px] text-[#A3A3A3]">{isZh ? '免鉴权机器可读接口，供 CI 与智能体直接调用' : 'Zero-auth JSON endpoints for CI & coding agents'}</p>
+            </div>
+            <div class="space-y-2 font-mono text-[13px]">
+              <a href="/api/v1/matrix" class="block px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-[#A5FD02] hover:text-[#111111] transition-colors">
+                GET /api/v1/matrix →
+              </a>
+              <a href="/llms.txt" class="block px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-[#A5FD02] hover:text-[#111111] transition-colors">
+                GET /llms.txt →
+              </a>
+              <a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener noreferrer" class="block px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-[#A5FD02] hover:text-[#111111] transition-colors">
+                GitHub: web-casa/updatetls ↗
+              </a>
+            </div>
           </div>
         </div>
       </div>
     </footer>
+
+    <style>
+      .ax-mega-panel {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate3d(-50%, 8px, 0);
+        transition:
+          opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+          transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+          visibility 180ms;
+      }
+      [data-mega-item].is-open > .ax-mega-panel {
+        visibility: visible;
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate3d(-50%, 0, 0);
+      }
+      [data-mega-item].is-open .data-open-caret {
+        transform: rotate(180deg);
+      }
+      .ax-m1-nav:has([data-mega-item].is-open) [data-mega-item]:not(.is-open) > [data-mega-trigger] {
+        background: transparent;
+        color: #4a4a4a;
+      }
+      .ax-m1-nav [data-mega-item].is-open > [data-mega-trigger] {
+        background: #141414;
+        color: #ffffff;
+      }
+    </style>
+
+    <script>
+      const hdr = document.querySelector('[data-ax-mega-header]');
+      if (hdr) {
+        let closeTimer: number | null = null;
+        const items = Array.from(hdr.querySelectorAll('[data-mega-item]'));
+        const closeAll = () => {
+          items.forEach((it) => {
+            it.classList.remove('is-open');
+            it.querySelector('[data-mega-trigger]')?.setAttribute('aria-expanded', 'false');
+          });
+        };
+        const openItem = (it: Element) => {
+          closeAll();
+          it.classList.add('is-open');
+          it.querySelector('[data-mega-trigger]')?.setAttribute('aria-expanded', 'true');
+        };
+
+        items.forEach((item) => {
+          const trigger = item.querySelector('[data-mega-trigger]');
+          item.addEventListener('mouseenter', () => {
+            if (closeTimer) window.clearTimeout(closeTimer);
+            openItem(item);
+          });
+          item.addEventListener('mouseleave', () => {
+            closeTimer = window.setTimeout(() => {
+              item.classList.remove('is-open');
+              trigger?.setAttribute('aria-expanded', 'false');
+            }, 130);
+          });
+          trigger?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (item.classList.contains('is-open')) closeAll();
+            else openItem(item);
+          });
+        });
+
+        document.addEventListener('click', (e) => {
+          const t = e.target as Element | null;
+          if (!t?.closest('[data-mega-item]')) closeAll();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeAll();
+        });
+      }
+    </script>
   </body>
 </html>

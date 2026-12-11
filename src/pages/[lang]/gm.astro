@@ -1,10 +1,24 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
-import { MATRIX_ITEMS, categoryLabel, docHrefForItem, statusLabel } from '../../data/pqcMatrixBilingual';
+import { MATRIX_ITEMS, categoryLabel, docHrefForItem } from '../../data/pqcMatrixBilingual';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return Astro.redirect('/en/gm/', 301);
+const isZh = lang === 'zh';
+
+function shortStatusPill(status: (typeof MATRIX_ITEMS)[number]['status']): string {
+  if (!isZh) {
+    if (status === 'default') return 'Default On';
+    if (status === 'capable') return 'Capable';
+    if (status === 'partial') return 'Partial';
+    return 'Unsupported';
+  }
+  if (status === 'default') return '默认启用';
+  if (status === 'capable') return '具备能力';
+  if (status === 'partial') return '部分支持';
+  return '暂不支持';
+}
 
 const gmSlugs = [
   'tongsuo',
@@ -22,71 +36,89 @@ const gmItems = gmSlugs
   .map((s) => MATRIX_ITEMS.find((item) => item.slug === s))
   .filter((item): item is (typeof MATRIX_ITEMS)[number] => Boolean(item));
 
-const copy =
-  lang === 'zh'
-    ? {
-        title: '国密 TLCP、密评辅助自查与信创密码学实战中心',
-        desc: '一站式覆盖 GB/T 38636 (TLCP 1.1 双证书)、RFC 8998、GB/T 39786 & GM/T 0115 密评网络通信层客观取证、中国 NGCC (2025–2027) 新一代商用密码进展、龙芯 loong64 静态探针及 openEuler/龙蜥/麒麟/UOS 知识库。',
-        pill: 'GM/T · TLCP 1.1 · RFC 8998 · GB/T 39786 密评 · NGCC · 信创生态',
-        h1: '国密 TLCP、密评自查与信创实战中心',
-        sub: '严格解耦「现网国密合规（GB/T 38636 / GB/T 39786）」与「抗量子就绪度（NIST FIPS 203 / NGCC）」。提供纯 Go 零依赖 SM2 双证书静态体检、国产架构（鲲鹏/海光/龙芯 loong64）离线探针、以及 Tongsuo 8.5.0 三轨实网验证。',
-        protoTitle: '三大核心协议与标准路线对比',
-        mipingTitle: 'GB/T 39786-2021 & GM/T 0115-2021 密评网络通信层与主机客观取证对照表',
-        mipingDisclaimer: '重要声明：本对照表与 `--policy gmt-tlcp` 仅输出主机与协议层客观技术证据，不输出非权威百分制分数，亦不替代具备商用密码检测资质机构的正式密评报告。',
-        ngccTitle: '中国 NGCC 新一代商用密码算法（2025–2027）演进追踪',
-        archTitle: '信创国产 CPU 架构纯 Go 静态二进制矩阵（CGO_ENABLED=0 · 零 glibc 依赖）',
-        ecoTitle: `信创操作系统与国产密码库知识库（已收录 ${gmItems.length} 项 · 实时同步全库 ${MATRIX_ITEMS.length} 项）`,
-        cliTitle: '离线密评取证、SM2 双证书静态体检与 Tongsuo 8.5.0 三轨实测',
-        cliSub: '官方默认发行版维持 100% CGO_ENABLED=0 零依赖静态单二进制，内置纯 Go ASN.1 SM2 双证书/曲线点/KeyUsage 体检、/proc/crypto 国密驱动与只读硬件盘点；完整 SM2 双证书验签、RFC 8998 与 curveSM2MLKEM768 握手通过可选 `-tags tongsuo` 构建提供。',
-      }
-    : {
-        title: 'GM/T TLCP, MiPing Technical Self-Check & Xinchuang Crypto Hub',
-        desc: 'Engineering hub for GB/T 38636 (TLCP 1.1 dual-cert), IETF RFC 8998, GB/T 39786 / GM/T 0115 MiPing technical evidence mapping, China NGCC (2025–2027) PQC tracking, LoongArch64 static binaries, and openEuler/OpenAnolis/Kylin/UOS docs.',
-        pill: 'GM/T · TLCP 1.1 · RFC 8998 · GB/T 39786 MIPING · NGCC · XINCHUANG',
-        h1: 'GM/T Commercial Crypto & Xinchuang Hub',
-        sub: 'Strictly decouples commercial GM/T compliance (GB/T 38636 / GB/T 39786) from post-quantum readiness (NIST FIPS 203 / China NGCC). Ships pure-Go ASN.1 SM2 dual-cert inspection, domestic CPU builds (incl. linux/loong64), and live-verified Tongsuo 8.5.0 three-track probing.',
-        protoTitle: 'Three Parallel Protocol & Standardization Tracks',
-        mipingTitle: 'GB/T 39786-2021 & GM/T 0115-2021 Technical Evidence Mapping (MiPing Self-Check)',
-        mipingDisclaimer: 'Disclaimer: `--policy gmt-tlcp` and this table produce objective host/protocol observations only (no synthetic percentage score) and do NOT replace a formal accredited Commercial Cryptography Application Security Assessment (MiPing).',
-        ngccTitle: 'China NGCC Next-Generation Commercial Cryptography (2025–2027) Tracker',
-        archTitle: 'Domestic Server CPU Static Binary Matrix (CGO_ENABLED=0 · Zero glibc Dependency)',
-        ecoTitle: `Tracked Xinchuang OS & GM Crypto Libraries (${gmItems.length} Dedicated Entries · Synced from ${MATRIX_ITEMS.length}-Entry KB)`,
-        cliTitle: 'Pure-Go SM2 Dual-Cert Inspection, MiPing Offline Probe & Tongsuo 8.5.0 Live Verification',
-        cliSub: 'Default releases remain 100% static CGO_ENABLED=0 binaries with pure-Go SM2 ASN.1 curve-point & KeyUsage checking, /proc/crypto GM driver discovery, and read-only hardware presence checks. Opt-in `-tags tongsuo` adds full SM2 dual-cert verification, RFC 8998, and curveSM2MLKEM768.',
-      };
+const copy = isZh
+  ? {
+      title: '国密 TLCP、密评辅助自查与信创密码学实战中心',
+      desc: '覆盖 GB/T 38636 (TLCP 1.1 双证书)、RFC 8998、GB/T 39786 & GM/T 0115 密评客观取证、中国新一代商用密码进展、龙芯 loong64 静态探针及信创操作系统知识库。',
+      pill: '国密 TLCP 1.1 · RFC 8998 · GB/T 39786 密评取证 · 信创生态',
+      h1: '国密 TLCP、密评自查与信创实战中心',
+      sub: '严格解耦「现网商密合规（GB/T 38636 / GB/T 39786）」与「抗量子就绪度（NIST FIPS 203 / 新一代商密）」。提供零依赖 SM2 双证书静态体检、鲲鹏 / 海光 / 龙芯 loong64 离线探针，以及 Tongsuo 8.5.0 三轨实网验证。',
+      protoTitle: '三大核心协议与标准路线对比',
+      mipingBadge: 'GB/T 39786-2021 · GM/T 0115-2021',
+      mipingTitle: '密评网络通信层与主机客观取证对照表',
+      mipingTag: '客观技术取证 · 非正式测评结论',
+      mipingDisclaimer: '重要声明：本对照表与 `--policy gmt-tlcp` 仅输出主机与协议层客观技术证据，不生成非权威百分制打分，亦不替代具备商用密码检测资质机构的正式密评报告。',
+      thCtrl: '控制点',
+      thLayer: '安全层面',
+      thScope: '客观取证范围与边界',
+      thCmd: '离线取证命令',
+      ngccBadge: '国家密码管理局 / 商密标院 · 新一代商密',
+      ngccTitle: '中国新一代商用密码算法（2025–2027）演进追踪',
+      archBadge: '5 平台纯静态二进制 · 含龙芯 loong64',
+      archTitle: '信创国产处理器静态探针矩阵（零 glibc 依赖）',
+      cliDrawerTitle: '展开 SM2 双证书离线体检与 Tongsuo 8.5.0 三轨实测命令',
+      cliDrawerBadge: '纯静态默认版 + 可选 Tongsuo 构建',
+      cliSub: '默认发行版保持 100% 零外部依赖静态单二进制，内置 ASN.1 SM2 双证书与密钥用法体检、/proc/crypto 国密驱动与只读硬件盘点；完整 SM2 双证书握手验签、RFC 8998 与混合后量子组通过可选 `-tags tongsuo` 构建提供。',
+      ecoTitle: `信创操作系统与国产密码库知识库（专项收录 ${gmItems.length} 项）`,
+    }
+  : {
+      title: 'GM/T TLCP, MiPing Technical Self-Check & Xinchuang Crypto Hub',
+      desc: 'Engineering hub for GB/T 38636 (TLCP 1.1 dual-cert), IETF RFC 8998, GB/T 39786 / GM/T 0115 MiPing technical evidence mapping, China NGCC PQC tracking, LoongArch64 static binaries, and domestic OS docs.',
+      pill: 'GM/T · TLCP 1.1 · RFC 8998 · GB/T 39786 MiPing · NGCC · Xinchuang',
+      h1: 'GM/T Commercial Crypto & Xinchuang Hub',
+      sub: 'Strictly decouples commercial GM/T compliance (GB/T 38636 / GB/T 39786) from post-quantum readiness (NIST FIPS 203 / China NGCC). Ships pure-Go ASN.1 SM2 dual-cert inspection, domestic CPU builds (incl. linux/loong64), and live-verified Tongsuo 8.5.0 three-track probing.',
+      protoTitle: 'Three Parallel Protocol & Standardization Tracks',
+      mipingBadge: 'GB/T 39786-2021 · GM/T 0115-2021',
+      mipingTitle: 'Technical Evidence Mapping (MiPing Self-Check)',
+      mipingTag: 'Technical Self-Check Only',
+      mipingDisclaimer: 'Disclaimer: `--policy gmt-tlcp` and this table produce objective host/protocol observations only (no synthetic percentage score) and do NOT replace a formal accredited MiPing assessment.',
+      thCtrl: 'Control',
+      thLayer: 'Layer',
+      thScope: 'Objective Scope & Boundary',
+      thCmd: 'Offline CLI Command',
+      ngccBadge: 'OSCCA / ICCS · NGCC',
+      ngccTitle: 'China NGCC Next-Generation Commercial Cryptography (2025–2027) Tracker',
+      archBadge: '5-Platform Static ELF · Incl. LoongArch64',
+      archTitle: 'Domestic Server CPU Static Binary Matrix (Zero glibc Dependency)',
+      cliDrawerTitle: 'Show Pure-Go SM2 Dual-Cert Inspection & Tongsuo 8.5.0 Live Verification Commands',
+      cliDrawerBadge: 'Static Default + Opt-In Tongsuo Build',
+      cliSub: 'Default releases remain 100% static CGO_ENABLED=0 binaries with pure-Go SM2 ASN.1 curve-point & KeyUsage checking, /proc/crypto GM driver discovery, and read-only hardware presence checks.',
+      ecoTitle: `Tracked Xinchuang OS & GM Crypto Libraries (${gmItems.length} Dedicated Entries)`,
+    };
 
 const tracks = [
   {
     code: 'GB/T 38636 / GM/T 0024',
-    name: lang === 'zh' ? 'TLCP 1.1（国密双证书传输协议）' : 'TLCP 1.1 (Dual-Cert Transport Protocol)',
-    wire: 'Version 0x0101 · ECC-SM2-SM4-GCM-SM3 (0xe051) · ECC-SM2-SM4-CBC-SM3 (0xe013)',
-    summary:
-      lang === 'zh'
-        ? '国内政企与金融密评当前主力协议，要求服务端同时部署独立的 SM2 签名证书与 SM2 加密证书（双证书架构与独立密钥对），线缆格式与标准 TLS 1.2/1.3 不互通。'
-        : 'Mandated across Chinese regulated finance/government assessments. Requires separate SM2 signing and encryption cert/key pairs over wire version 0x0101; incompatible with standard TLS 1.2/1.3 clients.',
-    status: lang === 'zh' ? '现网密评主力（经典 SM2，不抗量子）' : 'Production Mandate (Classical SM2)',
+    name: isZh ? 'TLCP 1.1（国密双证书传输协议）' : 'TLCP 1.1 (Dual-Cert Transport Protocol)',
+    wire: isZh
+      ? '协议版本 0x0101 · ECC-SM2-SM4-GCM-SM3 (0xe051) · ECC-SM2-SM4-CBC-SM3 (0xe013)'
+      : 'Version 0x0101 · ECC-SM2-SM4-GCM-SM3 (0xe051) · ECC-SM2-SM4-CBC-SM3 (0xe013)',
+    summary: isZh
+      ? '国内政企与金融密评当前主力协议，要求服务端同时部署独立的 SM2 签名证书与 SM2 加密证书（双证书架构与独立密钥对），报文格式与标准 TLS 1.2/1.3 不直接互通。'
+      : 'Mandated across Chinese regulated finance/government assessments. Requires separate SM2 signing and encryption cert/key pairs over wire version 0x0101; incompatible with standard TLS 1.2/1.3 clients.',
+    status: isZh ? '现网密评主力' : 'Production Mandate',
     recipeHref: `/${lang}/generator/?policy=gm-tlcp&service=tongsuo-gateway&os=openeuler-2403-lts`,
   },
   {
     code: 'IETF RFC 8998',
-    name: lang === 'zh' ? 'TLS 1.3 商密密码套件（严格单证 SM2）' : 'TLS 1.3 ShangMi Suites (Strict SM2)',
+    name: isZh ? 'TLS 1.3 商密密码套件（严格单证 SM2）' : 'TLS 1.3 ShangMi Suites (Strict SM2)',
     wire: 'TLSv1.3 · TLS_SM4_GCM_SM3 (0x00c6) · TLS_SM4_CCM_SM3 (0x00c7) · curveSM2',
-    summary:
-      lang === 'zh'
-        ? '在标准 TLS 1.3 框架内引入 SM2/SM3/SM4（单证书，现代握手），由 Tongsuo 8.4+ 与 openHiTLS 原生支持；与实验性混合后量子组严格区分，保障标准互通性。'
-        : 'Integrates SM2/SM3/SM4 into standard TLS 1.3 (single cert, modern handshake). Supported by Tongsuo 8.4+ and openHiTLS; kept distinct from experimental hybrid PQC groups for strict interop.',
-    status: lang === 'zh' ? '渐进采纳（Tongsuo / openHiTLS）' : 'Emerging (Tongsuo / openHiTLS)',
+    summary: isZh
+      ? '在标准 TLS 1.3 框架内引入 SM2/SM3/SM4（单证书，现代握手流程），由 Tongsuo 8.4+ 与 openHiTLS 原生支持；与实验性混合后量子组严格区分，保障标准互通性。'
+      : 'Integrates SM2/SM3/SM4 into standard TLS 1.3 (single cert, modern handshake). Supported by Tongsuo 8.4+ and openHiTLS; kept distinct from experimental hybrid PQC groups for strict interop.',
+    status: isZh ? '渐进采纳' : 'Emerging',
     recipeHref: `/${lang}/generator/?policy=gm-rfc8998&service=tongsuo-gateway&os=openeuler-2403-lts`,
   },
   {
-    code: 'China NGCC (2025–2027+)',
-    name: lang === 'zh' ? '中国新一代商用密码（抗量子算法征集与评估）' : 'China NGCC Post-Quantum Standardization',
-    wire: '84 Round-1 Public-Key Candidates (ICCS) · Tongsuo 8.5 Experimental curveSM2MLKEM768',
-    summary:
-      lang === 'zh'
-        ? '国家密码管理局商用密码标准研究院（ICCS）2025 年 2 月启动新一代商用密码算法征集，84 个公钥候选进入第一轮（预计 2027 年 6 月完成首轮评估）。定标前建议外网走 FIPS 203 ML-KEM、内网按需评估 Tongsuo 实验混合。'
-        : 'OSCCA/ICCS launched NGCC in Feb 2025 with 84 Round-1 public-key candidates (Round-1 evaluation expected mid-2027). Until final standards land, run FIPS 203 ML-KEM on international edges and treat Tongsuo curveSM2MLKEM768 as an experimental pilot.',
-    status: lang === 'zh' ? '首轮评估推进中（预计 2027）' : 'Round-1 Evaluation (Est. 2027)',
+    code: isZh ? '新一代商密 NGCC (2025–2027+)' : 'China NGCC (2025–2027+)',
+    name: isZh ? '中国新一代商用密码（抗量子算法征集与评估）' : 'China NGCC Post-Quantum Standardization',
+    wire: isZh
+      ? '首轮 84 个公钥候选方案 · Tongsuo 8.5 实验混合组 curveSM2MLKEM768'
+      : '84 Round-1 Public-Key Candidates (ICCS) · Tongsuo 8.5 Experimental curveSM2MLKEM768',
+    summary: isZh
+      ? '商用密码标准研究院于 2025 年 2 月启动新一代商用密码算法公开征集，84 个公钥候选进入第一轮（预计 2027 年中期完成首轮评估）。正式定标前建议外网走 FIPS 203 ML-KEM，内网按需评估 Tongsuo 实验混合组。'
+      : 'OSCCA/ICCS launched NGCC in Feb 2025 with 84 Round-1 public-key candidates (Round-1 evaluation expected mid-2027). Until final standards land, run FIPS 203 ML-KEM on international edges.',
+    status: isZh ? '首轮评估中' : 'Round-1 Eval',
     recipeHref: `/${lang}/generator/?policy=gm-sm2-mlkem&service=tongsuo-gateway&os=openeuler-2403-lts`,
   },
 ];
@@ -94,37 +126,47 @@ const tracks = [
 const mipingControls = [
   {
     id: 'NET-01',
-    layer: lang === 'zh' ? '网络和通信安全' : 'Network & Comm',
-    title: lang === 'zh' ? '通信双方身份鉴别' : 'Peer Identity Authentication',
-    scope: lang === 'zh' ? '服务端 SM2 证书验签 & 双证书 KeyUsage/密钥分离（注：单向客户端探测不证明 mTLS 双向鉴别，最高标 evidence_partial）' : 'Server SM2 chain verify & TLCP dual-cert KeyUsage/key separation (server-only probe caps at evidence_partial; mTLS requires manual review)',
+    layer: isZh ? '网络和通信安全' : 'Network & Comm',
+    title: isZh ? '通信双方身份鉴别' : 'Peer Identity Authentication',
+    scope: isZh
+      ? '服务端 SM2 证书链验签及双证书密钥用法分离检查（单向探测不证明客户端双向鉴别，最高标记为部分取证）'
+      : 'Server SM2 chain verify & TLCP dual-cert KeyUsage/key separation (server-only probe caps at evidence_partial; mTLS requires manual review)',
     cmd: 'updatetls gm-cert --sign-cert sign.crt --enc-cert enc.crt --ca-file sm2-ca.pem --strict',
   },
   {
     id: 'NET-02',
-    layer: lang === 'zh' ? '网络和通信安全' : 'Network & Comm',
-    title: lang === 'zh' ? '通信数据完整性保护' : 'Transport Data Integrity',
-    scope: lang === 'zh' ? '实测通道协商 SM3 / SM4-GCM / SM4-CCM 商密完整性套件' : 'Live negotiation of SM3 / SM4-GCM / SM4-CCM authenticated cipher suites',
+    layer: isZh ? '网络和通信安全' : 'Network & Comm',
+    title: isZh ? '通信数据完整性保护' : 'Transport Data Integrity',
+    scope: isZh
+      ? '实测通道协商 SM3 / SM4-GCM / SM4-CCM 商用密码完整性校验套件'
+      : 'Live negotiation of SM3 / SM4-GCM / SM4-CCM authenticated cipher suites',
     cmd: 'updatetls-tongsuo probe --target "tlcp://127.0.0.1:443?sni=gm.example.cn&verify=strict" --gm-ca-file sm2-ca.pem --policy gmt-tlcp --redact',
   },
   {
     id: 'NET-03',
-    layer: lang === 'zh' ? '网络和通信安全' : 'Network & Comm',
-    title: lang === 'zh' ? '通信数据机密性保护' : 'Transport Confidentiality',
-    scope: lang === 'zh' ? '实测 SM4 商密加密通道协商，结合配置审计排除 SSLv3 / TLS 1.0 / 1.1 弱协议' : 'Live SM4 transport encryption observation plus weak protocol (SSLv3/TLS 1.0/1.1) exclusion review',
+    layer: isZh ? '网络和通信安全' : 'Network & Comm',
+    title: isZh ? '通信数据机密性保护' : 'Transport Confidentiality',
+    scope: isZh
+      ? '实测 SM4 商密加密通道协商，结合配置审计排除 SSLv3 / TLS 1.0 / 1.1 等历史弱协议'
+      : 'Live SM4 transport encryption observation plus weak protocol (SSLv3/TLS 1.0/1.1) exclusion review',
     cmd: 'updatetls-tongsuo probe --target "gm-tls13://127.0.0.1:8443?mode=rfc8998&verify=strict" --gm-ca-file sm2-ca.pem --policy gmt-tlcp --redact',
   },
   {
     id: 'NET-04',
-    layer: lang === 'zh' ? '网络和通信安全' : 'Network & Comm',
-    title: lang === 'zh' ? '远程运维管理通道' : 'Remote Management Channel',
-    scope: lang === 'zh' ? '观测 SSH 密钥交换通告，并人工核查是否经由合规国密堡垒机或国密 VPN 接入' : 'Observe SSH KEX advertisements and manually verify GM VPN / bastion encapsulation for admin sessions',
+    layer: isZh ? '网络和通信安全' : 'Network & Comm',
+    title: isZh ? '远程运维管理通道' : 'Remote Management Channel',
+    scope: isZh
+      ? '观测 SSH 密钥交换算法通告，并人工核查运维流量是否经由合规国密堡垒机或国密 VPN 接入'
+      : 'Observe SSH KEX advertisements and manually verify GM VPN / bastion encapsulation for admin sessions',
     cmd: 'updatetls probe --target "ssh://127.0.0.1:22" --policy gmt-tlcp --out ./miping-audit --redact',
   },
   {
     id: 'DEV-01',
-    layer: lang === 'zh' ? '设备和计算安全' : 'Device & Compute',
-    title: lang === 'zh' ? '密码模块、算法库与硬件支撑' : 'Crypto Modules & Hardware Support',
-    scope: lang === 'zh' ? '只读采集 /proc/crypto SM2/SM3/SM4/ZUC 驱动、进程 Tongsuo/GmSSL/openHiTLS 映射、PKCS#11/SDF/PCIe 加速卡线索（始终标 manual_review_required，须人工核验商密产品认证证书）' : 'Read-only /proc/crypto GM drivers, mapped Tongsuo/GmSSL/openHiTLS libs, PKCS#11/SDF/PCIe presence (always manual_review_required; OSCCA product certs must be verified manually)',
+    layer: isZh ? '设备和计算安全' : 'Device & Compute',
+    title: isZh ? '密码模块、算法库与硬件支撑' : 'Crypto Modules & Hardware Support',
+    scope: isZh
+      ? '只读采集 /proc/crypto 国密驱动、进程加载的 Tongsuo/GmSSL/openHiTLS 动态库及 PKCS#11/SDF/PCIe 加速卡线索（始终提示人工核验商密产品认证证书）'
+      : 'Read-only /proc/crypto GM drivers, mapped Tongsuo/GmSSL/openHiTLS libs, PKCS#11/SDF/PCIe presence (OSCCA product certs must be verified manually)',
     cmd: 'updatetls probe --policy gmt-tlcp --out ./miping-audit --redact',
   },
 ];
@@ -132,72 +174,85 @@ const mipingControls = [
 const domesticArchs = [
   {
     arch: 'linux/amd64',
-    cpus: lang === 'zh' ? '海光 Hygon C86 · 兆芯 Zhaoxin · 标准 x86_64' : 'Hygon C86 · Zhaoxin · Standard x86_64',
-    flags: 'GOAMD64=v1 · 0 NEEDED · 0 PT_INTERP',
-    note: lang === 'zh' ? '兼容 Anolis 8 / Kylin V10 / openEuler / UOS 20 等老旧 glibc，支持海光 CCP 协处理器只读识别' : 'Runs air-gapped on legacy EL8/Kylin V10/openEuler/UOS 20; detects Hygon CCP PCIe candidates read-only',
+    cpus: isZh ? '海光 Hygon C86 · 兆芯 Zhaoxin · 标准 x86_64' : 'Hygon C86 · Zhaoxin · Standard x86_64',
+    flags: isZh ? '纯静态 ELF · 零动态库依赖' : 'GOAMD64=v1 · 0 NEEDED · 0 PT_INTERP',
+    note: isZh
+      ? '兼容龙蜥 Anolis 8 / 银河麒麟 V10 / openEuler / 统信 UOS 20 等各版本环境，支持海光 CCP 密码协处理器只读识别。'
+      : 'Runs air-gapped on legacy EL8/Kylin V10/openEuler/UOS 20; detects Hygon CCP PCIe candidates read-only.',
   },
   {
     arch: 'linux/arm64',
-    cpus: lang === 'zh' ? '华为鲲鹏 Kunpeng 920 · 飞腾 Phytium' : 'Huawei Kunpeng 920 · Phytium ARMv8',
-    flags: 'ELF Machine=AArch64 · 0 NEEDED · 0 PT_INTERP',
-    note: lang === 'zh' ? '自动识别 ARM implementer 0x48/0x70、CPU sm3/sm4 硬件指令及 HiSilicon SEC 加速卡只读元数据' : 'Detects ARM implementers 0x48/0x70, CPU sm3/sm4 ISA flags, and HiSilicon SEC PCIe candidates read-only',
+    cpus: isZh ? '华为鲲鹏 Kunpeng 920 · 飞腾 Phytium' : 'Huawei Kunpeng 920 · Phytium ARMv8',
+    flags: isZh ? 'AArch64 纯静态 · 零动态库依赖' : 'ELF Machine=AArch64 · 0 NEEDED · 0 PT_INTERP',
+    note: isZh
+      ? '自动识别鲲鹏/飞腾处理器标识、CPU sm3/sm4 硬件指令集标志及密码加速卡只读元数据。'
+      : 'Detects ARM implementers 0x48/0x70, CPU sm3/sm4 ISA flags, and HiSilicon SEC PCIe candidates read-only.',
   },
   {
     arch: 'linux/loong64',
-    cpus: lang === 'zh' ? '龙芯 Loongson 3A5000 / 3A6000 / 3C5000 / 3C6000' : 'Loongson LoongArch64 (3A5000/3C5000/3C6000)',
-    flags: 'ELF Machine=LoongArch · 0 NEEDED · 0 PT_INTERP',
-    note: lang === 'zh' ? 'Go 1.27 原生纯静态编译进官方 5 平台发布矩阵（CI 强制 readelf 校验 Machine=LoongArch）' : 'Native Go 1.27 pure-static build in official 5-platform release matrix (CI-enforced readelf Machine=LoongArch)',
+    cpus: isZh ? '龙芯 Loongson 3A5000 / 3A6000 / 3C5000 / 3C6000' : 'Loongson LoongArch64 (3A5000/3C5000/3C6000)',
+    flags: isZh ? 'LoongArch 纯静态 · 官方发布矩阵' : 'ELF Machine=LoongArch · 0 NEEDED · 0 PT_INTERP',
+    note: isZh
+      ? 'Go 1.27 原生纯静态编译纳入官方 5 平台正式发布包，CI 流水线强制校验 LoongArch 指令集架构头。'
+      : 'Native Go 1.27 pure-static build in official 5-platform release matrix (CI-enforced readelf Machine=LoongArch).',
   },
 ];
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="gm" activeNav="gm">
-  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-10 sm:pt-12 pb-16 space-y-10">
-    <!-- Hero -->
-    <div>
-      <h1 class="text-[30px] sm:text-[44px] font-extrabold tracking-[-0.032em] leading-[1.12] text-[#111418]">
-        {copy.h1}
-      </h1>
-      <p class="mt-3 text-[#3D4550] max-w-3xl text-[15px] leading-[1.75]">
-        {copy.sub}
-      </p>
-      <div class="mt-5 flex flex-wrap gap-3">
-        <a
-          href={`/${lang}/generator/?policy=gm-tlcp&service=tongsuo-gateway&os=openeuler-2403-lts`}
-          class="px-5 py-2.5 rounded-[2px] bg-[#111418] text-white hover:bg-[#1F7A3A] hover:text-[#111418] font-mono text-xs font-bold transition-colors"
-        >
-          {lang === 'zh' ? '打开国密配置生成器（TLCP / RFC 8998 / 双轨分流）→' : 'Open GM/T Config Generator (TLCP / RFC 8998) →'}
-        </a>
-        <a
-          href={buildCanonicalPath(lang, 'audit')}
-          class="px-5 py-2.5 rounded-[2px] bg-white border border-black/12 hover:border-[#111418] text-[#111418] font-mono text-xs font-bold transition-colors"
-        >
-          {lang === 'zh' ? '在本地工作台导入密评 report.json →' : 'Open Local MiPing Audit Workbench →'}
-        </a>
+  <section class="ax-sub-bloom border-b border-black/6 py-12 sm:py-14">
+    <div class="max-w-[1200px] mx-auto px-4 sm:px-8">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-black/8 text-[13px] font-semibold text-[#141414]">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.pill}</span>
+        </div>
+        <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight text-[#141414]">
+          {copy.h1}
+        </h1>
+        <p class="mt-3 text-[#555555] text-[16.5px] leading-relaxed">
+          {copy.sub}
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a
+            href={`/${lang}/generator/?policy=gm-tlcp&service=tongsuo-gateway&os=openeuler-2403-lts`}
+            class="px-5 py-2.5 rounded-full bg-[#141414] text-white hover:bg-[#3CD600] hover:text-[#111111] text-[13.5px] font-bold transition-colors"
+          >
+            {isZh ? '打开国密配置生成器（TLCP / RFC 8998 / 双轨分流）→' : 'Open GM/T Config Generator (TLCP / RFC 8998) →'}
+          </a>
+          <a
+            href={buildCanonicalPath(lang, 'audit')}
+            class="px-5 py-2.5 rounded-full bg-white border border-black/14 hover:border-[#141414] text-[#141414] text-[13.5px] font-bold transition-colors"
+          >
+            {isZh ? '在离线工作台导入密评 report.json →' : 'Open Local MiPing Audit Workbench →'}
+          </a>
+        </div>
       </div>
     </div>
+  </section>
 
+  <section class="max-w-[1200px] mx-auto px-4 sm:px-8 py-12 space-y-10">
     <!-- Three Protocol Tracks -->
-    <div class="space-y-4">
-      <h2 class="text-lg sm:text-xl font-extrabold text-[#111418]">{copy.protoTitle}</h2>
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="space-y-5">
+      <h2 class="text-[22px] font-extrabold text-[#141414]">{copy.protoTitle}</h2>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {tracks.map((tr) => (
-          <div class="ax-card rounded-[4px] p-6 flex flex-col justify-between gap-4">
+          <div class="ax-card rounded-[26px] p-6 sm:p-7 flex flex-col justify-between gap-5">
             <div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[12.5px] font-bold text-[#1F7A3A]">{tr.code}</span>
-                <span class="px-2.5 py-0.5 rounded-[2px] bg-[#F4F5F7] border border-black/8 font-mono text-[11.5px] font-semibold text-[#3D4550]">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-mono text-[13px] font-bold text-[#1D8C00]">{tr.code}</span>
+                <span class="px-3 py-1 rounded-full bg-[#F2F3F5] text-[12.5px] font-bold text-[#333333]">
                   {tr.status}
                 </span>
               </div>
-              <h3 class="mt-3 text-lg font-extrabold text-[#111418]">{tr.name}</h3>
-              <div class="mt-2 p-2.5 rounded-[3px] bg-[#F7F8FA] border border-black/6 font-mono text-[12.5px] text-[#333] break-words">
+              <h3 class="mt-3 text-[19px] font-extrabold text-[#141414] leading-snug">{tr.name}</h3>
+              <div class="mt-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-black/6 font-mono text-[12.5px] text-[#333333] break-words leading-relaxed">
                 {tr.wire}
               </div>
-              <p class="mt-3 text-xs sm:text-sm text-[#4B5563] leading-relaxed">{tr.summary}</p>
+              <p class="mt-3.5 text-[14.5px] text-[#444444] leading-relaxed">{tr.summary}</p>
             </div>
-            <a href={tr.recipeHref} class="font-mono text-xs font-bold text-[#111418] hover:text-[#1F7A3A]">
-              {lang === 'zh' ? '查看该轨道声明式配置配方 →' : 'Open Declarative Recipe →'}
+            <a href={tr.recipeHref} class="text-[13.5px] font-bold text-[#141414] hover:text-[#1D8C00] inline-flex items-center gap-1">
+              {isZh ? '查看该轨道声明式配置配方 →' : 'Open Declarative Recipe →'}
             </a>
           </div>
         ))}
@@ -205,40 +260,40 @@ const domesticArchs = [
     </div>
 
     <!-- MiPing Technical Self-Check Control Mapping -->
-    <div class="ax-card rounded-[4px] p-6 sm:p-8 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="ax-card rounded-[28px] p-6 sm:p-8 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div class="text-[12.5px] font-bold text-[#1F7A3A]">GB/T 39786-2021 · GM/T 0115-2021</div>
-          <h2 class="mt-1 text-lg sm:text-xl font-extrabold text-[#111418]">{copy.mipingTitle}</h2>
+          <div class="font-mono text-[13px] font-bold text-[#1D8C00]">{copy.mipingBadge}</div>
+          <h2 class="mt-1 text-[21px] sm:text-2xl font-extrabold text-[#141414]">{copy.mipingTitle}</h2>
         </div>
-        <span class="px-3 py-1 rounded-[2px] bg-[#FBF3E2] border border-[#8A5A00]/25 font-mono text-[12.5px] font-bold text-[#8A5A00]">
-          {lang === 'zh' ? '辅助取证 · 非正式密评认证' : 'Technical Self-Check Only'}
+        <span class="px-3.5 py-1 rounded-full bg-[#FFFBEB] border border-[#B45309]/25 text-[12.5px] font-bold text-[#B45309]">
+          {copy.mipingTag}
         </span>
       </div>
-      <p class="text-xs text-[#4B5563] leading-relaxed bg-[#F7F8FA] border border-black/6 rounded-[3px] p-3.5">
+      <p class="text-[14px] text-[#555555] leading-relaxed bg-[#FAFAFA] border border-black/6 rounded-2xl p-4">
         {copy.mipingDisclaimer}
       </p>
       <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs">
+        <table class="w-full text-left border-collapse text-[14px]">
           <thead>
-            <tr class="border-b border-black/10 text-[11.5px] text-[#2F4A6D] font-semibold">
-              <th class="py-2.5 pr-3">Control</th>
-              <th class="py-2.5 pr-3">{lang === 'zh' ? '安全层面' : 'Layer'}</th>
-              <th class="py-2.5 pr-3">{lang === 'zh' ? '客观取证范围与边界' : 'Objective Scope & Boundary'}</th>
-              <th class="py-2.5">{lang === 'zh' ? '离线取证命令' : 'Offline CLI Command'}</th>
+            <tr class="border-b border-black/10 text-[13px] font-bold text-[#555555]">
+              <th class="py-3 pr-4">{copy.thCtrl}</th>
+              <th class="py-3 pr-4">{copy.thLayer}</th>
+              <th class="py-3 pr-4">{copy.thScope}</th>
+              <th class="py-3">{copy.thCmd}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-black/6">
             {mipingControls.map((c) => (
               <tr>
-                <td class="py-3 pr-3 align-top font-mono font-bold text-[#111418] whitespace-nowrap">
-                  <div>{c.id}</div>
-                  <div class="font-sans font-semibold text-[12.5px] text-[#3D4550] mt-0.5">{c.title}</div>
+                <td class="py-4 pr-4 align-top whitespace-nowrap">
+                  <div class="font-mono font-extrabold text-[14.5px] text-[#141414]">{c.id}</div>
+                  <div class="font-semibold text-[13px] text-[#444444] mt-0.5">{c.title}</div>
                 </td>
-                <td class="py-3 pr-3 align-top whitespace-nowrap font-mono text-[12.5px] text-[#4B5563]">{c.layer}</td>
-                <td class="py-3 pr-3 align-top text-[#3D4550] leading-relaxed max-w-md">{c.scope}</td>
-                <td class="py-3 align-top font-mono text-[12.5px] text-[#111418]">
-                  <code class="block p-2 rounded-[2px] bg-[#F4F5F7] border border-black/6 break-all">{c.cmd}</code>
+                <td class="py-4 pr-4 align-top whitespace-nowrap text-[13.5px] font-medium text-[#555555]">{c.layer}</td>
+                <td class="py-4 pr-4 align-top text-[#333333] leading-relaxed max-w-md">{c.scope}</td>
+                <td class="py-4 align-top font-mono text-[12.5px] text-[#141414]">
+                  <code class="block p-3 rounded-xl bg-[#F6F7F8] border border-black/6 break-all leading-relaxed">{c.cmd}</code>
                 </td>
               </tr>
             ))}
@@ -248,124 +303,145 @@ const domesticArchs = [
     </div>
 
     <!-- China NGCC 2025-2027 Tracker + Domestic CPU Matrix -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <div class="lg:col-span-5 ax-card rounded-[4px] p-6 space-y-4">
-        <div class="font-mono text-[12.5px] font-bold text-[#1F7A3A]">OSCCA / ICCS · NGCC</div>
-        <h2 class="text-lg font-extrabold text-[#111418]">{copy.ngccTitle}</h2>
-        <ol class="space-y-3 text-xs text-[#3D4550] leading-relaxed">
-          <li class="p-3 rounded-[3px] bg-[#F7F8FA] border border-black/6">
-            <div class="font-mono font-bold text-[#111418]">2025-02 · {lang === 'zh' ? '全球公开征集启动' : 'Global Call Launched'}</div>
-            <p class="mt-1">{lang === 'zh' ? '商用密码标准研究院（ICCS）启动新一代商用密码算法（公钥、杂凑、分组）征集，明确要求具备抗量子安全强度。' : 'ICCS launched Next-Generation Commercial Cryptography (public-key, hash, block cipher) solicitation with quantum-resistant strength requirements.'}</p>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-5 ax-card rounded-[28px] p-6 sm:p-7 space-y-4">
+        <div class="text-[13px] font-bold text-[#1D8C00]">{copy.ngccBadge}</div>
+        <h2 class="text-[20px] font-extrabold text-[#141414]">{copy.ngccTitle}</h2>
+        <ol class="space-y-3.5 text-[14px] text-[#444444] leading-relaxed">
+          <li class="p-4 rounded-2xl bg-[#FAFAFA] border border-black/6">
+            <div class="font-bold text-[15px] text-[#141414]">2025-02 · {isZh ? '全球公开征集启动' : 'Global Call Launched'}</div>
+            <p class="mt-1.5">
+              {isZh
+                ? '商用密码标准研究院启动新一代商用密码算法（公钥、杂凑、分组）征集，明确要求具备抗量子计算攻击强度。'
+                : 'ICCS launched Next-Generation Commercial Cryptography solicitation with quantum-resistant strength requirements.'}
+            </p>
           </li>
-          <li class="p-3 rounded-[3px] bg-[#E8F3EC]/60 border border-[#1F7A3A]/40">
-            <div class="font-mono font-bold text-[#1F7A3A]">2025–2026 · {lang === 'zh' ? '84 个公钥候选进入首轮评估' : '84 Round-1 Public-Key Candidates'}</div>
-            <p class="mt-1">{lang === 'zh' ? '涵盖数字签名与密钥封装（KEM）赛道；杂凑首轮名单同步推进，分组算法评估准则接棒征求意见。' : '84 public-key candidates (KEM + signatures) entered Round-1 analysis alongside hash candidates and block-cipher evaluation criteria.'}</p>
+          <li class="p-4 rounded-2xl bg-[#E8FDE0]/60 border border-[#3CD600]/40">
+            <div class="font-bold text-[15px] text-[#1D8C00]">2025–2026 · {isZh ? '84 个公钥候选进入首轮评估' : '84 Round-1 Public-Key Candidates'}</div>
+            <p class="mt-1.5">
+              {isZh
+                ? '涵盖数字签名与密钥封装（KEM）两大方向；杂凑算法首轮名单同步推进，分组算法评估准则进入征求意见阶段。'
+                : '84 public-key candidates (KEM + signatures) entered Round-1 analysis alongside hash candidates and block-cipher evaluation criteria.'}
+            </p>
           </li>
-          <li class="p-3 rounded-[3px] bg-[#F7F8FA] border border-black/6">
-            <div class="font-mono font-bold text-[#111418]">2027-06（预计）· {lang === 'zh' ? '首轮评估收官与标准演进窗口' : 'Expected Round-1 Completion Window'}</div>
-            <p class="mt-1">{lang === 'zh' ? '在 NGCC 最终标准发布前，外网国际流量优先部署 FIPS 203 ML-KEM，国内密评链路保持 TLCP 1.1 / RFC 8998 并按需试点 Tongsuo 混合组。' : 'Before final NGCC publication, deploy FIPS 203 ML-KEM on international edges and maintain TLCP 1.1 / RFC 8998 on regulated domestic links.'}</p>
+          <li class="p-4 rounded-2xl bg-[#FAFAFA] border border-black/6">
+            <div class="font-bold text-[15px] text-[#141414]">2027-06（{isZh ? '预计' : 'Est.'}）· {isZh ? '首轮评估收官与标准演进窗口' : 'Expected Round-1 Completion'}</div>
+            <p class="mt-1.5">
+              {isZh
+                ? '在新一代商密标准正式发布前，外网国际流量优先部署 FIPS 203 ML-KEM，国内密评链路保持 TLCP 1.1 / RFC 8998 并按需试点 Tongsuo 混合组。'
+                : 'Before final NGCC publication, deploy FIPS 203 ML-KEM on international edges and maintain TLCP 1.1 / RFC 8998 on regulated domestic links.'}
+            </p>
           </li>
         </ol>
       </div>
 
-      <div class="lg:col-span-7 ax-card rounded-[4px] p-6 space-y-4">
-        <div class="font-mono text-[12.5px] font-bold text-[#1F7A3A]">5-PLATFORM STATIC ELF · INCL. LOONGARCH64</div>
-        <h2 class="text-lg font-extrabold text-[#111418]">{copy.archTitle}</h2>
-        <div class="space-y-3">
+      <div class="lg:col-span-7 ax-card rounded-[28px] p-6 sm:p-7 space-y-4">
+        <div class="text-[13px] font-bold text-[#1D8C00]">{copy.archBadge}</div>
+        <h2 class="text-[20px] font-extrabold text-[#141414]">{copy.archTitle}</h2>
+        <div class="space-y-3.5">
           {domesticArchs.map((a) => (
-            <div class="p-4 rounded-[4px] bg-[#F7F8FA] border border-black/6">
+            <div class="p-5 rounded-2xl bg-[#FAFAFA] border border-black/6">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-mono text-sm font-extrabold text-[#111418]">{a.arch}</span>
-                <span class="px-2.5 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[11.5px] font-bold">{a.flags}</span>
+                <span class="font-mono text-[16px] font-extrabold text-[#141414]">{a.arch}</span>
+                <span class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold">{a.flags}</span>
               </div>
-              <div class="text-xs font-bold text-[#333] mt-1">{a.cpus}</div>
-              <p class="text-xs text-[#4B5563] mt-1 leading-relaxed">{a.note}</p>
+              <div class="text-[14.5px] font-bold text-[#222222] mt-1.5">{a.cpus}</div>
+              <p class="text-[14px] text-[#555555] mt-1 leading-relaxed">{a.note}</p>
             </div>
           ))}
         </div>
       </div>
     </div>
 
-    <!-- CLI Terminal Section (Pure-Go SM2 Dual-Cert + Tongsuo 8.5.0 Three-Track) -->
-    <div class="ax-terminal rounded-[4px] p-6 sm:p-8 space-y-5">
-      <div>
-        <div class="font-mono text-xs font-bold text-[#7FD69B]">UPDATETLS GM-CERT &amp; TLCP-PROBE · GB/T 38636 / GB/T 39786</div>
-        <h2 class="mt-1 text-xl sm:text-2xl font-extrabold text-white">{copy.cliTitle}</h2>
-        <p class="mt-2 text-xs sm:text-sm text-white/75 leading-relaxed max-w-3xl">{copy.cliSub}</p>
-      </div>
+    <!-- Progressive Drawer: CLI Terminal Section (Pure-Go SM2 Dual-Cert + Tongsuo 8.5.0 Three-Track) -->
+    <details class="group rounded-[26px] bg-white border border-black/8 overflow-hidden shadow-xs">
+      <summary class="px-6 sm:px-8 py-5 cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors">
+        <div class="flex items-center gap-3">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#3CD600]"></span>
+          <span class="text-[16px] font-extrabold text-[#141414]">{copy.cliDrawerTitle}</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#4A4A4A] text-[12.5px] font-semibold">{copy.cliDrawerBadge}</span>
+          <span class="text-[14px] font-semibold text-[#666666] group-open:rotate-180 transition-transform">▾</span>
+        </div>
+      </summary>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="p-4 rounded-[4px] bg-black/45 border border-white/10">
-          <div class="font-mono text-[12.5px] text-[#7FD69B] font-bold mb-2">
-            {lang === 'zh' ? '模式 A：纯 Go 零依赖静态版（SM2 双证书体检 + 密评主机取证）' : 'Mode A: Pure-Go Static Binary (SM2 Dual-Cert Check + MiPing Host Audit)'}
-          </div>
-          <pre class="font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Pure-Go fail-closed ASN.1 SM2 dual-cert & curve-point check (zero CGO)
+      <div class="p-6 sm:p-8 bg-[#111214] text-white border-t border-black/8 space-y-5">
+        <p class="text-[14px] text-white/80 leading-relaxed max-w-4xl">{copy.cliSub}</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="p-5 rounded-2xl bg-black/45 border border-white/10">
+            <div class="text-[13.5px] text-[#A5FD02] font-bold mb-3">
+              {isZh ? '模式一：纯静态零依赖版（SM2 双证书体检 + 密评主机取证）' : 'Mode A: Pure-Go Static Binary (SM2 Dual-Cert Check + MiPing Host Audit)'}
+            </div>
+            <pre class="font-mono text-[13px] text-white/90 overflow-x-auto leading-relaxed">{`# 1. 纯静态 SM2 双证书曲线点与密钥用法严格体检
 updatetls gm-cert --sign-cert sm2_sign.crt --enc-cert sm2_enc.crt --ca-file sm2_ca.pem --strict
 
-# 2. Air-gapped host MiPing self-check (openEuler / Anolis / Kylin / UOS / loong64)
+# 2. 信创主机离线密评自查（openEuler / 龙蜥 / 麒麟 / 统信 / loong64）
 updatetls probe --policy gmt-tlcp --gm-sign-cert sm2_sign.crt --gm-enc-cert sm2_enc.crt \\
   --out ./miping-audit --redact
 
-# 3. Pure-Go TLCP 1.1 (0x0101) wire ServerHello detector
+# 3. TLCP 1.1 (0x0101) 报文握手特征探测
 updatetls tlcp-probe --target 127.0.0.1:443 --sni gm.example.cn`}</pre>
-        </div>
-
-        <div class="p-4 rounded-[4px] bg-black/45 border border-white/10">
-          <div class="font-mono text-[12.5px] text-[#7FD69B] font-bold mb-2">
-            {lang === 'zh' ? '模式 B：Tongsuo 8.5.0 CGO 三轨实网验签（TLCP + RFC 8998 + SM2+ML-KEM）' : 'Mode B: Tongsuo 8.5.0 CGO Live Verification (TLCP + RFC 8998 + SM2+ML-KEM)'}
           </div>
-          <pre class="font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Build Tongsuo 8.5.0 & run live s_server + MiPing test suite
+
+          <div class="p-5 rounded-2xl bg-black/45 border border-white/10">
+            <div class="text-[13.5px] text-[#A5FD02] font-bold mb-3">
+              {isZh ? '模式二：Tongsuo 8.5.0 三轨实网验签（TLCP + RFC 8998 + 混合组）' : 'Mode B: Tongsuo 8.5.0 CGO Live Verification (TLCP + RFC 8998 + SM2+ML-KEM)'}
+            </div>
+            <pre class="font-mono text-[13px] text-white/90 overflow-x-auto leading-relaxed">{`# 1. 编译 Tongsuo 8.5.0 并执行本地三轨验证套件
 ./scripts/build-tongsuo.sh --install-tongsuo --test
 
-# 2. Verify TLCP 1.1 dual-cert + strict RFC 8998 under --policy gmt-tlcp
+# 2. 验证 TLCP 1.1 双证书与严格 RFC 8998 商密通道
 ./bin/updatetls-tongsuo probe \\
   --target 'tlcp://127.0.0.1:443?sni=gm.example.cn&verify=strict' \\
   --target 'gm-tls13://127.0.0.1:8443?sni=gm.example.cn&mode=rfc8998&verify=strict' \\
   --gm-ca-file ./sm2-ca.pem --policy gmt-tlcp --out ./gm-audit --redact
 
-# 3. Pilot dual-track GM + PQC assessment (--policy gmt-pqc-dual)
+# 3. 试点商密与后量子双轨混合评估
 ./bin/updatetls-tongsuo probe \\
   --target 'gm-tls13://127.0.0.1:8444?sni=pqc-gm.example.cn&mode=sm2-pqc&verify=strict' \\
   --gm-ca-file ./sm2-ca.pem --policy gmt-pqc-dual --out ./gm-pqc-audit --redact`}</pre>
+          </div>
         </div>
       </div>
-    </div>
+    </details>
 
     <!-- Tracked Xinchuang OS & GM Crypto Libraries Matrix Cards -->
-    <div class="space-y-4">
+    <div class="space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg sm:text-xl font-extrabold text-[#111418]">{copy.ecoTitle}</h2>
-        <a href={buildCanonicalPath(lang, 'matrix')} class="font-mono text-xs font-bold text-[#111418] hover:text-[#1F7A3A]">
-          {lang === 'zh' ? `查看全部 ${MATRIX_ITEMS.length} 项兼容知识库 →` : `View Full ${MATRIX_ITEMS.length}-Entry Matrix →`}
+        <h2 class="text-[22px] font-extrabold text-[#141414]">{copy.ecoTitle}</h2>
+        <a href={buildCanonicalPath(lang, 'matrix')} class="text-[14px] font-bold text-[#141414] hover:text-[#1D8C00]">
+          {isZh ? `查看全部 ${MATRIX_ITEMS.length} 项兼容性知识库 →` : `View Full ${MATRIX_ITEMS.length}-Entry Matrix →`}
         </a>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {gmItems.map((item) => {
           const badgeCls =
             item.status === 'default'
-              ? 'bg-[#E8F3EC] text-[#1F7A3A]'
+              ? 'bg-[#E8FDE0] text-[#1D8C00]'
               : item.status === 'capable'
-                ? 'bg-[#EAF0F7] text-[#2F4A6D]'
+                ? 'bg-[#EEF2FF] text-[#3730A3]'
                 : item.status === 'partial'
-                  ? 'bg-[#FBF3E2] text-[#8A5A00]'
-                  : 'bg-[#FCEBEE] text-[#C8102E]';
+                  ? 'bg-[#FFFBEB] text-[#B45309]'
+                  : 'bg-[#FEF2F2] text-[#B91C1C]';
           return (
             <a
               href={docHrefForItem(item, lang)}
-              class="ax-card rounded-[4px] p-5 hover:border-[#111418] transition-all flex flex-col justify-between"
+              class="ax-card rounded-[24px] p-6 hover:border-[#141414] transition-all flex flex-col justify-between"
             >
               <div>
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono text-[12.5px] text-[#5F6873]">{categoryLabel(item.category, lang)}</span>
-                  <span class={`px-2.5 py-0.5 rounded-full font-mono text-[11.5px] font-bold ${badgeCls}`}>{statusLabel(item.status, lang)}</span>
+                  <span class="text-[13px] font-semibold text-[#666666]">{categoryLabel(item.category, lang)}</span>
+                  <span class={`px-3 py-1 rounded-full text-[12.5px] font-bold ${badgeCls}`}>{shortStatusPill(item.status)}</span>
                 </div>
-                <h3 class="mt-2.5 text-base font-extrabold text-[#111418]">{item.name}</h3>
-                <p class="mt-2 text-xs text-[#4B5563] leading-relaxed">{item.summary[lang]}</p>
+                <h3 class="mt-3 text-[18px] font-extrabold text-[#141414]">{item.name}</h3>
+                <p class="mt-2 text-[14px] text-[#555555] leading-relaxed">{item.summary[lang]}</p>
               </div>
-              <div class="mt-4 pt-3 border-t border-black/6 flex items-center justify-between font-mono text-[12.5px] text-[#4B5563]">
+              <div class="mt-4 pt-3.5 border-t border-black/6 flex items-center justify-between font-mono text-[13px] text-[#555555]">
                 <span class="truncate">{item.defaultEnabledVersion || item.minPqcVersion}</span>
-                <span class="text-[#111418] font-bold shrink-0 ml-2">→</span>
+                <span class="text-[#141414] font-sans font-bold shrink-0 ml-2">{isZh ? '阅读文档 →' : 'Read Docs →'}</span>
               </div>
             </a>
           );

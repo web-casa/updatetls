@@ -193,7 +193,7 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     await langSwitch.click();
     await page.waitForURL('**/zh/docs/libraries/openssl-3-5/');
     await expect(page.locator('h1')).toContainText('OpenSSL 3.5 LTS');
-    await expect(page.locator('footer.ax-footer')).toContainText('隐私边界');
+    await expect(page.locator('footer.ax-footer')).toContainText('离线探针 0 字节外发');
 
     // Verify plain-Markdown twin is served cleanly
     const mdRes = await request.get('/en/docs/libraries/openssl-3-5.md');

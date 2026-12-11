@@ -1,5 +1,4 @@
-/* Full-document scroll shell with sticky left sidebar & right TOC, allowing the exact
-   UpdateTLS homepage top strip, 72px sticky navbar, and full-width 12-column footer. */
+/* Full-document scroll shell with wide 1560px grid, collapsible left sidebar & right-aligned TOC */
 @layer obsidian {
 	:root {
 		--ax-header-offset: 4.5rem;
@@ -16,13 +15,13 @@
 	.ax-body-grid {
 		flex: 1 0 auto;
 		width: 100%;
-		max-width: 1260px;
+		max-width: 1560px;
 		margin-inline: auto;
 		padding-inline: 1rem;
 		padding-block: 1.5rem 0;
 		display: flex;
 		align-items: flex-start;
-		gap: 1.5rem;
+		gap: 1.75rem;
 	}
 
 	@media (min-width: 40rem) {
@@ -32,6 +31,7 @@
 	}
 
 	.ax-body-grid--splash {
+		max-width: 1360px;
 		display: block;
 		padding-block: 1.5rem 0;
 	}
@@ -42,7 +42,7 @@
 		width: var(--sl-sidebar-width);
 		display: flex;
 		flex-direction: column;
-		gap: 0.9rem;
+		gap: 0.75rem;
 	}
 
 	.ax-sidebar-pane {
@@ -55,35 +55,93 @@
 	.ax-sidebar-content {
 		display: flex;
 		flex-direction: column;
-		gap: 0.9rem;
+		gap: 0.85rem;
 	}
 
-	.ax-sidebar-tools {
+	.ax-sidebar-mobile-bar {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
 	}
 
-	.ax-sidebar-tools > site-search {
-		flex: 1 1 auto;
-		min-width: 0;
+	.ax-sidebar-desktop-bar {
+		display: none;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.15rem 0.35rem 0.5rem;
+		border-bottom: 1px solid var(--sl-color-hairline);
 	}
 
-	.ax-sidebar-tools site-search button[data-open-modal] {
-		width: 100%;
+	.ax-sidebar-desktop-title {
+		font-size: 0.78rem;
+		font-weight: 700;
+		color: var(--sl-color-gray-3);
+		letter-spacing: 0.02em;
+	}
+
+	.ax-sidebar-toggle-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.25rem 0.6rem;
+		border-radius: 999px;
+		border: 1px solid var(--wiki-border);
+		background: var(--casa-card);
+		color: var(--sl-color-gray-2);
+		font-size: 0.76rem;
+		font-weight: 700;
+		cursor: pointer;
+		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+	}
+
+	.ax-sidebar-toggle-btn:hover {
+		color: var(--sl-color-white);
+		border-color: var(--sl-color-white);
+	}
+
+	.ax-sidebar-expand-bar {
+		display: none;
+		margin-bottom: 0.85rem;
+	}
+
+	.ax-sidebar-expand-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.4rem 0.85rem;
+		border-radius: 999px;
+		border: 1px solid var(--wiki-border);
+		background: var(--casa-card);
+		color: var(--sl-color-white);
+		font-size: 0.82rem;
+		font-weight: 700;
+		cursor: pointer;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+	}
+
+	.ax-sidebar-expand-btn:hover {
+		background: #111111;
+		color: #ffffff;
+		border-color: #111111;
+	}
+
+	:root[data-theme='dark'] .ax-sidebar-expand-btn:hover {
+		background: #a5fd02;
+		color: #111111;
+		border-color: #a5fd02;
 	}
 
 	.ax-drawer-open-btn {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.35rem;
-		padding: 0 0.85rem;
+		gap: 0.4rem;
+		padding: 0 0.95rem;
 		height: 2.35rem;
-		border-radius: 0;
+		border-radius: 999px;
 		border: 1px solid var(--wiki-border);
 		background: var(--casa-card);
 		color: var(--sl-color-white);
-		font-size: 0.8rem;
+		font-size: 0.84rem;
 		font-weight: 700;
 		cursor: pointer;
 		white-space: nowrap;
@@ -111,7 +169,7 @@
 		justify-content: center;
 		width: 2.1rem;
 		height: 2.1rem;
-		border-radius: 0;
+		border-radius: 999px;
 		border: 1px solid var(--wiki-border);
 		background: var(--casa-card);
 		color: var(--sl-color-white);
@@ -121,9 +179,13 @@
 	}
 
 	@media (min-width: 64rem) {
+		.ax-sidebar-mobile-bar,
 		.ax-drawer-open-btn,
 		.ax-drawer-head {
 			display: none;
+		}
+		.ax-sidebar-desktop-bar {
+			display: flex;
 		}
 		.ax-sidebar {
 			position: sticky;
@@ -131,13 +193,21 @@
 			max-height: calc(100vh - var(--ax-header-offset) - 2rem);
 			overflow-y: auto;
 			scrollbar-width: thin;
-			padding-inline-end: 0.25rem;
+			padding-inline-end: 0.35rem;
 		}
 		.ax-sidebar-pane {
 			display: block;
 			position: static;
 			height: auto;
 			overflow: visible;
+		}
+
+		/* Desktop Collapsed State */
+		:root[data-sidebar-collapsed='true'] .ax-sidebar {
+			display: none;
+		}
+		:root[data-sidebar-collapsed='true'] .ax-sidebar-expand-bar {
+			display: flex;
 		}
 	}
 
@@ -169,7 +239,7 @@
 	/* Mobile/Tablet TOC bar — visible everywhere below 72rem so 64rem..72rem keeps TOC */
 	.ax-mobile-toc-bar {
 		margin-bottom: 0.85rem;
-		border-radius: 2px;
+		border-radius: 14px;
 		background: var(--casa-card);
 		border: 1px solid var(--wiki-border);
 		padding: 0.2rem 0.65rem;
@@ -192,7 +262,7 @@
 		}
 	}
 
-	/* Main content + right sidebar */
+	/* Main content + right sidebar: fluid wide center reading card + right-pushed TOC */
 	.ax-main-frame {
 		flex: 1 1 auto;
 		min-width: 0;
@@ -201,8 +271,10 @@
 	}
 
 	.ax-main-frame .lg\:sl-flex {
+		display: flex;
 		align-items: flex-start;
-		gap: 1.5rem;
+		justify-content: space-between;
+		gap: 1.75rem;
 	}
 
 	.ax-main-frame .main-pane {
@@ -212,9 +284,23 @@
 		max-width: 100%;
 	}
 
+	/* Allow reading container inside white card to fill the widened pane comfortably */
+	.ax-main-frame .main-pane .sl-container {
+		max-width: 100%;
+		margin-inline: 0;
+		padding-inline: 2rem;
+	}
+
+	@media (max-width: 40rem) {
+		.ax-main-frame .main-pane .sl-container {
+			padding-inline: 1.15rem;
+		}
+	}
+
 	.ax-main-frame .right-sidebar-container {
 		flex: 0 0 15.5rem;
 		width: 15.5rem;
+		margin-inline-start: auto;
 	}
 
 	@media (min-width: 72rem) {
@@ -230,6 +316,7 @@
 			height: auto;
 			padding-top: 0;
 			border-inline-start: 0;
+			width: 100%;
 		}
 	}
 

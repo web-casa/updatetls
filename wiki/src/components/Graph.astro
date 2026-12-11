@@ -215,7 +215,7 @@ const dataUrl = `/${locale}/docs/graph.json`;
 	.kg__topics legend { font-size: var(--sl-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sl-color-gray-3); margin-bottom: 0.4rem; }
 	.kg button {
 		display: inline-flex; align-items: center; gap: 0.4em; padding: 0.25em 0.7em; font: inherit; font-size: var(--sl-text-xs);
-		border: 1px solid var(--wiki-border); border-radius: 0; background: var(--wiki-surface); color: var(--sl-color-gray-2); cursor: pointer;
+		border: 1px solid var(--wiki-border); border-radius: 999px; background: var(--wiki-surface); color: var(--sl-color-gray-2); cursor: pointer;
 		transition: border-color 0.15s, color 0.15s, opacity 0.2s;
 	}
 	.kg button:hover { color: var(--sl-color-white); border-color: var(--sl-color-gray-4); }
@@ -226,7 +226,7 @@ const dataUrl = `/${locale}/docs/graph.json`;
 	.kg__zoom { display: flex; gap: 0.3rem; }
 	.kg__zoom button[data-zoom='1.3'], .kg__zoom button[data-zoom='0.77'] { width: 2rem; justify-content: center; padding: 0.25em 0; }
 	.kg__figure { margin: 0.75rem 0 0; }
-	.kg__svg { display: block; width: 100%; height: auto; aspect-ratio: 10 / 7; border: 1px solid var(--wiki-border); border-radius: 2px; background: radial-gradient(circle, color-mix(in srgb, var(--sl-color-gray-4) 45%, transparent) 1px, transparent 1.5px) 0 0 / 20px 20px, var(--wiki-surface); box-shadow: inset 0 0 60px -30px rgb(0 0 0 / 0.15); touch-action: none; cursor: grab; }
+	.kg__svg { display: block; width: 100%; height: auto; aspect-ratio: 10 / 7; border: 1px solid var(--wiki-border); border-radius: 16px; background: radial-gradient(circle, color-mix(in srgb, var(--sl-color-gray-4) 45%, transparent) 1px, transparent 1.5px) 0 0 / 20px 20px, var(--wiki-surface); box-shadow: inset 0 0 60px -30px rgb(0 0 0 / 0.15); touch-action: none; cursor: grab; }
 	.kg__svg:active { cursor: grabbing; }
 	.kg__caption { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin-top: 0.5rem; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
 	.kg__key { display: inline-flex; align-items: center; gap: 0.4em; }

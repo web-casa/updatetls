@@ -15,11 +15,8 @@
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.4",
     "@astrojs/starlight": "0.42.7",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "5.3.1",
     "@fontsource/manrope": "5.3.2",
-    "@fontsource/noto-sans-sc": "^5.3.2",
     "astro": "7.4.14",
     "gray-matter": "4.0.3",
     "remark-directive": "4.0.0",

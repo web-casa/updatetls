@@ -10,15 +10,15 @@ const isZh = locale === 'zh';
 const copy = isZh
 	? {
 			title: '版本区间实时判定',
-			subtitle: '与 Go 离线探针、MCP 工具共用同一套机器可读规则（仅推断底层能力，不替代实时握手验证）',
+			subtitle: '与离线探针、MCP 服务共用同一套机器可读规则（仅推断软件底层能力，不替代实时握手验证）',
 			versionLabel: '软件版本号',
 			versionPlaceholder: sampleVersion || '例如 3.5.0-1deb13u1',
 			distroLabel: '发行版（可选）',
 			distroPlaceholder: '例如 debian-13 / rhel-9',
 			submit: '判定版本',
 			checking: '查询中…',
-			err: '无法连接到同源判定接口，请确认服务已启动或使用 CLI `updatetls check-version`。',
-			apiHint: '同源 API',
+			err: '无法连接到同源判定接口，请确认服务已启动或使用命令行 updatetls check-version。',
+			apiHint: '同源接口',
 		}
 	: {
 			title: 'Live Version Range Checker',
@@ -35,21 +35,17 @@ const copy = isZh
 ---
 
 <section class="vc not-content" data-vc-widget data-product={productFamily} data-locale={locale} aria-label={copy.title}>
-	<div class="vc__head">
-		<div>
-			<h2 class="vc__title">{copy.title}</h2>
-			<p class="vc__sub">{copy.subtitle}</p>
-		</div>
-		<code class="vc__api">{copy.apiHint}: /api/v1/check-version?product={productFamily}</code>
-	</div>
 	<form class="vc__form" data-vc-form>
+		<div class="vc__lead">
+			<h2 class="vc__title">{copy.title}</h2>
+		</div>
 		<label class="vc__field">
-			<span>{copy.versionLabel}</span>
-			<input type="text" name="version" value={sampleVersion} placeholder={copy.versionPlaceholder} required maxlength="96" autocomplete="off" spellcheck="false" />
+			<span class="sr-only">{copy.versionLabel}</span>
+			<input type="text" name="version" value={sampleVersion} placeholder={copy.versionPlaceholder} aria-label={copy.versionLabel} required maxlength="96" autocomplete="off" spellcheck="false" />
 		</label>
-		<label class="vc__field">
-			<span>{copy.distroLabel}</span>
-			<input type="text" name="distro" placeholder={copy.distroPlaceholder} maxlength="64" autocomplete="off" spellcheck="false" />
+		<label class="vc__field vc__field--distro">
+			<span class="sr-only">{copy.distroLabel}</span>
+			<input type="text" name="distro" placeholder={isZh ? '发行版（可选，如 debian-13）' : 'Distro (optional, e.g. debian-13)'} aria-label={copy.distroLabel} maxlength="64" autocomplete="off" spellcheck="false" />
 		</label>
 		<button type="submit" class="vc__btn" data-vc-submit data-label-idle={copy.submit} data-label-busy={copy.checking}>{copy.submit}</button>
 	</form>
@@ -89,20 +85,48 @@ const copy = isZh
 					out.append(p);
 					return;
 				}
+				const stateZhMap: Record<string, string> = {
+					default_enabled: '默认启用',
+					capable: '具备能力',
+					conditional: '条件支持',
+					interim: '过渡支持',
+					possible_backport: '可能存在回移',
+					unsupported: '暂不支持',
+					unknown: '待核实',
+				};
+				const evStateZhMap: Record<string, string> = {
+					capable: '具备底层能力',
+					classical_only: '仅传统算法',
+					unknown: '待核实',
+				};
+				const formatZhLabel = (raw: string): string => {
+					if (!isZh || !raw) return raw;
+					return raw
+						.replace(/^Default Enabled\s*\(/i, '默认启用（')
+						.replace(/^Capable\s*\(/i, '具备底层能力（')
+						.replace(/^Conditional\s*\(/i, '条件支持（')
+						.replace(/^Interim\s*\(/i, '过渡期支持（')
+						.replace(/^Classical Only\s*\(/i, '仅传统算法（')
+						.replace(/^Unsupported\s*\(/i, '暂不支持（')
+						.replace(/\)$/, '）');
+				};
 				const head = document.createElement('div');
 				head.className = 'vc__verdict-head';
 				const badge = document.createElement('span');
 				badge.className = `vc__state vc__state--${data.state || 'unknown'}`;
-				badge.textContent = data.state || 'unknown';
+				badge.textContent = isZh ? (stateZhMap[data.state] || data.state || '待核实') : (data.state || 'unknown');
 				const lbl = document.createElement('strong');
-				lbl.textContent = data.label || '';
+				lbl.textContent = formatZhLabel(data.label || '');
 				head.append(badge, lbl);
 
 				const meta = document.createElement('dl');
 				meta.className = 'vc__meta';
+				const evLine = isZh
+					? `${evStateZhMap[data.evidenceState] || data.evidenceState}（底层能力：${data.capabilityStatus === 'inferred' ? '规则推断' : data.capabilityStatus}，运行时启用状态：未测试/待验证）`
+					: `${data.evidenceState} (capability: ${data.capabilityStatus}, activation: ${data.activationStatus})`;
 				const rows: [string, string][] = [
 					[isZh ? '归一化版本' : 'Normalized', data.normalizedVersion || data.rawVersion || '—'],
-					[isZh ? '证据级别' : 'Evidence State', `${data.evidenceState} (capability: ${data.capabilityStatus}, activation: ${data.activationStatus})`],
+					[isZh ? '证据级别' : 'Evidence State', evLine],
 					[isZh ? '匹配规则' : 'Matched Rule', data.matchedRuleId || '—'],
 					[isZh ? '算法能力' : 'Algorithms', (data.algorithms && data.algorithms.length) ? data.algorithms.join(', ') : '—'],
 				];
@@ -116,7 +140,9 @@ const copy = isZh
 
 				const note = document.createElement('p');
 				note.className = 'vc__note';
-				note.textContent = data.limitations || '';
+				note.textContent = isZh
+					? '边界提示：基于版本号仅能推断上游或发行版打包能力，不能直接证明线上进程配置已启用或已完成实时握手协商。'
+					: (data.limitations || '');
 				out.append(head, meta, note);
 			} catch {
 				out.replaceChildren();
@@ -136,40 +162,43 @@ const copy = isZh
 
 <style>
 	.vc {
-		margin-block: 1.75rem 0.5rem;
-		padding: 1.1rem 0 1.25rem;
-		border-top: 1px solid var(--rpt-steel);
-		border-bottom: 1px solid var(--sl-color-hairline);
-		background: none;
+		margin-block: 1.25rem 1.75rem;
+		padding: 1rem 1.25rem;
+		border: 1px solid var(--wiki-border);
+		border-radius: 18px;
+		background: var(--wiki-surface);
 	}
-	.vc__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.45rem 0.75rem; margin-bottom: 0.75rem; }
-	.vc__title { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--sl-color-white); }
-	.vc__sub { margin: 0.2rem 0 0; font-size: 0.78rem; color: var(--sl-color-gray-3); line-height: 1.5; }
-	.vc__api { font-family: var(--sl-font-mono); font-size: 0.7rem; color: var(--sl-color-gray-3); }
-	.vc__form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.55rem; }
-	.vc__field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; font-size: 0.74rem; font-weight: 600; color: var(--sl-color-gray-2); }
+	.vc__form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+	.vc__lead { margin-inline-end: 0.35rem; }
+	.vc__title { margin: 0; font-size: 0.98rem; font-weight: 800; color: var(--sl-color-white); white-space: nowrap; }
+	.vc__field { display: flex; flex: 1 1 11rem; }
+	.vc__field--distro { flex: 1 1 12rem; }
 	.vc__field input {
-		font-family: var(--sl-font-mono); font-size: 0.82rem; padding: 0.45rem 0.65rem;
-		border: 1px solid var(--wiki-border); border-radius: 2px;
-		background: var(--casa-card); color: var(--sl-color-white);
+		width: 100%;
+		font-family: var(--sl-font-mono); font-size: 0.9rem; padding: 0.5rem 0.8rem;
+		border: 1px solid var(--wiki-border); border-radius: 10px;
+		background: var(--sl-color-bg); color: var(--sl-color-white);
+	}
+	.sr-only {
+		position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+		overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 	}
 	.vc__btn {
-		padding: 0.48rem 1rem; border: 0; border-radius: 2px; font: inherit; font-size: 0.8rem; font-weight: 700;
+		padding: 0.55rem 1.25rem; border: 0; border-radius: 999px; font: inherit; font-size: 0.88rem; font-weight: 700;
 		background: var(--casa-btn); color: var(--casa-btn-fg); cursor: pointer;
 		transition: background-color 0.15s, color 0.15s;
 	}
-	.vc__btn:hover:not(:disabled) { background: var(--ax-lime-deep); color: #ffffff; }
-	:global([data-theme='dark']) .vc__btn:hover:not(:disabled) { background: #ffffff; color: #111418; }
+	.vc__btn:hover:not(:disabled) { background: #3cd600; color: #111111; }
 	.vc__btn:disabled { opacity: 0.6; cursor: wait; }
-	.vc__out { margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid var(--wiki-border); font-size: 0.82rem; }
-	.vc__verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; color: var(--sl-color-white); }
-	.vc__state { font-family: var(--sl-font-mono); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 0.14rem 0.48rem; border-radius: 2px; border: 1px solid var(--wiki-border); }
-	.vc__state--default_enabled, .vc__state--capable { color: var(--wiki-live_tested); border-color: var(--wiki-live_tested); }
-	.vc__state--possible_backport, .vc__state--interim, .vc__state--conditional { color: var(--wiki-observation); border-color: var(--wiki-observation); }
-	.vc__state--unsupported { color: var(--wiki-disputed); border-color: var(--wiki-disputed); }
-	.vc__meta { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.9rem; margin: 0; font-size: 0.78rem; }
-	.vc__meta dt { color: var(--sl-color-gray-3); }
-	.vc__meta dd { margin: 0; font-family: var(--sl-font-mono); color: var(--sl-color-gray-1); overflow-wrap: anywhere; }
-	.vc__note { margin: 0.55rem 0 0; font-size: 0.76rem; color: var(--sl-color-gray-3); }
-	.vc__err { margin: 0; color: var(--wiki-disputed); }
+	.vc__out { margin-top: 1rem; padding-top: 0.95rem; border-top: 1px dashed var(--wiki-border); font-size: 0.9rem; }
+	.vc :global(.vc__verdict-head) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; margin-bottom: 0.85rem; color: var(--sl-color-white); }
+	.vc :global(.vc__state) { font-size: 0.8rem; font-weight: 700; padding: 0.22rem 0.7rem; border-radius: 999px; border: 1px solid var(--wiki-border); background: var(--casa-soft); }
+	.vc :global(.vc__state--default_enabled), .vc :global(.vc__state--capable) { color: var(--wiki-live_tested); border-color: color-mix(in srgb, var(--wiki-live_tested) 45%, transparent); }
+	.vc :global(.vc__state--possible_backport), .vc :global(.vc__state--interim), .vc :global(.vc__state--conditional) { color: var(--wiki-observation); border-color: color-mix(in srgb, var(--wiki-observation) 45%, transparent); background: #fffbeb; }
+	.vc :global(.vc__state--unsupported) { color: var(--wiki-disputed); border-color: color-mix(in srgb, var(--wiki-disputed) 45%, transparent); background: #fef2f2; }
+	.vc :global(.vc__meta) { display: grid; grid-template-columns: minmax(6.5rem, auto) 1fr; gap: 0.45rem 1.1rem; margin: 0; font-size: 0.9rem; align-items: baseline; }
+	.vc :global(.vc__meta dt) { color: var(--sl-color-gray-3); font-weight: 600; }
+	.vc :global(.vc__meta dd) { margin: 0; font-family: var(--sl-font-mono); color: var(--sl-color-gray-1); overflow-wrap: anywhere; }
+	.vc :global(.vc__note) { margin: 0.85rem 0 0; padding: 0.65rem 0.85rem; border-radius: 10px; background: var(--sl-color-bg); border: 1px solid var(--sl-color-hairline); font-size: 0.86rem; color: var(--sl-color-gray-2); line-height: 1.6; }
+	.vc :global(.vc__err) { margin: 0; color: var(--wiki-disputed); }
 </style>

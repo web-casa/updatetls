@@ -599,30 +599,176 @@ function buildResult(fileName: string, ecosystem: string, totalDeps: number, fin
   };
 }
 
-export function analyzeProjectManifest(fileName: string, rawText: string): ProjectAuditResult {
+function localizeProjectResultZh(res: ProjectAuditResult): ProjectAuditResult {
+  const ecoMap: Record<string, string> = {
+    'Go (go.mod)': 'Go 模块清单 (go.mod)',
+    'Rust (Cargo.lock)': 'Rust 依赖锁文件 (Cargo.lock)',
+    'Node.js (package*.json)': 'Node.js 依赖清单 (package.json)',
+    'Python (requirements.txt)': 'Python 依赖清单 (requirements.txt)',
+    'Java (pom.xml)': 'Java 构建清单 (pom.xml)',
+    'PHP (composer)': 'PHP 依赖清单 (composer)',
+    'Auto-detected Manifest': '自动识别依赖清单',
+  };
+
+  const pillMap: Record<DepStatus, string> = {
+    pqc_ready: '后量子就绪',
+    upgrade_needed: '建议升级',
+    runtime_dependent: '依赖运行环境',
+    classical_only: '仅传统算法',
+    gm_crypto: '国密模块',
+  };
+
+  const findings = res.findings.map((f): DepFinding => {
+    let pkg = f.pkg;
+    let summary = f.summary;
+    let remediation = f.remediation;
+
+    if (f.id === 'go-toolchain') {
+      const isTc = f.pkg.includes('toolchain');
+      pkg = isTc ? 'Go 工具链声明 (toolchain)' : 'Go 最低版本声明 (go 指令)';
+      const caveat = isTc
+        ? '来自 go.mod 的 toolchain 声明，建议结合 `go version -m` 核实线上实际编译产物。'
+        : '注：go.mod 中的 go 指令仅声明最低语言版本下限，不等于线上二进制实际编译所用的 Go 版本。';
+      if (f.status === 'pqc_ready') {
+        summary = f.algorithms.includes('ML-DSA-65') || f.statusLabel.includes('1.27')
+          ? `Go ${f.version} 原生支持 TLS 1.3 X25519MLKEM768、SecP256r1MLKEM768、纯 MLKEM1024 及 ML-DSA 证书验签。${caveat}`
+          : `Go ${f.version} 标准库 crypto/tls 默认启用 X25519MLKEM768 混合后量子密钥交换。${caveat}`;
+        remediation = '使用 `go version -m <二进制>` 确认线上产物编译版本，并检查 `tls.Config.CurvePreferences` 未锁死传统曲线。';
+      } else {
+        summary = `Go ${f.version} 低于 Go 1.24 稳定版混合后量子基线，标准库 TLS 尚未原生支持 X25519MLKEM768。${caveat}`;
+        remediation = '将构建工具链升级至 Go 1.24+（推荐 Go 1.27.5+ 以同时支持 ML-DSA 与纯 MLKEM1024）并重新编译发布。';
+      }
+    } else if (f.pkg === 'github.com/cloudflare/circl') {
+      summary = 'Cloudflare CIRCL 为 Go 应用提供 ML-KEM、ML-DSA 及混合后量子密码原语实现。';
+      remediation = '保持更新至符合 FIPS 203/204 正式标准的参数集版本（避免停留在早期 Kyber768 草案版）。';
+    } else if (f.pkg === 'github.com/quic-go/quic-go') {
+      summary = 'quic-go 复用 Go 标准库 crypto/tls 完成 TLS 1.3 握手，在 Go 1.24+ 下原生支持 HTTP/3 QUIC 后量子密钥交换。';
+      remediation = f.status === 'pqc_ready' ? '可使用在线检测台选择 HTTP/3 (QUIC) 模式验证 UDP 443 实际协商情况。' : '在 Go 1.24+ 环境下将 quic-go 升级至 v0.50 及以上版本。';
+    } else if (f.pkg === 'golang.org/x/crypto') {
+      summary = 'golang.org/x/crypto/ssh 在新版中已加入 mlkem768x25519-sha256 SSH 混合后量子密钥交换支持。';
+      remediation = f.status === 'pqc_ready' ? '确保业务代码中 SSH Config.KeyExchanges 未显式白名单限制为仅传统算法。' : '将 golang.org/x/crypto 升级至 v0.35.0 及以上版本。';
+    } else if (f.status === 'gm_crypto') {
+      summary = '识别到商用密码（SM2 / SM3 / SM4 / TLCP）依赖模块。';
+      remediation = '遵循现行国密合规基线运行，并持续跟踪新一代商用密码后量子算法标准演进。';
+    } else if (f.pkg === 'rustls') {
+      summary = 'rustls 自 0.23.22 起支持 X25519MLKEM768，并在 0.23.27+ 默认启用（前提是使用默认的 aws-lc-rs Provider，而非 ring）。';
+      remediation = '保持 rustls >= 0.23.27 并启用默认 aws-lc-rs 后端；检查 Cargo.toml 是否显式锁死了 ring 特性。';
+    } else if (f.pkg === 'aws-lc-rs' || f.pkg === 'aws-lc-sys') {
+      summary = 'AWS-LC 为 rustls 提供经验证的 FIPS 203 ML-KEM 与混合 TLS 1.3 密钥交换后端。';
+      remediation = '保持 aws-lc-rs 最新版本，并在运行时确认 rustls 实际激活了 aws-lc-rs CryptoProvider。';
+    } else if (f.pkg === 'ring') {
+      summary = '`ring` 目前未实现 FIPS 203 ML-KEM；若 rustls 使用 `ring` 作为密码后端，TLS 1.3 将回退为传统 X25519。';
+      remediation = '将 rustls 的 CryptoProvider 从 `ring` 切换至 `aws-lc-rs`（rustls 0.23+ 默认选项）。';
+    } else if (f.pkg === 'openssl' || f.pkg === 'native-tls') {
+      summary = '依赖宿主机或静态绑定的 OpenSSL 动态库；是否支持后量子取决于实际链接的 OpenSSL 是否达到 3.5+。';
+      remediation = '使用离线探针或 `ldd` 核实编译产物实际加载的 libssl 版本，或迁移至 rustls + aws-lc-rs。';
+    } else if (f.ecosystem === 'Rust' && f.status === 'pqc_ready') {
+      summary = '在 Cargo.lock 中检测到显式引入的 Rust 后量子密码算法库。';
+      remediation = '核实该库是否对齐 FIPS 203/204 正式标准参数集及常量时间实现审计状态。';
+    } else if (f.id === 'node-engine') {
+      pkg = 'Node.js 运行时约束 (engines.node)';
+      if (f.status === 'pqc_ready') {
+        summary = 'engines.node 所有版本分支均要求 Node.js 24 LTS 及以上（内置 OpenSSL 3.5，原生支持 X25519MLKEM768）。';
+        remediation = '在线上容器或主机执行 `node -p process.versions.openssl` 二次确认运行版本。';
+      } else if (f.status === 'upgrade_needed') {
+        summary = `版本范围 "${f.version}" 允许运行在 Node.js 24 以下版本（内置 OpenSSL 3.0，不支持原生 ML-KEM）。`;
+        remediation = '将 engines.node 收紧至 `>=24.0.0`，并将生产运行环境升级至 Node.js 24 LTS+。';
+      } else {
+        summary = `无法从版本表达式 "${f.version}" 静态确认生产环境必定运行在 Node.js 24+。`;
+        remediation = '明确声明 `"node": ">=24.0.0"` 并核实生产容器镜像中的 Node.js 版本。';
+      }
+    } else if (f.pkg === '@noble/post-quantum') {
+      summary = '@noble/post-quantum 提供经审计的纯 JavaScript ML-KEM、ML-DSA 与 SLH-DSA 标准算法实现。';
+      remediation = '保持更新至对齐 FIPS 正式版的最新发布版本。';
+    } else if (f.pkg === 'node-forge') {
+      summary = 'node-forge 为纯 JS 实现的传统 RSA / TLS 1.2 库，不支持 TLS 1.3 与任何后量子算法。';
+      remediation = '迁移至 Node.js 24+ 原生 `node:crypto` / WebCrypto 或 `@noble/post-quantum`。';
+    } else if (f.pkg === 'jsonwebtoken' || f.pkg === 'jose') {
+      summary = 'JWT 令牌签名当前基于传统 RSA / ECDSA / EdDSA 算法（短期令牌抗截获解密优先级低于传输层 TLS）。';
+      remediation = '优先完成外层 HTTPS 传输层 ML-KEM 升级，后续跟踪 IETF JOSE 后量子签名标准。';
+    } else if (f.pkg === 'undici' || f.pkg === 'axios' || f.pkg === 'got') {
+      summary = 'HTTP 客户端的 TLS 1.3 密钥交换能力完全继承自底层 Node.js 运行时内置的 OpenSSL 版本。';
+      remediation = '将生产环境 Node.js 运行时升级至 v24 LTS+，出站 HTTPS 请求即可自动协商 X25519MLKEM768。';
+    } else if (f.pkg === 'cryptography') {
+      summary = 'Python pyca/cryptography 官方预编译 Wheel 内置独立 OpenSSL；45.0+ 版本已跟进 OpenSSL 3.5 构建。';
+      remediation = '升级 cryptography >= 45.0，并通过 `openssl_backend.openssl_version_text()` 核实底层版本。';
+    } else if (f.pkg === 'pyopenssl') {
+      summary = 'pyOpenSSL 封装自 cryptography 的 OpenSSL 后端，实际能力取决于所安装的 cryptography 版本与曲线配置。';
+      remediation = '升级配套的 cryptography >= 45.0，或直接使用链接到 OpenSSL 3.5+ 的 Python 标准库 `ssl`。';
+    } else if (f.pkg === 'paramiko') {
+      summary = 'Paramiko 目前仅支持传统 SSH 密钥交换（如 curve25519-sha256），尚未内置 mlkem768x25519-sha256。';
+      remediation = '对高安全远程运维通道优先调用系统 OpenSSH 10.x 客户端，并关注 Paramiko 后续版本更新。';
+    } else if (f.pkg === 'liboqs-python' || f.pkg === 'oqs') {
+      summary = 'Open Quantum Safe (liboqs) 官方 Python 绑定，直接提供 ML-KEM 与 ML-DSA 算法调用。';
+      remediation = '确保底层 liboqs 动态库使用 FIPS 203/204 正式算法标识（如 ML-KEM-768 而非早期 Kyber）。';
+    } else if (f.id === 'java-version') {
+      pkg = 'Java 编译与运行目标 (JDK)';
+      if (f.status === 'pqc_ready') {
+        summary = 'OpenJDK 25 LTS+ 已在 SunJSSE TLS 1.3 中原生支持 X25519MLKEM768 混合密钥交换，并内置 ML-KEM / ML-DSA API。';
+        remediation = '检查 JVM 启动参数 `-Djdk.tls.namedGroups` 未人为剔除 X25519MLKEM768。';
+      } else if (f.status === 'runtime_dependent') {
+        summary = 'JDK 24 仅在 JCE 层提供 ML-KEM / ML-DSA 密码原语（JEP 496/497），SunJSSE 原生混合 TLS 1.3 需升级至 JDK 25+。';
+        remediation = '规划升级至 JDK 25 LTS+，或在应用前端通过 Nginx / Envoy / Caddy 卸载后量子 TLS。';
+      } else {
+        summary = 'JDK 24 以下版本缺乏原生 SunJSSE X25519MLKEM768 与标准 JCE ML-KEM 支持。';
+        remediation = '升级至 JDK 25 LTS+，或由前置反向代理层统一提供后量子 TLS 接入。';
+      }
+    } else if (f.id.startsWith('java-bc') || f.pkg.includes('Bouncy Castle')) {
+      summary =
+        f.status === 'pqc_ready'
+          ? `Bouncy Castle ${f.version} (>= 1.79) 已实现 FIPS 203 ML-KEM 与 FIPS 204 ML-DSA 算法。`
+          : f.status === 'upgrade_needed'
+            ? `Bouncy Castle ${f.version} 早于 1.79 版本，尚未包含定稿的 FIPS 203/204 标准实现。`
+            : '检测到 Bouncy Castle 依赖引用，但版本号由父级 POM 托管，无法静态确认是否 >= 1.79。';
+      remediation =
+        f.status === 'pqc_ready'
+          ? '核实 JSSE Provider 注册顺序并验证实际 TLS 握手。'
+          : '将 bcprov-jdk18on 升级至 1.79+（或升级至 JDK 25+ 原生 SunJSSE），可通过 `mvn dependency:tree` 核实实际版本。';
+    } else if (f.id === 'php-phpseclib') {
+      summary = 'phpseclib 在纯 PHP 层实现传统 SSH / RSA / ECDSA，不包含原生 ML-KEM 支持。';
+      remediation = '建议通过前置 Nginx (OpenSSL 3.5+) 或系统 OpenSSH 10 承载后量子加密连接。';
+    } else if (f.id === 'php-guzzle') {
+      summary = 'Guzzle 将 HTTPS TLS 握手委托给宿主机 PHP 的 ext-curl / OpenSSL 扩展。';
+      remediation = '在 Debian 13 / Ubuntu 26.04 / RHEL 10（内置 OpenSSL 3.5+ libcurl）环境中运行 PHP。';
+    }
+
+    return {
+      ...f,
+      pkg,
+      statusLabel: pillMap[f.status] || f.statusLabel,
+      summary,
+      remediation,
+    };
+  });
+
+  return {
+    ...res,
+    ecosystem: ecoMap[res.ecosystem] || res.ecosystem,
+    findings,
+  };
+}
+
+export function analyzeProjectManifest(fileName: string, rawText: string, lang: 'en' | 'zh' = 'en'): ProjectAuditResult {
   const cleanName = fileName.trim().toLowerCase();
   const trimmed = rawText.trim();
   if (!trimmed) {
-    throw new Error('Manifest content is empty.');
+    throw new Error(lang === 'zh' ? '依赖清单内容不能为空。' : 'Manifest content is empty.');
   }
+  let res: ProjectAuditResult;
   if (cleanName.endsWith('go.mod') || (/^\s*module\s+/m.test(trimmed) && /^\s*go\s+\d+\.\d+/m.test(trimmed))) {
-    return parseGoMod(trimmed, fileName || 'go.mod');
+    res = parseGoMod(trimmed, fileName || 'go.mod');
+  } else if (cleanName.endsWith('cargo.lock') || trimmed.includes('[[package]]')) {
+    res = parseCargoLock(trimmed, fileName || 'Cargo.lock');
+  } else if (cleanName.includes('composer') || (trimmed.startsWith('{') && /"content-hash"|"phpseclib\/|"guzzlehttp\//i.test(trimmed))) {
+    res = parseGenericManifest(trimmed, fileName || 'composer.lock');
+  } else if (cleanName.endsWith('.json') || trimmed.startsWith('{')) {
+    res = parseNodeJson(trimmed, fileName || 'package-lock.json');
+  } else if (cleanName.endsWith('requirements.txt') || cleanName.endsWith('.txt')) {
+    res = parsePythonReqs(trimmed, fileName || 'requirements.txt');
+  } else if (!cleanName.endsWith('.xml') && !trimmed.startsWith('<') && /^\s*[a-zA-Z0-9_.-]+(?:\[[^\]]+\])?\s*(?:==|>=|<=|~=|!=)\s*[0-9]/m.test(trimmed)) {
+    res = parsePythonReqs(trimmed, fileName === 'manifest' ? 'requirements.txt' : fileName);
+  } else {
+    res = parseGenericManifest(trimmed, fileName || 'manifest');
   }
-  if (cleanName.endsWith('cargo.lock') || trimmed.includes('[[package]]')) {
-    return parseCargoLock(trimmed, fileName || 'Cargo.lock');
-  }
-  if (cleanName.includes('composer') || (trimmed.startsWith('{') && /"content-hash"|"phpseclib\/|"guzzlehttp\//i.test(trimmed))) {
-    return parseGenericManifest(trimmed, fileName || 'composer.lock');
-  }
-  if (cleanName.endsWith('.json') || trimmed.startsWith('{')) {
-    return parseNodeJson(trimmed, fileName || 'package-lock.json');
-  }
-  if (cleanName.endsWith('requirements.txt') || cleanName.endsWith('.txt')) {
-    return parsePythonReqs(trimmed, fileName || 'requirements.txt');
-  }
-  // Auto-detect pasted Python requirements even when filename is default "manifest" (Codex P2-4)
-  if (!cleanName.endsWith('.xml') && !trimmed.startsWith('<') && /^\s*[a-zA-Z0-9_.-]+(?:\[[^\]]+\])?\s*(?:==|>=|<=|~=|!=)\s*[0-9]/m.test(trimmed)) {
-    return parsePythonReqs(trimmed, fileName === 'manifest' ? 'requirements.txt' : fileName);
-  }
-  return parseGenericManifest(trimmed, fileName || 'manifest');
+  return lang === 'zh' ? localizeProjectResultZh(res) : res;
 }

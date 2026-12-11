@@ -1,0 +1,288 @@
+---
+import { buildCanonicalPath, type Lang } from '../i18n/config';
+import { safeJsonForScript } from '../lib/safeJson';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const isZh = lang === 'zh';
+
+const tools = isZh
+  ? [
+      { title: '在线 TLS 与 QUIC 实时检测台', desc: '检测 8 类公网协议的 ML-KEM 混合后量子与 HTTP/3 支持', href: buildCanonicalPath(lang, ''), kw: 'tls quic https scan ml-kem x25519mlkem768 在线检测 扫描' },
+      { title: '我的网站 2027 年 3 月还打得开吗？', desc: '3 秒白话自查网站是否会触发 Chrome 164+ 整页红色证书拦截与修复清单', href: buildCanonicalPath(lang, 'march-2027'), kw: '2027 3月 打不开 证书过期 红色警告 拦截 chrome p-256 站长自查' },
+      { title: '我的网站通信在 AI 时代还安全吗？', desc: '一键体检网站与 API 是否开启混合后量子加密以防御先截获后解密（HNDL）', href: buildCanonicalPath(lang, 'ai-era-security'), kw: 'ai 人工智能 通信安全 小绿锁 https 先截获后解密 hndl api 加密体检' },
+      { title: 'Chrome 2027 证书链兼容检测', desc: '对照内置 Chrome 根证书库排查 ECDSA P-256 中间/根 CA 停信风险', href: buildCanonicalPath(lang, 'chrome-2027'), kw: 'chrome 2027 p-256 p256 ca 证书 停信 sct cqrp mtc' },
+      { title: '浏览器后量子 TLS 协商检测', desc: '核验当前浏览器连接的真实服务端握手元数据', href: buildCanonicalPath(lang, 'browser'), kw: 'browser 浏览器 user-agent chrome firefox safari 握手' },
+      { title: '后量子与国密安全配置生成器', desc: '面向 24 个发行版 × 10 款服务端软件生成实测配置文件与回滚命令', href: buildCanonicalPath(lang, 'generator'), kw: 'generator recipe config nginx caddy haproxy traefik envoy openssh postgresql 配置生成' },
+      { title: 'Linux 发行版与组件兼容矩阵', desc: '快速筛选 64 项操作系统、密码库与软件的后量子支持状态', href: buildCanonicalPath(lang, 'matrix'), kw: 'matrix 兼容矩阵 openssl debian ubuntu rocky rhel almalinux' },
+      { title: '知识库技术文档 (/docs/)', desc: '查阅机器可读版本区间、上游证据与发行版实测文档', href: buildCanonicalPath(lang, 'docs'), kw: 'docs wiki 文档 知识库 版本区间' },
+      { title: '离线主机探针与升级前后对比台', desc: '纯浏览器本地解析 report.json / CycloneDX 1.7 CBOM 并对比升级差异', href: buildCanonicalPath(lang, 'audit'), kw: 'audit probe diff cbom trivy cbomkit 离线探针 对比' },
+      { title: '项目密码依赖快速筛查', desc: '本地解析 go.mod / Cargo.lock / package.json / requirements.txt / pom.xml', href: buildCanonicalPath(lang, 'project'), kw: 'project dependency go.mod cargo.lock package.json python java 依赖' },
+      { title: '多主机与容器资产汇总台', desc: '批量导入多份离线报告，本地导出资产总览与阻塞项队列', href: buildCanonicalPath(lang, 'fleet'), kw: 'fleet container 容器 多主机 批量 汇总 csv markdown' },
+      { title: '国密 TLCP、密评自查与信创中心', desc: 'GB/T 38636 双证书、RFC 8998、GB/T 39786 密评取证与龙芯静态探针', href: buildCanonicalPath(lang, 'gm'), kw: 'gm tlcp sm2 sm3 sm4 tongsuo 国密 密评 信创 loong64 麒麟 欧拉' },
+      { title: '全球后量子标准跟踪与只读 MCP', desc: '追踪 NIST IR 8547 / FIPS 203 时间线及内置只读 MCP 工具配置', href: buildCanonicalPath(lang, 'roadmap'), kw: 'roadmap nist ir 8547 fips 203 mcp skill 标准 路线图' },
+    ]
+  : [
+      { title: 'Live TLS & QUIC Post-Quantum Scanner', desc: 'Probe ML-KEM hybrid key exchange & HTTP/3 across 8 public protocols', href: buildCanonicalPath(lang, ''), kw: 'tls quic https scan ml-kem x25519mlkem768' },
+      { title: 'Will My Website Still Open in March 2027?', desc: '3-second plain-English check for Chrome 164+ P-256 CA distrust errors', href: buildCanonicalPath(lang, 'march-2027'), kw: 'march 2027 open broken certificate error chrome p-256 distrust' },
+      { title: 'Is My Website Traffic Still Safe in the AI Era?', desc: 'Instant check for Harvest-Now-Decrypt-Later risk & hybrid post-quantum TLS', href: buildCanonicalPath(lang, 'ai-era-security'), kw: 'ai era traffic safe hndl harvest now decrypt later https padlock' },
+      { title: 'Chrome 2027 Certificate Compatibility Checker', desc: 'Verify full trust paths against embedded Chrome Root Store for P-256 CA distrust', href: buildCanonicalPath(lang, 'chrome-2027'), kw: 'chrome 2027 p-256 p256 ca certificate distrust sct mtc' },
+      { title: 'Browser Post-Quantum TLS Check', desc: 'Inspect verified server-side TLS handshake metadata for your current browser', href: buildCanonicalPath(lang, 'browser'), kw: 'browser user-agent chrome firefox safari' },
+      { title: 'Declarative PQC & GM/T Config Generator', desc: 'Generate lab-verified configs, pre-flight checks & rollbacks across 24 distros × 10 services', href: buildCanonicalPath(lang, 'generator'), kw: 'generator recipe config nginx caddy haproxy traefik envoy openssh postgresql' },
+      { title: 'PQC Software & Distro Compatibility Matrix', desc: 'Filter 64 operating systems, crypto libraries, and servers', href: buildCanonicalPath(lang, 'matrix'), kw: 'matrix compatibility openssl debian ubuntu rocky rhel almalinux' },
+      { title: 'Knowledge Base Documentation (/docs/)', desc: 'Deep-dive docs with machine-readable version ranges and upstream evidence', href: buildCanonicalPath(lang, 'docs'), kw: 'docs wiki documentation version ranges' },
+      { title: 'Offline Host Probe & Local Diff Viewer', desc: '100% browser-local report.json & CycloneDX 1.7 CBOM inspector with Before/After Diff', href: buildCanonicalPath(lang, 'audit'), kw: 'audit probe diff cbom trivy cbomkit offline' },
+      { title: 'Project Dependency Quick Check', desc: 'Screen go.mod, Cargo.lock, package.json, requirements.txt & pom.xml locally', href: buildCanonicalPath(lang, 'project'), kw: 'project dependency go.mod cargo.lock package.json python java' },
+      { title: 'Multi-Host & Container Fleet Summary', desc: 'Aggregate up to 200 host & container reports locally with CSV/MD export', href: buildCanonicalPath(lang, 'fleet'), kw: 'fleet container batch summary csv markdown' },
+      { title: 'GM/T Commercial Crypto & Xinchuang Hub', desc: 'TLCP 1.1 dual-cert, RFC 8998, MiPing evidence map & LoongArch64 builds', href: buildCanonicalPath(lang, 'gm'), kw: 'gm tlcp sm2 sm3 sm4 tongsuo loong64' },
+      { title: 'PQC Standards Tracker & Read-Only MCP', desc: 'NIST IR 8547 / FIPS 203 timeline feeds and built-in stdio MCP server', href: buildCanonicalPath(lang, 'roadmap'), kw: 'roadmap nist ir 8547 fips 203 mcp skill' },
+    ];
+---
+
+<button
+  type="button"
+  id="ax-global-search-btn"
+  aria-label={isZh ? '全局搜索文档与功能 (Ctrl K)' : 'Global Search Docs & Tools (Ctrl K)'}
+  class="inline-flex items-center gap-2 h-9 px-3 sm:px-3.5 rounded-full bg-white hover:border-[#3CD600] border border-black/10 text-[13px] font-semibold text-[#555555] hover:text-[#141414] transition-colors cursor-pointer"
+>
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" class="text-[#666666] shrink-0" aria-hidden="true">
+    <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.6" />
+    <path d="M10.8 10.8L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+  </svg>
+  <span class="hidden sm:inline">{isZh ? '搜索' : 'Search'}</span>
+  <kbd id="ax-global-search-kbd" class="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-[6px] bg-[#F4F5F6] border border-black/8 font-mono text-[11.5px] font-semibold leading-tight text-[#666666]">Ctrl K</kbd>
+</button>
+
+<dialog
+  id="ax-global-search-dialog"
+  aria-label={isZh ? '全站全局搜索' : 'Global Site & Docs Search'}
+  class="backdrop:bg-black/45 backdrop:backdrop-blur-xs m-auto w-[min(92vw,680px)] rounded-[24px] bg-white border border-black/12 shadow-[0_28px_80px_rgba(0,0,0,0.22)] p-0 text-[#141414] overflow-hidden"
+>
+  <div class="p-4 border-b border-black/8 flex items-center gap-3 bg-[#FAFAFA]">
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" class="text-[#555555] shrink-0 ml-1" aria-hidden="true">
+      <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.6" />
+      <path d="M10.8 10.8L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+    </svg>
+    <input
+      id="ax-global-search-input"
+      type="search"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder={isZh ? '搜索全部知识库文档、发行版、密码库或功能台（如 OpenSSL 3.5、Nginx、Chrome 2027）…' : 'Search all knowledge base docs, distros, libraries & tools…'}
+      class="flex-1 bg-transparent text-[15px] font-medium text-[#141414] placeholder:text-[#888888] focus:outline-none py-1"
+    />
+    <button
+      type="button"
+      id="ax-global-search-close"
+      class="px-2.5 py-1 rounded-lg bg-white border border-black/10 text-[12px] font-bold text-[#555555] hover:text-[#141414] cursor-pointer"
+    >
+      ESC
+    </button>
+  </div>
+
+  <div id="ax-global-search-results" class="max-h-[66vh] overflow-y-auto p-4 space-y-5"></div>
+</dialog>
+
+<script id="ax-global-search-data" type="application/json" set:html={safeJsonForScript({ lang, tools })} />
+
+<script>
+  interface SearchToolItem {
+    title: string;
+    desc: string;
+    href: string;
+    kw: string;
+  }
+
+  interface PagefindHitData {
+    url: string;
+    meta?: { title?: string };
+    excerpt?: string;
+  }
+
+  interface PagefindModule {
+    init?: () => Promise<void>;
+    search: (q: string) => Promise<{ results: Array<{ data: () => Promise<PagefindHitData> }> }>;
+  }
+
+  const rawData = document.getElementById('ax-global-search-data');
+  const payload = rawData ? (JSON.parse(rawData.textContent || '{}') as { lang: 'en' | 'zh'; tools: SearchToolItem[] }) : { lang: 'en' as const, tools: [] };
+  const isZh = payload.lang === 'zh';
+
+  const kbdEl = document.getElementById('ax-global-search-kbd');
+  const uaPlatform =
+    typeof navigator !== 'undefined'
+      ? ((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? '') + ' ' + (navigator.userAgent ?? '')
+      : '';
+  if (kbdEl && /(Mac|iPhone|iPod|iPad)/i.test(uaPlatform)) {
+    kbdEl.textContent = '⌘K';
+  }
+
+  const openBtn = document.getElementById('ax-global-search-btn');
+  const closeBtn = document.getElementById('ax-global-search-close');
+  const dlg = document.getElementById('ax-global-search-dialog') as HTMLDialogElement | null;
+  const input = document.getElementById('ax-global-search-input') as HTMLInputElement | null;
+  const resultsBox = document.getElementById('ax-global-search-results');
+
+  let pfPromise: Promise<PagefindModule | null> | null = null;
+  let searchSeq = 0;
+
+  function loadPagefind(): Promise<PagefindModule | null> {
+    if (!pfPromise) {
+      pfPromise = (async () => {
+        try {
+          const pfUrl = '/pagefind/pagefind.js';
+          const mod = (await import(/* @vite-ignore */ pfUrl)) as PagefindModule;
+          if (typeof mod.init === 'function') await mod.init();
+          return mod;
+        } catch {
+          return null;
+        }
+      })();
+    }
+    return pfPromise;
+  }
+
+  function stripHtmlTags(raw: string): string {
+    return raw.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function appendSection(title: string, items: Array<{ title: string; desc: string; href: string; badge?: string }>) {
+    if (!resultsBox || items.length === 0) return;
+    const sec = document.createElement('div');
+    sec.className = 'space-y-2';
+    const h = document.createElement('div');
+    h.className = 'px-1 text-[12.5px] font-bold text-[#666666]';
+    h.textContent = title;
+    sec.appendChild(h);
+
+    const list = document.createElement('div');
+    list.className = 'space-y-1.5';
+    items.forEach((it) => {
+      const a = document.createElement('a');
+      a.href = it.href;
+      a.className = 'block p-3.5 rounded-2xl bg-[#F8F9FA] hover:bg-[#EFFCEB] border border-black/6 hover:border-[#3CD600] transition-colors';
+
+      const top = document.createElement('div');
+      top.className = 'flex items-center justify-between gap-2';
+      const t = document.createElement('span');
+      t.className = 'text-[14.5px] font-extrabold text-[#141414]';
+      t.textContent = it.title;
+      top.appendChild(t);
+
+      if (it.badge) {
+        const b = document.createElement('span');
+        b.className = 'px-2.5 py-0.5 rounded-full bg-white border border-black/8 text-[11.5px] font-bold text-[#1D8C00] shrink-0';
+        b.textContent = it.badge;
+        top.appendChild(b);
+      }
+
+      const d = document.createElement('div');
+      d.className = 'text-[13px] text-[#555555] mt-1 line-clamp-2 leading-relaxed';
+      d.textContent = it.desc;
+
+      a.append(top, d);
+      list.appendChild(a);
+    });
+    sec.appendChild(list);
+    resultsBox.appendChild(sec);
+  }
+
+  async function runSearch(rawQuery: string) {
+    if (!resultsBox) return;
+    const q = rawQuery.trim();
+    const mySeq = ++searchSeq;
+    resultsBox.textContent = '';
+
+    if (!q) {
+      appendSection(
+        isZh ? '核心功能工作台' : 'Workbenches & Tools',
+        payload.tools.slice(0, 7).map((t) => ({
+          title: t.title,
+          desc: t.desc,
+          href: t.href,
+          badge: isZh ? '功能页' : 'Tool',
+        }))
+      );
+      return;
+    }
+
+    const low = q.toLowerCase();
+    const matchedTools = payload.tools
+      .filter((t) => `${t.title} ${t.desc} ${t.kw}`.toLowerCase().includes(low))
+      .slice(0, 5)
+      .map((t) => ({
+        title: t.title,
+        desc: t.desc,
+        href: t.href,
+        badge: isZh ? '功能页' : 'Tool',
+      }));
+
+    if (matchedTools.length > 0) {
+      appendSection(isZh ? '匹配功能工作台' : 'Matching Tools', matchedTools);
+    }
+
+    const pf = await loadPagefind();
+    if (mySeq !== searchSeq) return;
+
+    if (pf) {
+      const res = await pf.search(q);
+      if (mySeq !== searchSeq) return;
+      const loaded = await Promise.all(res.results.slice(0, 14).map((r) => r.data()));
+      if (mySeq !== searchSeq) return;
+
+      const prefPrefix = `/${payload.lang}/docs/`;
+      const sorted = loaded.sort((a, b) => {
+        const aMatch = a.url.startsWith(prefPrefix) ? 0 : 1;
+        const bMatch = b.url.startsWith(prefPrefix) ? 0 : 1;
+        return aMatch - bMatch;
+      });
+      // Prefer current language docs; fall back to all if none in current lang
+      const sameLang = sorted.filter((d) => d.url.startsWith(prefPrefix));
+      const finalDocs = (sameLang.length > 0 ? sameLang : sorted).slice(0, 8).map((d) => ({
+        title: d.meta?.title || d.url,
+        desc: stripHtmlTags(d.excerpt || ''),
+        href: d.url,
+        badge: isZh ? '知识库文档' : 'Docs',
+      }));
+
+      if (finalDocs.length > 0) {
+        appendSection(isZh ? '知识库技术文档' : 'Knowledge Base Articles', finalDocs);
+      }
+    }
+
+    if (resultsBox.children.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'py-10 text-center text-[14px] text-[#666666]';
+      empty.textContent = isZh ? `未找到与「${q}」相关的功能或文档` : `No tools or docs matched "${q}"`;
+      resultsBox.appendChild(empty);
+    }
+  }
+
+  function openSearch() {
+    if (!dlg) return;
+    if (!dlg.open) dlg.showModal();
+    loadPagefind();
+    runSearch(input?.value || '');
+    requestAnimationFrame(() => input?.focus());
+  }
+
+  openBtn?.addEventListener('click', openSearch);
+  closeBtn?.addEventListener('click', () => dlg?.close());
+  dlg?.addEventListener('click', (e) => {
+    if (e.target === dlg) dlg.close();
+  });
+  input?.addEventListener('input', () => {
+    runSearch(input.value);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (dlg?.open) dlg.close();
+      else openSearch();
+    }
+  });
+</script>

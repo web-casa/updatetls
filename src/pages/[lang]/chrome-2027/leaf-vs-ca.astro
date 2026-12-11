@@ -4,18 +4,19 @@ import { buildCanonicalPath, parseLang } from '../../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return Astro.redirect('/en/chrome-2027/leaf-vs-ca/', 301);
+const isZh = lang === 'zh';
 
-const copy = lang === 'zh'
+const copy = isZh
   ? {
-      title: 'Chrome 2027 停信政策解析：ECDSA P-256 叶子证书 vs CA 密钥有什么区别？',
-      desc: '详解 Google 2026-12-03 发布的 2027 年 3 月 15 日 Chrome 164+ ECDSA P-256 CA 密钥停信规则，厘清网站叶子证书 P-256 密钥与中间/根 CA P-256 密钥的本质区别及正确迁移顺序。',
-      pill: 'Chrome Root Program Policy · 2027-03-15',
-      h1: 'ECDSA P-256 叶子证书 vs CA 密钥：2027-03-15 到底阻断什么？',
-      sub: '很多站长看到 “Chrome 停信 P-256” 后误以为必须立刻把网站的 ECDSA P-256 服务器证书全部换掉。事实上，2027 年 3 月 15 日硬阻断针对的是证书链上的 CA 密钥（Root / Intermediate CA），而非叶子证书本身。',
+      title: 'Chrome 2027 停信政策解析：ECDSA P-256 站点证书与 CA 密钥有什么区别？',
+      desc: '详解 Google 发布的 2027 年 3 月 15 日 Chrome 164+ ECDSA P-256 CA 密钥停信规则，厘清站点叶子证书 P-256 密钥与中间/根 CA P-256 密钥的本质区别及正确迁移顺序。',
+      pill: 'Chrome 根证书计划政策 · 2027-03-15',
+      h1: 'ECDSA P-256 站点证书与 CA 密钥：2027 年 3 月 15 日到底阻断什么？',
+      sub: '不少运维团队看到“Chrome 停信 P-256”后误以为必须立刻换掉网站自身的 ECDSA P-256 服务器证书。事实上，2027 年 3 月 15 日生效的硬阻断针对的是证书链上的 CA 签发机构密钥（中间 CA 或根 CA），而非网站自身的叶子证书。',
     }
   : {
       title: 'Chrome March 15, 2027 Policy: ECDSA P-256 Leaf Keys vs CA Keys Explained',
-      desc: 'Understand Google’s December 3, 2026 Chrome 164+ ECDSA P-256 CA key distrust rule effective March 15, 2027 — why P-256 intermediate/root CA keys trigger full-page errors while P-256 subscriber leaf keys are separate.',
+      desc: 'Understand Google’s Chrome 164+ ECDSA P-256 CA key distrust rule effective March 15, 2027 — why P-256 intermediate/root CA keys trigger full-page errors while P-256 subscriber leaf keys are separate.',
       pill: 'Chrome Root Program Policy · March 15, 2027',
       h1: 'ECDSA P-256 Leaf Keys vs CA Keys: What Breaks on March 15, 2027?',
       sub: 'Many site operators assume Chrome 164+ blocks all ECDSA P-256 HTTPS certificates. In reality, the March 15, 2027 distrust specifically blocks CA keys (Intermediate & Root CAs) using ECDSA P-256 — subscriber leaf P-256 keys are governed separately.',
@@ -33,58 +34,72 @@ const jsonLd = {
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="chrome-2027/leaf-vs-ca" activeNav="chrome2027" jsonLd={jsonLd}>
-  <article class="max-w-4xl mx-auto px-4 sm:px-8 pt-12 space-y-8">
+  <article class="max-w-4xl mx-auto px-4 sm:px-8 py-12 sm:py-14 space-y-8">
     <div>
-      <a href={buildCanonicalPath(lang, 'chrome-2027')} class="font-mono text-xs font-bold text-[#1F7A3A] hover:underline">
-        ← {lang === 'zh' ? '返回 Chrome 2027 实时检测器' : 'Back to Chrome 2027 Live Checker'}
+      <a href={buildCanonicalPath(lang, 'chrome-2027')} class="text-[14px] font-bold text-[#1D8C00] hover:underline">
+        ← {isZh ? '返回 Chrome 2027 证书兼容性检测台' : 'Back to Chrome 2027 Live Checker'}
       </a>
-      <div class="mt-4 inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-white border border-black/8 font-mono text-xs font-semibold">
-        <span class="w-2 h-2 rounded-full bg-[#C8102E]"></span>
-        <span>{copy.pill}</span>
+      <div class="mt-4">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-black/8 text-[13px] font-semibold text-[#141414]">
+          <span class="w-2 h-2 rounded-full bg-[#C81E1E]"></span>
+          <span>{copy.pill}</span>
+        </div>
       </div>
-      <h1 class="mt-4 text-3xl sm:text-4xl font-extrabold tracking-tight text-[#111418]">{copy.h1}</h1>
-      <p class="mt-3 text-sm sm:text-base text-[#4B5563] leading-relaxed">{copy.sub}</p>
+      <h1 class="mt-4 text-3xl sm:text-4xl font-extrabold tracking-tight text-[#141414] leading-tight">{copy.h1}</h1>
+      <p class="mt-3 text-[16.5px] text-[#555555] leading-relaxed">{copy.sub}</p>
     </div>
 
     <!-- Comparison Table -->
-    <div class="ax-card rounded-[4px] p-6 overflow-x-auto">
-      <h2 class="text-lg font-extrabold text-[#111418] mb-4">
-        {lang === 'zh' ? '核心差异速查表' : 'Key Differences at a Glance'}
+    <div class="ax-card rounded-[28px] p-6 sm:p-8 overflow-x-auto">
+      <h2 class="text-[20px] font-extrabold text-[#141414] mb-4">
+        {isZh ? '证书层级影响与应对动作对照表' : 'Key Differences at a Glance'}
       </h2>
-      <table class="w-full text-left border-collapse text-xs sm:text-sm">
+      <table class="w-full text-left border-collapse text-[14.5px]">
         <thead>
-          <tr class="border-b border-black/10 font-mono text-[12.5px] text-[#5F6873]">
-            <th class="py-2 pr-4">{lang === 'zh' ? '证书层级' : 'Chain Layer'}</th>
-            <th class="py-2 pr-4">{lang === 'zh' ? 'ECDSA P-256 在 2027-03-15 的影响' : 'Impact on March 15, 2027'}</th>
-            <th class="py-2">{lang === 'zh' ? '正确应对动作' : 'Recommended Action'}</th>
+          <tr class="border-b border-black/10 text-[13px] font-bold text-[#555555]">
+            <th class="py-3 pr-4">{isZh ? '证书链层级' : 'Chain Layer'}</th>
+            <th class="py-3 pr-4">{isZh ? '2027-03-15 生效后的实际影响' : 'Impact on March 15, 2027'}</th>
+            <th class="py-3">{isZh ? '建议应对动作' : 'Recommended Action'}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-black/6">
           <tr>
-            <td class="py-3 pr-4 font-bold text-[#111418]">{lang === 'zh' ? '叶子证书（Leaf / Subscriber）' : 'Leaf / Subscriber Certificate'}</td>
-            <td class="py-3 pr-4 text-[#1F7A3A] font-semibold">
-              {lang === 'zh' ? '不触发 2027-03-15 CA 停信硬阻断（Google 仅建议逐步迁移至 P-384 或 RSA-3072+）' : 'NOT blocked by the March 15, 2027 CA rule (Google recommends migrating gradually to P-384 / RSA-3072+)'}
+            <td class="py-4 pr-4 font-bold text-[#141414]">{isZh ? '站点自身证书（叶子证书）' : 'Leaf / Subscriber Certificate'}</td>
+            <td class="py-4 pr-4 text-[#1D8C00] font-semibold leading-relaxed">
+              {isZh
+                ? '不触发 2027-03-15 CA 停信硬拦截（官方仅建议后续随续签逐步升级至 P-384 或 RSA-3072+）'
+                : 'NOT blocked by the March 15, 2027 CA rule (Google recommends migrating gradually to P-384 / RSA-3072+)'}
             </td>
-            <td class="py-3 text-[#3D4550]">
-              {lang === 'zh' ? '无需恐慌；可结合下次 ACME 续签平滑切换至 ECDSA P-384' : 'No emergency rotation needed; optionally switch ACME key type to ECDSA P-384 on next renewal.'}
-            </td>
-          </tr>
-          <tr>
-            <td class="py-3 pr-4 font-bold text-[#C8102E]">{lang === 'zh' ? '中间 CA（Intermediate CA）' : 'Intermediate CA'}</td>
-            <td class="py-3 pr-4 text-[#C8102E] font-semibold">
-              {lang === 'zh' ? '硬阻断！Chrome 164+ / Edge 将弹出整页安全警告（如启用 HSTS 用户无法点击继续）' : 'HARD BLOCKED! Chrome 164+ & Edge show a full-page interstitial (unbypassable if HSTS is enabled)'}
-            </td>
-            <td class="py-3 text-[#3D4550]">
-              {lang === 'zh' ? '核查是否存在安全的 P-384/RSA 替代链；联系 CA/CDN 或切换至非 P-256 中间 CA 签发' : 'Check if an alternate P-384/RSA chain exists; rotate issuer chain or verify CDN auto-rotation before Mar 2027.'}
+            <td class="py-4 text-[#444444] leading-relaxed">
+              {isZh
+                ? '无需紧急停机换证；可在下次 ACME 自动续签窗口平滑切换至 ECDSA P-384'
+                : 'No emergency rotation needed; optionally switch ACME key type to ECDSA P-384 on next renewal.'}
             </td>
           </tr>
           <tr>
-            <td class="py-3 pr-4 font-bold text-[#C8102E]">{lang === 'zh' ? '根 CA（Root CA，含服务器未下发的锚点）' : 'Root CA (Including Omitted Trust Anchors)'}</td>
-            <td class="py-3 pr-4 text-[#C8102E] font-semibold">
-              {lang === 'zh' ? '硬阻断！即使服务器没有发送根证书，只要浏览器构造出的信任路径锚定到 P-256 根即会报错' : 'HARD BLOCKED! Even when omitted by the server, any verified path anchored to a P-256 Root CA will fail'}
+            <td class="py-4 pr-4 font-bold text-[#C81E1E]">{isZh ? '中间签发机构（中间 CA）' : 'Intermediate CA'}</td>
+            <td class="py-4 pr-4 text-[#C81E1E] font-semibold leading-relaxed">
+              {isZh
+                ? '硬阻断！Chrome 164+ 与 Edge 将弹出整页安全警告（若开启了 HSTS，访客甚至无法手动绕过）'
+                : 'HARD BLOCKED! Chrome 164+ & Edge show a full-page interstitial (unbypassable if HSTS is enabled)'}
             </td>
-            <td class="py-3 text-[#3D4550]">
-              {lang === 'zh' ? '必须结合 Chrome Root Store 构建完整 VerifiedChains，不能只看服务器发出来的叶子+中间证书' : 'Always evaluate full VerifiedChains against Chrome Root Store (not just raw PeerCertificates).'}
+            <td class="py-4 text-[#444444] leading-relaxed">
+              {isZh
+                ? '核查是否存在 P-384 / RSA 替代信任链；在 2027 年 3 月前切换至非 P-256 中间 CA 重新签发'
+                : 'Check if an alternate P-384/RSA chain exists; rotate issuer chain or verify CDN auto-rotation before Mar 2027.'}
+            </td>
+          </tr>
+          <tr>
+            <td class="py-4 pr-4 font-bold text-[#C81E1E]">{isZh ? '根证书锚点（含服务端省略的根 CA）' : 'Root CA (Including Omitted Trust Anchors)'}</td>
+            <td class="py-4 pr-4 text-[#C81E1E] font-semibold leading-relaxed">
+              {isZh
+                ? '硬阻断！即使服务器握手时未发送根证书，只要浏览器最终构建的信任路径锚定到 P-256 根就会报错'
+                : 'HARD BLOCKED! Even when omitted by the server, any verified path anchored to a P-256 Root CA will fail'}
+            </td>
+            <td class="py-4 text-[#444444] leading-relaxed">
+              {isZh
+                ? '必须对照 Chrome 根证书库构建完整信任路径，不能仅看服务器下发的叶子与中间证书'
+                : 'Always evaluate full VerifiedChains against Chrome Root Store (not just raw PeerCertificates).'}
             </td>
           </tr>
         </tbody>
@@ -92,28 +107,28 @@ const jsonLd = {
     </div>
 
     <!-- Why UpdateTLS uses VerifiedChains -->
-    <div class="ax-card rounded-[4px] p-6 space-y-3 text-sm text-[#3D4550] leading-relaxed">
-      <h2 class="text-lg font-extrabold text-[#111418]">
-        {lang === 'zh' ? '为什么单看服务器返回的证书链会漏报？' : 'Why Inspecting Only Served Certificates Misses Real Failures'}
+    <div class="ax-card rounded-[28px] p-6 sm:p-8 space-y-4 text-[15.5px] text-[#333333] leading-[1.8]">
+      <h2 class="text-[20px] font-extrabold text-[#141414]">
+        {isZh ? '为什么只检查服务器下发的证书链会漏报？' : 'Why Inspecting Only Served Certificates Misses Real Failures'}
       </h2>
       <p>
-        {lang === 'zh'
-          ? '按 TLS 规范，服务器通常只发送叶子证书和中间 CA（不发送自签名根证书）。如果你的中间 CA 是 P-384，但它的签发根是 Chrome Root Store 中的 ECDSA P-256 根，仅检查服务器下发的证书会错误得出“安全”结论。反之，如果存在交叉签名的 P-384 替代信任路径，Chrome 可能自动切到安全路径。'
+        {isZh
+          ? '按照 TLS 握手惯例，服务器通常只发送站点叶子证书与中间 CA 证书，不会下发自签名根证书。如果您的中间 CA 使用了 P-384，但它的上级签发根是 Chrome 信任库中的 ECDSA P-256 根，仅解析服务器原始证书链就会误判为“安全”。反过来，若存在交叉签名的 P-384 或 RSA 替代路径，浏览器则可能自动切换到合规路径而免受影响。'
           : 'Per TLS conventions, servers omit the self-signed Root CA. If a P-384 intermediate is anchored to an ECDSA P-256 root in Chrome Root Store, inspecting only served certificates yields a false negative. Conversely, cross-signed chains may provide a safe P-384/RSA alternate trust path.'}
       </p>
-      <p class="font-mono text-xs p-3.5 rounded-[3px] bg-[#F7F8FA] border border-black/8 text-[#4B5563]">
-        {lang === 'zh'
-          ? '诚实边界说明：UpdateTLS 内嵌 Chromium Chrome Root Store v45（95 根锚点与 44 项根约束），但不等同于 Chrome 浏览器内置完整验证器（尚未解析 CT/SCT 时间戳）。命中受限根时会明确标注“潜在受影响 / 需核验 CT/SCT”。'
-          : 'Honesty boundary: UpdateTLS embeds Chromium Chrome Root Store v45 (95 anchors + 44 anchor constraints), which does not replicate Chrome’s full CT/SCT validator. Constrained roots are explicitly labeled Potentially Affected / Root Constrained.'}
+      <p class="text-[14px] p-4 rounded-2xl bg-[#FAFAFA] border border-black/8 text-[#555555] leading-relaxed">
+        {isZh
+          ? '核验边界说明：UpdateTLS 内嵌 Chromium Chrome 根证书库（95 个信任锚点与 44 项根约束）并支持解析 X.509 内嵌 SCT 签发时间戳；当证书通过 OCSP 或 TLS 扩展下发 SCT、无法仅凭内嵌扩展判定限期豁免时，会客观标记为“受根约束 / 需人工复核”，绝不盲目虚报通过。'
+          : 'Verification boundary: UpdateTLS embeds Chromium Chrome Root Store v45 (95 anchors + 44 anchor constraints) and parses X.509 embedded SCT timestamps. When SCTs are delivered via TLS extension/OCSP or hit root constraints, results are honestly marked Root Constrained for review.'}
       </p>
     </div>
 
     <div class="flex flex-wrap gap-3">
-      <a href={buildCanonicalPath(lang, 'chrome-2027')} class="px-5 py-2.5 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] hover:text-[#111418] text-white text-xs font-extrabold transition-colors">
-        {lang === 'zh' ? '立即检测你的域名证书链 →' : 'Check Your Domain Chain Now →'}
+      <a href={buildCanonicalPath(lang, 'chrome-2027')} class="px-5 py-2.5 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[13.5px] font-bold transition-colors">
+        {isZh ? '立即检测您的域名证书信任链 →' : 'Check Your Domain Chain Now →'}
       </a>
-      <a href={buildCanonicalPath(lang, 'chrome-2027/check-chain')} class="px-5 py-2.5 rounded-[2px] bg-white hover:bg-[#111418] hover:text-white border border-black/15 text-xs font-bold transition-colors">
-        {lang === 'zh' ? '下一篇：OpenSSL / CLI 自主排查命令 →' : 'Next: Audit Your Full Chain via CLI →'}
+      <a href={buildCanonicalPath(lang, 'chrome-2027/check-chain')} class="px-5 py-2.5 rounded-full bg-white hover:bg-[#141414] hover:text-white border border-black/14 text-[13.5px] font-bold transition-colors">
+        {isZh ? '下一篇：使用命令行自主排查证书链 →' : 'Next: Audit Your Full Chain via CLI →'}
       </a>
     </div>
   </article>

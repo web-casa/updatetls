@@ -6,6 +6,8 @@ export const GET: APIRoute = async ({ site, url }) => {
   const base = normalizeSiteBase(site, url.origin);
   const staticPaths = [
     '',
+    'march-2027',
+    'ai-era-security',
     'chrome-2027',
     'chrome-2027/leaf-vs-ca',
     'chrome-2027/check-chain',

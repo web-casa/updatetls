@@ -4,149 +4,206 @@ import { parseLang } from '../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return Astro.redirect('/en/fleet/', 301);
+const isZh = lang === 'zh';
 
-const copy = lang === 'zh'
+const copy = isZh
   ? {
-      title: '多主机与容器离线 Fleet 聚合工作台',
-      desc: '0 字节上传、免登录的多服务器与容器镜像后量子就绪度汇总平台。一次性拖入多份 updatetls probe 或 image-scan 生成的 report.json，本地生成舰队总览、待升级清单与 Markdown/CSV/JSON 交付报告。',
-      pill: '0 字节上传 · 免登录 · 多主机 + 容器镜像聚合',
-      h1: '多主机与容器离线 Fleet 聚合台',
-      sub: '无需搭建中心数据库或上传内网资产。直接把 Ansible / SSH 批量采集的多份 `report.json`（含 `updatetls image-scan` 容器镜像报告）拖入浏览器，100% 本地汇总并导出管理层交付报告。',
+      title: '多主机与容器资产离线汇总工作台',
+      desc: '零字节上传、免登录的多服务器与容器镜像后量子就绪度汇总平台。一次性导入多份 report.json，本地生成资产总览、阻塞项清单与 Markdown/CSV/JSON 交付报告。',
+      pill: '零字节上传 · 免登录 · 多主机与容器镜像本地汇总',
+      h1: '多主机与容器资产汇总台',
+      sub: '无需搭建中心数据库或外发内网资产信息。将批量采集的多份 report.json（含服务器探测与容器镜像扫描报告）选入浏览器，即可纯本地汇总就绪度并导出交付表格。',
       dropBtn: '选择多份 report.json（最多 200 份）',
-      demoBtn: '加载 4 资产演示舰队（含容器）',
-      clearBtn: '清空',
-      exportMd: '导出 Markdown 报告',
+      demoBtn: '重置为 4 项演示资产',
+      clearBtn: '清空视图',
+      exportMd: '导出 Markdown',
       exportCsv: '导出 CSV 表格',
-      exportJson: '导出 Fleet JSON',
-      cliTitle: '离线 CLI 批量扫描容器镜像与聚合目录（零 Docker 依赖）',
+      exportJson: '导出汇总 JSON',
+      kpiTotal: '纳管资产总数',
+      kpiLive: '实测已启用',
+      kpiUpg: '待升级资产',
+      kpiBlk: '传统算法阻塞项',
+      osDist: '操作系统与镜像基底分布',
+      tableTitle: '资产就绪度清单（按待修复阻塞项优先排序）',
+      thAsset: '资产名称',
+      thKind: '类型',
+      thOs: '操作系统 / 基底镜像',
+      thStatus: '就绪状态',
+      thLive: '实测启用',
+      thCfg: '已配置',
+      thCap: '具备能力',
+      thCls: '传统阻塞',
+      blkTitle: '优先修复队列（仅支持传统密码的阻塞项）',
+      cliDrawerTitle: '展开离线容器镜像扫描与目录批量汇总命令',
+      cliDrawerBadge: '无需连接 Docker 守护进程',
     }
   : {
       title: 'Zero-Upload Multi-Host & Container Fleet Aggregator',
-      desc: '100% browser-local fleet PQC readiness aggregator. Drop multiple updatetls probe or image-scan report.json files to compute fleet KPIs, OS distribution, blocker queues, and Markdown/CSV/JSON executive reports with zero uploads.',
+      desc: '100% browser-local fleet PQC readiness aggregator. Drop multiple updatetls probe or image-scan report.json files to compute fleet KPIs, OS distribution, blocker queues, and Markdown/CSV/JSON executive reports.',
       pill: '0-Byte Upload · No Login · Hosts + Container Images',
-      h1: 'Offline Multi-Host & Container Fleet Workbench',
-      sub: 'No central database, no accounts, no telemetry. Drop multiple `report.json` files from `updatetls probe` or `updatetls image-scan` directly into your browser to aggregate fleet PQC posture and export reports locally.',
+      h1: 'Multi-Host & Container Fleet Summary',
+      sub: 'No central database, no accounts, no telemetry. Select multiple report.json files from updatetls probe or updatetls image-scan directly in your browser to aggregate fleet PQC posture and export reports locally.',
       dropBtn: 'Select Multiple report.json Files (Max 200)',
-      demoBtn: 'Load 4-Asset Demo Fleet',
+      demoBtn: 'Reset 4-Asset Demo Fleet',
       clearBtn: 'Clear',
       exportMd: 'Export Markdown',
       exportCsv: 'Export CSV',
       exportJson: 'Export Fleet JSON',
-      cliTitle: 'Air-Gapped CLI: Container Image Tar Scan & Fleet Directory Summary',
+      kpiTotal: 'Total Assets',
+      kpiLive: 'Live PQC Verified',
+      kpiUpg: 'Upgrade Needed',
+      kpiBlk: 'Classical Blockers',
+      osDist: 'OS & Container Base Distribution',
+      tableTitle: 'Asset Readiness Inventory (Blockers First)',
+      thAsset: 'Asset',
+      thKind: 'Kind',
+      thOs: 'OS / Base Image',
+      thStatus: 'Status',
+      thLive: 'Live',
+      thCfg: 'Config',
+      thCap: 'Capable',
+      thCls: 'Classical',
+      blkTitle: 'Priority Remediation Queue (Classical-Only Blockers)',
+      cliDrawerTitle: 'Show Offline Container Image Tar Scan & Fleet Directory Commands',
+      cliDrawerBadge: 'Zero Docker Daemon Required',
     };
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="fleet" activeNav="fleet">
-  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-10 sm:pt-12 space-y-6">
-    <div>
-      <h1 class="text-[30px] sm:text-[42px] font-extrabold tracking-[-0.032em] leading-[1.12] text-[#111418]">{copy.h1}</h1>
-      <p class="mt-3 text-[#3D4550] max-w-3xl text-[15px] leading-[1.75]">{copy.sub}</p>
-    </div>
-
-    <!-- Input Bar -->
-    <div class="ax-card rounded-[4px] p-6 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="ut-press px-4 py-2 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] text-white text-xs font-semibold cursor-pointer">
-            <span>{copy.dropBtn}</span>
-            <input id="fl-files" type="file" multiple accept=".json,application/json" class="hidden" />
-          </label>
-          <button id="fl-demo" type="button" class="ut-press px-4 py-2 rounded-[2px] bg-[#EEF0F3] hover:bg-[#111418] hover:text-white border border-black/8 text-xs font-semibold cursor-pointer">
-            {copy.demoBtn}
-          </button>
-          <button id="fl-clear" type="button" class="ut-press px-3.5 py-2 rounded-[2px] bg-white hover:bg-[#FCEBEE] hover:text-[#C8102E] border border-black/10 text-xs font-semibold cursor-pointer">
-            {copy.clearBtn}
-          </button>
+  <div id="fleet-page-root" data-lang={lang}>
+    <section class="ax-sub-bloom border-b border-black/6 py-12 sm:py-14">
+      <div class="max-w-[1200px] mx-auto px-4 sm:px-8 space-y-6">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-black/8 text-[13px] font-semibold text-[#141414]">
+            <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+            <span>{copy.pill}</span>
+          </div>
+          <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight text-[#141414]">{copy.h1}</h1>
+          <p class="mt-3 text-[#555555] text-[16.5px] leading-relaxed">{copy.sub}</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="fl-exp-md" type="button" disabled class="px-3.5 py-2 rounded-[2px] bg-white border border-black/15 font-mono text-xs font-bold text-[#111418] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F7]">
-            {copy.exportMd}
-          </button>
-          <button id="fl-exp-csv" type="button" disabled class="px-3.5 py-2 rounded-[2px] bg-white border border-black/15 font-mono text-xs font-bold text-[#111418] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F7]">
-            {copy.exportCsv}
-          </button>
-          <button id="fl-exp-json" type="button" disabled class="px-3.5 py-2 rounded-[2px] bg-white border border-black/15 font-mono text-xs font-bold text-[#111418] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F7]">
-            {copy.exportJson}
-          </button>
+        <!-- Action Bar -->
+        <div class="ax-card rounded-[28px] p-6 sm:p-7 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <label class="px-5 py-2.5 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[13.5px] font-bold cursor-pointer transition-colors">
+                <span>{copy.dropBtn}</span>
+                <input id="fl-files" type="file" multiple accept=".json,application/json" class="hidden" />
+              </label>
+              <button id="fl-demo" type="button" class="px-4 py-2.5 rounded-full bg-[#F4F5F6] hover:bg-[#141414] hover:text-white text-[13.5px] font-semibold text-[#333333] cursor-pointer transition-colors">
+                {copy.demoBtn}
+              </button>
+              <button id="fl-clear" type="button" class="px-4 py-2.5 rounded-full bg-white hover:bg-[#FEF2F2] hover:text-[#C81E1E] border border-black/10 text-[13.5px] font-semibold text-[#555555] cursor-pointer transition-colors">
+                {copy.clearBtn}
+              </button>
+              <span id="fl-source-tag" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold">
+                {isZh ? '示例数据（4 项资产）' : 'DEMO SAMPLE (4 ASSETS)'}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="fl-exp-md" type="button" disabled class="px-4 py-2 rounded-full bg-white border border-black/14 text-[13px] font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F6] transition-colors">
+                {copy.exportMd}
+              </button>
+              <button id="fl-exp-csv" type="button" disabled class="px-4 py-2 rounded-full bg-white border border-black/14 text-[13px] font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F6] transition-colors">
+                {copy.exportCsv}
+              </button>
+              <button id="fl-exp-json" type="button" disabled class="px-4 py-2 rounded-full bg-white border border-black/14 text-[13px] font-bold text-[#141414] disabled:opacity-40 cursor-pointer hover:bg-[#F4F5F6] transition-colors">
+                {copy.exportJson}
+              </button>
+            </div>
+          </div>
+
+          <div id="fl-err" class="hidden p-4 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[13.5px] font-medium text-[#C81E1E]"></div>
+          <div id="fl-warn" class="hidden p-4 rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 text-[13.5px] font-medium text-[#B45309]"></div>
         </div>
-      </div>
 
-      <div id="fl-err" class="hidden p-3.5 rounded-[4px] bg-[#FCEBEE] border border-[#C8102E]/25 font-mono text-xs text-[#C8102E]"></div>
-      <div id="fl-warn" class="hidden p-3.5 rounded-[4px] bg-[#FBF3E2] border border-[#8A5A00]/25 font-mono text-xs text-[#8A5A00]"></div>
-    </div>
-
-    <!-- Results Area -->
-    <div id="fl-results" class="hidden space-y-6">
-      <!-- KPI Strip -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 font-mono">
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="text-[12.5px] text-[#5F6873]">{lang === 'zh' ? '纳管资产（主机/容器）' : 'TOTAL ASSETS'}</div>
-          <div id="fl-kpi-total" class="text-3xl font-extrabold text-[#111418] mt-1">0</div>
-          <div id="fl-kpi-split" class="text-[12.5px] text-[#4B5563] mt-1">0 hosts · 0 containers</div>
-        </div>
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="text-[12.5px] text-[#5F6873]">{lang === 'zh' ? '实测通过（Live PQC）' : 'LIVE PQC VERIFIED'}</div>
-          <div id="fl-kpi-live" class="text-3xl font-extrabold text-[#1F7A3A] mt-1">0</div>
-          <div id="fl-kpi-cap" class="text-[12.5px] text-[#4B5563] mt-1">0 capable</div>
-        </div>
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="text-[12.5px] text-[#5F6873]">{lang === 'zh' ? '待升级资产' : 'UPGRADE NEEDED'}</div>
-          <div id="fl-kpi-upg" class="text-3xl font-extrabold text-[#C8102E] mt-1">0</div>
-          <div id="fl-kpi-unk" class="text-[12.5px] text-[#4B5563] mt-1">0 unknown</div>
-        </div>
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="text-[12.5px] text-[#5F6873]">{lang === 'zh' ? '经典阻塞项总数' : 'CLASSICAL BLOCKERS'}</div>
-          <div id="fl-kpi-blk" class="text-3xl font-extrabold text-[#8A5A00] mt-1">0</div>
-          <div id="fl-kpi-find" class="text-[12.5px] text-[#4B5563] mt-1">0 total findings</div>
-        </div>
-      </div>
-
-      <!-- OS Breakdown -->
-      <div class="ax-card rounded-[4px] p-6">
-        <h2 class="text-base font-extrabold text-[#111418] mb-3">{lang === 'zh' ? '操作系统 / 镜像基底分布' : 'OS & Container Base Distribution'}</h2>
-        <div id="fl-os-chips" class="flex flex-wrap gap-2 font-mono text-xs"></div>
-      </div>
-
-      <!-- Inventory Table -->
-      <div class="ax-card rounded-[4px] p-6 overflow-x-auto">
-        <h2 class="text-base font-extrabold text-[#111418] mb-4">{lang === 'zh' ? '资产就绪度清单（按阻塞项优先排序）' : 'Asset Readiness Inventory (Blockers First)'}</h2>
-        <table class="w-full text-left border-collapse font-mono text-xs">
-          <thead>
-            <tr class="border-b border-black/10 text-[#5F6873]">
-              <th class="py-2 pr-3">ASSET</th>
-              <th class="py-2 pr-3">KIND</th>
-              <th class="py-2 pr-3">OS / BASE</th>
-              <th class="py-2 pr-3">STATUS</th>
-              <th class="py-2 pr-2 text-right">LIVE</th>
-              <th class="py-2 pr-2 text-right">CFG</th>
-              <th class="py-2 pr-2 text-right">CAP</th>
-              <th class="py-2 text-right">CLASSICAL</th>
-            </tr>
-          </thead>
-          <tbody id="fl-tbody" class="divide-y divide-black/6"></tbody>
-        </table>
-      </div>
-
-      <!-- Priority Blockers -->
-      <div class="ax-card rounded-[4px] p-6">
-        <h2 class="text-base font-extrabold text-[#111418] mb-3">{lang === 'zh' ? '优先修复清单（Classical-Only 阻塞项）' : 'Priority Remediation Queue (Classical-Only Blockers)'}</h2>
-        <div id="fl-blockers" class="space-y-3"></div>
-      </div>
-    </div>
-
-    <!-- CLI Usage Box -->
-    <div class="ax-terminal rounded-[4px] p-6 space-y-3">
-      <div class="font-mono text-xs font-bold text-[#7FD69B]">{copy.cliTitle}</div>
-      <pre class="p-4 rounded-[3px] bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# 1. Scan a saved Docker/OCI container image tarball completely offline (no Docker daemon needed!)
+        <!-- Progressive Drawer for Offline Batch CLI Commands -->
+        <details class="group rounded-[24px] bg-white border border-black/8 overflow-hidden shadow-xs">
+          <summary class="px-6 py-4 cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors">
+            <div class="flex items-center gap-3">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#3CD600]"></span>
+              <span class="text-[15px] font-bold text-[#141414]">{copy.cliDrawerTitle}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#4A4A4A] text-[12.5px] font-semibold">{copy.cliDrawerBadge}</span>
+              <span class="text-[13px] font-semibold text-[#666666] group-open:rotate-180 transition-transform">▾</span>
+            </div>
+          </summary>
+          <div class="p-6 bg-[#111214] text-white border-t border-black/8">
+            <pre class="p-4 rounded-2xl bg-black/45 border border-white/10 font-mono text-[13px] text-[#A5FD02] overflow-x-auto leading-relaxed">{`# 1. 纯离线扫描导出的 Docker / OCI 容器镜像包（无需连接 Docker 守护进程）
 docker save myapp:prod -o myapp.tar
 updatetls image-scan --tar myapp.tar --out ./fleet-reports/myapp-image
 
-# 2. Aggregate an entire directory of host & container report.json files offline
+# 2. 在命令行批量聚合整个目录下的多主机与容器 report.json
 updatetls fleet-summary --dir ./fleet-reports --format md > fleet-report.md
 updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv`}</pre>
-    </div>
-  </section>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Results Area -->
+    <section class="max-w-[1200px] mx-auto px-4 sm:px-8 py-10">
+      <div id="fl-results" class="hidden space-y-6">
+        <!-- 4 Elevated KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="ax-card rounded-[24px] p-6">
+            <div class="text-[13.5px] font-bold text-[#555555]">{copy.kpiTotal}</div>
+            <div id="fl-kpi-total" class="text-[32px] font-extrabold font-mono text-[#141414] mt-1">0</div>
+            <div id="fl-kpi-split" class="text-[13px] text-[#666666] mt-1"></div>
+          </div>
+          <div class="ax-card rounded-[24px] p-6 bg-[#F2FCEC]/65 border-[#3CD600]/30">
+            <div class="text-[13.5px] font-bold text-[#1D8C00]">{copy.kpiLive}</div>
+            <div id="fl-kpi-live" class="text-[32px] font-extrabold font-mono text-[#1D8C00] mt-1">0</div>
+            <div id="fl-kpi-cap" class="text-[13px] text-[#444444] mt-1"></div>
+          </div>
+          <div class="ax-card rounded-[24px] p-6">
+            <div class="text-[13.5px] font-bold text-[#C81E1E]">{copy.kpiUpg}</div>
+            <div id="fl-kpi-upg" class="text-[32px] font-extrabold font-mono text-[#C81E1E] mt-1">0</div>
+            <div id="fl-kpi-unk" class="text-[13px] text-[#666666] mt-1"></div>
+          </div>
+          <div class="ax-card rounded-[24px] p-6">
+            <div class="text-[13.5px] font-bold text-[#B45309]">{copy.kpiBlk}</div>
+            <div id="fl-kpi-blk" class="text-[32px] font-extrabold font-mono text-[#B45309] mt-1">0</div>
+            <div id="fl-kpi-find" class="text-[13px] text-[#666666] mt-1"></div>
+          </div>
+        </div>
+
+        <!-- OS Breakdown -->
+        <div class="ax-card rounded-[24px] p-6 sm:p-7">
+          <h2 class="text-[18px] font-extrabold text-[#141414] mb-3.5">{copy.osDist}</h2>
+          <div id="fl-os-chips" class="flex flex-wrap gap-2.5 text-[13.5px] font-medium"></div>
+        </div>
+
+        <!-- Inventory Table -->
+        <div class="ax-card rounded-[24px] p-6 sm:p-7 overflow-x-auto">
+          <h2 class="text-[18px] font-extrabold text-[#141414] mb-4">{copy.tableTitle}</h2>
+          <table class="w-full text-left border-collapse text-[14px]">
+            <thead>
+              <tr class="border-b border-black/10 text-[13px] font-bold text-[#555555]">
+                <th class="py-3 pr-4">{copy.thAsset}</th>
+                <th class="py-3 pr-4">{copy.thKind}</th>
+                <th class="py-3 pr-4">{copy.thOs}</th>
+                <th class="py-3 pr-4">{copy.thStatus}</th>
+                <th class="py-3 pr-3 text-right">{copy.thLive}</th>
+                <th class="py-3 pr-3 text-right">{copy.thCfg}</th>
+                <th class="py-3 pr-3 text-right">{copy.thCap}</th>
+                <th class="py-3 text-right">{copy.thCls}</th>
+              </tr>
+            </thead>
+            <tbody id="fl-tbody" class="divide-y divide-black/6"></tbody>
+          </table>
+        </div>
+
+        <!-- Priority Blockers -->
+        <div class="ax-card rounded-[24px] p-6 sm:p-7">
+          <h2 class="text-[18px] font-extrabold text-[#141414] mb-4">{copy.blkTitle}</h2>
+          <div id="fl-blockers" class="space-y-3.5"></div>
+        </div>
+      </div>
+    </section>
+  </div>
 
   <script>
     type MiniReport = {
@@ -159,11 +216,13 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
       findings: Array<{ name: string; category: string; version: string; evidenceState: string; remediation: string }>;
     };
 
+    const isZh = document.getElementById('fleet-page-root')?.getAttribute('data-lang') === 'zh';
     const MAX_FILES = 200;
     const MAX_FILE_BYTES = 5 * 1024 * 1024;
     let loadedReports: MiniReport[] = [];
+    let isDemoMode = true;
 
-    const DEMO_FLEET: MiniReport[] = [
+    const DEMO_FLEET_EN: MiniReport[] = [
       {
         schema: 'updatetls.audit.v1',
         hostname: 'edge-nginx-fra01',
@@ -211,10 +270,61 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
       },
     ];
 
+    const DEMO_FLEET_ZH: MiniReport[] = [
+      {
+        schema: 'updatetls.audit.v1',
+        hostname: 'edge-nginx-fra01',
+        os: 'Debian GNU/Linux 13 (trixie)',
+        arch: 'amd64',
+        scannedAt: '2026-12-09T14:20:00Z',
+        coverage: { observedLive: 2, configured: 1, capable: 1, classicalOnly: 0, unknown: 0, totalItems: 4 },
+        findings: [
+          { name: 'Nginx HTTPS 443', category: '本机监听 TLS', version: '1.26.3', evidenceState: 'observed_live', remediation: '已实测协商 X25519MLKEM768。' },
+        ],
+      },
+      {
+        schema: 'updatetls.audit.v1',
+        hostname: 'db-pg18-nyc02',
+        os: 'Ubuntu 26.04 LTS',
+        arch: 'amd64',
+        scannedAt: '2026-12-09T14:22:00Z',
+        coverage: { observedLive: 2, configured: 1, capable: 1, classicalOnly: 0, unknown: 0, totalItems: 4 },
+        findings: [
+          { name: 'PostgreSQL 18.7 TLS', category: '数据库 TLS', version: '18.7', evidenceState: 'observed_live', remediation: '已实测协商 X25519MLKEM768。' },
+        ],
+      },
+      {
+        schema: 'updatetls.audit.v1',
+        hostname: 'legacy-app-03',
+        os: 'Rocky Linux 8.10',
+        arch: 'amd64',
+        scannedAt: '2026-12-09T14:25:00Z',
+        coverage: { observedLive: 0, configured: 0, capable: 0, classicalOnly: 2, unknown: 0, totalItems: 2 },
+        findings: [
+          { name: '系统 OpenSSL 1.1.1k', category: '系统密码库', version: '1.1.1k', evidenceState: 'classical_only', remediation: '建议规划升级至 Rocky Linux 10，或前置 Caddy（内置 Go 1.24+）反向代理卸载后量子 TLS。' },
+          { name: 'OpenSSH 8.0p1 服务端', category: 'SSH 服务', version: '8.0p1', evidenceState: 'classical_only', remediation: '随操作系统迁移至 OpenSSH 9.9+ / 10.0 以启用 mlkem768x25519-sha256 混合密钥交换。' },
+        ],
+      },
+      {
+        schema: 'updatetls.audit.v1',
+        hostname: 'container:nginx:1.27-bookworm',
+        os: 'Debian GNU/Linux 12 (bookworm)',
+        arch: 'amd64',
+        scannedAt: '2026-12-09T14:28:00Z',
+        coverage: { observedLive: 0, configured: 0, capable: 0, classicalOnly: 1, unknown: 0, totalItems: 1 },
+        findings: [
+          { name: '容器内 OpenSSL (libcrypto.so.3)', category: '容器密码库', version: '3.0.15', evidenceState: 'classical_only', remediation: '将容器基础镜像从 debian:bookworm 切换至 debian:trixie 或 alpine:3.22+（内置 OpenSSL 3.5+）后重新构建。' },
+        ],
+      },
+    ];
+
+    const DEMO_FLEET = isZh ? DEMO_FLEET_ZH : DEMO_FLEET_EN;
+
     const filesInput = document.getElementById('fl-files') as HTMLInputElement | null;
     const errEl = document.getElementById('fl-err');
     const warnEl = document.getElementById('fl-warn');
     const resultsEl = document.getElementById('fl-results');
+    const srcTagEl = document.getElementById('fl-source-tag');
     const expMdBtn = document.getElementById('fl-exp-md') as HTMLButtonElement | null;
     const expCsvBtn = document.getElementById('fl-exp-csv') as HTMLButtonElement | null;
     const expJsonBtn = document.getElementById('fl-exp-json') as HTMLButtonElement | null;
@@ -222,6 +332,24 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
     function setText(id: string, val: string) {
       const el = document.getElementById(id);
       if (el) el.textContent = val;
+    }
+
+    function formatKind(kind: string): string {
+      if (!isZh) return kind;
+      return kind === 'container' ? '容器镜像' : '主机';
+    }
+
+    function formatStatusPill(status: string): string {
+      if (!isZh) {
+        if (status === 'live_pqc_verified') return 'Live Verified';
+        if (status === 'upgrade_needed') return 'Upgrade Needed';
+        if (status === 'pqc_capable') return 'PQC Capable';
+        return 'Unknown';
+      }
+      if (status === 'live_pqc_verified') return '实测就绪';
+      if (status === 'upgrade_needed') return '待升级';
+      if (status === 'pqc_capable') return '具备能力';
+      return '待核实';
     }
 
     function safeCsvCell(s: string): string {
@@ -245,7 +373,7 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
         const kind = r.hostname.startsWith('container:') ? 'container' : 'host';
         if (kind === 'container') containerCount++;
         else hostCount++;
-        const osName = (r.os || 'Unknown OS').trim();
+        const osName = (r.os || (isZh ? '未知系统' : 'Unknown OS')).trim();
         osCounts.set(osName, (osCounts.get(osName) || 0) + 1);
         const cov = r.coverage || { observedLive: 0, configured: 0, capable: 0, classicalOnly: 0, unknown: 0, totalItems: 0 };
         totalFindings += cov.totalItems || 0;
@@ -279,7 +407,7 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
         return { hostname: r.hostname, kind, os: osName, arch: r.arch || '', scannedAt: r.scannedAt || '', status, cov };
       });
 
-      rows.sort((a, b) => (b.cov.classicalOnly - a.cov.classicalOnly) || a.hostname.localeCompare(b.hostname));
+      rows.sort((a, b) => b.cov.classicalOnly - a.cov.classicalOnly || a.hostname.localeCompare(b.hostname));
       return { hostCount, containerCount, liveAssets, capAssets, upgAssets, unkAssets, totalFindings, osCounts, rows, blockers };
     }
 
@@ -289,27 +417,49 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
       if (expMdBtn) expMdBtn.disabled = !hasData;
       if (expCsvBtn) expCsvBtn.disabled = !hasData;
       if (expJsonBtn) expJsonBtn.disabled = !hasData;
+      if (srcTagEl) {
+        if (!hasData) {
+          srcTagEl.classList.add('hidden');
+        } else {
+          srcTagEl.classList.remove('hidden');
+          srcTagEl.textContent = isDemoMode
+            ? isZh
+              ? `示例数据（${loadedReports.length} 项资产）`
+              : `DEMO SAMPLE (${loadedReports.length} ASSETS)`
+            : isZh
+              ? `本地导入（${loadedReports.length} 项资产）`
+              : `LOCAL IMPORT (${loadedReports.length} ASSETS)`;
+          srcTagEl.className = isDemoMode
+            ? 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold'
+            : 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold';
+        }
+      }
       if (!hasData) return;
 
       const f = computeFleet();
       setText('fl-kpi-total', String(loadedReports.length));
-      setText('fl-kpi-split', `${f.hostCount} hosts · ${f.containerCount} containers`);
+      setText(
+        'fl-kpi-split',
+        isZh ? `${f.hostCount} 台主机 · ${f.containerCount} 个容器` : `${f.hostCount} hosts · ${f.containerCount} containers`
+      );
       setText('fl-kpi-live', String(f.liveAssets));
-      setText('fl-kpi-cap', `${f.capAssets} capable`);
+      setText('fl-kpi-cap', f.capAssets > 0 ? (isZh ? `另有 ${f.capAssets} 项具备能力` : `${f.capAssets} capable`) : '');
       setText('fl-kpi-upg', String(f.upgAssets));
-      setText('fl-kpi-unk', `${f.unkAssets} unknown`);
+      setText('fl-kpi-unk', f.unkAssets > 0 ? (isZh ? `${f.unkAssets} 项状态待查` : `${f.unkAssets} unknown`) : '');
       setText('fl-kpi-blk', String(f.blockers.length));
-      setText('fl-kpi-find', `${f.totalFindings} total findings`);
+      setText('fl-kpi-find', isZh ? `共 ${f.totalFindings} 条检测项` : `${f.totalFindings} findings`);
 
       const osBox = document.getElementById('fl-os-chips');
       if (osBox) {
         osBox.textContent = '';
-        [...f.osCounts.entries()].sort((a, b) => b[1] - a[1]).forEach(([osName, cnt]) => {
-          const chip = document.createElement('span');
-          chip.className = 'px-3 py-1 rounded-[2px] bg-[#F4F5F7] border border-black/10 text-[#111418]';
-          chip.textContent = `${osName} × ${cnt}`;
-          osBox.appendChild(chip);
-        });
+        [...f.osCounts.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .forEach(([osName, cnt]) => {
+            const chip = document.createElement('span');
+            chip.className = 'px-3.5 py-1.5 rounded-full bg-[#F6F7F8] border border-black/8 text-[#141414]';
+            chip.textContent = `${osName} × ${cnt}`;
+            osBox.appendChild(chip);
+          });
       }
 
       const tbody = document.getElementById('fl-tbody');
@@ -317,11 +467,12 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
         tbody.textContent = '';
         f.rows.forEach((row) => {
           const tr = document.createElement('tr');
+          tr.className = 'hover:bg-[#FAFAFA] transition-colors';
           const cells = [
             row.hostname,
-            row.kind,
+            formatKind(row.kind),
             row.os,
-            row.status,
+            formatStatusPill(row.status),
             String(row.cov.observedLive),
             String(row.cov.configured),
             String(row.cov.capable),
@@ -329,16 +480,17 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
           ];
           cells.forEach((txt, idx) => {
             const td = document.createElement('td');
-            td.className = idx >= 4 ? 'py-2.5 pr-2 text-right' : 'py-2.5 pr-3';
-            if (idx === 0) td.className += ' font-bold text-[#111418]';
+            td.className = idx >= 4 ? 'py-3.5 pr-3 text-right font-mono font-semibold' : 'py-3.5 pr-4';
+            if (idx === 0) td.className += ' font-mono font-bold text-[#141414]';
+            if (idx === 1 || idx === 2) td.className += ' text-[#444444]';
             if (idx === 3) {
               const badge = document.createElement('span');
               badge.className =
                 row.status === 'live_pqc_verified'
-                  ? 'px-2 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-bold text-[11.5px]'
+                  ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-bold text-[12.5px]'
                   : row.status === 'upgrade_needed'
-                    ? 'px-2 py-0.5 rounded-[2px] bg-[#FCEBEE] text-[#C8102E] font-bold text-[11.5px]'
-                    : 'px-2 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-bold text-[11.5px]';
+                    ? 'px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] font-bold text-[12.5px]'
+                    : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] font-bold text-[12.5px]';
               badge.textContent = txt;
               td.appendChild(badge);
             } else {
@@ -355,18 +507,20 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
         blkBox.textContent = '';
         if (f.blockers.length === 0) {
           const ok = document.createElement('div');
-          ok.className = 'p-4 rounded-[3px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-xs font-bold';
-          ok.textContent = 'Zero classical-only blockers found across loaded fleet assets.';
+          ok.className = 'p-4 rounded-2xl bg-[#E8FDE0] text-[#1D8C00] text-[14.5px] font-bold';
+          ok.textContent = isZh
+            ? '当前导入的所有资产均未发现仅传统算法阻塞项。'
+            : 'Zero classical-only blockers found across loaded fleet assets.';
           blkBox.appendChild(ok);
         } else {
           f.blockers.slice(0, 200).forEach((b) => {
             const card = document.createElement('div');
-            card.className = 'p-4 rounded-[3px] bg-[#F7F8FA] border border-[#C8102E]/20';
+            card.className = 'p-5 rounded-2xl bg-[#FAFAFA] border border-[#C81E1E]/20';
             const hdr = document.createElement('div');
-            hdr.className = 'font-mono text-xs font-bold text-[#C8102E]';
+            hdr.className = 'text-[15px] font-extrabold text-[#C81E1E]';
             hdr.textContent = `${b.hostname} (${b.os}) — ${b.name} [${b.version}]`;
             const rem = document.createElement('div');
-            rem.className = 'mt-1 text-xs text-[#3D4550]';
+            rem.className = 'mt-1.5 text-[14px] text-[#444444] leading-relaxed';
             rem.textContent = b.remediation;
             card.append(hdr, rem);
             blkBox.appendChild(card);
@@ -392,7 +546,9 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
       if (list.length === 0) return;
       if (list.length > MAX_FILES) {
         if (errEl) {
-          errEl.textContent = `Selected ${list.length} files, exceeding browser limit of ${MAX_FILES} (use CLI \`updatetls fleet-summary\` for larger fleets).`;
+          errEl.textContent = isZh
+            ? `已选择 ${list.length} 份文件，超过浏览器单次 ${MAX_FILES} 份上限（更大规模资产请使用 CLI updatetls fleet-summary）。`
+            : `Selected ${list.length} files, exceeding browser limit of ${MAX_FILES} (use CLI \`updatetls fleet-summary\` for larger fleets).`;
           errEl.classList.remove('hidden');
         }
         return;
@@ -408,22 +564,25 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
         try {
           const raw = JSON.parse(await file.text());
           if (!raw || typeof raw.schema !== 'string' || !raw.schema.startsWith('updatetls.audit.')) {
-            skipped.push(`${file.name} (not updatetls report.json)`);
+            skipped.push(isZh ? `${file.name}（非 UpdateTLS 报告格式）` : `${file.name} (not updatetls report.json)`);
             continue;
           }
           parsed.push(raw as MiniReport);
         } catch {
-          skipped.push(`${file.name} (invalid JSON)`);
+          skipped.push(isZh ? `${file.name}（JSON 解析失败）` : `${file.name} (invalid JSON)`);
         }
       }
 
+      isDemoMode = false;
       loadedReports = parsed;
       if (skipped.length > 0 && warnEl) {
-        warnEl.textContent = `Skipped ${skipped.length} file(s): ${skipped.slice(0, 10).join(', ')}`;
+        warnEl.textContent = isZh
+          ? `已跳过 ${skipped.length} 份无效文件：${skipped.slice(0, 10).join('、')}`
+          : `Skipped ${skipped.length} file(s): ${skipped.slice(0, 10).join(', ')}`;
         warnEl.classList.remove('hidden');
       }
       if (parsed.length === 0 && errEl) {
-        errEl.textContent = 'No valid UpdateTLS report.json files found in selection.';
+        errEl.textContent = isZh ? '所选文件中未包含有效的 UpdateTLS report.json 报告。' : 'No valid UpdateTLS report.json files found in selection.';
         errEl.classList.remove('hidden');
       }
       renderFleet();
@@ -432,6 +591,7 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
     document.getElementById('fl-demo')?.addEventListener('click', () => {
       errEl?.classList.add('hidden');
       warnEl?.classList.add('hidden');
+      isDemoMode = true;
       loadedReports = DEMO_FLEET;
       renderFleet();
     });
@@ -501,5 +661,10 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
       };
       downloadText('updatetls-fleet-summary.json', 'application/json', JSON.stringify(payload, null, 2));
     });
+
+    // Show clean default sample immediately on load
+    loadedReports = DEMO_FLEET;
+    isDemoMode = true;
+    renderFleet();
   </script>
 </AxnixLayout>

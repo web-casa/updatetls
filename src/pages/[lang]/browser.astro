@@ -4,187 +4,518 @@ import { buildCanonicalPath, parseLang } from '../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
+const isZh = lang === 'zh';
 
-const browsers = [
-  { name: 'Google Chrome / Edge', minVer: '131+ (ML-KEM)', h3: 'Yes (TCP & QUIC)', status: 'default', note: { en: 'X25519MLKEM768 enabled globally since Chrome 131; Chrome 164+ enforces Mar 15, 2027 P-256 CA distrust.', zh: '自 Chrome 131 全局默认启用 X25519MLKEM768；Chrome 164+ 将于 2027-03-15 停信 ECDSA P-256 CA。' } },
-  { name: 'Mozilla Firefox', minVer: '132+ (NSS 3.105+)', h3: 'Yes (TCP & QUIC)', status: 'default', note: { en: 'X25519MLKEM768 enabled by default in Release and ESR 140+.', zh: '正式版 132+ 与 ESR 140+ 默认启用 X25519MLKEM768。' } },
-  { name: 'Apple Safari (macOS / iOS)', minVer: 'Safari 26+ / macOS 26+', h3: 'Yes (Network.framework)', status: 'capable', note: { en: 'Hybrid ML-KEM supported on modern Apple OS TLS stacks; older macOS 14/15 Safari remains classical X25519.', zh: '新版 Apple 系统 TLS 栈支持混合 ML-KEM；较老 macOS 14/15 Safari 仍为经典 X25519。' } },
-  { name: 'Enterprise TLS-Inspecting Proxies', minVer: 'Vendor-dependent', h3: 'Often blocked/downgraded', status: 'partial', note: { en: 'Corporate MITM proxies can strip ML-KEM even when the browser itself supports X25519MLKEM768.', zh: '企业安全审计代理（MITM）常剥离 ML-KEM 扩展，即使浏览器本身支持仍会被降级为经典握手。' } },
-];
+const browsers = isZh
+  ? [
+      {
+        name: 'Google Chrome / Microsoft Edge',
+        pill: '默认启用',
+        tone: 'ok',
+        ver: '131 及以上版本',
+        quic: 'TCP 与 HTTP/3 QUIC 均支持混合后量子',
+        note: '自 Chrome 131 起全局默认开启 X25519MLKEM768；Chrome 164+ 计划自 2027-03-15 起停信 ECDSA P-256 中间 CA。',
+      },
+      {
+        name: 'Mozilla Firefox',
+        pill: '默认启用',
+        tone: 'ok',
+        ver: '132+ / ESR 140+',
+        quic: 'TCP 与 HTTP/3 QUIC 均支持混合后量子',
+        note: '基于 NSS 3.105+ 密码库，正式版 132 及企业长期支持版 ESR 140 起默认启用 X25519MLKEM768。',
+      },
+      {
+        name: 'Apple Safari（macOS / iOS）',
+        pill: '新版支持',
+        tone: 'warn',
+        ver: 'Safari 26+（macOS 26 / iOS 26）',
+        quic: '新版系统原生 Network.framework 支持',
+        note: '新一代 Apple 系统 TLS 协议栈支持混合 ML-KEM；较早的 macOS 14 / 15 系统仍回退至传统 X25519。',
+      },
+      {
+        name: '企业流量审计与安全代理环境',
+        pill: '可能降级',
+        tone: 'bad',
+        ver: '取决于网关设备版本',
+        quic: 'UDP 443 常被阻断或强制回退至 TCP',
+        note: '企业内网解密代理（MITM）常剥离未知的 ML-KEM 扩展，即使浏览器本身版本较新，实际外联握手也会被降级为传统算法。',
+      },
+    ]
+  : [
+      {
+        name: 'Google Chrome / Microsoft Edge',
+        pill: 'Default',
+        tone: 'ok',
+        ver: 'Version 131+',
+        quic: 'Supported over TCP TLS 1.3 & HTTP/3 QUIC',
+        note: 'X25519MLKEM768 enabled globally since Chrome 131; Chrome 164+ enforces March 15, 2027 P-256 CA distrust.',
+      },
+      {
+        name: 'Mozilla Firefox',
+        pill: 'Default',
+        tone: 'ok',
+        ver: '132+ & ESR 140+',
+        quic: 'Supported over TCP TLS 1.3 & HTTP/3 QUIC',
+        note: 'Powered by NSS 3.105+, X25519MLKEM768 is enabled by default in Release 132+ and ESR 140+.',
+      },
+      {
+        name: 'Apple Safari (macOS / iOS)',
+        pill: 'Modern OS',
+        tone: 'warn',
+        ver: 'Safari 26+ / macOS 26+',
+        quic: 'Supported via Apple Network.framework',
+        note: 'Hybrid ML-KEM is supported on modern Apple OS releases; older macOS 14/15 clients negotiate classical X25519.',
+      },
+      {
+        name: 'Corporate TLS-Inspecting Proxies',
+        pill: 'Downgraded',
+        tone: 'bad',
+        ver: 'Vendor-dependent',
+        quic: 'Often blocked or downgraded to TCP',
+        note: 'Enterprise MITM proxies frequently strip ML-KEM key shares even when the browser binary itself supports PQC.',
+      },
+    ];
 
 const copy =
-  lang === 'zh'
+  isZh
     ? {
-        title: '浏览器后量子 TLS（PQC）与 HTTP/3 协商检测',
-        desc: '诚实区分“真实服务端 TLS 协商证据”与“浏览器版本参考基线”：绝不凭 User-Agent 伪造握手结论，并提供 Nginx / Caddy / Cloudflare Worker 实测部署模板。',
-        pill: 'Browser PQC Check · 零伪造证据原则',
+        title: '浏览器后量子 TLS 与 HTTP/3 协商检测',
+        desc: '严格区分服务端真实 TLS 握手证据与浏览器版本参考基线，不凭 User-Agent 伪造握手结果，并提供 Nginx 反代透传模板。',
+        pill: '浏览器后量子握手检测 · 真实服务端证据核验',
         h1: '浏览器后量子 TLS 协商检测',
-        sub: '浏览器 JavaScript 无法直接读取底层 TLS 密钥交换组。本页首先向服务端查询可信边缘反代透传的真实协商元数据；若当前处于本地开发或无反代透传环境，将明确标注为「未验证（需反代透传）」并提供对照参考，绝不伪造“已启用”。',
-        recheckBtn: '重新查询服务端协商证据',
-        proxyTitle: '自托管部署：3 行配置开启真实浏览器曲线回显',
-      }
-    : {
-        title: 'Browser Post-Quantum TLS (PQC) & HTTP/3 Negotiation Check',
-        desc: 'Honestly distinguishes verified server-side TLS handshake metadata from User-Agent reference baselines — never faking wire proof in JavaScript.',
-        pill: 'Browser PQC Check · Zero-Fake-Evidence Guarantee',
-        h1: 'Browser Post-Quantum TLS Check',
-        sub: 'Browser JavaScript cannot read the negotiated TLS 1.3 NamedGroup directly. This page queries /api/v1/browser-tls for trusted reverse-proxy TLS metadata; if absent, it explicitly reports Unverified instead of guessing from User-Agent.',
-        recheckBtn: 'Re-Query Server TLS Evidence',
-        proxyTitle: 'Self-Hosting: 3-Line Reverse Proxy Snippet for Live Curve Echo',
-      };
----
-
-<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="browser" activeNav="browser">
-  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
-    <div class="max-w-5xl mx-auto px-4 sm:px-8">
-      <div class="max-w-3xl">
-        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#111418] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
-        <p class="mt-3 text-[15px] text-[#3D4550] leading-[1.75]">{copy.sub}</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
-    <!-- Live Server-Side Evidence Card -->
-    <div id="br-card" class="rounded-[4px] bg-white border border-black/10 p-6 sm:p-8">
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8">
-        <div>
-          <span id="br-state-pill" class="px-2.5 py-0.5 rounded-[2px] font-mono text-[12.5px] font-semibold bg-[#EEF0F3] text-[#3D4550]">
-            QUERYING /api/v1/browser-tls ...
-          </span>
-          <h2 id="br-headline" class="mt-2 text-2xl font-extrabold text-[#111418]">
-            {lang === 'zh' ? '正在查询当前连接的真实 TLS 协商证据...' : 'Querying server-side TLS negotiation evidence...'}
-          </h2>
-        </div>
-        <button id="br-recheck" type="button" class="ut-press px-4 py-2 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] text-white font-mono text-xs font-semibold cursor-pointer">
-          {copy.recheckBtn}
-        </button>
-      </div>
-
-      <p id="br-note" class="mt-4 text-sm text-[#3D4550] leading-relaxed"></p>
-
-      <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
-        <div class="p-3.5 rounded-[4px] bg-[#F7F8FA] border border-black/6">
-          <div class="text-[11.5px] text-[#5F6873]">KEY EXCHANGE GROUP</div>
-          <div id="br-kex" class="font-bold text-[#111418] mt-1">-</div>
-        </div>
-        <div class="p-3.5 rounded-[4px] bg-[#F7F8FA] border border-black/6">
-          <div class="text-[11.5px] text-[#5F6873]">TLS VERSION</div>
-          <div id="br-tls" class="font-bold text-[#111418] mt-1">-</div>
-        </div>
-        <div class="p-3.5 rounded-[4px] bg-[#F7F8FA] border border-black/6">
-          <div class="text-[11.5px] text-[#5F6873]">CIPHER SUITE</div>
-          <div id="br-cipher" class="font-bold text-[#111418] mt-1 truncate">-</div>
-        </div>
-        <div class="p-3.5 rounded-[4px] bg-[#F7F8FA] border border-black/6">
-          <div class="text-[11.5px] text-[#5F6873]">HTTP PROTOCOL</div>
-          <div id="br-http" class="font-bold text-[#111418] mt-1">-</div>
-        </div>
-      </div>
-
-      <div class="mt-4 p-3.5 rounded-[4px] bg-[#F4F5F7] border border-black/6 font-mono text-[12.5px] text-[#4B5563] break-all">
-        <strong class="text-[#111418] mr-1">Observed User-Agent (Reference Only):</strong>
-        <span id="br-ua">-</span>
-      </div>
-    </div>
-
-    <!-- Browser Compatibility Reference Matrix -->
-    <div class="ax-card rounded-[4px] p-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 class="text-xl font-extrabold text-[#111418]">
-          {lang === 'zh' ? '主流浏览器 PQC 支持基线（参考数据）' : 'Browser PQC Reference Matrix'}
-        </h2>
-        <a href={buildCanonicalPath(lang, 'chrome-2027')} class="font-mono text-xs font-bold text-[#1F7A3A] hover:underline">
-          {lang === 'zh' ? '检测 Chrome 2027 证书链 →' : 'Check Chrome 2027 Chains →'}
-        </a>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {browsers.map((b) => (
-          <div class="p-4 rounded-[4px] bg-[#F7F8FA] border border-black/6">
-            <div class="flex items-center justify-between gap-2">
-              <div class="font-bold text-sm text-[#111418]">{b.name}</div>
-              <span class="px-2.5 py-0.5 rounded-[2px] bg-white border border-black/10 font-mono text-[11.5px] font-bold">{b.minVer}</span>
-            </div>
-            <div class="mt-1 font-mono text-[12.5px] text-[#1F7A3A]">HTTP/3 QUIC: {b.h3}</div>
-            <p class="mt-2 text-xs text-[#4B5563] leading-relaxed">{b.note[lang]}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-
-    <!-- Self-Hosted Reverse Proxy Setup Snippet -->
-    <div class="ax-terminal rounded-[4px] p-6">
-      <div class="font-mono text-xs font-bold text-[#7FD69B] mb-3">{copy.proxyTitle}</div>
-      <pre class="p-4 rounded-[3px] bg-black/50 border border-white/10 font-mono text-xs text-white/90 overflow-x-auto leading-relaxed">{`# Nginx (OpenSSL 3.5+) — forward REAL negotiated TLS group to UpdateTLS container
-# Set TRUST_TLS_EDGE_HEADERS=true (default TRUST_TLS_EDGE_SOURCE=updatetls) ONLY when direct public access to port 4321 is blocked!
+        sub: '网页前端脚本无法直接读取底层 TLS 密钥交换算法。本页通过查询服务端可信反向代理透传的握手元数据进行真实核验，绝不凭浏览器型号伪造“已启用”结论。',
+        recheckBtn: '重新检测',
+        checkingBtn: '检测中…',
+        matrixTitle: '主流浏览器与网络环境支持基线',
+        nginxComment: `# Nginx（需基于 OpenSSL 3.5+ 构建）—— 向 UpdateTLS 容器透传真实协商曲线
+# 仅在已屏蔽外部直接访问应用端口时，于服务端设置环境变量 TRUST_TLS_EDGE_HEADERS=true
 proxy_set_header X-UpdateTLS-TLS-Version   $ssl_protocol;
 proxy_set_header X-UpdateTLS-TLS-Curve     $ssl_curve;
 proxy_set_header X-UpdateTLS-TLS-Cipher    $ssl_cipher;
 proxy_set_header X-UpdateTLS-HTTP-Protocol $server_protocol;
-# Defense-in-depth: strip alternate header namespace
-proxy_set_header X-CF-TLS-Curve            "";`}</pre>
+proxy_set_header X-CF-TLS-Curve            "";`,
+      }
+    : {
+        title: 'Browser Post-Quantum TLS & HTTP/3 Negotiation Check',
+        desc: 'Strictly separates verified server-side TLS handshake metadata from User-Agent reference baselines — never faking wire proof in JavaScript.',
+        pill: 'Browser PQC Check · Verified Server-Side Evidence',
+        h1: 'Browser Post-Quantum TLS Check',
+        sub: 'Browser JavaScript cannot read the negotiated TLS 1.3 key-exchange group directly. This page queries trusted reverse-proxy handshake metadata and never guesses from User-Agent.',
+        recheckBtn: 'Re-Check Now',
+        checkingBtn: 'Checking…',
+        matrixTitle: 'Browser & Network Environment Baselines',
+        nginxComment: `# Nginx (OpenSSL 3.5+) — forward real negotiated TLS group to UpdateTLS
+# Enable TRUST_TLS_EDGE_HEADERS=true only when direct public access to Node port is blocked
+proxy_set_header X-UpdateTLS-TLS-Version   $ssl_protocol;
+proxy_set_header X-UpdateTLS-TLS-Curve     $ssl_curve;
+proxy_set_header X-UpdateTLS-TLS-Cipher    $ssl_cipher;
+proxy_set_header X-UpdateTLS-HTTP-Protocol $server_protocol;
+proxy_set_header X-CF-TLS-Curve            "";`,
+      };
+---
+
+<AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="browser" activeNav="browser">
+  <section class="ax-hero-bloom pt-12 pb-20 border-b border-black/6">
+    <div class="max-w-[1060px] mx-auto px-4 sm:px-6">
+      <!-- Centered Hero Header -->
+      <div class="text-center max-w-3xl mx-auto">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 border border-black/8 text-[13px] font-bold text-[#141414] shadow-2xs">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.pill}</span>
+        </div>
+        <h1 class="mt-6 text-[38px] sm:text-[54px] font-extrabold tracking-[-0.036em] leading-[1.08] text-[#141414]">
+          {copy.h1}
+        </h1>
+        <p class="mt-4 text-[16px] sm:text-[17.5px] text-[#3E3E3E] leading-[1.68]">
+          {copy.sub}
+        </p>
+        <div class="mt-6 flex flex-wrap justify-center gap-2.5 text-[13.5px]">
+          <a href={buildCanonicalPath(lang, '')} class="px-4 py-2 rounded-full bg-white/95 hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            {isZh ? '检测任意公网网站后量子支持 →' : 'Scan Any Public Website →'}
+          </a>
+          <a href={buildCanonicalPath(lang, 'chrome-2027')} class="px-4 py-2 rounded-full bg-white/95 hover:bg-[#111111] hover:text-white border border-black/10 font-bold transition-colors">
+            {isZh ? 'Chrome 2027 证书链兼容检测 →' : 'Chrome 2027 Certificate Checker →'}
+          </a>
+        </div>
+      </div>
+
+      <!-- V3-A Style Browser Evidence Workbench Card -->
+      <div id="br-card" class="mt-10 rounded-[30px] bg-white border border-black/8 shadow-[0_32px_90px_-22px_rgba(0,0,0,0.12)] overflow-hidden">
+        <div id="br-beam" class="h-[3px] w-full bg-transparent"></div>
+
+        <div class="p-6 sm:p-9 space-y-7">
+          <!-- Executive Verdict Banner -->
+          <div
+            id="br-banner"
+            class="rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors"
+          >
+            <div class="space-y-2.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span id="br-state-pill" class="px-3 py-0.5 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[12.5px] font-bold">
+                  {isZh ? '检测中' : 'Checking'}
+                </span>
+                <span id="br-source-meta" class="text-[13.5px] text-[#5E5E5E]">
+                  {isZh ? '正在读取当前连接的边缘握手元数据…' : 'Reading server-side handshake metadata…'}
+                </span>
+              </div>
+              <h2 id="br-headline" class="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#141414] leading-snug">
+                {isZh ? '正在核验当前浏览器连接的真实握手状态…' : 'Checking live browser TLS negotiation…'}
+              </h2>
+              <p id="br-note" class="text-[14.5px] text-[#4A4A4A] leading-[1.7] max-w-3xl"></p>
+            </div>
+
+            <button
+              id="br-recheck"
+              type="button"
+              class="shrink-0 self-start md:self-auto px-6 py-3 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[14.5px] font-extrabold cursor-pointer transition-colors"
+            >
+              {copy.recheckBtn}
+            </button>
+          </div>
+
+          <!-- 3 Elevated Spotlight Metric Cards (V3-A) -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[14px] font-bold text-[#5E5E5E]">{isZh ? '协商密钥交换' : 'Key Exchange'}</span>
+                <span id="br-kex-pill" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold">
+                  {isZh ? '未透传' : 'Unverified'}
+                </span>
+              </div>
+              <div id="br-kex" class="font-mono text-[19px] font-extrabold text-[#141414] truncate">
+                {isZh ? '待反代透传' : 'Pending Proxy'}
+              </div>
+              <div id="br-kex-sub" class="text-[13.5px] text-[#6E6E6E]">
+                {isZh ? '需边缘网关透传握手曲线' : 'Requires trusted edge header'}
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[14px] font-bold text-[#5E5E5E]">{isZh ? '传输层与应用协议' : 'TLS & HTTP Protocol'}</span>
+                <span id="br-proto-pill" class="px-3 py-1 rounded-full bg-[#F2F4F1] text-[#5E5E5E] text-[12.5px] font-bold">
+                  {isZh ? '未透传' : 'Unverified'}
+                </span>
+              </div>
+              <div id="br-tls-http" class="font-mono text-[19px] font-extrabold text-[#141414] truncate">
+                {isZh ? '待反代透传' : 'Pending Proxy'}
+              </div>
+              <div id="br-cipher" class="text-[13.5px] text-[#6E6E6E] truncate">
+                {isZh ? '对称加密套件：待透传' : 'Cipher suite: pending'}
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-black/8 shadow-[0_6px_22px_-10px_rgba(0,0,0,0.08)] p-6 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[14px] font-bold text-[#5E5E5E]">{isZh ? '浏览器参考标识' : 'Browser Baseline'}</span>
+                <span id="br-ua-pill" class="px-3 py-1 rounded-full bg-[#F2F4F1] text-[#4A4A4A] text-[12.5px] font-bold">
+                  {isZh ? '仅供参考' : 'Reference'}
+                </span>
+              </div>
+              <div id="br-ua-short" class="text-[19px] font-extrabold text-[#141414] truncate">
+                {isZh ? '识别中…' : 'Detecting…'}
+              </div>
+              <div id="br-ua-hint" class="text-[13.5px] text-[#6E6E6E] truncate">
+                {isZh ? '版本标识不替代真实握手证据' : 'UA string is not handshake proof'}
+              </div>
+            </div>
+          </div>
+
+          <!-- Progressive Drawers for Raw User-Agent & Reverse Proxy Configuration (Closed by Default) -->
+          <div class="rounded-2xl border border-black/8 divide-y divide-black/7 overflow-hidden bg-[#FAFBF9]">
+            <details class="group">
+              <summary class="px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-white transition-colors">
+                <div class="flex items-center gap-3 min-w-0">
+                  <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                    <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span class="text-[15.5px] font-bold text-[#141414]">{isZh ? '当前请求原始 User-Agent 与采样时间' : 'Raw Observed User-Agent & Timestamp'}</span>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-[#F2F4F1] text-[#5E5E5E] text-[12.5px] font-bold shrink-0">
+                  {isZh ? '本地标识' : 'Client Header'}
+                </span>
+              </summary>
+              <div class="px-6 pb-6 pt-3 bg-white space-y-2.5">
+                <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-black/6 font-mono text-[13.5px] text-[#4A4A4A] break-all" id="br-ua">
+                  -
+                </div>
+                <div id="br-time" class="text-[13px] text-[#6E6E6E]"></div>
+              </div>
+            </details>
+
+            <details class="group">
+              <summary class="px-6 py-4.5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-white transition-colors">
+                <div class="flex items-center gap-3 min-w-0">
+                  <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                    <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span class="text-[15.5px] font-bold text-[#141414]">{isZh ? '自托管部署：开启 Nginx 真实握手曲线透传配置' : 'Self-Hosting: Nginx Reverse Proxy Curve Echo Snippet'}</span>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold shrink-0">
+                  {isZh ? '部署指南' : '5-Line Config'}
+                </span>
+              </summary>
+              <div class="px-6 pb-6 pt-3 bg-white space-y-3">
+                <p class="text-[14px] text-[#5E5E5E] leading-[1.7]">
+                  {isZh
+                    ? '在自托管生产环境中，由前置 Nginx（链接 OpenSSL 3.5+）终结 HTTPS 并向本服务透传以下四个变量，即可在此页面向访客展示百分百真实的浏览器后量子协商结果：'
+                    : 'Terminate HTTPS on an OpenSSL 3.5+ Nginx reverse proxy and forward these headers to display live verified browser PQC curves:'}
+                </p>
+                <pre class="p-5 rounded-2xl bg-[#111311] text-white/92 font-mono text-[13.5px] overflow-x-auto leading-[1.7]">{copy.nginxComment}</pre>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <script define:vars={{ lang }}>
+  <!-- Browser Compatibility Reference Matrix -->
+  <section class="max-w-[1060px] mx-auto px-4 sm:px-6 py-16">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#141414]">{copy.matrixTitle}</h2>
+      <a href={buildCanonicalPath(lang, 'docs')} class="text-[14.5px] font-bold text-[#141414] hover:text-[#1D8C00]">
+        {isZh ? '查阅完整后量子兼容性知识库 →' : 'Explore Full Compatibility Docs →'}
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {browsers.map((b) => (
+        <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-3 shadow-2xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-[18px] font-extrabold text-[#141414]">{b.name}</h3>
+            <span class:list={[
+              'px-3 py-1 rounded-full text-[12.5px] font-bold shrink-0',
+              b.tone === 'ok'
+                ? 'bg-[#E8FDE0] text-[#1D8C00]'
+                : b.tone === 'bad'
+                  ? 'bg-[#FEF2F2] text-[#C81E1E]'
+                  : 'bg-[#FFFBEB] text-[#B45309]',
+            ]}>
+              {b.pill}
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] font-semibold text-[#1D8C00]">
+            <span>{b.ver}</span>
+            <span class="text-black/20">·</span>
+            <span class="text-[#4A4A4A]">{b.quic}</span>
+          </div>
+          <p class="text-[14.5px] text-[#5E5E5E] leading-[1.7]">{b.note}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <script define:vars={{ isZh, recheckText: copy.recheckBtn, checkingText: copy.checkingBtn }}>
+    const beam = document.getElementById('br-beam');
+    const recheckBtn = document.getElementById('br-recheck');
+
     function setText(id, val) {
       const el = document.getElementById(id);
-      if (el) el.textContent = val;
+      if (el) el.textContent = String(val ?? '');
+    }
+
+    function formatCipherShort(raw) {
+      const s = String(raw || '');
+      if (!s || s === 'unknown') return '';
+      if (s === 'TLS_AES_128_GCM_SHA256') return 'AES-128-GCM';
+      if (s === 'TLS_AES_256_GCM_SHA384') return 'AES-256-GCM';
+      if (s === 'TLS_CHACHA20_POLY1305_SHA256') return 'ChaCha20-Poly1305';
+      return s.replace(/^TLS_/, '');
+    }
+
+    function parseFriendlyUa(uaRaw) {
+      const ua = String(uaRaw || '');
+      let browser = isZh ? '当前浏览器' : 'Current Browser';
+      let verNum = 0;
+      let family = 'other';
+
+      const edg = ua.match(/Edg\/(\d+)/);
+      const chr = ua.match(/Chrome\/(\d+)/);
+      const fx = ua.match(/Firefox\/(\d+)/);
+      const saf = ua.match(/Version\/(\d+).*Safari/);
+
+      if (edg) {
+        verNum = Number(edg[1]);
+        browser = `Edge ${verNum}`;
+        family = 'chromium';
+      } else if (chr && !/OPR\//.test(ua)) {
+        verNum = Number(chr[1]);
+        browser = `Chrome ${verNum}`;
+        family = 'chromium';
+      } else if (fx) {
+        verNum = Number(fx[1]);
+        browser = `Firefox ${verNum}`;
+        family = 'firefox';
+      } else if (saf) {
+        verNum = Number(saf[1]);
+        browser = `Safari ${verNum}`;
+        family = 'safari';
+      }
+
+      let os = '';
+      if (/Mac OS X|Macintosh/i.test(ua)) os = /iPhone|iPad/i.test(ua) ? 'iOS' : 'macOS';
+      else if (/Windows/i.test(ua)) os = 'Windows';
+      else if (/Android/i.test(ua)) os = 'Android';
+      else if (/Linux/i.test(ua)) os = 'Linux';
+
+      const capable =
+        (family === 'chromium' && verNum >= 131) ||
+        (family === 'firefox' && verNum >= 132) ||
+        (family === 'safari' && verNum >= 26);
+
+      return {
+        label: os ? `${browser} · ${os}` : browser,
+        capable,
+        known: family !== 'other',
+      };
     }
 
     async function checkBrowserTls() {
+      if (beam) beam.classList.add('ut-scan-beam');
+      if (recheckBtn) {
+        recheckBtn.disabled = true;
+        recheckBtn.textContent = checkingText;
+      }
+
       try {
         const res = await fetch('/api/v1/browser-tls', { cache: 'no-store' });
         const d = await res.json();
+
+        const banner = document.getElementById('br-banner');
         const pill = document.getElementById('br-state-pill');
-        if (d.evidenceState === 'verified_edge_header') {
-          if (pill) {
-            pill.textContent = d.pqcNegotiated ? '✓ LIVE VERIFIED: HYBRID PQC' : 'LIVE VERIFIED: CLASSICAL TLS';
-            pill.className = d.pqcNegotiated
-              ? 'px-3 py-1 rounded-[2px] font-mono text-xs font-bold bg-[#E8F3EC] text-[#1F7A3A]'
-              : 'px-3 py-1 rounded-[2px] font-mono text-xs font-bold bg-[#FBF3E2] text-[#8A5A00]';
-          }
-          setText(
-            'br-headline',
-            d.pqcNegotiated
-              ? (lang === 'zh' ? `你的浏览器已真实协商 ${d.negotiated.keyExchangeGroup}` : `Your browser negotiated ${d.negotiated.keyExchangeGroup}`)
-              : (lang === 'zh' ? `当前连接协商经典组 ${d.negotiated.keyExchangeGroup}` : `Current connection negotiated classical ${d.negotiated.keyExchangeGroup}`)
-          );
-        } else if (d.evidenceState === 'verified_tls_curve_missing') {
-          if (pill) {
-            pill.textContent = lang === 'zh' ? '曲线未知（代理未透传 $ssl_curve）' : 'CURVE UNKNOWN (MISSING $ssl_curve)';
-            pill.className = 'px-3 py-1 rounded-[2px] font-mono text-xs font-bold bg-[#FBF3E2] text-[#8A5A00] border border-[#8A5A00]/25';
-          }
-          setText(
-            'br-headline',
-            lang === 'zh'
-              ? `代理仅透传 ${d.negotiated.tlsVersion}，未透传密钥交换曲线（不推断为经典）`
-              : `Proxy forwarded ${d.negotiated.tlsVersion} without key-exchange curve (refusing to label classical)`
-          );
-        } else {
-          if (pill) {
-            pill.textContent = lang === 'zh' ? '未验证（当前入口未透传可信 TLS 协商头）' : 'UNVERIFIED (NO TRUSTED TLS EDGE HEADER)';
-            pill.className = 'px-3 py-1 rounded-[2px] font-mono text-xs font-bold bg-[#FBF3E2] text-[#8A5A00] border border-[#8A5A00]/25';
-          }
-          setText(
-            'br-headline',
-            lang === 'zh'
-              ? '当前连接无法从服务端直接观测 TLS 曲线（绝不按 UA 猜结果）'
-              : 'Live TLS curve unavailable on this connection (refusing to fake from User-Agent)'
-          );
+        const kexPill = document.getElementById('br-kex-pill');
+        const protoPill = document.getElementById('br-proto-pill');
+
+        const uaStr = d.userAgentObserved || navigator.userAgent || '';
+        const uaInfo = parseFriendlyUa(uaStr);
+        setText('br-ua-short', uaInfo.label);
+        setText('br-ua', uaStr);
+        if (d.observedAt) {
+          setText('br-time', isZh ? `采样时间：${d.observedAt}` : `Observed at: ${d.observedAt}`);
         }
-        setText('br-note', d.honestNote || '');
-        setText('br-kex', d.negotiated?.keyExchangeGroup || 'unknown');
-        setText('br-tls', d.negotiated?.tlsVersion || 'unknown');
-        setText('br-cipher', d.negotiated?.cipherSuite || 'unknown');
-        setText('br-http', d.negotiated?.httpProtocol || 'unknown');
-        setText('br-ua', d.userAgentObserved || navigator.userAgent);
+        const uaPill = document.getElementById('br-ua-pill');
+        if (uaPill) {
+          if (uaInfo.capable) {
+            uaPill.textContent = isZh ? '版本支持' : 'Capable UA';
+            uaPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold';
+            setText('br-ua-hint', isZh ? '该版本原生支持混合后量子算法' : 'Version supports ML-KEM by default');
+          } else {
+            uaPill.textContent = isZh ? '仅供参考' : 'Reference';
+            uaPill.className = 'px-3 py-1 rounded-full bg-[#F2F4F1] text-[#5E5E5E] text-[12.5px] font-bold';
+            setText('br-ua-hint', isZh ? '版本标识不替代真实握手证据' : 'UA string is not handshake proof');
+          }
+        }
+
+        const rawGroup = d.negotiated?.keyExchangeGroup;
+        const rawTls = d.negotiated?.tlsVersion;
+        const rawHttp = d.negotiated?.httpProtocol;
+        const rawCipher = formatCipherShort(d.negotiated?.cipherSuite);
+
+        if (d.evidenceState === 'verified_edge_header') {
+          const isPq = Boolean(d.pqcNegotiated);
+          if (banner) {
+            banner.className = isPq
+              ? 'rounded-2xl bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border border-[#1D8C00]/20 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors'
+              : 'rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+          }
+          if (pill) {
+            pill.textContent = isPq ? (isZh ? '已启用' : 'PQC Active') : (isZh ? '传统算法' : 'Classical');
+            pill.className = isPq
+              ? 'px-3 py-0.5 rounded-full bg-white text-[#1D8C00] border border-[#1D8C00]/20 text-[12.5px] font-bold'
+              : 'px-3 py-0.5 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[12.5px] font-bold';
+          }
+          setText('br-source-meta', isZh ? '已通过可信边缘反向代理实时采样' : 'Verified via trusted edge reverse proxy');
+          setText(
+            'br-headline',
+            isPq
+              ? (isZh ? `当前浏览器已启用后量子密钥交换 · ${rawGroup}` : `Your browser negotiated post-quantum ${rawGroup}`)
+              : (isZh ? `当前连接使用传统密钥交换 · ${rawGroup}` : `Current connection negotiated classical ${rawGroup}`)
+          );
+          setText(
+            'br-note',
+            isPq
+              ? (isZh ? '服务端反向代理已直接确认本次请求完成了混合后量子 TLS 1.3 密钥协商。' : 'Verified directly from the TLS-terminating reverse proxy for this HTTP request.')
+              : (isZh ? '本次连接未协商后量子密钥组（可能浏览器版本较早，或中间网络代理剥离了后量子扩展）。' : 'This connection negotiated a classical group (older browser or an intercepting proxy stripped ML-KEM).')
+          );
+
+          setText('br-kex', rawGroup || '—');
+          setText('br-kex-sub', isPq ? (isZh ? '真实服务端握手已确认' : 'Live server handshake confirmed') : (isZh ? '传统椭圆曲线密钥交换' : 'Classical key exchange'));
+          if (kexPill) {
+            kexPill.textContent = isPq ? (isZh ? '已启用' : 'Active') : (isZh ? '传统算法' : 'Classical');
+            kexPill.className = isPq
+              ? 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold'
+              : 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
+          }
+
+          const tlsClean = rawTls === 'TLSv1.3' ? 'TLS 1.3' : (rawTls && rawTls !== 'unknown' ? rawTls : 'TLS');
+          const httpClean = rawHttp && rawHttp !== 'unknown' ? rawHttp : '';
+          setText('br-tls-http', `${tlsClean}${httpClean ? ' · ' + httpClean : ''}`);
+          setText('br-cipher', rawCipher ? (isZh ? `加密套件：${rawCipher}` : `Cipher: ${rawCipher}`) : (isZh ? '加密套件：已协商' : 'Cipher negotiated'));
+          if (protoPill) {
+            protoPill.textContent = isZh ? '已核验' : 'Verified';
+            protoPill.className = 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold';
+          }
+        } else if (d.evidenceState === 'verified_tls_curve_missing') {
+          if (banner) {
+            banner.className = 'rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+          }
+          if (pill) {
+            pill.textContent = isZh ? '曲线缺失' : 'Curve Missing';
+            pill.className = 'px-3 py-0.5 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[12.5px] font-bold';
+          }
+          setText('br-source-meta', isZh ? '反向代理仅透传协议版本，未透传密钥曲线' : 'Proxy forwarded TLS version without curve');
+          setText('br-headline', isZh ? '反向代理未透传密钥交换曲线（不推定为传统算法）' : 'Proxy omitted key-exchange curve (not assumed classical)');
+          setText(
+            'br-note',
+            isZh
+              ? '前置网关已接入，但 $ssl_curve 变量为空。请检查下方部署抽屉中的 Nginx 透传配置及 OpenSSL 3.5+ 版本。'
+              : 'Trusted proxy is active, but $ssl_curve was empty. Check the Nginx snippet in the drawer below.'
+          );
+          setText('br-kex', isZh ? '未透传曲线' : 'Curve Omitted');
+          setText('br-tls-http', rawTls && rawTls !== 'unknown' ? rawTls : (isZh ? '已透传协议' : 'TLS Forwarded'));
+          setText('br-cipher', rawCipher ? (isZh ? `加密套件：${rawCipher}` : `Cipher: ${rawCipher}`) : (isZh ? '对称加密套件：待补充' : 'Cipher: pending'));
+        } else {
+          if (banner) {
+            banner.className = 'rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+          }
+          if (pill) {
+            pill.textContent = isZh ? '未透传' : 'Unverified';
+            pill.className = 'px-3 py-0.5 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[12.5px] font-bold';
+          }
+          setText('br-source-meta', isZh ? '当前为本地或直连入口（未配置边缘反代透传）' : 'Direct / local endpoint without edge TLS headers');
+          setText('br-headline', isZh ? '当前入口未透传底层握手头，已展示浏览器参考基线' : 'Edge TLS metadata not configured on this endpoint');
+          setText(
+            'br-note',
+            isZh
+              ? '当前服务未收到前置反向代理的 TLS 终结头部（例如处于本地直连预览环境）。遵循零伪造原则，本页不会仅凭浏览器型号虚报“已启用”，可在下方抽屉查看接入方式。'
+              : 'This Node server did not receive trusted reverse-proxy TLS termination headers. Following our zero-fake-evidence policy, we never claim PQC active from User-Agent alone.'
+          );
+          setText('br-kex', isZh ? '待反代透传' : 'Pending Proxy');
+          setText('br-kex-sub', isZh ? '需前置 Nginx 或边缘网关透传' : 'Requires trusted reverse proxy');
+          setText('br-tls-http', isZh ? '待反代透传' : 'Pending Proxy');
+          setText('br-cipher', isZh ? '对称加密套件：待透传' : 'Cipher suite: pending');
+          if (kexPill) {
+            kexPill.textContent = isZh ? '未透传' : 'Unverified';
+            kexPill.className = 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
+          }
+          if (protoPill) {
+            protoPill.textContent = isZh ? '未透传' : 'Unverified';
+            protoPill.className = 'px-3 py-1 rounded-full bg-[#F2F4F1] text-[#5E5E5E] text-[12.5px] font-bold';
+          }
+        }
       } catch {
-        setText('br-headline', 'Failed to query /api/v1/browser-tls');
+        setText('br-headline', isZh ? '暂时无法连接本地浏览器检测接口，请点击重试' : 'Failed to query /api/v1/browser-tls');
+      } finally {
+        if (beam) beam.classList.remove('ut-scan-beam');
+        if (recheckBtn) {
+          recheckBtn.disabled = false;
+          recheckBtn.textContent = recheckText;
+        }
       }
     }
 
-    document.getElementById('br-recheck')?.addEventListener('click', checkBrowserTls);
+    recheckBtn?.addEventListener('click', checkBrowserTls);
     checkBrowserTls();
   </script>
 </AxnixLayout>

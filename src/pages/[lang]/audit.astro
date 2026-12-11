@@ -5,9 +5,9 @@ import { safeJsonForScript, type NormalizedHostReport } from '../../lib/safeJson
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
+const isZh = lang === 'zh';
 
-// Explicitly labeled Demo Baseline + Demo After Upgrade samples (Codex P1-21)
-const demoBefore: NormalizedHostReport = {
+const demoBeforeEn: NormalizedHostReport = {
   schema: 'updatetls.audit.v1',
   hostname: 'demo-web-eu-01 (DEMO SAMPLE)',
   os: 'Debian GNU/Linux 13 (trixie)',
@@ -86,12 +86,12 @@ const demoBefore: NormalizedHostReport = {
   ],
 };
 
-const demoAfter: NormalizedHostReport = {
-  ...demoBefore,
+const demoAfterEn: NormalizedHostReport = {
+  ...demoBeforeEn,
   hostname: 'demo-web-eu-01 (DEMO AFTER FIX)',
   scannedAt: '2026-12-09T09:15:00Z',
   coverage: { totalItems: 4, observedLive: 1, configured: 0, capable: 2, classicalOnly: 0, unknown: 1 },
-  findings: demoBefore.findings.map((f) =>
+  findings: demoBeforeEn.findings.map((f) =>
     f.id === 'live-local-tls'
       ? {
           ...f,
@@ -106,267 +106,399 @@ const demoAfter: NormalizedHostReport = {
   ),
 };
 
-const copy =
-  lang === 'zh'
-    ? {
-        title: 'Go 1.27 离线单二进制探针与浏览器本地 Diff 查看器',
-        desc: '面向 Rocky Linux 8、Ubuntu 20.04、Debian 11–13 的 CGO_ENABLED=0 静态单二进制离线探针：本地写入 0600 权限 JSON/MD/HTML/CycloneDX 1.6 CBOM，支持浏览器纯本地 Before/After 升级前后对比，零数据上传。',
-        pill: 'Go 1.27 Static Binary · Zero Telemetry · Local Before/After Diff',
-        h1: '老系统零依赖离线探针 & 本地对比',
-        sub: '无需宿主机新版 OpenSSL，不上传任何服务器数据。本机产出 0600 权限 JSON / MD / HTML（打印 PDF）与合法 CycloneDX 1.7（默认）/ 1.6 CBOM；可把升级前后的两份 report.json 或第三方 Trivy/CBOMkit CBOM 拖进下方纯浏览器本地工作台。',
-        dropA: '导入 Baseline（升级前 report.json）',
-        dropB: '导入 After（升级后 report.json 触发 Diff）',
-        clearDb: '清除本地 IndexedDB 历史',
-        loadDemoDiff: '加载升级前后 Demo 对比示例',
-      }
-    : {
-        title: 'Go 1.27 Static Offline Probe & Browser-Local Diff Viewer',
-        desc: 'CGO_ENABLED=0 static Go 1.27 offline host probe for Rocky 8, Ubuntu 20.04 & Debian 11–13. Writes 0600 JSON/MD/HTML/CycloneDX 1.6 CBOM locally with zero telemetry and browser-local Before/After Diff.',
-        pill: 'Go 1.27 Static Binary · Zero Telemetry · Local Before/After Diff',
-        h1: 'Go 1.27 Offline Probe & Local Diff Viewer',
-        sub: 'Runs natively on Rocky 8 (glibc 2.28), Ubuntu 20.04, and Debian 11–13 without needing host OpenSSL 3.5. Emits 0600 JSON, Markdown, print-ready HTML & CycloneDX 1.6 CBOM locally — drag two reports below for 100% browser-local Before/After Diff.',
-        dropA: 'Load Baseline (Before report.json)',
-        dropB: 'Load Target (After report.json for Diff)',
-        clearDb: 'Clear Local IndexedDB History',
-        loadDemoDiff: 'Preview Demo Before/After Diff',
-      };
+const demoBeforeZh: NormalizedHostReport = {
+  schema: 'updatetls.audit.v1',
+  hostname: '示例服务器 web-prod-01',
+  os: 'Debian GNU/Linux 13 (trixie)',
+  kernel: '6.12.22-amd64',
+  arch: 'amd64',
+  scannedAt: '2026-12-09 08:00 UTC',
+  probeVersion: '1.0.0-go1.27',
+  privacyBoundary: '内置演示样本——在上方导入您本机的 report.json 即可纯离线查看（零字节上传）。',
+  coverage: { totalItems: 4, observedLive: 0, configured: 0, capable: 2, classicalOnly: 1, unknown: 1 },
+  listenersFound: ['0.0.0.0:22', '0.0.0.0:443', '127.0.0.1:5432'],
+  findings: [
+    {
+      id: 'openssl-cli',
+      category: '系统密码库',
+      name: '系统 OpenSSL 密码库',
+      version: 'OpenSSL 3.5.5',
+      evidenceState: 'capable',
+      evidenceLabel: '具备能力',
+      method: 'openssl list -kem-algorithms',
+      source: '/usr/bin/openssl',
+      confidence: 'high',
+      summary: '系统默认 OpenSSL 已在默认 Provider 中注册 FIPS 203 ML-KEM 混合密钥交换算法。',
+      evidenceDetail: 'OpenSSL 3.5.5 (default provider)',
+      limitations: '系统密码库具备算法能力，并不代表上层业务进程已在配置中启用混合密钥交换。',
+      algorithmsFound: ['ML-KEM', 'X25519MLKEM768'],
+      remediation: '使用探针 --target 参数对本机实际监听端口发起真实握手核验。',
+    },
+    {
+      id: 'live-local-tls',
+      category: '本机监听端点',
+      name: '源站 HTTPS 监听服务 (127.0.0.1:443)',
+      version: 'TLSv1.3',
+      evidenceState: 'classical_only',
+      evidenceLabel: '仅传统算法',
+      method: '内置 ML-KEM 客户端握手探测',
+      source: '127.0.0.1:443',
+      confidence: 'high',
+      summary: '客户端已提供 X25519MLKEM768，但服务端仍协商传统 X25519（通常因旧版 ssl_ecdh_curve 配置锁死椭圆曲线组）。',
+      evidenceDetail: 'cipher=TLS_AES_256_GCM_SHA384 group=X25519',
+      limitations: '基于本机回环地址 127.0.0.1:443 的单次实时握手观测结果。',
+      algorithmsFound: ['TLSv1.3', 'X25519'],
+      remediation: '将 Nginx ssl_ecdh_curve 更新为 X25519MLKEM768:X25519:secp384r1; 并执行 nginx -t 校验。',
+    },
+    {
+      id: 'openssh-client',
+      category: 'SSH 远程登录',
+      name: 'OpenSSH 客户端与套件',
+      version: 'OpenSSH_10.0p2',
+      evidenceState: 'capable',
+      evidenceLabel: '具备能力',
+      method: 'ssh -Q kex',
+      source: '/usr/bin/ssh',
+      confidence: 'medium',
+      summary: '已安装的 OpenSSH 套件原生包含 mlkem768x25519-sha256 混合后量子密钥交换。',
+      evidenceDetail: 'OpenSSH_10.0p2 Debian-7',
+      limitations: 'ssh -Q 仅反映已安装套件支持的算法清单，仍需结合 sshd 服务端运行配置确认。',
+      algorithmsFound: ['mlkem768x25519-sha256'],
+      remediation: '执行 sudo sshd -T | grep -i kexalgorithms 或使用 --target ssh://127.0.0.1:22 核验。',
+    },
+    {
+      id: 'docker-opt',
+      category: '容器运行环境',
+      name: 'Docker 容器实例检查',
+      version: '默认安全模式跳过',
+      evidenceState: 'unknown',
+      evidenceLabel: '默认未检',
+      method: '未显式授权时默认跳过',
+      source: '无',
+      confidence: 'low',
+      summary: '为遵循最小权限只读原则，探针默认不主动连接宿主机 Docker Socket。',
+      evidenceDetail: '未采集容器守护进程',
+      limitations: '可在 CI 流水线或授权维护窗口中使用 container-image 子命令单独扫描镜像。',
+      algorithmsFound: [],
+      remediation: '在 CI 中扫描容器基础镜像密码库版本（如将 Debian 12 基础镜像升级至 Debian 13）。',
+    },
+  ],
+};
+
+const demoAfterZh: NormalizedHostReport = {
+  ...demoBeforeZh,
+  hostname: '示例服务器 web-prod-01（升级后）',
+  scannedAt: '2026-12-09 09:15 UTC',
+  coverage: { totalItems: 4, observedLive: 1, configured: 0, capable: 2, classicalOnly: 0, unknown: 1 },
+  findings: demoBeforeZh.findings.map((f) =>
+    f.id === 'live-local-tls'
+      ? {
+          ...f,
+          evidenceState: 'observed_live',
+          evidenceLabel: '实测已启用',
+          summary: '修正 Nginx 曲线组配置后，实测 TLSv1.3 已成功协商 X25519MLKEM768 混合后量子密钥交换。',
+          evidenceDetail: 'cipher=TLS_AES_256_GCM_SHA384 group=X25519MLKEM768',
+          algorithmsFound: ['TLSv1.3', 'X25519MLKEM768'],
+          remediation: '该监听端点已验证生效，可导出升级前后对比报告归档。',
+        }
+      : f
+  ),
+};
+
+const demoBefore = isZh ? demoBeforeZh : demoBeforeEn;
+const demoAfter = isZh ? demoAfterZh : demoAfterEn;
+
+const copy = isZh
+  ? {
+      title: '离线单二进制主机探针与浏览器本地对比工作台',
+      desc: '面向 Rocky Linux 8、Ubuntu 20.04、Debian 11–13 的零依赖静态离线探针：本机生成 0600 权限审计报告与 CycloneDX 1.7 CBOM，支持浏览器纯本地升级前后对比，零数据上传。',
+      pill: '静态单二进制离线探针 · 零数据上传 · 本地升级对比',
+      h1: '离线主机探针与升级前后对比台',
+      sub: '无需宿主机预先安装新版 OpenSSL，也不会上传任何服务器数据。把探针生成的 report.json（或 Trivy / CBOMkit 导出的 CBOM）选入下方工作台，即可在浏览器本地核验密码证据与升级前后变化。',
+      viewerBadge: '纯浏览器本地解析与对比',
+      zeroUpload: '零字节上传',
+      dropA: '导入升级前基线报告 (report.json)',
+      dropASub: '支持 UpdateTLS 报告或 CycloneDX 1.6/1.7 CBOM（≤ 5MB）',
+      dropB: '导入升级后目标报告（自动触发对比）',
+      dropBSub: '可选导入修复后的报告，逐项对比升级成效',
+      clearDb: '清除本地缓存记录',
+      loadDemoDiff: '体验升级前后对比示例',
+      storageNote: '隐私边界：导入的报告仅保存在当前浏览器本地 IndexedDB 中，零网络外发；在公共电脑查阅后可点击右侧清除。',
+      cliDrawerTitle: '展开 Linux 离线探针下载与一键扫描命令',
+      cliDrawerBadge: '静态编译 · 支持 amd64 / arm64 / loong64',
+      cliBoundary: '只读安全边界：绝不修改线上配置文件、不重启任何服务、默认不触碰 Docker Socket；所有报告以 0600 权限写入本机目录。',
+      releasesLink: '前往 GitHub Releases 下载离线二进制与校验文件 ↗',
+      copyBtn: '复制命令',
+      demoTag: '示例数据（非当前主机）',
+      printBtn: '打印或存为 PDF',
+      cdx16Btn: '导出 CDX 1.6',
+      cdx17Btn: '导出 CycloneDX 1.7',
+      covLive: '实测已启用',
+      covCap: '具备或已配',
+      covCls: '仅传统算法',
+      covUnk: '未知或跳过',
+      covTot: '审计总项数',
+      diffHeader: '本地升级前后对比 · 零字节上传',
+      closeDiff: '收起对比',
+      listHeader: '主机密码证据清单（点击任意项查看核验细节）',
+      detMethodLabel: '核验方式与来源',
+      detEvidenceLabel: '底层原始证据',
+      detLimitsLabel: '适用边界说明',
+      detRemLabel: '建议处置动作',
+    }
+  : {
+      title: 'Go 1.27 Static Offline Probe & Browser-Local Diff Viewer',
+      desc: 'CGO_ENABLED=0 static Go 1.27 offline host probe for Rocky 8, Ubuntu 20.04 & Debian 11–13. Writes 0600 JSON/MD/HTML/CycloneDX 1.7 CBOM locally with zero telemetry and browser-local Before/After Diff.',
+      pill: 'Go 1.27 Static Binary · Zero Telemetry · Local Before/After Diff',
+      h1: 'Go 1.27 Offline Probe & Local Diff Viewer',
+      sub: 'Runs natively on Rocky 8 (glibc 2.28), Ubuntu 20.04, and Debian 11–13 without needing host OpenSSL 3.5. Drag your report.json or CycloneDX CBOM below for 100% browser-local inspection and Before/After Diff.',
+      viewerBadge: 'Browser-Local Viewer & Diff',
+      zeroUpload: '0B UPLOADED',
+      dropA: 'Load Baseline (Before report.json)',
+      dropASub: 'report.json or CycloneDX 1.6/1.7 CBOM (Trivy / CBOMkit) · ≤ 5MB',
+      dropB: 'Load Target (After report.json for Diff)',
+      dropBSub: 'Optional post-upgrade report.json / CBOM compare target',
+      clearDb: 'Clear Local IndexedDB History',
+      loadDemoDiff: 'Preview Demo Before/After Diff',
+      storageNote: 'Privacy boundary: Imported snapshots stay strictly in your browser IndexedDB (0 bytes uploaded). Clear when using shared machines.',
+      cliDrawerTitle: 'Show Linux Static Probe Download & Loopback Scan Commands',
+      cliDrawerBadge: 'CGO_ENABLED=0 · linux/amd64 · linux/arm64',
+      cliBoundary: 'Read-only boundary: Never edits configs, never restarts daemons, Docker checks disabled by default; writes 0700 dir / 0600 artifacts locally.',
+      releasesLink: 'GitHub Releases (linux/darwin · SHA256SUMS) ↗',
+      copyBtn: 'Copy Commands',
+      demoTag: 'DEMO SAMPLE (NOT YOUR HOST)',
+      printBtn: 'Print / Save PDF',
+      cdx16Btn: 'Export CDX 1.6',
+      cdx17Btn: 'Export CycloneDX 1.7 CBOM',
+      covLive: 'Observed Live',
+      covCap: 'Capable / Config',
+      covCls: 'Classical Only',
+      covUnk: 'Unknown / Skipped',
+      covTot: 'Total Audited',
+      diffHeader: 'Local Before / After Upgrade Diff (0B Uploaded)',
+      closeDiff: 'Close Diff',
+      listHeader: 'Evidence Matrix (Click any item to inspect method & limitations)',
+      detMethodLabel: 'Observation Method & Source',
+      detEvidenceLabel: 'Raw Evidence Detail',
+      detLimitsLabel: 'Limitations',
+      detRemLabel: 'Recommended Next Step',
+    };
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="audit" activeNav="audit">
-  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
-    <div class="max-w-[1240px] mx-auto px-4 sm:px-8">
-      <div class="max-w-3xl">
-        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#111418] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
-        <p class="mt-3 text-[15px] text-[#3D4550] leading-[1.75]">{copy.sub}</p>
-      </div>
+  <div id="audit-page-root" data-lang={lang}>
+    <section class="ax-sub-bloom border-b border-black/6 py-12 sm:py-14">
+      <div class="max-w-[1200px] mx-auto px-4 sm:px-8">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-black/8 text-[13px] font-semibold text-[#141414]">
+            <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+            <span>{copy.pill}</span>
+          </div>
+          <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
+          <p class="mt-3 text-[16.5px] text-[#555555] leading-relaxed">{copy.sub}</p>
+        </div>
 
-      <!-- Go 1.27 Single Binary Commands + Local FileReader Import -->
-      <div class="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div class="lg:col-span-7 ax-terminal rounded-[4px] p-5 sm:p-6 flex flex-col justify-between min-w-0">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-              <span class="font-mono text-[12.5px] text-[#7FD69B] font-semibold">GO 1.27.5 STATIC BINARY · CGO_ENABLED=0</span>
-              <span class="font-mono text-[12px] text-white/60">amd64 · arm64 · loong64</span>
+        <!-- Primary Action Card: 100% Browser-Local FileReader + IndexedDB Import -->
+        <div class="mt-8 ax-card rounded-[28px] p-6 sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span class="text-[14px] font-bold text-[#1D8C00]">{copy.viewerBadge}</span>
+            <span class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold">{copy.zeroUpload}</span>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label class="block rounded-2xl border-2 border-dashed border-black/14 hover:border-[#3CD600] bg-[#F8F9FA] p-5 text-center cursor-pointer transition-colors">
+              <input id="file-before" type="file" accept=".json,application/json" class="hidden" />
+              <div class="text-[15px] font-extrabold text-[#141414]">{copy.dropA}</div>
+              <div id="label-before" class="text-[13px] text-[#666666] mt-1.5">{copy.dropASub}</div>
+            </label>
+
+            <label class="block rounded-2xl border-2 border-dashed border-black/14 hover:border-[#3CD600] bg-[#F8F9FA] p-5 text-center cursor-pointer transition-colors">
+              <input id="file-after" type="file" accept=".json,application/json" class="hidden" />
+              <div class="text-[15px] font-extrabold text-[#141414]">{copy.dropB}</div>
+              <div id="label-after" class="text-[13px] text-[#666666] mt-1.5">{copy.dropBSub}</div>
+            </label>
+          </div>
+
+          <div id="import-msg" class="hidden mt-4 text-[13.5px] font-medium p-3.5 rounded-xl"></div>
+
+          <div class="mt-5 pt-4 border-t border-black/8 flex flex-wrap items-center justify-end gap-2.5">
+            <button type="button" id="btn-demo-diff" class="py-2.5 px-5 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[13.5px] font-bold transition-colors cursor-pointer">
+              {copy.loadDemoDiff}
+            </button>
+            <button type="button" id="btn-clear-idb" class="py-2.5 px-4 rounded-full bg-[#F2F3F5] hover:bg-[#FEF2F2] hover:text-[#C81E1E] text-[13.5px] font-semibold text-[#4A4A4A] transition-colors cursor-pointer">
+              {copy.clearDb}
+            </button>
+          </div>
+        </div>
+
+        <!-- Progressive Drawer: Static Go Probe Download & Scan Commands -->
+        <details class="mt-4 group rounded-[24px] bg-white border border-black/8 overflow-hidden shadow-xs">
+          <summary class="px-6 py-4 cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors">
+            <div class="flex items-center gap-3">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#3CD600]"></span>
+              <span class="text-[15px] font-bold text-[#141414]">{copy.cliDrawerTitle}</span>
             </div>
-            <pre id="cli-go-cmd" class="mt-4 p-4 rounded-[3px] bg-black/45 border border-white/8 font-mono text-[13px] text-[#E8F3EC] overflow-x-auto leading-[1.7] whitespace-pre">{`# 1. Download & verify static Go 1.27.5 binary (Rocky 8 / Ubuntu 20.04 / Debian 11-13)
-VER="v2.14.0"
-ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/;s/loongarch64/loong64/')"
-BASE="https://github.com/web-casa/updatetls/releases/download/\${VER}"
-curl -fsSLO "\${BASE}/updatetls_\${VER}_linux_\${ARCH}.tar.gz"
-curl -fsSLO "\${BASE}/SHA256SUMS"
+            <div class="flex items-center gap-3">
+              <span class="px-3 py-1 rounded-full bg-[#F4F5F6] text-[#4A4A4A] font-mono text-[12.5px] font-semibold">{copy.cliDrawerBadge}</span>
+              <span class="text-[13px] font-semibold text-[#666666] group-open:rotate-180 transition-transform">▾</span>
+            </div>
+          </summary>
+
+          <div class="p-6 bg-[#111214] text-white border-t border-black/8">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+              <a href="https://github.com/web-casa/updatetls/releases" target="_blank" rel="noopener" class="text-[13.5px] text-white/85 hover:text-[#A5FD02] underline font-medium">
+                {copy.releasesLink}
+              </a>
+              <button type="button" id="copy-go-cli" class="px-4 py-1.5 rounded-full bg-[#A5FD02] text-[#111111] text-[13px] font-bold cursor-pointer">
+                {copy.copyBtn}
+              </button>
+            </div>
+            <pre id="cli-go-cmd" class="mt-4 p-4 rounded-2xl bg-black/45 border border-white/10 font-mono text-[13px] text-[#A5FD02] overflow-x-auto leading-relaxed">{`VER="v2.10.0"
+ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/updatetls_\${VER}_linux_\${ARCH}.tar.gz"
+curl -fsSLO "https://github.com/web-casa/updatetls/releases/download/\${VER}/SHA256SUMS"
 grep "updatetls_\${VER}_linux_\${ARCH}.tar.gz" SHA256SUMS | sha256sum -c -
 tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 
-# 2. Offline discovery + loopback TLS/SSH/PG/MySQL/SMTP probe (0B uploaded)
+# 本机只读探测（支持 TLS / SSH / PostgreSQL / MySQL / SMTP / IMAP / Redis，零数据外发）
 ./updatetls probe \\
   --target 'https://127.0.0.1:443?sni=api.example.com' \\
   --target 'ssh://127.0.0.1:22' \\
   --target 'postgres://127.0.0.1:5432?mode=auto' \\
   --out ./before-fix --redact
 
-# 3. Unify Trivy/CBOMkit CBOM or compare Before/After offline
-./updatetls import-cbom --cbom ./trivy-cbom.json --base ./before-fix/report.json \\
-  --policy nist-ir-8547 --out ./unified --redact
+# 升级修复后再次采样并离线对比
+./updatetls probe --target 'https://127.0.0.1:443?sni=api.example.com' --out ./after-fix --redact
 ./updatetls diff ./before-fix/report.json ./after-fix/report.json`}</pre>
-            <div class="mt-3 text-[12.5px] font-mono text-white/60 leading-relaxed">
-              {lang === 'zh'
-                ? '只读边界：不改配置、不重启服务、默认不碰 Docker socket；本地写入 0700 目录与 0600 报告（JSON / MD / HTML / CycloneDX 1.7 / SARIF 2.1.0）。'
-                : 'Read-only boundary: Never edits configs or restarts daemons; writes 0700 dir / 0600 artifacts locally (JSON / MD / HTML / CycloneDX 1.7 / SARIF 2.1.0).'}
+            <p class="mt-3 text-[13px] text-white/75 leading-relaxed">{copy.cliBoundary}</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Main Evidence Coverage + Before/After Diff + Detail Inspector -->
+    <section class="max-w-[1200px] mx-auto px-4 sm:px-8 py-10 space-y-6">
+      <!-- Coverage Summary Card -->
+      <div class="ax-card rounded-[28px] p-6 sm:p-8">
+        <div class="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-black/7">
+          <div>
+            <span id="audit-source-tag" class="inline-block px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold">
+              {copy.demoTag}
+            </span>
+            <h2 id="audit-hostname" class="text-[22px] sm:text-2xl font-extrabold text-[#141414] mt-2">{demoBefore.hostname}</h2>
+            <div id="audit-meta" class="text-[14px] text-[#666666] mt-1">
+              {demoBefore.os} · {demoBefore.arch}
             </div>
           </div>
-          <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-            <a href="https://github.com/web-casa/updatetls/releases" target="_blank" rel="noopener" class="text-white/75 hover:text-[#7FD69B] transition-colors">
-              {lang === 'zh' ? 'GitHub Releases (SHA256SUMS) →' : 'GitHub Releases (SHA256SUMS) →'}
-            </a>
-            <button type="button" id="copy-go-cli" class="ut-press px-3.5 py-1.5 rounded-[2px] bg-[#7FD69B] hover:bg-white text-[#111418] font-bold text-[13px] cursor-pointer">
-              Copy Commands
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" id="btn-print-pdf" class="px-4 py-2 rounded-full bg-[#F4F5F6] hover:bg-[#141414] hover:text-white text-[13px] font-bold cursor-pointer transition-colors">
+              {copy.printBtn}
+            </button>
+            <button type="button" id="btn-export-cbom-16" class="px-4 py-2 rounded-full bg-[#F4F5F6] hover:bg-[#141414] hover:text-white text-[13px] font-bold cursor-pointer transition-colors">
+              {copy.cdx16Btn}
+            </button>
+            <button type="button" id="btn-export-cbom" class="px-4 py-2 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[13px] font-bold cursor-pointer transition-colors">
+              {copy.cdx17Btn}
             </button>
           </div>
         </div>
 
-        <!-- 100% Browser-Local FileReader + IndexedDB Import Box (Zero Network Upload!) -->
-        <div class="lg:col-span-5 ax-card rounded-[4px] p-5 sm:p-6 flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between pb-3 border-b border-black/8">
-              <span class="text-[12.5px] text-[#111418] font-semibold">BROWSER-LOCAL VIEWER &amp; DIFF</span>
-              <span class="inline-flex items-center gap-1.5 font-mono text-[12px] font-semibold text-[#1F7A3A]">
-                <span class="ut-dot ut-dot--ok" aria-hidden="true"></span>
-                0B UPLOADED
-              </span>
-            </div>
-
-            <div class="mt-4 space-y-3">
-              <label class="block rounded-[3px] border border-dashed border-black/18 hover:border-[#1F7A3A] bg-[#F4F5F7] hover:bg-white p-4 cursor-pointer transition-colors">
-                <input id="file-before" type="file" accept=".json,application/json" class="hidden" />
-                <div class="font-mono text-xs font-bold text-[#111418]">{copy.dropA}</div>
-                <div id="label-before" class="font-mono text-[12.5px] text-[#5F6873] mt-1">report.json or CBOM 1.6/1.7 (Trivy/CBOMkit) · ≤ 5MB</div>
-              </label>
-
-              <label class="block rounded-[3px] border border-dashed border-black/18 hover:border-[#1F7A3A] bg-[#F4F5F7] hover:bg-white p-4 cursor-pointer transition-colors">
-                <input id="file-after" type="file" accept=".json,application/json" class="hidden" />
-                <div class="font-mono text-xs font-bold text-[#111418]">{copy.dropB}</div>
-                <div id="label-after" class="font-mono text-[12.5px] text-[#5F6873] mt-1">Optional report.json / CBOM compare target</div>
-              </label>
-            </div>
-
-            <div id="import-msg" class="hidden mt-3 font-mono text-xs p-2.5 rounded-[2px]"></div>
-            <p class="mt-3.5 text-[13px] text-[#5F6873] leading-relaxed">
-              {lang === 'zh'
-                ? '安全提醒：导入记录仅存于本机浏览器 IndexedDB（0 字节上传），公共设备使用后请点击下方清除。'
-                : 'Local storage notice: Imported snapshots stay in your browser IndexedDB (0 bytes uploaded). Clear below on shared machines.'}
-            </p>
-
-            <!-- Supported Local Artifact Formats Ledger (balances vertical rhythm with CLI terminal) -->
-            <dl class="mt-4 divide-y divide-black/6 border-y border-black/8 font-mono text-[12.5px]">
-              <div class="py-2 flex items-center justify-between gap-2">
-                <dt class="text-[#5F6873]">UpdateTLS Probe</dt>
-                <dd class="text-[#111418] font-medium">report.json · Before/After Diff</dd>
-              </div>
-              <div class="py-2 flex items-center justify-between gap-2">
-                <dt class="text-[#5F6873]">CycloneDX CBOM</dt>
-                <dd class="text-[#111418] font-medium">1.7 (default) &amp; 1.6 · Trivy / CBOMkit</dd>
-              </div>
-              <div class="py-2 flex items-center justify-between gap-2">
-                <dt class="text-[#5F6873]">{lang === 'zh' ? '本地脱敏导出' : 'Local Export'}</dt>
-                <dd class="text-[#1F7A3A] font-semibold">CBOM · SARIF · Print PDF</dd>
-              </div>
-            </dl>
+        <!-- 5 Elevated Highlight KPI Cards -->
+        <div class="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-3.5 text-center">
+          <div class="p-4 rounded-2xl bg-[#E8FDE0]">
+            <div class="text-[13px] text-[#1D8C00] font-bold">{copy.covLive}</div>
+            <div id="cov-live" class="text-[28px] font-extrabold font-mono text-[#1D8C00] mt-1">0</div>
           </div>
-
-          <div class="mt-5 pt-4 border-t border-black/8 flex flex-wrap gap-2">
-            <button type="button" id="btn-demo-diff" class="ut-press flex-1 py-2.5 px-3.5 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] text-white font-mono text-xs font-semibold cursor-pointer">
-              {copy.loadDemoDiff}
-            </button>
-            <button type="button" id="btn-clear-idb" class="ut-press py-2.5 px-3.5 rounded-[2px] bg-[#EEF0F3] hover:bg-[#FCEBEE] hover:text-[#C8102E] font-mono text-xs text-[#3D4550] cursor-pointer">
-              {copy.clearDb}
-            </button>
+          <div class="p-4 rounded-2xl bg-[#EEF4FF]">
+            <div class="text-[13px] text-[#1D4ED8] font-bold">{copy.covCap}</div>
+            <div id="cov-cap" class="text-[28px] font-extrabold font-mono text-[#1D4ED8] mt-1">2</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-[#FEF2F2]">
+            <div class="text-[13px] text-[#C81E1E] font-bold">{copy.covCls}</div>
+            <div id="cov-cls" class="text-[28px] font-extrabold font-mono text-[#C81E1E] mt-1">1</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-[#F4F5F6]">
+            <div class="text-[13px] text-[#555555] font-bold">{copy.covUnk}</div>
+            <div id="cov-unk" class="text-[28px] font-extrabold font-mono text-[#444444] mt-1">1</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-[#141414] text-white col-span-2 sm:col-span-1">
+            <div class="text-[13px] text-[#A5FD02] font-bold">{copy.covTot}</div>
+            <div id="cov-tot" class="text-[28px] font-extrabold font-mono mt-1">4</div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- Main Evidence Coverage + Before/After Diff + Detail Inspector -->
-  <section class="max-w-[1240px] mx-auto px-4 sm:px-8 py-10 space-y-6">
-    <div class="ax-card rounded-[4px] p-6">
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/6">
-        <div>
-          <span id="audit-source-tag" class="px-2.5 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-mono text-[11.5px] font-bold">
-            DEMO SAMPLE (NOT YOUR HOST)
+      <!-- Before vs After Diff Panel -->
+      <div id="diff-panel" class="hidden rounded-[28px] bg-[#F2FCEC] border-2 border-[#3CD600] p-6 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#1D8C00]/15">
+          <div>
+            <span class="text-[13px] font-bold text-[#1D8C00]">{copy.diffHeader}</span>
+            <h3 id="diff-headline" class="text-[18px] sm:text-[20px] font-extrabold text-[#141414] mt-1"></h3>
+          </div>
+          <button type="button" id="btn-clear-diff" class="px-4 py-1.5 rounded-full bg-white border border-black/10 text-[13px] font-semibold cursor-pointer hover:bg-[#141414] hover:text-white transition-colors">
+            {copy.closeDiff}
+          </button>
+        </div>
+        <div id="diff-rows" class="mt-4 space-y-2.5"></div>
+      </div>
+
+      <!-- Optional MiPing & Xinchuang Read-Only Evidence Panel -->
+      <div id="miping-panel" class="hidden ax-card rounded-[28px] p-6 sm:p-7 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/8">
+          <div>
+            <span id="miping-standard" class="font-mono text-[13px] font-bold text-[#1D8C00]"></span>
+            <h3 class="text-[20px] font-extrabold text-[#141414] mt-1">
+              {isZh ? '密评辅助自查映射与信创主机观测（纯本地渲染）' : 'GB/T 39786 & GM/T 0115 MiPing Evidence Map & Xinchuang Metadata'}
+            </h3>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold">
+            {isZh ? '客观技术取证 · 非正式测评结论' : 'TECHNICAL SELF-CHECK ONLY'}
           </span>
-          <h2 id="audit-hostname" class="text-xl font-extrabold text-[#111418] mt-1.5">{demoBefore.hostname}</h2>
-          <div id="audit-meta" class="font-mono text-xs text-[#5F6873] mt-0.5">
-            {demoBefore.os} · kernel {demoBefore.kernel} ({demoBefore.arch}) · {demoBefore.scannedAt}
+        </div>
+        <p id="miping-disclaimer" class="text-[14px] text-[#555555] bg-[#FAFAFA] border border-black/6 rounded-2xl p-4 leading-relaxed"></p>
+        <div id="miping-tracks" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+        <div id="miping-controls" class="space-y-3"></div>
+        <div id="xinchuang-box" class="hidden p-4 rounded-2xl bg-[#FAFAFA] border border-black/6 space-y-2 font-mono text-[13px] text-[#222222]"></div>
+      </div>
+
+      <!-- Findings List + Evidence Detail Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-7 ax-card rounded-[28px] overflow-hidden">
+          <div class="px-6 py-4 bg-[#FAFAFA] border-b border-black/6 text-[13.5px] font-bold text-[#555555]">
+            {copy.listHeader}
           </div>
+          <div id="audit-rows" class="divide-y divide-black/6"></div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="btn-print-pdf" class="px-4 py-2 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white font-mono text-xs font-bold cursor-pointer transition-colors">
-            ⎙ Print / Save PDF
-          </button>
-          <button type="button" id="btn-export-cbom-16" class="px-3.5 py-2 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white font-mono text-xs font-bold cursor-pointer transition-colors">
-            ↓ CDX 1.6
-          </button>
-          <button type="button" id="btn-export-cbom" class="px-4 py-2 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] hover:text-[#111418] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
-            ↓ CycloneDX 1.7 CBOM
-          </button>
-        </div>
-      </div>
-
-      <!-- Honest Evidence Coverage Counters -->
-      <div class="mt-5 grid grid-cols-2 sm:grid-cols-5 gap-3 font-mono text-center">
-        <div class="p-3.5 rounded-[4px] bg-[#E8F3EC]">
-          <div class="text-[11.5px] text-[#1F7A3A] uppercase font-bold">Observed Live</div>
-          <div id="cov-live" class="text-2xl font-extrabold text-[#1F7A3A] mt-1">0</div>
-        </div>
-        <div class="p-3.5 rounded-[4px] bg-[#EAF0F7]">
-          <div class="text-[11.5px] text-[#2F4A6D] uppercase font-bold">Capable / Config</div>
-          <div id="cov-cap" class="text-2xl font-extrabold text-[#2F4A6D] mt-1">2</div>
-        </div>
-        <div class="p-3.5 rounded-[4px] bg-[#FCEBEE]">
-          <div class="text-[11.5px] text-[#C8102E] uppercase font-bold">Classical Only</div>
-          <div id="cov-cls" class="text-2xl font-extrabold text-[#C8102E] mt-1">1</div>
-        </div>
-        <div class="p-3.5 rounded-[4px] bg-[#F4F5F7]">
-          <div class="text-[11.5px] text-[#4B5563] uppercase font-bold">Unknown / Skipped</div>
-          <div id="cov-unk" class="text-2xl font-extrabold text-[#4B5563] mt-1">1</div>
-        </div>
-        <div class="p-3.5 rounded-[4px] bg-[#111418] text-white">
-          <div class="text-[11.5px] text-[#7FD69B] uppercase font-bold">Total Audited</div>
-          <div id="cov-tot" class="text-2xl font-extrabold mt-1">4</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Before vs After Diff Panel (Shown automatically when both Before and After reports are loaded) -->
-    <div id="diff-panel" class="hidden rounded-[4px] bg-[#E8F3EC]/70 border-2 border-[#1F7A3A] p-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#1F7A3A]/20">
-        <div>
-          <span class="text-xs font-bold text-[#1F7A3A]">LOCAL BEFORE / AFTER UPGRADE DIFF (0B UPLOADED)</span>
-          <h3 id="diff-headline" class="text-lg font-extrabold text-[#111418] mt-0.5"></h3>
-        </div>
-        <button type="button" id="btn-clear-diff" class="px-3 py-1 rounded-[2px] bg-white border border-black/10 font-mono text-xs cursor-pointer">
-          Close Diff
-        </button>
-      </div>
-      <div id="diff-rows" class="mt-4 space-y-2.5"></div>
-    </div>
-
-    <!-- Optional MiPing & Xinchuang Read-Only Evidence Panel (Shown locally when report.json includes miping/xinchuang; 0B uploaded, 100% DOM textContent) -->
-    <div id="miping-panel" class="hidden ax-card rounded-[4px] p-6 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/8">
-        <div>
-          <span id="miping-standard" class="text-[12.5px] font-bold text-[#1F7A3A]"></span>
-          <h3 class="text-lg font-extrabold text-[#111418] mt-0.5">
-            {lang === 'zh' ? '密评辅助自查映射与信创主机观测（100% 本地渲染）' : 'GB/T 39786 & GM/T 0115 MiPing Evidence Map & Xinchuang Metadata'}
-          </h3>
-        </div>
-        <span class="px-2.5 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-mono text-[11.5px] font-bold">
-          {lang === 'zh' ? '仅客观技术证据 · 非正式测评报告' : 'TECHNICAL SELF-CHECK ONLY'}
-        </span>
-      </div>
-      <p id="miping-disclaimer" class="text-xs text-[#4B5563] bg-[#F7F8FA] border border-black/6 rounded-[3px] p-3"></p>
-      <div id="miping-tracks" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-      <div id="miping-controls" class="space-y-2"></div>
-      <div id="xinchuang-box" class="hidden p-4 rounded-[4px] bg-[#F7F8FA] border border-black/6 space-y-1.5 font-mono text-xs"></div>
-    </div>
-
-    <!-- Findings List + Evidence Detail Inspector (100% DOM textContent, Zero XSS) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div class="lg:col-span-7 ax-card rounded-[4px] overflow-hidden">
-        <div class="px-5 py-3.5 bg-[#F7F8FA] border-b border-black/6 text-[12.5px] text-[#2F4A6D] font-semibold">
-          {lang === 'zh' ? '观测证据清单（点击任意行查看方法与局限）' : 'Evidence Matrix (Click any row to inspect method & limitations)'}
-        </div>
-        <div id="audit-rows" class="divide-y divide-black/6"></div>
-      </div>
-
-      <div class="lg:col-span-5 ax-card rounded-[4px] p-6 lg:sticky lg:top-24 space-y-4">
-        <div class="pb-3 border-b border-black/6">
-          <span id="det-cat" class="text-[12.5px] text-[#1F7A3A] font-bold"></span>
-          <h3 id="det-name" class="text-xl font-extrabold text-[#111418] mt-1"></h3>
-          <div id="det-ver" class="font-mono text-xs text-[#5F6873] mt-0.5"></div>
-        </div>
-        <div class="space-y-3 text-xs">
-          <div>
-            <div class="text-[11.5px] text-[#2F4A6D] mb-1 font-semibold">OBSERVATION METHOD &amp; SOURCE</div>
-            <div id="det-method" class="p-3 rounded-[3px] bg-[#F4F5F7] font-mono text-[#111418] break-all"></div>
+        <div class="lg:col-span-5 ax-card rounded-[28px] p-6 sm:p-7 lg:sticky lg:top-24 space-y-4">
+          <div class="pb-4 border-b border-black/6">
+            <span id="det-cat" class="text-[13px] text-[#1D8C00] font-bold"></span>
+            <h3 id="det-name" class="text-[21px] font-extrabold text-[#141414] mt-1"></h3>
+            <div id="det-ver" class="font-mono text-[13.5px] text-[#666666] mt-1"></div>
           </div>
-          <div>
-            <div class="text-[11.5px] text-[#2F4A6D] mb-1 font-semibold">RAW EVIDENCE DETAIL</div>
-            <div id="det-evidence" class="p-3 rounded-[3px] bg-[#111418] text-[#7FD69B] font-mono break-all"></div>
-          </div>
-          <div>
-            <div class="text-[11.5px] text-[#2F4A6D] mb-1 font-semibold">LIMITATIONS</div>
-            <div id="det-limits" class="p-3 rounded-[3px] bg-[#F4F5F7] text-[#3D4550] leading-relaxed"></div>
-          </div>
-          <div class="p-3.5 rounded-[3px] bg-[#FBF3E2] border border-[#8A5A00]/25">
-            <div class="text-[11.5px] text-[#8A5A00] font-bold mb-1">NEXT STEP</div>
-            <div id="det-rem" class="text-[#111418] leading-relaxed"></div>
+          <div class="space-y-4 text-[14px]">
+            <div>
+              <div class="text-[13px] font-bold text-[#555555] mb-1.5">{copy.detMethodLabel}</div>
+              <div id="det-method" class="p-3.5 rounded-2xl bg-[#F6F6F6] font-mono text-[13.5px] text-[#141414] break-all"></div>
+            </div>
+            <div>
+              <div class="text-[13px] font-bold text-[#555555] mb-1.5">{copy.detEvidenceLabel}</div>
+              <div id="det-evidence" class="p-3.5 rounded-2xl bg-[#141414] text-[#A5FD02] font-mono text-[13.5px] break-all"></div>
+            </div>
+            <div>
+              <div class="text-[13px] font-bold text-[#555555] mb-1.5">{copy.detLimitsLabel}</div>
+              <div id="det-limits" class="p-3.5 rounded-2xl bg-[#F6F6F6] text-[#444444] leading-relaxed"></div>
+            </div>
+            <div class="p-4 rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25">
+              <div class="text-[13px] text-[#B45309] font-bold mb-1">{copy.detRemLabel}</div>
+              <div id="det-rem" class="text-[#141414] leading-relaxed"></div>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <script id="audit-demo-data" type="application/json" set:html={safeJsonForScript({ demoBefore, demoAfter })} />
 
@@ -374,6 +506,7 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
     import { parseAndValidateReport, type ClientFinding, type ClientReport } from '../../lib/cbomImport';
 
     const MAX_FILE_BYTES = 5 * 1024 * 1024;
+    const isZh = document.getElementById('audit-page-root')?.getAttribute('data-lang') === 'zh';
     const demoPayload = JSON.parse(document.getElementById('audit-demo-data')?.textContent || '{}') as {
       demoBefore: ClientReport;
       demoAfter: ClientReport;
@@ -451,7 +584,6 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           });
         const bRaw = await getSlot('before');
         const aRaw = await getSlot('after');
-        // Re-validate stored IndexedDB snapshots to prevent corrupted/stale schemas crashing the viewer (Pi P2-10)
         if (bRaw) {
           try {
             const validB = parseAndValidateReport(JSON.stringify(bRaw));
@@ -481,10 +613,37 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
     }
 
     function pillStyle(state: string): string {
-      if (state === 'observed_live') return 'bg-[#E8F3EC] text-[#1F7A3A]';
-      if (state === 'configured' || state === 'capable') return 'bg-[#EAF0F7] text-[#2F4A6D]';
-      if (state === 'classical_only') return 'bg-[#FCEBEE] text-[#C8102E]';
-      return 'bg-[#F4F5F7] text-[#4B5563]';
+      if (state === 'observed_live') return 'bg-[#E8FDE0] text-[#1D8C00]';
+      if (state === 'configured' || state === 'capable') return 'bg-[#EEF4FF] text-[#1D4ED8]';
+      if (state === 'classical_only') return 'bg-[#FEF2F2] text-[#C81E1E]';
+      return 'bg-[#F4F5F6] text-[#555555]';
+    }
+
+    function shortFindingPill(f: ClientFinding): string {
+      if (!isZh) return f.evidenceLabel;
+      // Keep concise Chinese labels; translate English CLI labels into crisp 4-char Chinese pills
+      if (/[\u4e00-\u9fa5]/.test(f.evidenceLabel) && f.evidenceLabel.length <= 8) return f.evidenceLabel;
+      if (f.evidenceState === 'observed_live') return '实测已启用';
+      if (f.evidenceState === 'configured') return '配置已启用';
+      if (f.evidenceState === 'capable') return '具备能力';
+      if (f.evidenceState === 'classical_only') return '仅传统算法';
+      return '待核实';
+    }
+
+    function formatMipingStatus(status: string): string {
+      if (!isZh) return status;
+      if (status === 'evidence_observed') return '已采集证据';
+      if (status === 'evidence_partial') return '部分取证';
+      if (status === 'manual_review_required') return '需人工复核';
+      if (status === 'gap_detected') return '发现缺口';
+      return status;
+    }
+
+    function formatMipingTrack(track: string): string {
+      if (!isZh) return track;
+      if (track === 'gm-commercial') return '商密合规主轨 (GM/T)';
+      if (track === 'pqc-hybrid') return '后量子演进轨 (PQC)';
+      return track;
     }
 
     function setText(id: string, val: unknown) {
@@ -494,11 +653,11 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 
     function renderDetail(finding: ClientFinding | undefined) {
       if (!finding) return;
-      setText('det-cat', `${finding.category} · ${finding.evidenceLabel}`);
+      setText('det-cat', `${finding.category} · ${shortFindingPill(finding)}`);
       setText('det-name', finding.name);
       setText('det-ver', finding.version);
       setText('det-method', `${finding.method} (${finding.source})`);
-      setText('det-evidence', finding.evidenceDetail || 'N/A');
+      setText('det-evidence', finding.evidenceDetail || (isZh ? '无' : 'N/A'));
       setText('det-limits', finding.limitations);
       setText('det-rem', finding.remediation);
     }
@@ -527,9 +686,13 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       panel.classList.remove('hidden');
       rowsEl.textContent = '';
 
-      // Prevent comparing built-in Demo baseline against a real uploaded host report (Pi P2-9)
       if (!hasRealBaseline && hasRealCompare) {
-        setText('diff-headline', '⚠ Baseline missing: load your real Before report.json in the left slot (Demo baseline cannot be diffed against a real host).');
+        setText(
+          'diff-headline',
+          isZh
+            ? '⚠ 缺少真实基线报告：请先在左侧选入升级前的真实 report.json（内置示例不能与真实主机报告混比）。'
+            : '⚠ Baseline missing: load your real Before report.json in the left slot (Demo baseline cannot be diffed against a real host).'
+        );
         return;
       }
 
@@ -538,31 +701,51 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       const bAssetId = baselineReport.assetIdentity?.assetId || '';
       const aAssetId = compareReport.assetIdentity?.assetId || '';
 
-      // Enforce CLI comparability rules: mismatched redaction modes or distinct host assetIds are INCOMPARABLE (Codex P1-3)
       if (bRedact !== aRedact) {
-        setText('diff-headline', `⚠ INCOMPARABLE: redactionMode mismatch (${bRedact} vs ${aRedact}). Re-export both reports with the same redaction mode.`);
+        setText(
+          'diff-headline',
+          isZh
+            ? `⚠ 无法对比：两份报告脱敏模式不一致（${bRedact} 与 ${aRedact}），请使用相同脱敏参数重新导出。`
+            : `⚠ INCOMPARABLE: redactionMode mismatch (${bRedact} vs ${aRedact}). Re-export both reports with the same redaction mode.`
+        );
         const warnRow = document.createElement('div');
-        warnRow.className = 'p-4 rounded-[4px] bg-[#FCEBEE] border-2 border-[#C8102E] text-xs font-mono text-[#C8102E] font-bold';
-        warnRow.textContent = 'Cannot diff reports with mismatched redaction modes — Finding IDs would not align reliably.';
+        warnRow.className = 'p-4 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] text-[13.5px] text-[#C81E1E] font-bold';
+        warnRow.textContent = isZh
+          ? '脱敏模式不同的两份报告无法对齐稳定资产标识，已中止差异比对。'
+          : 'Cannot diff reports with mismatched redaction modes — Finding IDs would not align reliably.';
         rowsEl.appendChild(warnRow);
         return;
       }
       if (bAssetId && aAssetId && bAssetId !== aAssetId) {
-        setText('diff-headline', `⚠ INCOMPARABLE: different hosts detected (${bAssetId} ≠ ${aAssetId}).`);
+        setText(
+          'diff-headline',
+          isZh
+            ? `⚠ 无法对比：检测到两台不同主机（${bAssetId} ≠ ${aAssetId}）`
+            : `⚠ INCOMPARABLE: different hosts detected (${bAssetId} ≠ ${aAssetId}).`
+        );
         const warnRow = document.createElement('div');
-        warnRow.className = 'p-4 rounded-[4px] bg-[#FCEBEE] border-2 border-[#C8102E] text-xs font-mono text-[#C8102E] font-bold';
-        warnRow.textContent = `Refusing to diff snapshots from two different hosts (Before: ${bAssetId}, After: ${aAssetId}). Even when redacted as [REDACTED-HOST], host identities differ.`;
+        warnRow.className = 'p-4 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] text-[13.5px] text-[#C81E1E] font-bold';
+        warnRow.textContent = isZh
+          ? `拒绝比对来自两台不同主机的快照（升级前：${bAssetId}，升级后：${aAssetId}）。`
+          : `Refusing to diff snapshots from two different hosts (Before: ${bAssetId}, After: ${aAssetId}). Even when redacted as [REDACTED-HOST], host identities differ.`;
         rowsEl.appendChild(warnRow);
         return;
       }
 
       const idWarn =
         (bRedact !== 'none' || aRedact !== 'none') && (!bAssetId || !aAssetId)
-          ? ' · ⚠ Redacted report lacks assetIdentity.assetId (verify same host)'
+          ? isZh
+            ? ' · ⚠ 脱敏报告缺少稳定资产 ID（请人工确认是否为同一主机）'
+            : ' · ⚠ Redacted report lacks assetIdentity.assetId (verify same host)'
           : '';
       const bRules = baselineReport.rulesVersion || '';
       const aRules = compareReport.rulesVersion || '';
-      const rulesNote = bRules && aRules && bRules !== aRules ? ` · ⚠ Rules changed (${bRules} → ${aRules})` : '';
+      const rulesNote =
+        bRules && aRules && bRules !== aRules
+          ? isZh
+            ? ` · ⚠ 规则库版本变更（${bRules} → ${aRules}）`
+            : ` · ⚠ Rules changed (${bRules} → ${aRules})`
+          : '';
       const dLive = compareReport.coverage.observedLive - baselineReport.coverage.observedLive;
       const dCls = compareReport.coverage.classicalOnly - baselineReport.coverage.classicalOnly;
 
@@ -579,21 +762,23 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
         const afterItem = afterMap.get(id);
         const row = document.createElement('div');
         const left = document.createElement('div');
-        left.className = 'font-bold text-[#111418]';
+        left.className = 'font-bold text-[14.5px] text-[#141414]';
         const right = document.createElement('div');
 
         if (!beforeItem && afterItem) {
-          row.className = 'p-3.5 rounded-[4px] bg-white border-2 border-[#2F4A6D]/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+          row.className = 'p-4 rounded-2xl bg-white border-2 border-[#1D4ED8]/40 flex flex-wrap items-center justify-between gap-2 text-[13.5px]';
           left.textContent = afterItem.name;
-          right.textContent = `ADDED  →  ${afterItem.evidenceLabel}`;
-          right.className = 'font-bold text-[#2F4A6D]';
+          right.textContent = isZh ? `新增项  →  ${shortFindingPill(afterItem)}` : `ADDED  →  ${afterItem.evidenceLabel}`;
+          right.className = 'font-bold text-[#1D4ED8]';
         } else if (beforeItem && !afterItem) {
-          row.className = 'p-3.5 rounded-[4px] bg-[#FBF3E2] border-2 border-[#8A5A00]/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
+          row.className = 'p-4 rounded-2xl bg-[#FFFBEB] border-2 border-[#B45309]/40 flex flex-wrap items-center justify-between gap-2 text-[13.5px]';
           left.textContent = beforeItem.name;
-          right.textContent = `REMOVED  (${beforeItem.evidenceLabel})`;
-          right.className = 'font-bold text-[#8A5A00]';
+          right.textContent = isZh ? `已移除（原状态：${shortFindingPill(beforeItem)}）` : `REMOVED  (${beforeItem.evidenceLabel})`;
+          right.className = 'font-bold text-[#B45309]';
         } else if (beforeItem && afterItem) {
           left.textContent = afterItem.name;
+          const bLbl = shortFindingPill(beforeItem);
+          const aLbl = shortFindingPill(afterItem);
           const same =
             beforeItem.evidenceState === afterItem.evidenceState &&
             beforeItem.evidenceKind === afterItem.evidenceKind &&
@@ -604,35 +789,42 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           const aR = effectiveRank(afterItem.evidenceState, afterItem.evidenceKind);
 
           if (same) {
-            row.className = 'p-3 rounded-[3px] bg-white/70 border border-black/6 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#4B5563]';
-            right.textContent = `${beforeItem.evidenceLabel}  (unchanged)`;
+            row.className = 'p-3.5 rounded-2xl bg-white/80 border border-black/6 flex flex-wrap items-center justify-between gap-2 text-[13.5px] text-[#555555]';
+            right.textContent = isZh ? `${bLbl}（无变化）` : `${beforeItem.evidenceLabel}  (unchanged)`;
           } else if (bR.known && !aR.known) {
-            // Never paint classical_only -> unknown as IMPROVED! (Pi P2-8)
             regressedCount++;
-            row.className = 'p-3.5 rounded-[4px] bg-[#FCEBEE] border-2 border-[#C8102E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
-            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED (UNKNOWN)`;
-            right.className = 'font-bold text-[#C8102E]';
+            row.className = 'p-4 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] flex flex-wrap items-center justify-between gap-2 text-[13.5px]';
+            right.textContent = isZh
+              ? `${bLbl}  →  ${aLbl}  ⚠ 状态回退（变为未知）`
+              : `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED (UNKNOWN)`;
+            right.className = 'font-bold text-[#C81E1E]';
           } else if (bR.known && aR.known && aR.rank < bR.rank) {
             regressedCount++;
-            row.className = 'p-3.5 rounded-[4px] bg-[#FCEBEE] border-2 border-[#C8102E] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
-            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED`;
-            right.className = 'font-bold text-[#C8102E]';
+            row.className = 'p-4 rounded-2xl bg-[#FEF2F2] border-2 border-[#C81E1E] flex flex-wrap items-center justify-between gap-2 text-[13.5px]';
+            right.textContent = isZh
+              ? `${bLbl}  →  ${aLbl}  ⚠ 状态回退`
+              : `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ⚠ REGRESSED`;
+            right.className = 'font-bold text-[#C81E1E]';
           } else if (beforeItem.evidenceState === 'classical_only' && aR.known && aR.rank >= 3) {
-            // Mirror CLI DiffReports: only classical_only -> PQC counts as Posture Improved (Codex P1-3)
             improvedCount++;
-            row.className = 'p-3.5 rounded-[4px] bg-white border-2 border-[#1F7A3A] flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
-            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ✓ IMPROVED`;
-            right.className = 'font-bold text-[#1F7A3A]';
+            row.className = 'p-4 rounded-2xl bg-white border-2 border-[#3CD600] flex flex-wrap items-center justify-between gap-2 text-[13.5px]';
+            right.textContent = isZh
+              ? `${bLbl}  →  ${aLbl}  ✓ 已升级就绪`
+              : `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ✓ IMPROVED`;
+            right.className = 'font-bold text-[#1D8C00]';
           } else if ((!bR.known && aR.known && aR.rank >= 3) || (bR.known && aR.known && aR.rank > bR.rank)) {
-            // Mirror CLI DiffReports: capable/configured/unknown -> stronger observation is Evidence Strengthened, NOT remediation proof
             strengthenedCount++;
-            row.className = 'p-3.5 rounded-[4px] bg-[#EAF0F7] border-2 border-[#2F4A6D]/50 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
-            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ↑ EVIDENCE STRENGTHENED`;
-            right.className = 'font-bold text-[#2F4A6D]';
+            row.className = 'p-4 rounded-2xl bg-[#EEF4FF] border-2 border-[#1D4ED8]/50 flex flex-wrap items-center justify-between gap-2 text-[13.5px]';
+            right.textContent = isZh
+              ? `${bLbl}  →  ${aLbl}  ↑ 证据增强`
+              : `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ↑ EVIDENCE STRENGTHENED`;
+            right.className = 'font-bold text-[#1D4ED8]';
           } else {
-            row.className = 'p-3.5 rounded-[4px] bg-[#FBF3E2] border-2 border-[#8A5A00]/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono';
-            right.textContent = `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ~ CHANGED`;
-            right.className = 'font-bold text-[#8A5A00]';
+            row.className = 'p-4 rounded-2xl bg-[#FFFBEB] border-2 border-[#B45309]/40 flex flex-wrap items-center justify-between gap-2 text-[13.5px]';
+            right.textContent = isZh
+              ? `${bLbl}  →  ${aLbl}  ~ 已变更`
+              : `${beforeItem.evidenceLabel}  →  ${afterItem.evidenceLabel}  ~ CHANGED`;
+            right.className = 'font-bold text-[#B45309]';
           }
         }
 
@@ -643,7 +835,9 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       const hostLabel = bAssetId ? `${baselineReport.hostname} (${bAssetId})` : `${baselineReport.hostname} → ${compareReport.hostname}`;
       setText(
         'diff-headline',
-        `${hostLabel} | Improved: ${improvedCount} · Evidence+: ${strengthenedCount} · Regressed: ${regressedCount} | Live: ${dLive >= 0 ? '+' : ''}${dLive} · Classical: ${dCls >= 0 ? '+' : ''}${dCls}${idWarn}${rulesNote}`
+        isZh
+          ? `${hostLabel} ｜ 已升级：${improvedCount} · 证据增强：${strengthenedCount} · 回退：${regressedCount} ｜ 实测启用 ${dLive >= 0 ? '+' : ''}${dLive} · 仅传统 ${dCls >= 0 ? '+' : ''}${dCls}${idWarn}${rulesNote}`
+          : `${hostLabel} | Improved: ${improvedCount} · Evidence+: ${strengthenedCount} · Regressed: ${regressedCount} | Live: ${dLive >= 0 ? '+' : ''}${dLive} · Classical: ${dCls >= 0 ? '+' : ''}${dCls}${idWarn}${rulesNote}`
       );
     }
 
@@ -653,21 +847,26 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
 
       const tag = document.getElementById('audit-source-tag');
       if (tag) {
-        tag.textContent = isRealLocal ? 'LOADED LOCALLY FROM YOUR DISK (0B UPLOADED)' : 'DEMO SAMPLE (NOT YOUR HOST)';
+        tag.textContent = isZh
+          ? isRealLocal
+            ? '本地文件 · 零字节上传'
+            : '示例数据（非当前主机）'
+          : isRealLocal
+            ? 'LOADED LOCALLY FROM YOUR DISK (0B UPLOADED)'
+            : 'DEMO SAMPLE (NOT YOUR HOST)';
         tag.className = isRealLocal
-          ? 'px-2.5 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[11.5px] font-bold'
-          : 'px-2.5 py-0.5 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-mono text-[11.5px] font-bold';
+          ? 'inline-block px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold'
+          : 'inline-block px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
       }
 
       setText('audit-hostname', rep.hostname);
-      setText('audit-meta', `${rep.os} · kernel ${rep.kernel} (${rep.arch}) · ${rep.scannedAt}`);
+      setText('audit-meta', `${rep.os} · ${rep.arch}`);
       setText('cov-live', rep.coverage.observedLive);
       setText('cov-cap', rep.coverage.capable + rep.coverage.configured);
       setText('cov-cls', rep.coverage.classicalOnly);
       setText('cov-unk', rep.coverage.unknown);
       setText('cov-tot', rep.coverage.totalItems);
 
-      // Render optional MiPing & Xinchuang panel safely via DOM textContent
       const mpPanel = document.getElementById('miping-panel');
       const mpStd = document.getElementById('miping-standard');
       const mpDisc = document.getElementById('miping-disclaimer');
@@ -677,18 +876,22 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       if (mpPanel && mpStd && mpDisc && mpTracks && mpCtrls && xcBox) {
         if (rep.miping || rep.xinchuang) {
           mpPanel.classList.remove('hidden');
-          mpStd.textContent = rep.miping?.standard || 'XINCHUANG READ-ONLY HOST METADATA';
-          mpDisc.textContent = rep.miping?.disclaimer || 'Read-only domestic hardware/kernel metadata (does not replace formal commercial crypto certification).';
+          mpStd.textContent = rep.miping?.standard || (isZh ? '信创主机只读观测元数据' : 'XINCHUANG READ-ONLY HOST METADATA');
+          mpDisc.textContent =
+            rep.miping?.disclaimer ||
+            (isZh
+              ? '仅客观采集宿主机软硬件密码支撑线索，不替代商用密码应用安全性评估（密评）正式结论。'
+              : 'Read-only domestic hardware/kernel metadata (does not replace formal commercial crypto certification).');
           mpTracks.textContent = '';
           mpCtrls.textContent = '';
           (rep.miping?.tracks || []).forEach((tr) => {
             const card = document.createElement('div');
-            card.className = 'p-3 rounded-[3px] bg-[#F7F8FA] border border-black/6 text-xs';
+            card.className = 'p-4 rounded-2xl bg-[#FAFAFA] border border-black/6 text-[13.5px]';
             const head = document.createElement('div');
-            head.className = 'font-mono font-bold text-[#111418]';
-            head.textContent = `${tr.track} · ${tr.status}`;
+            head.className = 'font-bold text-[#141414]';
+            head.textContent = `${formatMipingTrack(tr.track)} · ${formatMipingStatus(tr.status)}`;
             const body = document.createElement('div');
-            body.className = 'text-[#4B5563] mt-1 leading-relaxed';
+            body.className = 'text-[#555555] mt-1 leading-relaxed';
             body.textContent = tr.detail;
             card.appendChild(head);
             card.appendChild(body);
@@ -696,26 +899,26 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           });
           (rep.miping?.controls || []).forEach((c) => {
             const row = document.createElement('div');
-            row.className = 'p-3 rounded-[3px] bg-[#F7F8FA] border border-black/6 flex flex-wrap items-start justify-between gap-2 text-xs';
+            row.className = 'p-4 rounded-2xl bg-[#FAFAFA] border border-black/6 flex flex-wrap items-start justify-between gap-3 text-[14px]';
             const left = document.createElement('div');
             left.className = 'min-w-0 flex-1';
             const title = document.createElement('div');
-            title.className = 'font-bold text-[#111418]';
+            title.className = 'font-bold text-[#141414]';
             title.textContent = `${c.controlId} · ${c.title} (${c.layer})`;
             const sum = document.createElement('div');
-            sum.className = 'text-[#4B5563] mt-0.5';
+            sum.className = 'text-[#555555] mt-1 leading-relaxed';
             sum.textContent = c.summary;
             left.appendChild(title);
             left.appendChild(sum);
             const badge = document.createElement('span');
-            badge.className = `px-2.5 py-0.5 rounded-full font-mono text-[11.5px] font-bold shrink-0 ${
+            badge.className = `px-3 py-1 rounded-full text-[12.5px] font-bold shrink-0 ${
               c.status === 'evidence_observed'
-                ? 'bg-[#E8F3EC] text-[#1F7A3A]'
+                ? 'bg-[#E8FDE0] text-[#1D8C00]'
                 : c.status === 'gap_detected'
-                  ? 'bg-[#FCEBEE] text-[#C8102E]'
-                  : 'bg-[#FBF3E2] text-[#8A5A00]'
+                  ? 'bg-[#FEF2F2] text-[#C81E1E]'
+                  : 'bg-[#FFFBEB] text-[#B45309]'
             }`;
-            badge.textContent = c.status;
+            badge.textContent = formatMipingStatus(c.status);
             row.appendChild(left);
             row.appendChild(badge);
             mpCtrls.appendChild(row);
@@ -724,14 +927,28 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           if (rep.xinchuang) {
             xcBox.classList.remove('hidden');
             const lines: string[] = [];
-            if (rep.xinchuang.cpuVendor) lines.push(`CPU Candidate: ${rep.xinchuang.cpuVendor}${rep.xinchuang.cpuModel ? ` (${rep.xinchuang.cpuModel})` : ''}`);
-            if (rep.xinchuang.cpuFlagsGm?.length) lines.push(`CPU GM ISA Flags: ${rep.xinchuang.cpuFlagsGm.join(', ')}`);
-            if (rep.xinchuang.gmKernelStatus) {
-              lines.push(`Kernel /proc/crypto GM: ${rep.xinchuang.gmKernelStatus} (SM3=${rep.xinchuang.sm3Drivers?.length || 0}, SM4=${rep.xinchuang.sm4Drivers?.length || 0}, SM2=${rep.xinchuang.sm2Drivers?.length || 0}, ZUC=${rep.xinchuang.zucDrivers?.length || 0})`);
+            if (rep.xinchuang.cpuVendor) {
+              lines.push(
+                `${isZh ? '处理器识别' : 'CPU Candidate'}: ${rep.xinchuang.cpuVendor}${rep.xinchuang.cpuModel ? ` (${rep.xinchuang.cpuModel})` : ''}`
+              );
             }
-            if (rep.xinchuang.pkcs11Modules?.length) lines.push(`PKCS#11 Modules (read-only): ${rep.xinchuang.pkcs11Modules.join(', ')}`);
-            if (rep.xinchuang.sdfMiddleware?.length) lines.push(`SDF/SKF Middleware (read-only): ${rep.xinchuang.sdfMiddleware.join(', ')}`);
-            if (rep.xinchuang.pciAccelerators?.length) lines.push(`PCIe Accelerators (read-only): ${rep.xinchuang.pciAccelerators.join('; ')}`);
+            if (rep.xinchuang.cpuFlagsGm?.length) {
+              lines.push(`${isZh ? '国密指令集标志' : 'CPU GM ISA Flags'}: ${rep.xinchuang.cpuFlagsGm.join(', ')}`);
+            }
+            if (rep.xinchuang.gmKernelStatus) {
+              lines.push(
+                `${isZh ? '内核国密模块 (/proc/crypto)' : 'Kernel /proc/crypto GM'}: ${rep.xinchuang.gmKernelStatus} (SM3=${rep.xinchuang.sm3Drivers?.length || 0}, SM4=${rep.xinchuang.sm4Drivers?.length || 0}, SM2=${rep.xinchuang.sm2Drivers?.length || 0}, ZUC=${rep.xinchuang.zucDrivers?.length || 0})`
+              );
+            }
+            if (rep.xinchuang.pkcs11Modules?.length) {
+              lines.push(`${isZh ? 'PKCS#11 模块（只读发现）' : 'PKCS#11 Modules (read-only)'}: ${rep.xinchuang.pkcs11Modules.join(', ')}`);
+            }
+            if (rep.xinchuang.sdfMiddleware?.length) {
+              lines.push(`${isZh ? 'SDF/SKF 密码中间件（只读发现）' : 'SDF/SKF Middleware (read-only)'}: ${rep.xinchuang.sdfMiddleware.join(', ')}`);
+            }
+            if (rep.xinchuang.pciAccelerators?.length) {
+              lines.push(`${isZh ? 'PCIe 密码加速卡（只读发现）' : 'PCIe Accelerators (read-only)'}: ${rep.xinchuang.pciAccelerators.join('; ')}`);
+            }
             lines.forEach((ln) => {
               const div = document.createElement('div');
               div.textContent = ln;
@@ -752,26 +969,38 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           const btn = document.createElement('button');
           btn.type = 'button';
           const isSel = f.id === selectedFindingId;
-          btn.className = `w-full text-left px-5 py-4 transition-colors cursor-pointer flex items-start justify-between gap-4 ${
-            isSel ? 'bg-[#E8F3EC]/45 border-l-4 border-l-[#1F7A3A]' : 'hover:bg-[#F7F8FA] border-l-4 border-l-transparent'
+          btn.className = `w-full text-left px-6 py-4.5 transition-colors cursor-pointer flex items-start justify-between gap-4 ${
+            isSel ? 'bg-[#E8FDE0]/45 border-l-4 border-l-[#3CD600]' : 'hover:bg-[#FAFAFA] border-l-4 border-l-transparent'
           }`;
 
           const left = document.createElement('div');
-          left.className = 'min-w-0';
+          left.className = 'min-w-0 flex-1';
           const cat = document.createElement('div');
-          cat.className = 'text-[11.5px] text-[#2F4A6D] font-semibold';
+          cat.className = 'text-[13px] font-medium text-[#666666]';
           cat.textContent = `${f.category} · ${f.version}`;
           const name = document.createElement('div');
-          name.className = 'font-bold text-sm text-[#111418] mt-0.5';
+          name.className = 'font-extrabold text-[16px] text-[#141414] mt-0.5';
           name.textContent = f.name;
           const sum = document.createElement('div');
-          sum.className = 'text-xs text-[#4B5563] mt-1 leading-relaxed';
+          sum.className = 'text-[14px] text-[#555555] mt-1 leading-relaxed';
           sum.textContent = f.summary;
           left.append(cat, name, sum);
 
+          if (f.algorithmsFound && f.algorithmsFound.length > 0) {
+            const algWrap = document.createElement('div');
+            algWrap.className = 'mt-2 flex flex-wrap gap-1.5';
+            f.algorithmsFound.slice(0, 6).forEach((alg) => {
+              const chip = document.createElement('span');
+              chip.className = 'px-2.5 py-0.5 rounded-md bg-[#F2F3F5] text-[#333333] font-mono text-[12px] font-medium';
+              chip.textContent = alg;
+              algWrap.appendChild(chip);
+            });
+            left.appendChild(algWrap);
+          }
+
           const badge = document.createElement('span');
-          badge.className = `shrink-0 px-2.5 py-1 rounded-full font-mono text-[12.5px] font-bold ${pillStyle(f.evidenceState)}`;
-          badge.textContent = f.evidenceLabel;
+          badge.className = `shrink-0 px-3 py-1 rounded-full text-[12.5px] font-bold ${pillStyle(f.evidenceState)}`;
+          badge.textContent = shortFindingPill(f);
 
           btn.append(left, badge);
           btn.addEventListener('click', () => {
@@ -792,8 +1021,8 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       if (!file) return;
       if (file.size > MAX_FILE_BYTES) {
         if (msg) {
-          msg.textContent = 'File exceeds 5MB limit.';
-          msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-[3px] bg-[#FCEBEE] text-[#C8102E]';
+          msg.textContent = isZh ? '文件大小超过 5MB 上限。' : 'File exceeds 5MB limit.';
+          msg.className = 'mt-4 text-[13.5px] font-medium p-3.5 rounded-xl bg-[#FEF2F2] text-[#C81E1E]';
         }
         return;
       }
@@ -814,16 +1043,20 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
           selectedFindingId = valid.findings[0]?.id || '';
           const saved = await saveSlot(slot, valid);
           if (msg) {
-            msg.textContent = saved
-              ? `✓ Validated & loaded "${valid.hostname}" locally (0 bytes uploaded; saved to browser IndexedDB).`
-              : `✓ Validated & loaded "${valid.hostname}" in memory (0 bytes uploaded; browser IndexedDB storage unavailable).`;
-            msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-[3px] bg-[#E8F3EC] text-[#1F7A3A]';
+            msg.textContent = isZh
+              ? saved
+                ? `✓ 已在本地校验并加载「${valid.hostname}」（零字节上传，已存入浏览器本地缓存）。`
+                : `✓ 已在本地内存中加载「${valid.hostname}」（零字节上传）。`
+              : saved
+                ? `✓ Validated & loaded "${valid.hostname}" locally (0 bytes uploaded; saved to browser IndexedDB).`
+                : `✓ Validated & loaded "${valid.hostname}" in memory (0 bytes uploaded; browser IndexedDB storage unavailable).`;
+            msg.className = 'mt-4 text-[13.5px] font-medium p-3.5 rounded-xl bg-[#E8FDE0] text-[#1D8C00]';
           }
           renderAll();
         } catch (err) {
           if (msg) {
-            msg.textContent = err instanceof Error ? err.message : 'Invalid report JSON.';
-            msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-[3px] bg-[#FCEBEE] text-[#C8102E]';
+            msg.textContent = err instanceof Error ? err.message : isZh ? '无效的报告 JSON 格式。' : 'Invalid report JSON.';
+            msg.className = 'mt-4 text-[13.5px] font-medium p-3.5 rounded-xl bg-[#FEF2F2] text-[#C81E1E]';
           }
         }
       };
@@ -865,11 +1098,13 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       const msg = document.getElementById('import-msg');
       if (msg) {
         if (cleared) {
-          msg.textContent = '✓ Cleared browser IndexedDB snapshots.';
-          msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-[3px] bg-[#F4F5F7] text-[#111418]';
+          msg.textContent = isZh ? '✓ 已清除浏览器本地缓存快照。' : '✓ Cleared browser IndexedDB snapshots.';
+          msg.className = 'mt-4 text-[13.5px] font-medium p-3.5 rounded-xl bg-[#F4F5F6] text-[#141414]';
         } else {
-          msg.textContent = '⚠ Could not clear IndexedDB (browser storage blocked or locked); cleared in-memory view only.';
-          msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-[3px] bg-[#FBF3E2] text-[#8A5A00]';
+          msg.textContent = isZh
+            ? '⚠ 浏览器存储受限，已重置当前页面内存视图。'
+            : '⚠ Could not clear IndexedDB (browser storage blocked or locked); cleared in-memory view only.';
+          msg.className = 'mt-4 text-[13.5px] font-medium p-3.5 rounded-xl bg-[#FFFBEB] text-[#B45309]';
         }
       }
       renderAll();
@@ -888,7 +1123,6 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       note?: string;
     }
 
-    // Reviewed CycloneDX 1.7 / 1.6 algorithm registry synced verbatim with Go report/cbom.go
     const REVIEWED_CBOM_REGISTRY: Record<string, ReviewedAlgMeta> = {
       'ML-KEM-512': { canonicalName: 'ML-KEM-512', bomRef: 'crypto-ml-kem-512', primitive: 'kem', algorithmFamily: 'ML-KEM', parameterSetId: '512', classicalSecBits: 128, nistLevel: 1 },
       'ML-KEM-768': { canonicalName: 'ML-KEM-768', bomRef: 'crypto-ml-kem-768', primitive: 'kem', algorithmFamily: 'ML-KEM', parameterSetId: '768', classicalSecBits: 192, nistLevel: 3 },
@@ -938,7 +1172,6 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       'CURVE25519-SHA256': { canonicalName: 'curve25519-sha256', bomRef: 'crypto-curve25519-sha256', primitive: 'key-agree', algorithmFamily: 'ECDH', ellipticCurve: 'other/Curve25519', classicalSecBits: 128, nistLevel: 0 },
     };
 
-    // Deterministic 32-bit FNV-1a hex suffix to prevent unknown algorithm bom-ref collisions (Codex P2-3)
     function shortStableHash(input: string): string {
       let h = 0x811c9dc5;
       for (let i = 0; i < input.length; i++) {
@@ -971,8 +1204,10 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
       if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') {
         const msg = document.getElementById('import-msg');
         if (msg) {
-          msg.textContent = 'Browser Web Crypto randomUUID() is required to generate a valid CycloneDX serialNumber.';
-          msg.className = 'mt-3 font-mono text-xs p-2.5 rounded-[3px] bg-[#FCEBEE] text-[#C8102E]';
+          msg.textContent = isZh
+            ? '需要浏览器 Web Crypto 支持以生成 CycloneDX 序列号。'
+            : 'Browser Web Crypto randomUUID() is required to generate a valid CycloneDX serialNumber.';
+          msg.className = 'mt-4 text-[13.5px] font-medium p-3.5 rounded-xl bg-[#FEF2F2] text-[#C81E1E]';
         }
         return;
       }
@@ -1092,9 +1327,10 @@ tar -xzf "updatetls_\${VER}_linux_\${ARCH}.tar.gz" updatetls
     document.getElementById('copy-go-cli')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget as HTMLButtonElement | null;
       if (!btn) return;
+      const orig = btn.textContent || '';
       await navigator.clipboard.writeText(document.getElementById('cli-go-cmd')?.textContent || '');
-      btn.textContent = 'Copied!';
-      setTimeout(() => (btn.textContent = 'Copy Commands'), 1300);
+      btn.textContent = isZh ? '已复制' : 'Copied!';
+      setTimeout(() => (btn.textContent = orig), 1300);
     });
 
     loadSlots();

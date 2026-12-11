@@ -1,0 +1,605 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { getTurnstileSiteKey } from '../../lib/scanGate';
+import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return Astro.redirect('/en/march-2027/', 301);
+const isZh = lang === 'zh';
+const turnstileSiteKey = getTurnstileSiteKey();
+
+const title = isZh
+  ? '我的网站 2027 年 3 月还打得开吗？Chrome 证书停信一键自查'
+  : 'Will My Website Still Open in March 2027? Chrome Certificate Distrust Check';
+
+const desc = isZh
+  ? '2027 年 3 月 15 日起 Chrome 164+ 计划停止信任 ECDSA P-256 中间与根 CA 证书（约波及全球 25% 未过期证书链）。输入域名 3 秒免费自查你的网站是否会弹出红色不安全拦截警告，并获取无痛修复清单。'
+  : 'Starting March 15, 2027, Chrome 164+ plans to distrust ECDSA P-256 intermediate and root CA certificates (~25% of active chains). Enter your domain for an instant plain-English check and 3-step fix guide.';
+
+const faqs = isZh
+  ? [
+      {
+        q: '为什么我的 SSL 证书明明没过期，2027 年 3 月却可能打不开？',
+        a: '浏览器判断网站安全不仅看你自己的站点证书是否过期，还要一路向上核验签发机构的“中间 CA”和“根证书”。Google 已正式宣布自 2027 年 3 月 15 日（Chrome 164+）起停止信任使用 ECDSA P-256 密钥的中间与根 CA。一旦你网站的证书链依赖这类旧中间 CA 且无备用路径，访客就会直接看到整页“您的连接不是私密连接”拦截警告。',
+      },
+      {
+        q: '我用的是 Let’s Encrypt 或云厂商 90 天自动续期，就一定没事吗？',
+        a: '大多数主流 CA 会在截止日前把默认签发链切换到 RSA 或 ECDSA P-384 中间证书，正常自动续期的站点通常能平滑过渡。但如果你在 acme.sh 或 Certbot 中手动写死了 --preferred-chain（指定旧链），或者使用了不自动刷新中间证书链的旧版面板/网关，续期后依然可能停留在被停信路径上，因此务必实测确认。',
+      },
+      {
+        q: '我自己的网站服务器密钥也是 ECDSA P-256，必须马上换成 RSA 吗？',
+        a: '不需要恐慌。2027 年 3 月 15 日强制停信针对的是“上级 CA 签发机构密钥（中间 CA 与根 CA）”，而不是你网站自身的末端叶子证书（Leaf Certificate）。虽然 Google 建议未来逐步升级站点密钥，但现阶段只要你的上级 CA 链是 RSA 或 P-384，你的 P-256 站点证书依然可以正常打开。',
+      },
+      {
+        q: '检测结果显示“当前链受影响”，我现在该立刻做什么？',
+        a: '先看诊断卡中的“当前证书到期时间”。如果到期时间早于 2027-03-15 且开启了自动续期，只需在下次续期后回来复测一次，并检查脚本里没有锁死旧链名称；如果是手动购买上传的一年期商业证书且跨越 2027 年 3 月，请联系证书服务商重新签发基于 RSA 或 ECDSA P-384 中间 CA 的证书包并替换部署。',
+      },
+    ]
+  : [
+      {
+        q: 'Why could my website fail to open in March 2027 even if my SSL certificate has not expired?',
+        a: 'Browsers validate the entire trust path from your leaf certificate up through Intermediate and Root CAs. Starting March 15, 2027 (Chrome 164+), Chrome plans to stop trusting Intermediate and Root CA certificates that use ECDSA P-256 keys. If every valid path for your domain relies on a P-256 CA, visitors will hit a full-page privacy error.',
+      },
+      {
+        q: 'I use 90-day automated ACME renewals (Let’s Encrypt / Google Trust Services). Am I automatically safe?',
+        a: 'Most ACME CAs will rotate their default issuing intermediates to RSA or ECDSA P-384 ahead of March 2027. However, if your Certbot or acme.sh scripts pin --preferred-chain, or if an appliance caches old intermediate bundles, automated renewals can still serve a distrusted chain.',
+      },
+      {
+        q: 'My own server leaf key uses ECDSA P-256. Will Chrome block my leaf key in March 2027?',
+        a: 'No. The March 15, 2027 enforcement targets CA keys (Intermediate and Root CAs), not subscriber leaf keys. As long as your issuing CA path uses RSA or ECDSA P-384, your site will open normally.',
+      },
+      {
+        q: 'My domain shows "Affected" today. What should I do right now?',
+        a: 'Check your current certificate expiration date. If it expires before March 15, 2027 and renews automatically, remove any hardcoded --preferred-chain flags and re-test after your next renewal. If you manually installed a long-lived certificate expiring after March 15, 2027, reissue it under an RSA or P-384 intermediate CA.',
+      },
+    ];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      name: title,
+      description: desc,
+      url: `https://updatetls.dev/${lang}/march-2027/`,
+      inLanguage: isZh ? 'zh-Hans' : 'en',
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    },
+  ],
+};
+---
+
+<AxnixLayout
+  lang={lang}
+  title={title}
+  description={desc}
+  subPath="march-2027"
+  activeNav="chrome2027"
+  jsonLd={jsonLd}
+  includeTurnstileScript={Boolean(turnstileSiteKey)}
+>
+  <!-- =================================================================== -->
+  <!-- Hero + Instant Plain-Language March 2027 Checker                    -->
+  <!-- =================================================================== -->
+  <section class="ax-hero-bloom pt-12 pb-16 border-b border-black/6">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#141414] text-white text-[13px] font-bold shadow-xs">
+        <span class="w-2 h-2 rounded-full bg-[#A5FD02]"></span>
+        <span>{isZh ? '2027 年 3 月 15 日大限将至 · 站长免费自查专题' : 'March 15, 2027 Chrome Deadline · Free Site Owner Check'}</span>
+      </div>
+
+      <h1 class="text-[38px] sm:text-[54px] lg:text-[62px] font-extrabold tracking-[-0.038em] leading-[1.08] text-[#141414]">
+        {isZh ? '我的网站 2027 年 3 月' : 'Will my website still open'}<br />
+        {isZh ? '还能正常打开吗？' : 'in March 2027?'}
+      </h1>
+
+      <p class="text-[16.5px] sm:text-[18px] text-[#454545] max-w-2xl mx-auto leading-[1.68]">
+        {isZh
+          ? 'Chrome 已宣布自 2027-03-15 起停信使用 ECDSA P-256 密钥的中间与根 CA 证书（当前约四分之一网站处于该链上）。输入你的域名，3 秒给出大白话诊断结论。'
+          : 'Chrome plans to stop trusting ECDSA P-256 intermediate and root CA certificates on March 15, 2027. Enter your domain below for a 3-second plain-English verdict.'}
+      </p>
+    </div>
+
+    <!-- Double-Bezel Instant Self-Check Card -->
+    <div class="max-w-[960px] mx-auto px-4 sm:px-6 mt-8">
+      <div class="p-2 rounded-[32px] bg-black/[0.045] ring-1 ring-black/8 shadow-[0_28px_80px_-22px_rgba(0,0,0,0.13)]">
+        <div class="rounded-[26px] bg-white overflow-hidden">
+          <div id="m27-beam" class="h-[3px] w-full bg-transparent"></div>
+
+          <div class="p-6 sm:p-9 space-y-6">
+            <form
+              id="m27-form"
+              class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2 rounded-2xl sm:rounded-full bg-[#F6F8F5] border border-black/10 focus-within:bg-white focus-within:border-[#3CD600] focus-within:shadow-[0_14px_38px_-10px_rgba(60,214,0,0.3)] transition-all"
+            >
+              <div class="flex-1 flex items-center pl-4 pr-2 min-w-0">
+                <span class="font-mono text-[14.5px] text-[#787878] select-none shrink-0">https://</span>
+                <input
+                  id="m27-input"
+                  type="text"
+                  value="cloudflare.com"
+                  placeholder={isZh ? '输入你的网站域名，如 example.com' : 'yourdomain.com'}
+                  autocomplete="off"
+                  spellcheck="false"
+                  class="w-full py-2.5 pl-1.5 pr-2 bg-transparent font-mono text-[16.5px] font-bold text-[#141414] focus:outline-none"
+                />
+              </div>
+              <button
+                id="m27-submit"
+                type="submit"
+                class="px-8 py-3 rounded-full bg-[#3CD600] hover:bg-[#141414] hover:text-white text-[#111111] text-[15px] font-extrabold transition-colors cursor-pointer shrink-0"
+              >
+                <span id="m27-submit-label">{isZh ? '立即自查' : 'Check My Site'}</span>
+              </button>
+            </form>
+
+            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
+              <span>{isZh ? '点选实测示例：' : 'Try live examples:'}</span>
+              {QUICK_DOMAINS.map((h) => (
+                <button
+                  type="button"
+                  data-m27-quick={h}
+                  class="font-mono font-semibold text-[#3E3E3E] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 cursor-pointer"
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+
+            {turnstileSiteKey && (
+              <div class="flex justify-center">
+                <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
+              </div>
+            )}
+
+            <div id="m27-error" class="hidden px-4 py-3 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[14px] text-[#C81E1E] font-medium"></div>
+
+            <!-- Plain-Language Verdict Box -->
+            <div id="m27-verdict-box" class="rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 p-6 sm:p-7 space-y-3 transition-colors">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <span id="m27-badge" class="px-3 py-1 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[13px] font-extrabold">
+                    {isZh ? '示例诊断 · 需关注续期切换' : 'DEMO · Watch Renewal Chain'}
+                  </span>
+                  <span id="m27-meta" class="font-mono text-[13.5px] text-[#5E5E5E]">cloudflare.com · Chrome 根库 v45</span>
+                </div>
+                <a
+                  id="m27-deep-link"
+                  href={buildCanonicalPath(lang, 'chrome-2027')}
+                  class="text-[13.5px] font-extrabold text-[#141414] hover:text-[#1D8C00] underline underline-offset-4"
+                >
+                  {isZh ? '查看完整技术路径与 SCT 报告 →' : 'View Full Technical Chain Report →'}
+                </a>
+              </div>
+
+              <h2 id="m27-headline" class="text-[22px] sm:text-[26px] font-extrabold tracking-tight text-[#141414] leading-snug">
+                {isZh
+                  ? '当前上级中间 CA 命中了 2027.03 停信名单，但你的证书会在截止日前自动轮换'
+                  : 'Current intermediate CA is on the 2027 distrust list, but your leaf renews before the deadline'}
+              </h2>
+
+              <p id="m27-advice" class="text-[15px] text-[#3E3E3E] leading-relaxed">
+                {isZh
+                  ? '实测发现该站点当前使用的中间证书（WE1）采用 ECDSA P-256 密钥。由于当前证书在 2027-03-15 前到期且由边缘自动托管续期，无需手动停机抢修；只需确认没有在脚本中硬编码锁死旧中间链即可。'
+                  : 'Your current intermediate CA (WE1) uses an ECDSA P-256 key. Because this certificate expires before March 15, 2027 under automated renewal, simply ensure no ACME script pins a legacy preferred-chain.'}
+              </p>
+            </div>
+
+            <!-- 3 Plain-Human Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-5 rounded-2xl bg-[#F8F9F7] border border-black/7 space-y-1.5">
+                <div class="text-[13.5px] font-bold text-[#666666]">{isZh ? '上级签发机构（决定性因素）' : 'Issuing Intermediate CA'}</div>
+                <div id="m27-ca-val" class="text-[17px] font-extrabold text-[#C81E1E] truncate">WE1 · ECDSA P-256</div>
+                <div id="m27-ca-sub" class="text-[13px] text-[#5E5E5E]">{isZh ? '命中 2027-03-15 停信范围' : 'Subject to March 2027 distrust'}</div>
+              </div>
+
+              <div class="p-5 rounded-2xl bg-[#F8F9F7] border border-black/7 space-y-1.5">
+                <div class="text-[13.5px] font-bold text-[#666666]">{isZh ? '你自己的网站证书到期日' : 'Your Leaf Certificate Expiry'}</div>
+                <div id="m27-leaf-val" class="font-mono text-[17px] font-extrabold text-[#141414] truncate">2027-02-25</div>
+                <div id="m27-leaf-sub" class="text-[13px] text-[#1D8C00] font-semibold">{isZh ? '早于大限到期，续期可自动换链' : 'Expires before deadline (auto-rotates)'}</div>
+              </div>
+
+              <div class="p-5 rounded-2xl bg-[#F8F9F7] border border-black/7 space-y-1.5">
+                <div class="text-[13.5px] font-bold text-[#666666]">{isZh ? '浏览器可用安全路径数' : 'Safe Chrome Trust Paths'}</div>
+                <div id="m27-path-val" class="text-[17px] font-extrabold text-[#141414]">
+                  {isZh ? '0 条安全 / 1 条受影响' : '0 Safe / 1 Affected'}
+                </div>
+                <div id="m27-path-sub" class="text-[13px] text-[#5E5E5E]">{isZh ? '基于 Chrome 根证书库 v45 实测' : 'Verified via Chrome Root Store v45'}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- Section 1: Visual Before/After Impact Explanation                   -->
+  <!-- =================================================================== -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 py-20 space-y-12">
+    <div class="max-w-3xl space-y-3">
+      <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-black/8 text-[13px] font-bold text-[#141414]">
+        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+        <span>{isZh ? '一图读懂停信影响' : 'What Visitors Will Actually See'}</span>
+      </span>
+      <h2 class="text-[32px] sm:text-[42px] font-extrabold tracking-[-0.032em] text-[#141414] leading-tight">
+        {isZh ? '一旦命中停信且未换链，访客看到的不是小提示，而是整页拦截' : 'Affected chains trigger a full-page browser block, not a quiet warning'}
+      </h2>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Left: Safe Chain Browser Mockup -->
+      <div class="rounded-[28px] bg-white border border-black/8 p-7 space-y-5 shadow-[0_12px_36px_-18px_rgba(0,0,0,0.08)]">
+        <div class="flex items-center justify-between">
+          <span class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[13px] font-extrabold">
+            {isZh ? '✓ 切换到 RSA / P-384 中间 CA 后' : '✓ With RSA or P-384 Intermediate CA'}
+          </span>
+          <span class="font-mono text-[13px] text-[#666666]">Chrome 164+</span>
+        </div>
+        <div class="rounded-2xl bg-[#F5F9F4] border border-[#1D8C00]/18 p-6 space-y-3">
+          <div class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-black/8 font-mono text-[13.5px] text-[#141414]">
+            <span class="text-[#1D8C00] font-bold">🔒 https://</span>
+            <span>your-website.com</span>
+          </div>
+          <div class="pt-2 space-y-1.5">
+            <div class="text-[19px] font-extrabold text-[#141414]">{isZh ? '网站秒开，业务转化零流失' : 'Loads Normally · Zero Visitor Friction'}</div>
+            <p class="text-[14.5px] text-[#4E594B] leading-relaxed">
+              {isZh
+                ? '无论你的站点自身证书采用 RSA 还是 ECDSA，只要上级中间 CA 与根证书不依赖 ECDSA P-256，所有现代与旧版浏览器均顺畅放行。'
+                : 'Your leaf certificate validates cleanly through an RSA or ECDSA P-384 CA hierarchy across desktop and mobile browsers.'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Distrusted Chain Browser Block Mockup -->
+      <div class="rounded-[28px] bg-[#141414] text-white p-7 space-y-5 shadow-[0_18px_46px_-18px_rgba(0,0,0,0.28)]">
+        <div class="flex items-center justify-between">
+          <span class="px-3 py-1 rounded-full bg-red-500/20 text-red-300 text-[13px] font-extrabold">
+            {isZh ? '✕ 仍停留在 P-256 中间 CA 链上' : '✕ Stuck on P-256 Intermediate CA'}
+          </span>
+          <span class="font-mono text-[13px] text-[#9E9E9E]">2027-03-15 起</span>
+        </div>
+        <div class="rounded-2xl bg-[#1E191A] border border-red-500/30 p-6 space-y-3">
+          <div class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/50 border border-red-500/30 font-mono text-[13.5px] text-red-300">
+            <span class="font-bold">⚠ {isZh ? '不安全' : 'Not Secure'}</span>
+            <span class="text-white/80">https://your-website.com</span>
+          </div>
+          <div class="pt-2 space-y-1.5">
+            <div class="text-[19px] font-extrabold text-white">{isZh ? '您的连接不是私密连接' : 'Your connection is not private'}</div>
+            <div class="font-mono text-[13px] text-red-300">NET::ERR_CERT_AUTHORITY_INVALID</div>
+            <p class="text-[14.5px] text-[#C4B8B8] leading-relaxed">
+              {isZh
+                ? '超过 90% 的普通访客看到整页红字告警会立即关闭网页，同时第三方 Webhook、小程序请求与支付回调也会因握手校验失败直接中断。'
+                : 'Over 90% of visitors bounce on full-page certificate errors, and mobile apps or payment webhooks fail TLS verification immediately.'}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- Section 2: 3-Scenario Painless Action Playbook                      -->
+  <!-- =================================================================== -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 py-12 space-y-10">
+    <div class="max-w-3xl space-y-2.5">
+      <h2 class="text-[30px] sm:text-[40px] font-extrabold tracking-[-0.03em] text-[#141414]">
+        {isZh ? '对号入座：不同建站方式只需要做这一件事' : 'Your 3-step fix based on how you host SSL'}
+      </h2>
+      <p class="text-[16px] text-[#585858]">
+        {isZh ? '无需懂深奥的密码学，按你的网站部署方式照着检查即可：' : 'No cryptography PhD needed — follow the card matching your setup:'}
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="rounded-[26px] bg-white border border-black/8 p-7 flex flex-col justify-between gap-6">
+        <div class="space-y-3.5">
+          <span class="px-3 py-1 rounded-full bg-[#EFFCEB] text-[#1D8C00] text-[13px] font-bold">
+            {isZh ? '场景一 · CDN / 云托管证书' : 'Case 1 · Managed CDN SSL'}
+          </span>
+          <h3 class="text-[21px] font-extrabold text-[#141414]">
+            {isZh ? '使用 Cloudflare、Vercel 或云 CDN 自动证书' : 'Cloudflare, Vercel, or Cloud CDN Edge SSL'}
+          </h3>
+          <p class="text-[14.5px] text-[#555555] leading-relaxed">
+            {isZh
+              ? '平台方会在 2027 年初自动把边缘证书链轮换至合规中间 CA。你唯一要检查的是：源站服务器是否手动上传过多年期老证书，或内网直连 API 域名未走 CDN。'
+              : 'Managed CDNs automatically rotate edge chains. Just remember to check direct-to-origin API subdomains that bypass your CDN.'}
+          </p>
+        </div>
+        <a href={buildCanonicalPath(lang, 'audit')} class="text-[14px] font-extrabold text-[#141414] hover:text-[#1D8C00]">
+          {isZh ? '用离线探针顺手排查源站服务器 →' : 'Audit Origin Server Offline →'}
+        </a>
+      </div>
+
+      <div class="rounded-[26px] bg-white border border-black/8 p-7 flex flex-col justify-between gap-6">
+        <div class="space-y-3.5">
+          <span class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[13px] font-bold">
+            {isZh ? '场景二 · Certbot / acme.sh 续期' : 'Case 2 · Self-Hosted ACME'}
+          </span>
+          <h3 class="text-[21px] font-extrabold text-[#141414]">
+            {isZh ? '自建 Nginx / Caddy 使用免费自动续期脚本' : 'Nginx / Caddy with Certbot or acme.sh'}
+          </h3>
+          <p class="text-[14.5px] text-[#555555] leading-relaxed">
+            {isZh
+              ? '检查你的定时任务或部署脚本里是否写死了 --preferred-chain 参数，并将 acme.sh / Certbot 更新到最新版本，确保续期时拉取全新的 RSA 或 P-384 中间证书链。'
+              : 'Remove any hardcoded --preferred-chain flags in cron scripts and update Certbot / acme.sh so renewals pull the new RSA or P-384 intermediate chain.'}
+          </p>
+        </div>
+        <a href={buildCanonicalPath(lang, 'generator')} class="text-[14px] font-extrabold text-[#141414] hover:text-[#1D8C00]">
+          {isZh ? '生成标准 Nginx / Caddy TLS 配置 →' : 'Generate Clean Nginx / Caddy Config →'}
+        </a>
+      </div>
+
+      <div class="rounded-[26px] bg-white border border-black/8 p-7 flex flex-col justify-between gap-6">
+        <div class="space-y-3.5">
+          <span class="px-3 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[13px] font-bold">
+            {isZh ? '场景三 · 手动上传商业证书' : 'Case 3 · Manual Commercial SSL'}
+          </span>
+          <h3 class="text-[21px] font-extrabold text-[#141414]">
+            {isZh ? '在宝塔、面板或负载均衡手动粘贴 PEM 证书' : 'Manually Uploaded PEM Bundles on Panels / LBs'}
+          </h3>
+          <p class="text-[14.5px] text-[#555555] leading-relaxed">
+            {isZh
+              ? '如果上方检测提示“受影响”且证书有效期跨越 2027-03-15，请登录证书购买后台点击“重签发（Reissue）”，选择 RSA 或 ECDSA P-384 签发链重新下载替换 fullchain.pem。'
+              : 'If your certificate expires after March 15, 2027 on an affected chain, reissue it in your CA portal using an RSA or P-384 intermediate bundle and reload.'}
+          </p>
+        </div>
+        <a href={buildCanonicalPath(lang, 'chrome-2027/check-chain')} class="text-[14px] font-extrabold text-[#141414] hover:text-[#1D8C00]">
+          {isZh ? '查看命令行本地核验方法 →' : 'View CLI Chain Verification Guide →'}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- Section 3: High-Intent FAQ Drawers                                  -->
+  <!-- =================================================================== -->
+  <section class="max-w-[960px] mx-auto px-4 sm:px-8 pt-10 pb-8 space-y-6">
+    <h2 class="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-[#141414]">
+      {isZh ? '站长最关心的 4 个问题' : 'Frequently Asked Questions'}
+    </h2>
+
+    <div class="rounded-[26px] bg-white border border-black/8 divide-y divide-black/7 overflow-hidden">
+      {faqs.map((item, idx) => (
+        <details class="group" open={idx === 0}>
+          <summary class="px-6 py-5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-[#FAFBF9] transition-colors">
+            <span class="text-[16.5px] font-extrabold text-[#141414]">{item.q}</span>
+            <span class="w-7 h-7 rounded-full bg-[#F3F5F2] text-[#141414] flex items-center justify-center font-bold text-[14px] transition-transform group-open:rotate-45 shrink-0">
+              +
+            </span>
+          </summary>
+          <div class="px-6 pb-6 pt-1 text-[15px] text-[#4E4E4E] leading-[1.75]">
+            {item.a}
+          </div>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <script define:vars={{ isZh }}>
+    const form = document.getElementById('m27-form');
+    const input = document.getElementById('m27-input');
+    const submitBtn = document.getElementById('m27-submit');
+    const submitLbl = document.getElementById('m27-submit-label');
+    const beam = document.getElementById('m27-beam');
+    const errBox = document.getElementById('m27-error');
+
+    const verdictBox = document.getElementById('m27-verdict-box');
+    const badgeEl = document.getElementById('m27-badge');
+    const metaEl = document.getElementById('m27-meta');
+    const headlineEl = document.getElementById('m27-headline');
+    const adviceEl = document.getElementById('m27-advice');
+    const deepLink = document.getElementById('m27-deep-link');
+
+    const caVal = document.getElementById('m27-ca-val');
+    const caSub = document.getElementById('m27-ca-sub');
+    const leafVal = document.getElementById('m27-leaf-val');
+    const leafSub = document.getElementById('m27-leaf-sub');
+    const pathVal = document.getElementById('m27-path-val');
+    const pathSub = document.getElementById('m27-path-sub');
+
+    let busy = false;
+
+    function shortCn(subject) {
+      const s = String(subject || '');
+      const m = s.match(/(?:^|,\s*)CN=([^,]+)/i);
+      return m ? m[1].trim() : (s.slice(0, 32) || 'CA');
+    }
+
+    function setBusy(b) {
+      busy = b;
+      if (beam) beam.classList.toggle('ut-scan-beam', b);
+      if (submitBtn) submitBtn.disabled = b;
+      if (submitLbl) submitLbl.textContent = b ? (isZh ? '正在检测…' : 'Checking…') : (isZh ? '立即自查' : 'Check My Site');
+    }
+
+    function localizeErr(raw) {
+      const m = String(raw || '');
+      if (!isZh) return m || 'Check failed.';
+      if (/private|loopback|internal|reserved|ssrf/i.test(m)) return '公网自查仅支持公开域名，内网系统请使用离线探针。';
+      if (/timeout|timed out|deadline/i.test(m)) return '连接超时，请确认域名拼写正确且 443 端口可公网访问。';
+      if (/dns|resolve|no such host/i.test(m)) return '域名无法解析，请检查域名拼写是否正确。';
+      return '检测未完成，请确认该域名已开启 HTTPS 访问。';
+    }
+
+    function renderScan(d) {
+      const c27 = d.chrome2027 || {};
+      const st = c27.status || 'unknown';
+      const safeCount = Number(c27.safePathCount ?? 0);
+      const affCount = Number(c27.affectedPathCount ?? 0);
+      const verCount = Number(c27.verifiedPathCount ?? 0);
+      const expiresBefore = Boolean(c27.leafExpiresBeforeEnforcement);
+
+      const served = Array.isArray(c27.servedChain) ? c27.servedChain : [];
+      const leaf = served.find((c) => c.role === 'leaf') || served[0];
+      const inter = served.find((c) => c.role === 'intermediate_ca') || served[1];
+
+      const hostName = String(d.host || '').slice(0, 80);
+      if (metaEl) {
+        metaEl.textContent = isZh
+          ? `${hostName} · 实测耗时 ${d.tls?.handshakeMs ?? '—'} ms`
+          : `${hostName} · Live in ${d.tls?.handshakeMs ?? '—'} ms`;
+      }
+      if (deepLink && hostName) {
+        deepLink.setAttribute('href', `/${isZh ? 'zh' : 'en'}/chrome-2027/?host=${encodeURIComponent(hostName)}`);
+      }
+
+      if (st === 'not_affected_verified') {
+        if (verdictBox) verdictBox.className = 'rounded-2xl bg-[#EFFCEB] border border-[#1D8C00]/25 p-6 sm:p-7 space-y-3 transition-colors';
+        if (badgeEl) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#1D8C00] border border-[#1D8C00]/25 text-[13px] font-extrabold';
+          badgeEl.textContent = isZh ? '✓ 安全过关 · 照常打开' : '✓ Safe · Opens Normally';
+        }
+        if (headlineEl) headlineEl.textContent = isZh ? '放心！你的网站在 2027 年 3 月可以正常打开' : 'Good news! Your website will open normally in March 2027';
+        if (adviceEl) {
+          adviceEl.textContent = isZh
+            ? '我们已通过 Chrome 根证书库核验：你网站的证书信任链采用安全的中间与根 CA 密钥（不含将被停信的 ECDSA P-256 CA），访客不会遇到证书拦截警告。'
+            : 'Verified against Chrome Root Store: your certificate chain uses unaffected CA keys and will not trigger March 2027 distrust errors.';
+        }
+      } else if (st === 'affected_partial_paths') {
+        if (verdictBox) verdictBox.className = 'rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 p-6 sm:p-7 space-y-3 transition-colors';
+        if (badgeEl) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[13px] font-extrabold';
+          badgeEl.textContent = isZh ? '⚠ 存在备用链 · 建议清理旧链' : '⚠ Backup Path Exists · Prune Legacy Chain';
+        }
+        if (headlineEl) headlineEl.textContent = isZh ? '现代 Chrome 仍可走备用链打开，但建议清理受影响的交叉签名旧链' : 'Chrome has a safe backup path, but one cross-signed P-256 CA path is affected';
+        if (adviceEl) {
+          adviceEl.textContent = isZh
+            ? `共发现 ${safeCount} 条安全路径与 ${affCount} 条含 P-256 中间 CA 的旧路径。建议在 2027 年 3 月前更新服务器 fullchain 证书包，只保留新签发链。`
+            : `Found ${safeCount} safe path(s) and ${affCount} affected P-256 CA path(s). Refresh your intermediate bundle before March 2027.`;
+        }
+      } else if (st === 'affected_all_paths' || st === 'observed_p256_ca') {
+        if (expiresBefore) {
+          if (verdictBox) verdictBox.className = 'rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 p-6 sm:p-7 space-y-3 transition-colors';
+          if (badgeEl) {
+            badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[13px] font-extrabold';
+            badgeEl.textContent = isZh ? '⚠ 当前链命中停信 · 留意下次续期换链' : '⚠ Current CA Affected · Renew Before March 2027';
+          }
+          if (headlineEl) {
+            headlineEl.textContent = isZh
+              ? '当前上级中间 CA 命中 2027.03 停信名单，但你的证书会在截止日前到期轮换'
+              : 'Your current intermediate CA will be distrusted, but your cert expires before March 15, 2027';
+          }
+          if (adviceEl) {
+            adviceEl.textContent = isZh
+              ? '好消息是当前这张证书在 2027-03-15 之前就会到期。只要你开启了自动续期且未在脚本中锁死旧链（--preferred-chain），签发商切换新根链后即可自动解除风险；建议在下次续期后回来复测一次！'
+              : 'Because your current certificate expires before March 15, 2027, automated renewal onto an RSA or P-384 intermediate CA will resolve this automatically. Re-check after your next renewal.';
+          }
+        } else {
+          if (verdictBox) verdictBox.className = 'rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 p-6 sm:p-7 space-y-3 transition-colors';
+          if (badgeEl) {
+            badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#C81E1E] border border-[#C81E1E]/25 text-[13px] font-extrabold';
+            badgeEl.textContent = isZh ? '🚨 高危预警 · 需手动重签换链' : '🚨 High Risk · Reissue Required';
+          }
+          if (headlineEl) {
+            headlineEl.textContent = isZh
+              ? '高危：你的证书跨越 2027-03-15 且依赖 P-256 中间 CA，不更换将触发浏览器拦截！'
+              : 'Action needed: Your certificate expires after March 15, 2027 on a P-256 CA chain!';
+          }
+          if (adviceEl) {
+            adviceEl.textContent = isZh
+              ? '如果不重新签发替换证书链，2027 年 3 月 15 日起 Chrome 164+ 访客将直接看到整页红色不安全拦截页面。请按下方“场景三”前往证书商后台重签为 RSA 或 P-384 中间链。'
+              : 'Without reissuing onto an RSA or ECDSA P-384 intermediate CA before March 15, 2027, Chrome 164+ visitors will hit a full-page certificate error.';
+          }
+        }
+      } else {
+        if (verdictBox) verdictBox.className = 'rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 p-6 sm:p-7 space-y-3 transition-colors';
+        if (badgeEl) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[13px] font-extrabold';
+          badgeEl.textContent = isZh ? '🔎 证书链不完整 · 建议补齐' : '🔎 Incomplete Chain';
+        }
+        if (headlineEl) headlineEl.textContent = isZh ? '服务器未返回完整的中间证书链，部分浏览器现在就可能报错' : 'Server did not send a complete intermediate chain';
+        if (adviceEl) {
+          adviceEl.textContent = isZh
+            ? '未能构建出直达 Chrome 根证书库的完整验证路径，请检查 Nginx/负载均衡是否漏配了中间证书（应使用 fullchain.pem 而非单张 cert.pem）。'
+            : 'Ensure your server serves fullchain.pem (leaf + intermediates) rather than only the leaf certificate.';
+        }
+      }
+
+      if (caVal && caSub) {
+        if (inter) {
+          caVal.textContent = `${shortCn(inter.subject)} · ${inter.keyDetail || 'CA'}`;
+          const bad = Boolean(inter.isAffectedP256CAKey);
+          caVal.className = bad ? 'text-[17px] font-extrabold text-[#C81E1E] truncate' : 'text-[17px] font-extrabold text-[#1D8C00] truncate';
+          caSub.textContent = bad
+            ? (isZh ? '命中 2027-03-15 P-256 CA 停信范围' : 'In scope for March 2027 P-256 distrust')
+            : (isZh ? '不受 P-256 CA 停信政策影响' : 'Unaffected by P-256 CA distrust');
+        } else {
+          caVal.textContent = isZh ? '未检出中间 CA' : 'No intermediate served';
+          caVal.className = 'text-[17px] font-extrabold text-[#B45309] truncate';
+          caSub.textContent = isZh ? '请检查 fullchain 配置' : 'Check fullchain bundle';
+        }
+      }
+
+      if (leafVal && leafSub) {
+        const rawDate = leaf?.notAfter ? String(leaf.notAfter).slice(0, 10) : '—';
+        leafVal.textContent = rawDate;
+        leafSub.textContent = expiresBefore
+          ? (isZh ? '早于 2027-03-15 到期（续期可换链）' : 'Expires before 2027-03-15')
+          : (isZh ? '跨越 2027-03-15（受影响链需手动重签）' : 'Spans past 2027-03-15');
+        leafSub.className = expiresBefore ? 'text-[13px] text-[#1D8C00] font-semibold' : 'text-[13px] text-[#B45309] font-semibold';
+      }
+
+      if (pathVal && pathSub) {
+        pathVal.textContent = isZh
+          ? `${safeCount} 条安全 / ${affCount} 条受影响`
+          : `${safeCount} Safe / ${affCount} Affected`;
+        pathSub.textContent = verCount > 0
+          ? (isZh ? `共构建 ${verCount} 条 Chrome 根库路径` : `${verCount} verified Chrome Root Store path(s)`)
+          : (isZh ? '未找到有效 Chrome 根库路径' : '0 verified Chrome Root Store paths');
+      }
+    }
+
+    async function runCheck(rawHost) {
+      const host = String(rawHost || '').trim().replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
+      if (!host || busy) return;
+      if (input) input.value = host;
+      errBox?.classList.add('hidden');
+      setBusy(true);
+
+      const tsField = document.querySelector('input[name="cf-turnstile-response"]');
+      const turnstileToken = tsField ? tsField.value : undefined;
+
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ host, protocol: 'https', turnstileToken }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Check failed');
+        renderScan(data);
+      } catch (e) {
+        if (errBox) {
+          errBox.textContent = localizeErr(e instanceof Error ? e.message : '');
+          errBox.classList.remove('hidden');
+        }
+      } finally {
+        setBusy(false);
+        if (window.turnstile && typeof window.turnstile.reset === 'function') {
+          window.turnstile.reset();
+        }
+      }
+    }
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      runCheck(input ? input.value : '');
+    });
+
+    document.querySelectorAll('[data-m27-quick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const h = btn.getAttribute('data-m27-quick');
+        if (h) runCheck(h);
+      });
+    });
+  </script>
+</AxnixLayout>

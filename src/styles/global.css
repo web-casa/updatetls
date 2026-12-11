@@ -1,286 +1,125 @@
 @import "tailwindcss";
-@import "@fontsource/ibm-plex-sans/400.css";
-@import "@fontsource/ibm-plex-sans/500.css";
-@import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/ibm-plex-sans/700.css";
-@import "@fontsource/noto-sans-sc/400.css";
-@import "@fontsource/noto-sans-sc/500.css";
-@import "@fontsource/noto-sans-sc/700.css";
-@import "@fontsource/noto-sans-sc/900.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
-@import "@fontsource/ibm-plex-mono/600.css";
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/700.css";
+@import "@fontsource/manrope/800.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
 
-/*
-  UpdateTLS v2.15 — "Lab Test Report" visual world.
-  The site is an accredited test report lying on a desk:
-  desk ground, white report sheets, numbered clauses, steel-blue rules,
-  and verdict stamps reserved for live-verified results.
-*/
 @theme {
-  --font-display: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", "Noto Sans SC", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Manrope", "PingFang SC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", "PingFang SC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-desk: #E9EBEE;
-  --color-sheet: #FFFFFF;
-  --color-sheet-alt: #F4F5F7;
-  --color-ink: #111418;
-  --color-ink-muted: #3D4550;
-  --color-ink-subtle: #5F6873;
-  --color-rule: #D5DAE1;
-  --color-rule-soft: #E6E9EE;
-  --color-steel: #2F4A6D;
-  --color-steel-wash: #EAF0F7;
-  --color-pass: #1F7A3A;
-  --color-pass-wash: #E8F3EC;
-  --color-caution: #8A5A00;
-  --color-caution-wash: #FBF3E2;
-  --color-fail: #C8102E;
-  --color-fail-wash: #FCEBEE;
-}
+  --color-canvas: #F6F6F6;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #EFEFEF;
+  --color-ink: #141414;
+  --color-ink-muted: #5E5E5E;
+  --color-ink-subtle: #787878;
+  --color-border: #E5E5E5;
+  --color-border-strong: #CCCCCC;
 
-:root {
-  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ut-hairline: #E6E9EE;
-  --ut-hairline-strong: #D5DAE1;
-  --ut-steel: #2F4A6D;
-  --sheet-shadow: 0 1px 2px rgba(17, 20, 24, 0.06), 0 18px 40px -24px rgba(17, 20, 24, 0.22);
+  --color-lime: #40E910;
+  --color-lime-bright: #A5FD02;
+  --color-lime-deep: #248F00;
+  --color-verified: #1D8C00;
+  --color-verified-bg: #E8FDE0;
+  --color-amber: #B45309;
+  --color-amber-bg: #FFFBEB;
+  --color-danger: #C81E1E;
+  --color-danger-bg: #FEF2F2;
 }
 
 @layer base {
   html {
-    background-color: #E9EBEE;
-    color: #111418;
+    background-color: #F6F6F6;
+    color: #141414;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    caret-color: #2F4A6D;
-    font-feature-settings: "kern" 1;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
-    text-wrap: balance;
+    letter-spacing: -0.03em;
   }
 
-  p { text-wrap: pretty; }
-
-  code, pre, kbd, samp, .font-mono {
+  code, pre, kbd, samp {
     font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
   }
-
-  table, dd, td { font-variant-numeric: tabular-nums; }
-
-  a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
-
-  ::selection { background-color: #CFE0F2; color: #111418; }
-
-  :focus-visible { outline: 2px solid #2F4A6D; outline-offset: 2px; }
-
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #C3CAD3; border-radius: 0; }
-  ::-webkit-scrollbar-thumb:hover { background: #9AA3AE; }
-  html { scrollbar-color: #C3CAD3 transparent; scrollbar-width: thin; }
 }
 
-@layer components {
-/* Legacy section wrappers now sit directly on the desk. */
-.ax-hero-bloom, .ax-sub-bloom { background: #E9EBEE; }
+.ax-hero-bloom {
+  background:
+    radial-gradient(62% 110% at 96% 42%, #3CD600 0%, #86F716 32%, rgba(165, 253, 2, 0.24) 56%, rgba(246, 246, 246, 0) 76%),
+    #F6F6F6;
+}
 
-/* Generic panel inside a page = a report sheet section. */
+.ax-sub-bloom {
+  background:
+    radial-gradient(48% 120% at 95% 30%, rgba(134, 247, 22, 0.45) 0%, rgba(165, 253, 2, 0.12) 48%, rgba(246, 246, 246, 0) 76%),
+    #F6F6F6;
+}
+
+.ax-card-green {
+  background: radial-gradient(85% 95% at 72% 35%, #A5FD02 0%, #4CD900 62%, #29A300 100%);
+}
+
 .ax-card {
   background: #FFFFFF;
-  border: 1px solid #D5DAE1;
-  transition: border-color 200ms var(--ease-expo);
+  border: 1px solid rgba(20, 20, 20, 0.08);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.03);
 }
-.ax-card:hover { border-color: #9AA3AE; }
-
-/* Former neon "green" panel = instrument print-out on carbon paper. */
-.ax-card-green { background: #111418; }
 
 .ax-terminal {
-  background: #111418;
-  color: #E6E9EE;
-  border: 1px solid #111418;
+  background: #141414;
+  color: #EAEAEA;
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-/* ---------- Report grammar ---------- */
-
-/* The sheet: paper on the desk. Elevation declared once (shadow, no border). */
-.rpt-sheet {
-  background: #FFFFFF;
-  box-shadow: var(--sheet-shadow);
+.font-mono, table, dd {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Chapter heading: number + title over a 2px steel rule. */
-.rpt-chapter {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  padding-bottom: 12px;
-  border-bottom: 2px solid #2F4A6D;
-}
-.rpt-chapter__no {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  color: #2F4A6D;
-  min-width: 2.2em;
-}
-.rpt-chapter__title {
-  font-size: 20px;
-  font-weight: 700;
-  color: #111418;
-  letter-spacing: -0.015em;
-}
-
-/* Header meta block (报告编号 / 检测依据 …). */
-.rpt-meta {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  column-gap: 28px;
-  row-gap: 8px;
-  font-size: 13px;
-  border-top: 1px solid #2F4A6D;
-  padding-top: 16px;
-}
-.rpt-meta dt { color: #2F4A6D; font-weight: 600; }
-.rpt-meta dd { color: #111418; }
-
-/* Clause table. */
-.rpt-table { width: 100%; border-collapse: collapse; }
-.rpt-table thead th {
-  text-align: left;
-  font-size: 12px;
-  font-weight: 600;
-  color: #2F4A6D;
-  padding: 0 12px 10px 0;
-  border-bottom: 1px solid #2F4A6D;
-}
-.rpt-table tbody td {
-  padding: 14px 12px 14px 0;
-  border-bottom: 1px solid #E6E9EE;
-  vertical-align: top;
-  font-size: 14px;
-  color: #111418;
-}
-@media (max-width: 639px) {
-  .rpt-table--stack thead { display: none; }
-  .rpt-table--stack tbody tr {
-    display: grid;
-    grid-template-columns: 36px 1fr auto;
-    column-gap: 10px;
-    row-gap: 4px;
-    padding: 14px 0;
-    border-bottom: 1px solid #E6E9EE;
-  }
-  .rpt-table--stack tbody td { padding: 0; border: 0; }
-  .rpt-table--stack tbody td:nth-child(1) { grid-column: 1; grid-row: 1 / span 2; padding-top: 2px; }
-  .rpt-table--stack tbody td:nth-child(2) { grid-column: 2; grid-row: 1; }
-  .rpt-table--stack tbody td:nth-child(3) { grid-column: 2 / span 2; grid-row: 2; }
-  .rpt-table--stack tbody td:nth-child(4) { grid-column: 3; grid-row: 1; text-align: right; }
-}
-.rpt-no {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  color: #2F4A6D;
-  white-space: nowrap;
-}
-
-/* Verdict words (text, not pills). */
-.rpt-v { font-size: 13px; font-weight: 600; white-space: nowrap; }
-.rpt-v--pass { color: #1F7A3A; }
-.rpt-v--caution { color: #8A5A00; }
-.rpt-v--fail { color: #C8102E; }
-.rpt-v--na { color: #5F6873; font-weight: 500; }
-
-/* Rubber stamp — reserved for live-verified results. */
-.rpt-stamp {
-  display: inline-grid;
-  place-items: center;
-  width: 92px;
-  height: 92px;
-  transform: rotate(-9deg);
-  opacity: 0.92;
-  pointer-events: none;
-  user-select: none;
-}
-.rpt-stamp--pass { color: #1F7A3A; }
-.rpt-stamp--fail { color: #C8102E; transform: rotate(7deg); }
-.rpt-stamp--caution { color: #8A5A00; transform: rotate(-4deg); }
-@keyframes rpt-stamp-in {
-  0% { opacity: 0; transform: scale(1.35) rotate(-14deg); }
-  60% { opacity: 1; transform: scale(0.97) rotate(-8deg); }
-  100% { opacity: 0.92; transform: scale(1) rotate(-9deg); }
-}
-.rpt-stamp--animate { animation: rpt-stamp-in 420ms var(--ease-expo) both; }
-
-/* Page footer line of a sheet. */
-.rpt-folio {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  font-size: 12px;
-  color: #5F6873;
-  border-top: 1px solid #2F4A6D;
-  padding-top: 12px;
-}
-
-/* Small "示例 / SAMPLE" tag: boxed, square. */
-.rpt-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border: 1px solid currentColor;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
-/* Precision scanning rule (live probe running) */
 @keyframes ut-scan-sweep {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(350%); }
 }
-.ut-scan-beam { position: relative; overflow: hidden; }
+
+.ut-scan-beam {
+  position: relative;
+  overflow: hidden;
+  background: rgba(60, 214, 0, 0.14);
+}
+
 .ut-scan-beam::after {
   content: "";
   position: absolute;
   inset-block: 0;
   left: 0;
-  width: 30%;
-  background: linear-gradient(90deg, transparent, #2F4A6D, transparent);
-  animation: ut-scan-sweep 1.1s var(--ease-expo) infinite;
+  width: 32%;
+  background: linear-gradient(90deg, transparent, #3CD600, #A5FD02, transparent);
+  animation: ut-scan-sweep 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-@keyframes ut-panel-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes ut-card-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.996); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.ut-reveal { animation: ut-panel-in 280ms var(--ease-expo) both; }
 
-/* Status mark: a small filled square (report checkbox), not a glowing dot. */
-.ut-dot { display: inline-block; width: 8px; height: 8px; flex-shrink: 0; }
-.ut-dot--ok { background: #1F7A3A; }
-.ut-dot--warn { background: #B7791F; }
-.ut-dot--err { background: #C8102E; }
-.ut-dot--muted { background: #9AA3AE; }
-
-.ut-press {
-  transition: background-color 160ms var(--ease-expo), color 160ms var(--ease-expo), border-color 160ms var(--ease-expo), transform 120ms var(--ease-expo);
+.ut-card-reveal {
+  animation: ut-card-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.ut-press:active { transform: translateY(1px); }
 
+details > summary::-webkit-details-marker {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ut-scan-beam::after, .ut-reveal, .rpt-stamp--animate { animation: none; }
-  .ut-press:active { transform: none; }
-  html { scroll-behavior: auto; }
+  .ut-scan-beam::after,
+  .ut-card-reveal {
+    animation: none;
+  }
 }

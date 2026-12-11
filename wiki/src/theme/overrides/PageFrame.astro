@@ -1,21 +1,24 @@
 ---
 // Unified UpdateTLS page frame:
-// - Full-width homepage Header (Chrome 2027 strip + 72px 5-group navbar)
-// - Always-visible Pagefind Search & ThemeSelect outside the collapsible mobile drawer
-//   so Ctrl/Cmd+K always opens a visible modal on every viewport width (Codex P1)
-// - Mobile TOC visible across < 72rem so 64rem..72rem never loses TOC (Codex P2)
-// - Explicit close button inside mobile drawer (Codex P2)
+// - Full-width homepage Header (Chrome 2027 strip + 72px navbar with Global Search & ThemeSelect)
+// - Wide 1560px 3-column reading grid with collapsible desktop left sidebar (localStorage-persisted)
+// - Mobile TOC visible across < 72rem so 64rem..72rem never loses TOC
+// - Explicit close button inside mobile drawer
 // - Full-width homepage 12-column Footer
 import MobileTableOfContents from 'virtual:starlight/components/MobileTableOfContents';
-import Search from 'virtual:starlight/components/Search';
-import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
-import config from 'virtual:starlight/user-config';
 import SiteFooter from '../../components/SiteFooter.astro';
 
 const { hasSidebar, locale } = Astro.locals.starlightRoute;
 const isZh = locale === 'zh';
-const shouldRenderSearch = config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
 ---
+
+<script is:inline>
+	try {
+		if (localStorage.getItem('updatetls_docs_sidebar_collapsed') === '1') {
+			document.documentElement.dataset.sidebarCollapsed = 'true';
+		}
+	} catch {}
+</script>
 
 <div class="ax-shell">
 	<slot name="header" />
@@ -23,17 +26,32 @@ const shouldRenderSearch = config.pagefind || config.components.Search !== '@ast
 	<div class:list={['ax-body-grid', !hasSidebar && 'ax-body-grid--splash']}>
 		{hasSidebar && (
 			<nav class="ax-sidebar print:hidden" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
-				<div class="ax-sidebar-tools">
+				<div class="ax-sidebar-mobile-bar">
 					<button
 						type="button"
 						class="ax-drawer-open-btn"
 						popovertarget="starlight__sidebar"
 						aria-controls="starlight__sidebar"
 					>
-						☰ {isZh ? '目录' : 'Menu'}
+						☰ {isZh ? '目录导航' : 'Docs Menu'}
 					</button>
-					{shouldRenderSearch && <Search />}
-					<ThemeSelect />
+				</div>
+
+				<div class="ax-sidebar-desktop-bar">
+					<span class="ax-sidebar-desktop-title">{isZh ? '知识库目录' : 'Directory'}</span>
+					<button
+						type="button"
+						id="ax-sidebar-collapse-btn"
+						class="ax-sidebar-toggle-btn"
+						aria-label={isZh ? '折叠左侧目录栏' : 'Collapse left sidebar'}
+						title={isZh ? '折叠左侧目录栏' : 'Collapse left sidebar'}
+					>
+						<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+							<rect x="2" y="2.5" width="12" height="11" rx="2.2" stroke="currentColor" stroke-width="1.4" />
+							<path d="M6 2.5v11M10.5 6.2L8.5 8l2 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+						</svg>
+						<span>{isZh ? '收起' : 'Hide'}</span>
+					</button>
 				</div>
 
 				<script>
@@ -73,6 +91,22 @@ const shouldRenderSearch = config.pagefind || config.components.Search !== '@ast
 
 		<div class="ax-main-frame">
 			{hasSidebar && (
+				<div class="ax-sidebar-expand-bar print:hidden">
+					<button
+						type="button"
+						id="ax-sidebar-expand-btn"
+						class="ax-sidebar-expand-btn"
+						aria-label={isZh ? '展开左侧目录栏' : 'Expand left sidebar'}
+					>
+						<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+							<rect x="2" y="2.5" width="12" height="11" rx="2.2" stroke="currentColor" stroke-width="1.4" />
+							<path d="M6 2.5v11M8.8 6.2L10.8 8l-2 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+						</svg>
+						<span>{isZh ? '展开目录' : 'Show Sidebar'}</span>
+					</button>
+				</div>
+			)}
+			{hasSidebar && (
 				<div class="ax-mobile-toc-bar print:hidden">
 					<MobileTableOfContents />
 				</div>
@@ -83,3 +117,19 @@ const shouldRenderSearch = config.pagefind || config.components.Search !== '@ast
 
 	<SiteFooter />
 </div>
+
+<script>
+	const setCollapsed = (collapsed: boolean) => {
+		if (collapsed) {
+			document.documentElement.dataset.sidebarCollapsed = 'true';
+		} else {
+			delete document.documentElement.dataset.sidebarCollapsed;
+		}
+		try {
+			localStorage.setItem('updatetls_docs_sidebar_collapsed', collapsed ? '1' : '0');
+		} catch {}
+	};
+
+	document.getElementById('ax-sidebar-collapse-btn')?.addEventListener('click', () => setCollapsed(true));
+	document.getElementById('ax-sidebar-expand-btn')?.addEventListener('click', () => setCollapsed(false));
+</script>

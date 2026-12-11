@@ -1,31 +1,29 @@
 {
   "schemaVersion": 1,
   "brand": "UpdateTLS",
-  "version": "2.15.0",
-  "direction": "Lab Test Report (desk, report sheets, numbered clauses, verdict stamps)",
+  "version": "2.16.0",
+  "direction": "Axnix Framer-style product site (restored v2.13 world)",
   "fonts": {
-    "display": "IBM Plex Sans + Noto Sans SC",
-    "sans": "IBM Plex Sans + Noto Sans SC",
-    "mono": "IBM Plex Mono",
+    "display": "Manrope",
+    "sans": "Manrope",
+    "mono": "JetBrains Mono",
     "source": "self-hosted (@fontsource)"
   },
   "colors": {
-    "desk": "#E9EBEE",
-    "sheet": "#FFFFFF",
-    "sheetAlt": "#F4F5F7",
-    "ink": "#111418",
-    "inkMuted": "#3D4550",
-    "inkSubtle": "#5F6873",
-    "rule": "#D5DAE1",
-    "ruleSoft": "#E6E9EE",
-    "steel": "#2F4A6D",
-    "steelWash": "#EAF0F7",
-    "pass": "#1F7A3A",
-    "passWash": "#E8F3EC",
-    "caution": "#8A5A00",
-    "cautionWash": "#FBF3E2",
-    "fail": "#C8102E",
-    "failWash": "#FCEBEE"
+    "canvas": "#F6F6F6",
+    "card": "#FFFFFF",
+    "cardAlt": "#FAFAFA",
+    "ink": "#141414",
+    "muted": "#5E5E5E",
+    "subtle": "#787878",
+    "lime": "#3CD600",
+    "limeBright": "#A5FD02",
+    "greenDeep": "#1D8C00",
+    "greenWash": "#E8FDE0",
+    "amber": "#B45309",
+    "amberWash": "#FFFBEB",
+    "red": "#C81E1E",
+    "redWash": "#FEF2F2"
   },
   "motion": {
     "easeExpo": "cubic-bezier(0.16, 1, 0.3, 1)",
@@ -33,6 +31,6 @@
   },
   "surfaces": {
     "mainSite": "src/styles/global.css",
-    "wiki": "wiki/src/theme/styles/tokens.css + wiki/src/theme/styles/report.css"
+    "wiki": "wiki/src/theme/styles/tokens.css + casa.css"
   }
 }

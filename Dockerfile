@@ -19,6 +19,7 @@ COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY wiki/package.json ./wiki/package.json
 RUN pnpm install --frozen-lockfile
 COPY astro.config.mjs tsconfig.json ./
+COPY public ./public
 COPY data ./data
 COPY engine/pkg/catalog/data ./engine/pkg/catalog/data
 COPY src ./src

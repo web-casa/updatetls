@@ -116,6 +116,10 @@ const ATTR_RE = /\b(?:href|src)="([^"]+)"/g;
 const MAIN_SITE_ROUTES = new Set([
 	'/en/',
 	'/zh/',
+	'/en/march-2027/',
+	'/zh/march-2027/',
+	'/en/ai-era-security/',
+	'/zh/ai-era-security/',
 	'/en/matrix/',
 	'/zh/matrix/',
 	'/en/generator/',

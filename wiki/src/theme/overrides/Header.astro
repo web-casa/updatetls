@@ -1,147 +1,56 @@
 ---
-// 1:1 visual & structural match with main site AxnixLayout.astro:
-// - Top #111418 Chrome 2027 policy notice strip
-// - Sticky 72px navbar with UpdateTLS green ↗ mark, 5-group pill nav + dropdowns,
-//   exact-path EN/ZH language switch, and black Offline CLI CTA
+// 1:1 visual & structural match with main site AxnixLayout.astro M1 MegaMenu:
+// - Top #111111 Chrome 2027 policy notice strip
+// - Sticky 74px navbar with #09 brand mark, 5-group M1 Floating Dual-Pane MegaMenu,
+//   Global Search, ThemeSelect, exact-path EN/ZH language switch, and Offline CLI CTA
 // - Mobile horizontal nav strip
+import Search from 'virtual:starlight/components/Search';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+import config from 'virtual:starlight/user-config';
+import { getMegaNavGroups, megaIconPaths } from '../../../../src/data/megaNav';
+
 const locale = Astro.locals.starlightRoute.locale === 'zh' ? 'zh' : 'en';
-const otherLocale = locale === 'zh' ? 'en' : 'zh';
+const isZh = locale === 'zh';
+const otherLocale = isZh ? 'en' : 'zh';
 const currentPath = Astro.url.pathname;
 const switchPath = currentPath.startsWith(`/${locale}/`)
 	? `/${otherLocale}/${currentPath.slice(locale.length + 2)}`
 	: `/${otherLocale}/docs/`;
+const shouldRenderSearch =
+	config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
 
-const copy = locale === 'zh'
+const megaGroups = getMegaNavGroups(locale);
+
+const copy = isZh
 	? {
 			brandTag: '免费开源 · 免登录',
-			alertPrefix: 'CHROME 计划政策（2027-03-15）：',
-			alertBody: 'Chrome 164+ 计划停信 ECDSA P-256 CA 密钥（内置 Chrome Root Store v45 实测）',
-			alertLink: '立即检测证书链',
+			alertPrefix: 'Chrome 2027 政策提示：',
+			alertBody: '2027-03-15 起 Chrome 164+ 将停信 ECDSA P-256 中间与根 CA 证书',
+			alertLink: '立即检测 →',
 			switchLabel: 'EN',
 			cta: '离线探针',
-			groups: [
-				{
-					id: 'check',
-					label: '在线检测',
-					active: false,
-					items: [
-						{ id: 'diagnostics', href: '/zh/', label: '在线 TLS & QUIC' },
-						{ id: 'chrome2027', href: '/zh/chrome-2027/', label: 'Chrome 2027 证书检测' },
-						{ id: 'browser', href: '/zh/browser/', label: '浏览器 PQC 检测' },
-					],
-				},
-				{
-					id: 'knowledge',
-					label: '知识库',
-					active: true,
-					items: [
-						{ id: 'docs', href: '/zh/docs/', label: '知识库文档 (Docs)', active: true },
-						{ id: 'matrix', href: '/zh/matrix/', label: 'PQC 兼容矩阵' },
-						{ id: 'roadmap', href: '/zh/roadmap/', label: '标准跟踪中心' },
-						{ id: 'gm', href: '/zh/gm/', label: '国密 TLCP 专题' },
-					],
-				},
-				{
-					id: 'upgrade',
-					label: '配置生成',
-					active: false,
-					href: '/zh/generator/',
-				},
-				{
-					id: 'audit',
-					label: '离线审计',
-					active: false,
-					items: [
-						{ id: 'audit', href: '/zh/audit/', label: '离线主机探针' },
-						{ id: 'project', href: '/zh/project/', label: '依赖快速检查' },
-						{ id: 'fleet', href: '/zh/fleet/', label: '多主机 Fleet 汇总' },
-					],
-				},
-				{
-					id: 'developers',
-					label: '开发者',
-					active: false,
-					items: [
-						{ id: 'mcp', href: '/zh/roadmap/#mcp-server', label: 'MCP Server & Skill' },
-						{ id: 'api', href: '/api/v1/matrix', label: 'JSON API (/api/v1/matrix)' },
-						{ id: 'check-version', href: '/api/v1/check-version?product=openssl&version=3.5.0', label: 'Version API (/api/v1/check-version)' },
-						{ id: 'feeds', href: '/feeds/standards.json', label: 'Standards Feeds (Atom/RSS/JSON)' },
-						{ id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository ↗', external: true },
-					],
-				},
-			],
 			mobileNav: [
-				{ id: 'diagnostics', href: '/zh/', label: '在线 TLS & QUIC' },
-				{ id: 'chrome2027', href: '/zh/chrome-2027/', label: 'Chrome 2027 证书检测' },
-				{ id: 'docs', href: '/zh/docs/', label: '知识库 (Docs)', active: true },
-				{ id: 'matrix', href: '/zh/matrix/', label: 'PQC 兼容矩阵' },
+				{ id: 'diagnostics', href: '/zh/', label: '在线检测' },
+				{ id: 'chrome2027', href: '/zh/chrome-2027/', label: 'Chrome 2027 检测' },
+				{ id: 'docs', href: '/zh/docs/', label: '知识库文档', active: true },
+				{ id: 'matrix', href: '/zh/matrix/', label: '兼容矩阵' },
 				{ id: 'generator', href: '/zh/generator/', label: '配置生成器' },
 				{ id: 'audit', href: '/zh/audit/', label: '离线主机探针' },
-				{ id: 'project', href: '/zh/project/', label: '依赖快速检查' },
-				{ id: 'fleet', href: '/zh/fleet/', label: '多主机 Fleet 汇总' },
-				{ id: 'browser', href: '/zh/browser/', label: '浏览器 PQC 检测' },
-				{ id: 'gm', href: '/zh/gm/', label: '国密 TLCP 专题' },
-				{ id: 'roadmap', href: '/zh/roadmap/', label: '标准跟踪中心' },
+				{ id: 'project', href: '/zh/project/', label: '项目依赖快查' },
+				{ id: 'fleet', href: '/zh/fleet/', label: '多主机资产汇总' },
+				{ id: 'browser', href: '/zh/browser/', label: '浏览器检测' },
+				{ id: 'gm', href: '/zh/gm/', label: '国密专题' },
+				{ id: 'roadmap', href: '/zh/roadmap/', label: '标准跟踪' },
 			],
 		}
 	: {
 			brandTag: 'Free · Open-Source · No Login',
 			alertPrefix: 'CHROME POLICY (MAR 15, 2027):',
-			alertBody: 'Chrome 164+ plans to distrust ECDSA P-256 CA keys (verified via Chrome Root Store v45)',
-			alertLink: 'Check Your Chain',
+			alertBody:
+				'Chrome 164+ plans to distrust ECDSA P-256 CA keys (~25% of unexpired chains) · Verify against Chrome Root Store v45',
+			alertLink: 'Check Your Chain →',
 			switchLabel: '中文',
 			cta: 'Offline CLI',
-			groups: [
-				{
-					id: 'check',
-					label: 'Check',
-					active: false,
-					items: [
-						{ id: 'diagnostics', href: '/en/', label: 'Live TLS & QUIC' },
-						{ id: 'chrome2027', href: '/en/chrome-2027/', label: 'Chrome 2027 Checker' },
-						{ id: 'browser', href: '/en/browser/', label: 'Browser PQC Check' },
-					],
-				},
-				{
-					id: 'knowledge',
-					label: 'Knowledge',
-					active: true,
-					items: [
-						{ id: 'docs', href: '/en/docs/', label: 'Knowledge Base (Docs)', active: true },
-						{ id: 'matrix', href: '/en/matrix/', label: 'PQC Matrix' },
-						{ id: 'roadmap', href: '/en/roadmap/', label: 'Standards Tracker' },
-						{ id: 'gm', href: '/en/gm/', label: 'GM/TLCP Hub' },
-					],
-				},
-				{
-					id: 'upgrade',
-					label: 'Upgrade',
-					active: false,
-					href: '/en/generator/',
-				},
-				{
-					id: 'audit',
-					label: 'Audit',
-					active: false,
-					items: [
-						{ id: 'audit', href: '/en/audit/', label: 'Offline Host CLI' },
-						{ id: 'project', href: '/en/project/', label: 'Dependency Quick Check' },
-						{ id: 'fleet', href: '/en/fleet/', label: 'Multi-Host Fleet' },
-					],
-				},
-				{
-					id: 'developers',
-					label: 'Developers',
-					active: false,
-					items: [
-						{ id: 'mcp', href: '/en/roadmap/#mcp-server', label: 'MCP Server & Skill' },
-						{ id: 'api', href: '/api/v1/matrix', label: 'JSON API (/api/v1/matrix)' },
-						{ id: 'check-version', href: '/api/v1/check-version?product=openssl&version=3.5.0', label: 'Version API (/api/v1/check-version)' },
-						{ id: 'feeds', href: '/feeds/standards.json', label: 'Standards Feeds (Atom/RSS/JSON)' },
-						{ id: 'github', href: 'https://github.com/web-casa/updatetls', label: 'GitHub Repository ↗', external: true },
-					],
-				},
-			],
 			mobileNav: [
 				{ id: 'diagnostics', href: '/en/', label: 'Live TLS & QUIC' },
 				{ id: 'chrome2027', href: '/en/chrome-2027/', label: 'Chrome 2027 Checker' },
@@ -158,73 +67,118 @@ const copy = locale === 'zh'
 		};
 ---
 
-<!-- Single-line Chrome 2027 Policy Notice Strip (1:1 match with homepage) -->
+<!-- Top Chrome 2027 Policy Notice Strip (1:1 match with homepage) -->
 <div class="ax-strip print:hidden">
 	<div class="ax-strip__inner">
-		<p class="ax-strip__msg">
-			<span class="ax-strip__prefix">{copy.alertPrefix.replace(/[：:]\s*$/, '')}</span>
-			<span class="ax-strip__body">{copy.alertBody}</span>
-		</p>
-		<a href={`/${locale}/chrome-2027/`} class="ax-strip__link">
-			<span>{copy.alertLink}</span>
-			<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-				<path d="M2.5 6h7M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
-			</svg>
-		</a>
+		<div class="ax-strip__msg">
+			<span class="ax-strip__dot" aria-hidden="true"></span>
+			<span>
+				<strong class="ax-strip__prefix">{copy.alertPrefix}</strong> {copy.alertBody}
+			</span>
+		</div>
+		<a href={`/${locale}/chrome-2027/`} class="ax-strip__link">{copy.alertLink}</a>
 	</div>
 </div>
 
-<header class="ax-nav-header print:hidden">
+<!-- Sticky 74px Main Site M1 MegaMenu Header -->
+<header class="ax-nav-header print:hidden" data-wiki-mega-header>
 	<div class="ax-nav-header__inner">
-		<a href={`/${locale}/`} class="ax-brand" aria-label="UpdateTLS">
-			<svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-				<rect x="1" y="1" width="24" height="24" stroke="currentColor" stroke-width="2" />
-				<path d="M1 8.5h24" stroke="currentColor" stroke-width="2" />
-				<path d="M7.5 15.5l3.5 3.5 7.5-7.5" stroke="#1F7A3A" stroke-width="2.4" stroke-linecap="square" />
+		<a href={`/${locale}/`} class="ax-brand">
+			<svg class="ax-brand__mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+				<rect width="36" height="36" rx="10" fill="#141414" />
+				<rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="#FFFFFF" stroke-opacity="0.14" />
+				<rect x="8.5" y="18.5" width="19" height="10.5" rx="3.5" fill="#FFFFFF" />
+				<circle cx="18" cy="23.8" r="2" fill="#141414" />
+				<path d="M12.5 18.5V14.5C12.5 11.4624 14.9624 9 18 9C21.0376 9 23.5 11.4624 23.5 14.5V15.5" stroke="#A5FD02" stroke-width="3.2" stroke-linecap="round" />
+				<path d="M20.2 13.2L23.5 16.5L26.8 13.2" stroke="#A5FD02" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
 			</svg>
 			<span class="ax-brand__name">UpdateTLS</span>
+			<span class="ax-brand__tag">{copy.brandTag}</span>
 		</a>
 
 		<nav aria-label="Primary" class="ax-nav-pill">
-			{copy.groups.map((g) =>
-				'href' in g && g.href ? (
-					<a href={g.href} class:list={['ax-nav-pill__item', g.active && 'is-active']}>
-						{g.label}
-					</a>
-				) : (
-					<div class="ax-nav-dd" data-ax-dd>
+			{megaGroups.map((g) => {
+				const isKnowledge = g.id === 'knowledge';
+				return (
+					<div class="ax-mega-wrap" data-ax-dd>
 						<button
 							type="button"
-							class:list={['ax-nav-pill__item', g.active && 'is-active']}
+							class:list={['ax-nav-pill__item', isKnowledge && 'is-active']}
 							aria-expanded="false"
 							aria-controls={`ax-dd-${g.id}`}
 							data-ax-dd-btn
 						>
 							<span>{g.label}</span>
-							<svg class="ax-nav-dd__caret" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-								<path d="M2.25 3.75L5 6.5l2.75-2.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+							<svg width="11" height="11" viewBox="0 0 12 12" fill="none" class="ax-nav-dd__caret" aria-hidden="true">
+								<path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 							</svg>
 						</button>
-						<div class="ax-nav-dd__menu" id={`ax-dd-${g.id}`}>
-							<div class="ax-nav-dd__card">
-								{(g.items ?? []).map((sub: any) => (
-									<a
-										href={sub.href}
-										target={sub.external ? '_blank' : undefined}
-										rel={sub.external ? 'noopener noreferrer' : undefined}
-										class:list={['ax-nav-dd__link', sub.active && 'is-active']}
-									>
-										{sub.label}
-									</a>
-								))}
+
+						<div class="ax-mega-panel" id={`ax-dd-${g.id}`}>
+							<div class="ax-mega-shell">
+								<div class="ax-mega-card">
+									<div class="ax-mega-left">
+										{g.items.map((item) => (
+											<a
+												href={item.href}
+												target={item.external ? '_blank' : undefined}
+												rel={item.external ? 'noopener noreferrer' : undefined}
+												class:list={['ax-mega-link', item.id === 'docs' && 'is-current']}
+											>
+												<span class="ax-mega-icon">
+													<svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true" set:html={megaIconPaths(item.icon)} />
+												</span>
+												<span class="ax-mega-body">
+													<span class="ax-mega-title-row">
+														<span class="ax-mega-title">{item.title}</span>
+														{item.badge && <span class="ax-mega-badge">{item.badge}</span>}
+													</span>
+													<span class="ax-mega-desc">{item.desc}</span>
+												</span>
+											</a>
+										))}
+									</div>
+
+									<div class="ax-mega-right">
+										<div class:list={['ax-mega-spot', `ax-mega-spot--${g.spotlight.tone}`]}>
+											<div class="ax-mega-spot__top">
+												<span class="ax-mega-spot__eyebrow">
+													<span class="ax-mega-spot__dot"></span>
+													{g.spotlight.eyebrow}
+												</span>
+												<div class="ax-mega-spot__title">{g.spotlight.title}</div>
+												<p class="ax-mega-spot__desc">{g.spotlight.desc}</p>
+												{g.spotlight.pills && (
+													<div class="ax-mega-spot__pills">
+														{g.spotlight.pills.map((p) => (
+															<a href={p.href} class="ax-mega-spot__pill">{p.label}</a>
+														))}
+													</div>
+												)}
+											</div>
+
+											<a href={g.spotlight.ctaHref} class="ax-mega-spot__cta">
+												{g.spotlight.ctaLabel}
+											</a>
+										</div>
+									</div>
+								</div>
 							</div>
 						</div>
 					</div>
-				)
-			)}
+				);
+			})}
 		</nav>
 
 		<div class="ax-nav-actions">
+			{shouldRenderSearch && (
+				<div class="ax-nav-search">
+					<Search />
+				</div>
+			)}
+			<div class="ax-nav-theme">
+				<ThemeSelect />
+			</div>
 			<a
 				href={switchPath}
 				hreflang={otherLocale === 'en' ? 'en' : 'zh-Hans'}
@@ -234,15 +188,12 @@ const copy = locale === 'zh'
 				{copy.switchLabel}
 			</a>
 			<a href={`/${locale}/audit/`} class="ax-cta-btn">
-				<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-					<path d="M7 1.5v8M3.5 6.5L7 10l3.5-3.5M2 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
-				</svg>
-				<span>{copy.cta}</span>
+				{copy.cta}
 			</a>
 		</div>
 	</div>
 
-	<!-- Mobile horizontal nav (1:1 match with homepage) -->
+	<!-- Mobile horizontal nav -->
 	<div class="ax-mobile-nav">
 		<div class="ax-mobile-nav__inner">
 			{copy.mobileNav.map((item: any) => (
@@ -255,114 +206,552 @@ const copy = locale === 'zh'
 </header>
 
 <style>
-	/* Notice band (mirrors src/layouts/AxnixLayout.astro) */
-	.ax-strip { background: #2f4a6d; color: #e6ecf4; font-size: 12px; }
+	/* Chrome 2027 Policy Strip */
+	.ax-strip {
+		background: #111111;
+		color: #d4d4d4;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+		font-size: 0.8125rem;
+	}
 	.ax-strip__inner {
-		max-width: 1280px; margin-inline: auto; padding-inline: 1.25rem; height: 36px;
-		display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+		max-width: 1560px;
+		margin-inline: auto;
+		padding: 0.5rem 1rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
 	}
-	@media (min-width: 40rem) { .ax-strip__inner { padding-inline: 2.5rem; } }
-	.ax-strip__msg { display: flex; align-items: center; gap: 0.75rem; min-width: 0; margin: 0; }
-	.ax-strip__prefix { font-family: var(--sl-font-mono); font-weight: 600; color: #fff; letter-spacing: 0.02em; white-space: nowrap; }
-	.ax-strip__body { display: none; color: #c9d6e6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	@media (min-width: 48rem) { .ax-strip__body { display: inline; } }
-	.ax-strip__link {
-		color: #fff; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap;
-		text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.4); text-underline-offset: 3px;
+	@media (min-width: 40rem) {
+		.ax-strip__inner { padding-inline: 2rem; }
 	}
-	.ax-strip__link:hover { text-decoration-color: #fff; }
+	.ax-strip__msg { display: flex; align-items: center; gap: 0.5rem; }
+	.ax-strip__dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: #40e910; flex-shrink: 0; }
+	.ax-strip__prefix { color: #a5fd02; font-weight: 700; }
+	.ax-strip__link { color: #a5fd02; text-decoration: underline; text-underline-offset: 4px; flex-shrink: 0; }
+	.ax-strip__link:hover { color: #ffffff; }
 
-	/* Letterhead */
+	/* Main Sticky 74px Header */
 	.ax-nav-header {
-		position: sticky; top: 0; z-index: 50;
+		position: sticky;
+		top: 0;
+		z-index: 50;
 		background: var(--sl-color-bg-nav);
+		backdrop-filter: blur(12px);
+		-webkit-backdrop-filter: blur(12px);
 		border-bottom: 1px solid var(--sl-color-hairline);
 	}
 	.ax-nav-header__inner {
-		max-width: 1280px; margin-inline: auto; padding-inline: 1.25rem; height: 68px;
-		display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
+		max-width: 1560px;
+		margin-inline: auto;
+		padding-inline: 1rem;
+		height: 74px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		position: relative;
 	}
-	@media (min-width: 40rem) { .ax-nav-header__inner { padding-inline: 2.5rem; } }
-	.ax-brand { display: inline-flex; align-items: center; gap: 0.625rem; text-decoration: none; flex-shrink: 0; color: var(--sl-color-white); }
-	.ax-brand__name { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--sl-color-white); }
+	@media (min-width: 40rem) {
+		.ax-nav-header__inner { padding-inline: 2rem; }
+	}
 
-	.ax-nav-pill { display: none; align-self: stretch; align-items: stretch; }
-	@media (min-width: 64rem) { .ax-nav-pill { display: flex; } }
+	.ax-brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.625rem;
+		text-decoration: none;
+		flex-shrink: 0;
+	}
+	.ax-brand__mark {
+		width: 2rem;
+		height: 2rem;
+		display: block;
+		flex-shrink: 0;
+	}
+	.ax-brand__name {
+		font-size: 20px;
+		font-weight: 800;
+		letter-spacing: -0.025em;
+		color: var(--sl-color-white);
+	}
+	.ax-brand__tag {
+		display: none;
+		align-items: center;
+		padding: 0.2rem 0.7rem;
+		border-radius: 999px;
+		background: var(--casa-card);
+		border: 1px solid var(--wiki-border);
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--sl-color-gray-2);
+	}
+	@media (min-width: 80rem) {
+		.ax-brand__tag { display: inline-flex; }
+	}
+
+	/* 5-Group Center Segmented Pill Nav (M1) */
+	.ax-nav-pill {
+		display: none;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.35rem;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--casa-card) 94%, transparent);
+		border: 1px solid var(--wiki-border);
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+		position: relative;
+	}
+	@media (min-width: 64rem) {
+		.ax-nav-pill { display: flex; }
+	}
+	.ax-mega-wrap { position: static; }
 	.ax-nav-pill__item {
-		position: relative; display: inline-flex; align-items: center; gap: 0.375rem;
-		padding: 0 1rem; font-size: 14px; font-weight: 500; color: var(--sl-color-gray-2);
-		text-decoration: none; white-space: nowrap; background: none; border: 0; cursor: pointer; font-family: inherit;
-		transition: color 0.16s;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.42rem 1rem;
+		border-radius: 999px;
+		border: 0;
+		background: transparent;
+		font-family: var(--sl-font);
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--sl-color-gray-2);
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 0.16s, color 0.16s;
 	}
-	.ax-nav-pill__item:hover { color: var(--sl-color-white); }
-	.ax-nav-pill__item.is-active { color: var(--sl-color-white); }
-	.ax-nav-pill__item.is-active::after {
-		content: ''; position: absolute; left: 1rem; right: 1rem; bottom: 0; height: 2px; background: var(--rpt-steel);
+	.ax-nav-pill__item:hover {
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
 	}
-	.ax-nav-dd { position: relative; display: flex; }
-	.ax-nav-dd__caret { opacity: 0.6; transition: transform 0.2s; }
-	.ax-nav-dd.is-open .ax-nav-dd__caret { transform: rotate(180deg); }
-	.ax-nav-dd__menu {
-		position: absolute; left: 0; top: 100%; width: 16rem; z-index: 60;
-		visibility: hidden; opacity: 0; transform: translateY(-4px);
-		transition: opacity 0.2s var(--casa-ease), transform 0.2s var(--casa-ease), visibility 0.2s;
+	.ax-nav-pill__item.is-active {
+		background: #141414;
+		color: #ffffff;
 	}
-	.ax-nav-dd.is-open .ax-nav-dd__menu, .ax-nav-dd:focus-within .ax-nav-dd__menu { visibility: visible; opacity: 1; transform: none; }
-	.ax-nav-dd__card {
-		background: var(--sl-color-black); box-shadow: var(--rpt-shadow); border-top: 2px solid var(--rpt-steel); padding: 0.5rem 0;
+	:global([data-theme='dark']) .ax-nav-pill__item.is-active {
+		background: #a5fd02;
+		color: #111111;
 	}
-	.ax-nav-dd__link {
-		display: block; padding: 0.625rem 1rem; font-size: 13.5px; color: var(--sl-color-gray-2); text-decoration: none;
+	.ax-nav-pill:has(.ax-mega-wrap.is-open) .ax-mega-wrap:not(.is-open) > .ax-nav-pill__item {
+		background: transparent;
+		color: var(--sl-color-gray-2);
+	}
+	.ax-mega-wrap.is-open > .ax-nav-pill__item {
+		background: #141414;
+		color: #ffffff;
+	}
+	:global([data-theme='dark']) .ax-mega-wrap.is-open > .ax-nav-pill__item {
+		background: #a5fd02;
+		color: #111111;
+	}
+	.ax-nav-dd__caret {
+		opacity: 0.65;
+		transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.ax-mega-wrap.is-open .ax-nav-dd__caret {
+		transform: rotate(180deg);
+	}
+
+	/* M1 Floating Dual-Pane MegaCard */
+	.ax-mega-panel {
+		position: absolute;
+		left: 50%;
+		top: 100%;
+		padding-top: 0.75rem;
+		width: 760px;
+		z-index: 70;
+		visibility: hidden;
+		opacity: 0;
+		pointer-events: none;
+		transform: translate3d(-50%, 8px, 0);
+		transition:
+			opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+			visibility 180ms;
+	}
+	.ax-mega-wrap.is-open > .ax-mega-panel {
+		visibility: visible;
+		opacity: 1;
+		pointer-events: auto;
+		transform: translate3d(-50%, 0, 0);
+	}
+	.ax-mega-shell {
+		padding: 0.375rem;
+		border-radius: 28px;
+		background: rgba(0, 0, 0, 0.045);
+		border: 1px solid var(--wiki-border);
+		box-shadow: 0 28px 72px -16px rgba(0, 0, 0, 0.22);
+		backdrop-filter: blur(18px);
+	}
+	:global([data-theme='dark']) .ax-mega-shell {
+		background: rgba(255, 255, 255, 0.06);
+		box-shadow: 0 32px 80px -16px rgba(0, 0, 0, 0.65);
+	}
+	.ax-mega-card {
+		border-radius: 22px;
+		background: var(--casa-card);
+		border: 1px solid var(--sl-color-hairline);
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		overflow: hidden;
+	}
+	.ax-mega-left {
+		grid-column: span 7 / span 7;
+		padding: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.ax-mega-link {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.85rem;
+		padding: 0.75rem;
+		border-radius: 16px;
+		text-decoration: none;
+		transition: background-color 0.15s;
+	}
+	.ax-mega-link:hover,
+	.ax-mega-link.is-current {
+		background: var(--sl-color-gray-6);
+	}
+	.ax-mega-icon {
+		width: 2.5rem;
+		height: 2.5rem;
+		border-radius: 12px;
+		background: var(--sl-color-bg);
+		border: 1px solid var(--sl-color-hairline);
+		color: var(--sl-color-white);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+	}
+	.ax-mega-link:hover .ax-mega-icon {
+		background: #3cd600;
+		color: #111111;
+		border-color: #3cd600;
+	}
+	.ax-mega-body {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		flex: 1;
+	}
+	.ax-mega-title-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.ax-mega-title {
+		font-size: 14.5px;
+		font-weight: 800;
+		color: var(--sl-color-white);
+		line-height: 1.3;
+	}
+	.ax-mega-badge {
+		padding: 0.1rem 0.5rem;
+		border-radius: 999px;
+		background: #e8fde0;
+		color: #1d8c00;
+		font-size: 11.5px;
+		font-weight: 700;
+		flex-shrink: 0;
+	}
+	:global([data-theme='dark']) .ax-mega-badge {
+		background: rgba(165, 253, 2, 0.16);
+		color: #a5fd02;
+	}
+	.ax-mega-desc {
+		margin-top: 0.18rem;
+		font-size: 13px;
+		color: var(--sl-color-gray-2);
+		line-height: 1.45;
+	}
+
+	.ax-mega-right {
+		grid-column: span 5 / span 5;
+		padding: 1rem;
+		background: var(--sl-color-bg);
+		border-left: 1px solid var(--sl-color-hairline);
+		display: flex;
+	}
+	.ax-mega-spot {
+		border-radius: 18px;
+		padding: 1.25rem;
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 1rem;
+		background: var(--casa-card);
+		border: 1px solid var(--sl-color-hairline);
+		color: var(--sl-color-white);
+	}
+	.ax-mega-spot--dark {
+		background: #141414;
+		border-color: rgba(255, 255, 255, 0.1);
+		color: #ffffff;
+	}
+	.ax-mega-spot--lime {
+		background: linear-gradient(135deg, #eafde2 0%, #f5fcef 55%, #ffffff 100%);
+		border-color: rgba(60, 214, 0, 0.3);
+		color: #141414;
+	}
+	:global([data-theme='dark']) .ax-mega-spot--lime {
+		background: linear-gradient(135deg, rgba(60, 214, 0, 0.18) 0%, #181c16 100%);
+		border-color: rgba(165, 253, 2, 0.28);
+		color: #ffffff;
+	}
+	.ax-mega-spot__top { display: flex; flex-direction: column; gap: 0.6rem; }
+	.ax-mega-spot__eyebrow {
+		align-self: flex-start;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.38rem;
+		padding: 0.22rem 0.65rem;
+		border-radius: 999px;
+		background: #141414;
+		color: #ffffff;
+		font-size: 12px;
+		font-weight: 700;
+	}
+	.ax-mega-spot--dark .ax-mega-spot__eyebrow,
+	:global([data-theme='dark']) .ax-mega-spot__eyebrow {
+		background: rgba(255, 255, 255, 0.1);
+		color: #a5fd02;
+	}
+	.ax-mega-spot__dot {
+		width: 0.38rem;
+		height: 0.38rem;
+		border-radius: 999px;
+		background: #3cd600;
+	}
+	.ax-mega-spot__title {
+		font-size: 17px;
+		font-weight: 800;
+		line-height: 1.35;
+	}
+	.ax-mega-spot__desc {
+		margin: 0;
+		font-size: 13.5px;
+		line-height: 1.55;
+		color: var(--sl-color-gray-2);
+	}
+	.ax-mega-spot--dark .ax-mega-spot__desc { color: #b8b8b8; }
+	.ax-mega-spot--lime .ax-mega-spot__desc { color: #4e594b; }
+	:global([data-theme='dark']) .ax-mega-spot--lime .ax-mega-spot__desc { color: #c2c8c0; }
+
+	.ax-mega-spot__pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.38rem;
+		padding-top: 0.25rem;
+	}
+	.ax-mega-spot__pill {
+		padding: 0.24rem 0.6rem;
+		border-radius: 8px;
+		background: var(--sl-color-bg);
+		border: 1px solid var(--sl-color-hairline);
+		font-family: var(--sl-font-mono);
+		font-size: 12.5px;
+		font-weight: 700;
+		color: var(--sl-color-white);
+		text-decoration: none;
 		transition: background-color 0.15s, color 0.15s;
 	}
-	.ax-nav-dd__link:hover { background: var(--sl-color-gray-7); color: var(--sl-color-white); }
-	.ax-nav-dd__link.is-active { background: var(--rpt-steel-wash); color: var(--sl-color-white); font-weight: 600; }
+	.ax-mega-spot__pill:hover {
+		background: #141414;
+		color: #ffffff;
+	}
+	:global([data-theme='dark']) .ax-mega-spot__pill:hover {
+		background: #a5fd02;
+		color: #111111;
+	}
 
-	.ax-nav-actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+	.ax-mega-spot__cta {
+		display: inline-flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.62rem 1rem;
+		border-radius: 999px;
+		background: #141414;
+		color: #ffffff;
+		font-size: 13.5px;
+		font-weight: 800;
+		text-decoration: none;
+		transition: background-color 0.15s, color 0.15s;
+	}
+	.ax-mega-spot__cta:hover {
+		background: #3cd600;
+		color: #111111;
+	}
+	.ax-mega-spot--dark .ax-mega-spot__cta,
+	:global([data-theme='dark']) .ax-mega-spot__cta {
+		background: #a5fd02;
+		color: #111111;
+	}
+	.ax-mega-spot--dark .ax-mega-spot__cta:hover,
+	:global([data-theme='dark']) .ax-mega-spot__cta:hover {
+		background: #ffffff;
+		color: #111111;
+	}
+
+	/* Right Actions */
+	.ax-nav-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-shrink: 0;
+	}
+	.ax-nav-search :global(site-search) {
+		display: flex;
+		align-items: center;
+	}
+	.ax-nav-search :global(site-search button[data-open-modal]) {
+		height: 2.25rem;
+		padding-inline: 0.75rem 0.55rem;
+		border-radius: 999px;
+		border: 1px solid var(--wiki-border);
+		background: var(--casa-card);
+		color: var(--sl-color-gray-2);
+		font-size: 0.82rem;
+		font-weight: 600;
+		min-width: 0;
+		gap: 0.45rem;
+		cursor: pointer;
+	}
+	@media (max-width: 47.99rem) {
+		.ax-nav-search :global(site-search button[data-open-modal]) {
+			min-width: 0;
+			padding-inline: 0.65rem;
+		}
+		.ax-nav-search :global(site-search button[data-open-modal] > span),
+		.ax-nav-search :global(site-search button[data-open-modal] > kbd) {
+			display: none;
+		}
+	}
+	.ax-nav-theme {
+		display: inline-flex;
+		align-items: center;
+	}
 	.ax-lang-btn {
-		display: inline-flex; align-items: center; height: 36px; padding: 0 0.75rem;
-		font-size: 13px; font-weight: 500; color: var(--sl-color-gray-2); text-decoration: none;
+		padding: 0.42rem 0.85rem;
+		border-radius: 999px;
+		background: var(--casa-card);
+		border: 1px solid var(--wiki-border);
+		font-size: 0.84rem;
+		font-weight: 700;
+		color: var(--sl-color-white);
+		text-decoration: none;
+		transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 	}
-	.ax-lang-btn:hover { color: var(--sl-color-white); }
+	.ax-lang-btn:hover {
+		background: #111111;
+		color: #ffffff;
+		border-color: #111111;
+	}
+	:global([data-theme='dark']) .ax-lang-btn:hover {
+		background: #a5fd02;
+		color: #111111;
+		border-color: #a5fd02;
+	}
 	.ax-cta-btn {
-		display: none; align-items: center; gap: 0.5rem; height: 36px; padding: 0 1rem;
-		border: 1px solid var(--sl-color-white); font-size: 13px; font-weight: 600; color: var(--sl-color-white);
-		text-decoration: none; transition: background-color 0.16s, color 0.16s;
+		display: none;
+		padding: 0.5rem 1.05rem;
+		border-radius: 999px;
+		background: #111111;
+		color: #ffffff;
+		font-size: 0.84rem;
+		font-weight: 700;
+		text-decoration: none;
+		transition: background-color 0.15s, color 0.15s;
 	}
-	@media (min-width: 40rem) { .ax-cta-btn { display: inline-flex; } }
-	.ax-cta-btn:hover { background: var(--sl-color-white); color: var(--sl-color-black); }
+	@media (min-width: 40rem) {
+		.ax-cta-btn { display: inline-flex; align-items: center; }
+	}
+	.ax-cta-btn:hover {
+		background: #3cd600;
+		color: #111111;
+	}
+	:global([data-theme='dark']) .ax-cta-btn {
+		background: #a5fd02;
+		color: #111111;
+	}
+	:global([data-theme='dark']) .ax-cta-btn:hover {
+		background: #ffffff;
+	}
 
-	.ax-mobile-nav { border-top: 1px solid var(--sl-color-hairline); overflow-x: auto; }
-	@media (min-width: 64rem) { .ax-mobile-nav { display: none; } }
-	.ax-mobile-nav__inner { padding-inline: 1.25rem; display: flex; align-items: stretch; gap: 0.25rem; min-width: max-content; height: 44px; }
-	.ax-mobile-nav__item {
-		position: relative; display: inline-flex; align-items: center; padding: 0 0.625rem;
-		font-size: 13px; color: var(--sl-color-gray-2); text-decoration: none; white-space: nowrap;
+	/* Mobile Nav Strip */
+	.ax-mobile-nav {
+		border-top: 1px solid var(--sl-color-hairline);
+		background: color-mix(in srgb, var(--casa-card) 86%, transparent);
+		overflow-x: auto;
 	}
-	.ax-mobile-nav__item.is-active { color: var(--sl-color-white); font-weight: 600; }
-	.ax-mobile-nav__item.is-active::after { content: ''; position: absolute; left: 0.625rem; right: 0.625rem; bottom: 0; height: 2px; background: var(--rpt-steel); }
+	@media (min-width: 64rem) {
+		.ax-mobile-nav { display: none; }
+	}
+	.ax-mobile-nav__inner {
+		max-width: 1260px;
+		margin-inline: auto;
+		padding: 0.5rem 1rem;
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		min-width: max-content;
+	}
+	.ax-mobile-nav__item {
+		padding: 0.3rem 0.8rem;
+		border-radius: 999px;
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--sl-color-gray-2);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.ax-mobile-nav__item:hover { background: var(--sl-color-gray-6); }
+	.ax-mobile-nav__item.is-active { background: #111111; color: #ffffff; }
+	:global([data-theme='dark']) .ax-mobile-nav__item.is-active { background: #a5fd02; color: #111111; }
 </style>
 
 <script>
 	const dropdowns = [...document.querySelectorAll<HTMLElement>('[data-ax-dd]')];
+	let closeTimer: number | null = null;
+
 	const setOpen = (dd: HTMLElement, open: boolean) => {
 		dd.classList.toggle('is-open', open);
 		dd.querySelector<HTMLButtonElement>('[data-ax-dd-btn]')?.setAttribute('aria-expanded', String(open));
 	};
+	const closeAll = () => {
+		for (const dd of dropdowns) setOpen(dd, false);
+	};
+
 	for (const dd of dropdowns) {
 		const btn = dd.querySelector<HTMLButtonElement>('[data-ax-dd-btn]');
-		btn?.addEventListener('click', () => {
+		btn?.addEventListener('click', (e) => {
+			e.stopPropagation();
 			const next = !dd.classList.contains('is-open');
-			for (const other of dropdowns) if (other !== dd) setOpen(other, false);
+			closeAll();
 			setOpen(dd, next);
 		});
-		dd.addEventListener('mouseenter', () => setOpen(dd, true));
-		dd.addEventListener('mouseleave', () => setOpen(dd, false));
-		dd.addEventListener('focusout', (e) => {
-			const nextTarget = e.relatedTarget as Node | null;
-			if (!nextTarget || !dd.contains(nextTarget)) setOpen(dd, false);
+		dd.addEventListener('mouseenter', () => {
+			if (closeTimer) window.clearTimeout(closeTimer);
+			closeAll();
+			setOpen(dd, true);
+		});
+		dd.addEventListener('mouseleave', () => {
+			closeTimer = window.setTimeout(() => setOpen(dd, false), 130);
 		});
 	}
+
+	document.addEventListener('click', (e) => {
+		const t = e.target as Element | null;
+		if (!t?.closest('[data-ax-dd]')) closeAll();
+	});
 	document.addEventListener('keydown', (e) => {
 		if (e.key !== 'Escape') return;
 		for (const dd of dropdowns) {

@@ -1,0 +1,558 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { getTurnstileSiteKey } from '../../lib/scanGate';
+import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return Astro.redirect('/en/ai-era-security/', 301);
+const isZh = lang === 'zh';
+const turnstileSiteKey = getTurnstileSiteKey();
+
+const title = isZh
+  ? '我的网站通信在 AI 时代还安全吗？HTTPS 抗截获与后量子一键体检'
+  : 'Is My Website Traffic Still Safe in the AI Era? Instant HTTPS & Post-Quantum Check';
+
+const desc = isZh
+  ? '传统 HTTPS 小绿锁挡不住“今天先截获加密流量、未来利用算力与量子突破批量解密（HNDL）”。输入域名 3 秒检测你的网站与 API 是否已启用混合后量子加密，并获取 10 分钟免费加固方案。'
+  : 'A standard HTTPS padlock cannot stop Harvest-Now-Decrypt-Later (HNDL) traffic capture. Enter your domain to check if your site and APIs negotiate hybrid post-quantum encryption and get a free 10-minute upgrade recipe.';
+
+const faqs = isZh
+  ? [
+      {
+        q: '我的网站已经有 HTTPS 小绿锁了，为什么在 AI 与后量子时代还不够安全？',
+        a: '传统 HTTPS 依赖 RSA 或椭圆曲线（X25519 / P-256）完成密钥交换。这类算法能防住当下的实时破解，但攻击者今天可以用极低的存储成本把高价值的 API 密钥、登录凭证、商业对话密文完整录下来（即“先截获、后解密” HNDL 攻击），等量子与算力突破后回溯解开。升级到混合后量子加密（X25519MLKEM768）正是为了今天就把这条路彻底堵死。',
+      },
+      {
+        q: '开启抗量子混合加密后，旧手机、老电脑或者搜索引擎爬虫会打不开我的网站吗？',
+        a: '完全不会！生产环境推荐的“后量子优先（PQC Preferred）”模式是自适应协商：当现代 Chrome、Edge、Firefox 或新版客户端访问时自动走混合后量子加密；当老旧设备或传统爬虫访问时，服务器会自动无缝回退到传统 X25519 椭圆曲线，兼容率保持 100%。',
+      },
+      {
+        q: '开启后量子加密会让我的网站变慢、影响 SEO 加载速度吗？',
+        a: '几乎零感知。混合后量子握手首包仅比传统握手多约 1.1 KB 数据，在现代宽带与 4G/5G 网络下，实测握手耗时差异通常不到 1–3 毫秒，对 Core Web Vitals 和页面首屏速度没有任何负面影响。',
+      },
+      {
+        q: '检测显示“Cloudflare 边缘已开启后量子”，是不是我的服务器就彻底安全了？',
+        a: '只安全了一半。这说明“访客浏览器 → CDN 边缘节点”这一段已经用上了后量子加密，但“CDN 节点 → 你的源站服务器”回源链路、服务器内部的 SSH 运维通道和数据库连接可能仍在裸跑传统算法。建议配合配置生成器与零上传离线探针一并加固源站。',
+      },
+    ]
+  : [
+      {
+        q: 'My site already has an HTTPS padlock. Why is that no longer enough in the AI & post-quantum era?',
+        a: 'Classical HTTPS key exchange (X25519 or P-256) protects against immediate decryption today, but adversaries can cheaply record encrypted API tokens, session cookies, and sensitive payloads right now and decrypt them later once cryptographically relevant quantum capability matures (Harvest-Now-Decrypt-Later). Hybrid ML-KEM closes that window immediately.',
+      },
+      {
+        q: 'Will enabling post-quantum encryption break older browsers, mobile apps, or search crawlers?',
+        a: 'No. Under a PQC-Preferred configuration, modern browsers and clients automatically negotiate X25519MLKEM768, while legacy clients seamlessly fall back to classical X25519 with zero connection errors.',
+      },
+      {
+        q: 'Does hybrid post-quantum TLS slow down page load speed or hurt Core Web Vitals?',
+        a: 'Negligibly. Hybrid ML-KEM adds roughly 1.1 KB to the initial TLS handshake, typically under 1–3 ms on modern networks, with zero measurable impact on LCP or SEO rankings.',
+      },
+      {
+        q: 'My scan says "Cloudflare Edge PQC Active". Does that mean my origin server is fully protected?',
+        a: 'Only the visitor-to-CDN leg is protected. Traffic from the CDN edge back to your origin server—plus your internal SSH and database connections—still relies on whatever your origin OS configures. Harden your origin Nginx/Caddy and run our zero-upload offline host probe to close the gap.',
+      },
+    ];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      name: title,
+      description: desc,
+      url: `https://updatetls.dev/${lang}/ai-era-security/`,
+      inLanguage: isZh ? 'zh-Hans' : 'en',
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    },
+  ],
+};
+---
+
+<AxnixLayout
+  lang={lang}
+  title={title}
+  description={desc}
+  subPath="ai-era-security"
+  activeNav="diagnostics"
+  jsonLd={jsonLd}
+  includeTurnstileScript={Boolean(turnstileSiteKey)}
+>
+  <!-- =================================================================== -->
+  <!-- Dark Obsidian Contrast Hero + Instant AI-Era Traffic Scorecard      -->
+  <!-- =================================================================== -->
+  <section class="relative overflow-hidden bg-[#111214] text-white pt-14 pb-24">
+    <div
+      class="pointer-events-none absolute inset-0 opacity-20"
+      style="background-image: linear-gradient(to right, rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.07) 1px, transparent 1px); background-size: 56px 56px;"
+    ></div>
+    <div
+      class="pointer-events-none absolute left-1/2 -top-28 -translate-x-1/2 w-[780px] h-[320px] rounded-full opacity-25 blur-3xl"
+      style="background: radial-gradient(circle, #A5FD02 0%, #3CD600 45%, transparent 75%);"
+    ></div>
+
+    <div class="relative max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/14 text-[13px] font-bold text-[#A5FD02]">
+        <span class="w-2 h-2 rounded-full bg-[#A5FD02]"></span>
+        <span>{isZh ? 'AI 与后量子算力时代 · 网站通信安全体检' : 'AI & Post-Quantum Era · Website Traffic Security Check'}</span>
+      </div>
+
+      <h1 class="text-[38px] sm:text-[54px] lg:text-[62px] font-extrabold tracking-[-0.038em] leading-[1.08] text-white">
+        {isZh ? '我的网站通信' : 'Is my website traffic'}<br />
+        <span class="text-[#A5FD02]">{isZh ? '在 AI 时代还安全吗？' : 'still safe in the AI era?'}</span>
+      </h1>
+
+      <p class="text-[16.5px] sm:text-[18px] text-[#B8B8B8] max-w-2xl mx-auto leading-[1.68]">
+        {isZh
+          ? '普通 HTTPS 小绿锁只能防当下的实时窃听，却挡不住“今天批量录下你的 API 与用户登录密文、未来算力突破后一次性回溯解密”。输入域名，3 秒查清你的加密底牌。'
+          : 'A standard HTTPS padlock stops casual eavesdropping today, not Harvest-Now-Decrypt-Later traffic capture of your APIs and user sessions. Check your domain in 3 seconds.'}
+      </p>
+    </div>
+  </section>
+
+  <!-- Floating White Scorecard Overlapping the Obsidian Horizon -->
+  <section class="-mt-14 relative z-10 max-w-[980px] mx-auto px-4 sm:px-6">
+    <div class="p-2 rounded-[32px] bg-black/[0.06] ring-1 ring-black/10 shadow-[0_32px_88px_-20px_rgba(0,0,0,0.22)]">
+      <div class="rounded-[26px] bg-white overflow-hidden">
+        <div id="ai-beam" class="h-[3px] w-full bg-transparent"></div>
+
+        <div class="p-6 sm:p-9 space-y-6">
+          <form
+            id="ai-form"
+            class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2 rounded-2xl sm:rounded-full bg-[#F6F8F5] border border-black/10 focus-within:bg-white focus-within:border-[#3CD600] focus-within:shadow-[0_14px_38px_-10px_rgba(60,214,0,0.3)] transition-all"
+          >
+            <div class="flex-1 flex items-center pl-4 pr-2 min-w-0">
+              <span class="font-mono text-[14.5px] text-[#787878] select-none shrink-0">https://</span>
+              <input
+                id="ai-input"
+                type="text"
+                value="github.com"
+                placeholder={isZh ? '输入你的网站或 API 域名，如 api.example.com' : 'yourdomain.com'}
+                autocomplete="off"
+                spellcheck="false"
+                class="w-full py-2.5 pl-1.5 pr-2 bg-transparent font-mono text-[16.5px] font-bold text-[#141414] focus:outline-none"
+              />
+            </div>
+            <button
+              id="ai-submit"
+              type="submit"
+              class="px-8 py-3 rounded-full bg-[#3CD600] hover:bg-[#141414] hover:text-white text-[#111111] text-[15px] font-extrabold transition-colors cursor-pointer shrink-0"
+            >
+              <span id="ai-submit-label">{isZh ? '一键体检通信安全' : 'Check Traffic Security'}</span>
+            </button>
+          </form>
+
+          <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
+            <span>{isZh ? '对比知名站点实测：' : 'Compare live sites:'}</span>
+            {QUICK_DOMAINS.map((h) => (
+              <button
+                type="button"
+                data-ai-quick={h}
+                class="font-mono font-semibold text-[#3E3E3E] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 cursor-pointer"
+              >
+                {h}
+              </button>
+            ))}
+          </div>
+
+          {turnstileSiteKey && (
+            <div class="flex justify-center">
+              <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-size="compact"></div>
+            </div>
+          )}
+
+          <div id="ai-error" class="hidden px-4 py-3 rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[14px] text-[#C81E1E] font-medium"></div>
+
+          <!-- Plain-Language AI-Era Verdict Box -->
+          <div id="ai-verdict-box" class="rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span id="ai-badge" class="px-3 py-1 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[13px] font-extrabold">
+                  {isZh ? '示例体检 · 仍停留在传统加密' : 'DEMO · Classical Encryption Only'}
+                </span>
+                <span id="ai-meta" class="font-mono text-[13.5px] text-[#5E5E5E]">github.com · TLS 1.3</span>
+              </div>
+
+              <h2 id="ai-headline" class="text-[22px] sm:text-[25px] font-extrabold tracking-tight text-[#141414] leading-snug">
+                {isZh
+                  ? '尚未开启抗量子加密：能防当下窃听，但无法抵御“先截获密文、后批量解密”'
+                  : 'Post-quantum key exchange not active: vulnerable to Harvest-Now-Decrypt-Later capture'}
+              </h2>
+
+              <p id="ai-advice" class="text-[14.5px] text-[#454545] leading-relaxed">
+                {isZh
+                  ? '该域名已启用现代 TLS 1.3，但密钥交换仍使用传统椭圆曲线（X25519）。建议升级至 OpenSSL 3.5 或 Caddy 开启混合后量子算法（X25519MLKEM768），不影响任何老用户访问。'
+                  : 'This domain uses TLS 1.3 with classical X25519 key exchange. Enable hybrid X25519MLKEM768 on your edge or origin with 100% legacy browser fallback.'}
+              </p>
+            </div>
+
+            <a
+              id="ai-cta-btn"
+              href={buildCanonicalPath(lang, 'generator')}
+              class="shrink-0 self-start md:self-auto px-6 py-3 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[14px] font-extrabold transition-colors"
+            >
+              {isZh ? '免费生成升级配置 →' : 'Get Upgrade Config →'}
+            </a>
+          </div>
+
+          <!-- 3 Plain-Human Pillar Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-5 rounded-2xl bg-[#F8F9F7] border border-black/7 space-y-1.5">
+              <div class="text-[13.5px] font-bold text-[#666666]">{isZh ? '抗截获回溯解密能力' : 'Anti-Capture (Post-Quantum)'}</div>
+              <div id="ai-kex-val" class="font-mono text-[17px] font-extrabold text-[#B45309] truncate">
+                {isZh ? '传统 X25519（未开启）' : 'Classical X25519'}
+              </div>
+              <div id="ai-kex-sub" class="text-[13px] text-[#5E5E5E]">{isZh ? '建议升级至 X25519MLKEM768' : 'Upgrade to X25519MLKEM768'}</div>
+            </div>
+
+            <div class="p-5 rounded-2xl bg-[#F8F9F7] border border-black/7 space-y-1.5">
+              <div class="text-[13.5px] font-bold text-[#666666]">{isZh ? '现代协议与防降级' : 'Modern Protocol & Anti-Downgrade'}</div>
+              <div id="ai-proto-val" class="text-[17px] font-extrabold text-[#1D8C00] truncate">
+                {isZh ? 'TLS 1.3 · 已拒旧协议' : 'TLS 1.3 · Legacy Rejected'}
+              </div>
+              <div id="ai-proto-sub" class="text-[13px] text-[#5E5E5E]">{isZh ? '已关闭不安全的 TLS 1.0 / 1.1' : 'TLS 1.0 / 1.1 safely disabled'}</div>
+            </div>
+
+            <div class="p-5 rounded-2xl bg-[#F8F9F7] border border-black/7 space-y-1.5">
+              <div class="text-[13.5px] font-bold text-[#666666]">{isZh ? '链路架构与回源提示' : 'Edge vs. Origin Architecture'}</div>
+              <div id="ai-edge-val" class="text-[17px] font-extrabold text-[#141414] truncate">
+                {isZh ? '源站直连' : 'Direct Origin'}
+              </div>
+              <div id="ai-edge-sub" class="text-[13px] text-[#5E5E5E]">{isZh ? '可直接在服务器开启后量子配方' : 'Ready for direct server upgrade'}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- Section 1: 3 Real-World AI-Era Traffic Blind Spots                  -->
+  <!-- =================================================================== -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 py-20 space-y-11">
+    <div class="max-w-3xl space-y-3">
+      <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-black/8 text-[13px] font-bold text-[#141414]">
+        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+        <span>{isZh ? '为什么今天就要升级？' : 'Why Upgrade Today?'}</span>
+      </span>
+      <h2 class="text-[32px] sm:text-[42px] font-extrabold tracking-[-0.032em] text-[#141414] leading-tight">
+        {isZh ? 'AI 时代最危险的不是“网页被篡改”，而是“密文被静默囤积”' : 'The biggest threat is not a broken padlock — it is silent traffic harvesting'}
+      </h2>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="rounded-[26px] bg-white border border-black/8 p-7 space-y-3.5 shadow-[0_10px_30px_-16px_rgba(0,0,0,0.08)]">
+        <div class="w-10 h-10 rounded-xl bg-[#141414] text-[#A5FD02] font-mono font-extrabold text-[15px] flex items-center justify-center">01</div>
+        <h3 class="text-[20px] font-extrabold text-[#141414]">{isZh ? '先截获，后批量解密' : 'Harvest Now, Decrypt Later'}</h3>
+        <p class="text-[14.5px] text-[#555555] leading-relaxed">
+          {isZh
+            ? '硬盘成本极低，攻击者无需今天破解你的加密，只需录下高价值登录凭证、商业合同与用户隐私密文，等算力演进后用 AI 自动化批量清洗还原。'
+            : 'Attackers store encrypted sessions, API keys, and sensitive customer records today to batch-decrypt and index with AI once quantum decryption matures.'}
+        </p>
+      </div>
+
+      <div class="rounded-[26px] bg-white border border-black/8 p-7 space-y-3.5 shadow-[0_10px_30px_-16px_rgba(0,0,0,0.08)]">
+        <div class="w-10 h-10 rounded-xl bg-[#141414] text-[#A5FD02] font-mono font-extrabold text-[15px] flex items-center justify-center">02</div>
+        <h3 class="text-[20px] font-extrabold text-[#141414]">{isZh ? '高频大模型与 API 裸奔' : 'High-Value AI & API Traffic'}</h3>
+        <p class="text-[14.5px] text-[#555555] leading-relaxed">
+          {isZh
+            ? '现代应用每秒都在与大模型接口、企业知识库、支付 Webhook 和远程数据库交换核心业务上下文，机器间通信价值远高于普通静态网页。'
+            : 'Modern apps stream prompts, proprietary RAG context, Bearer tokens, and webhooks across external networks around the clock.'}
+        </p>
+      </div>
+
+      <div class="rounded-[26px] bg-white border border-black/8 p-7 space-y-3.5 shadow-[0_10px_30px_-16px_rgba(0,0,0,0.08)]">
+        <div class="w-10 h-10 rounded-xl bg-[#141414] text-[#A5FD02] font-mono font-extrabold text-[15px] flex items-center justify-center">03</div>
+        <h3 class="text-[20px] font-extrabold text-[#141414]">{isZh ? 'CDN 背后的源站盲区' : 'The CDN-to-Origin Blind Spot'}</h3>
+        <p class="text-[14.5px] text-[#555555] leading-relaxed">
+          {isZh
+            ? '很多网站套上 CDN 后公网检测看似先进，但从 CDN 机房跨国回源到你云服务器的那一段、以及服务器的 SSH 和数据库，依然停留在旧算法。'
+            : 'Even when a CDN terminates hybrid PQC at the edge, cross-border origin pulls, SSHbastions, and database links often remain on legacy crypto.'}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- Section 2: Clean Comparison & 10-Minute Free Hardening Paths        -->
+  <!-- =================================================================== -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 py-10 space-y-10">
+    <div class="rounded-[30px] bg-white border border-black/8 p-7 sm:p-10 space-y-6">
+      <h2 class="text-[26px] sm:text-[34px] font-extrabold text-[#141414]">
+        {isZh ? '传统 HTTPS vs 新一代混合后量子加密' : 'Classical HTTPS vs. Hybrid Post-Quantum TLS'}
+      </h2>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[15px]">
+          <thead>
+            <tr class="border-b border-black/10 text-[13.5px] font-bold text-[#666666]">
+              <th class="py-3.5 pr-4">{isZh ? '对比维度' : 'Dimension'}</th>
+              <th class="py-3.5 pr-4">{isZh ? '传统 HTTPS（X25519 / RSA）' : 'Classical HTTPS (X25519 / RSA)'}</th>
+              <th class="py-3.5 text-[#1D8C00]">{isZh ? '混合后量子（X25519MLKEM768）' : 'Hybrid Post-Quantum (X25519MLKEM768)'}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-black/7">
+            <tr>
+              <td class="py-4 pr-4 font-bold text-[#141414]">{isZh ? '防抓包囤积回溯解密' : 'Harvest-Now-Decrypt-Later Defense'}</td>
+              <td class="py-4 pr-4 text-[#C81E1E] font-semibold">{isZh ? '✕ 脆弱（2030 年后 NIST 正式弃用）' : '✕ Vulnerable (Deprecated after 2030)'}</td>
+              <td class="py-4 font-extrabold text-[#1D8C00]">{isZh ? '✓ 双重数学保护（经典 + 抗量子格密码）' : '✓ Dual protection (Classical + FIPS 203 ML-KEM)'}</td>
+            </tr>
+            <tr>
+              <td class="py-4 pr-4 font-bold text-[#141414]">{isZh ? '老旧手机与旧浏览器兼容' : 'Legacy Browser Compatibility'}</td>
+              <td class="py-4 pr-4 text-[#444444]">100%</td>
+              <td class="py-4 font-extrabold text-[#141414]">{isZh ? '100%（老设备自动无缝回退）' : '100% (Automatic classical fallback)'}</td>
+            </tr>
+            <tr>
+              <td class="py-4 pr-4 font-bold text-[#141414]">{isZh ? '网页加载速度影响' : 'Page Speed Impact'}</td>
+              <td class="py-4 pr-4 text-[#444444]">{isZh ? '基准' : 'Baseline'}</td>
+              <td class="py-4 font-extrabold text-[#141414]">{isZh ? '差异 < 2 毫秒（用户与 SEO 零感知）' : '< 2 ms difference (Zero SEO impact)'}</td>
+            </tr>
+            <tr>
+              <td class="py-4 pr-4 font-bold text-[#141414]">{isZh ? '开启费用' : 'Upgrade Cost'}</td>
+              <td class="py-4 pr-4 text-[#444444]">{isZh ? '免费' : 'Free'}</td>
+              <td class="py-4 font-extrabold text-[#1D8C00]">{isZh ? '0 元（开源软件升级配置即可开启）' : '$0 (Built into modern open-source stacks)'}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 3 Direct Action Recipes -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <a
+        href={`${buildCanonicalPath(lang, 'generator')}?os=debian-13&service=nginx&policy=pqc-preferred`}
+        class="group rounded-[26px] bg-white border border-black/8 hover:border-[#141414] p-7 flex flex-col justify-between gap-5 transition-all"
+      >
+        <div class="space-y-2.5">
+          <span class="px-3 py-1 rounded-full bg-[#EFFCEB] text-[#1D8C00] text-[12.5px] font-bold">{isZh ? '10 分钟源站升级' : 'Origin Recipe'}</span>
+          <h3 class="text-[20px] font-extrabold text-[#141414]">{isZh ? 'Nginx 开启后量子优先配方' : 'Nginx Hybrid PQC Recipe'}</h3>
+          <p class="text-[14px] text-[#585858] leading-relaxed">
+            {isZh ? '含 OpenSSL 3.5 环境预检、配置片段与一键回滚指令。' : 'Includes OpenSSL 3.5 preflight check, config diff, and rollback.'}
+          </p>
+        </div>
+        <span class="text-[14px] font-extrabold text-[#141414] group-hover:text-[#1D8C00]">{isZh ? '立即获取配置 →' : 'Open Recipe →'}</span>
+      </a>
+
+      <a
+        href={`${buildCanonicalPath(lang, 'generator')}?os=ubuntu-24.04&service=caddy&policy=pqc-preferred`}
+        class="group rounded-[26px] bg-white border border-black/8 hover:border-[#141414] p-7 flex flex-col justify-between gap-5 transition-all"
+      >
+        <div class="space-y-2.5">
+          <span class="px-3 py-1 rounded-full bg-[#EFFCEB] text-[#1D8C00] text-[12.5px] font-bold">{isZh ? '最快零编译方案' : 'Fastest Path'}</span>
+          <h3 class="text-[20px] font-extrabold text-[#141414]">{isZh ? 'Caddy 自动开启 HTTPS + HTTP/3 后量子' : 'Caddy Zero-Compile PQC'}</h3>
+          <p class="text-[14px] text-[#585858] leading-relaxed">
+            {isZh ? '旧版 Ubuntu / Debian 无需动系统 OpenSSL 即可直接获得后量子能力。' : 'Enable hybrid ML-KEM on Ubuntu 22.04/24.04 without touching system OpenSSL.'}
+          </p>
+        </div>
+        <span class="text-[14px] font-extrabold text-[#141414] group-hover:text-[#1D8C00]">{isZh ? '查看零编译配方 →' : 'Open Caddy Recipe →'}</span>
+      </a>
+
+      <a
+        href={buildCanonicalPath(lang, 'audit')}
+        class="group rounded-[26px] bg-[#141414] text-white p-7 flex flex-col justify-between gap-5 transition-all"
+      >
+        <div class="space-y-2.5">
+          <span class="px-3 py-1 rounded-full bg-[#A5FD02]/15 text-[#A5FD02] text-[12.5px] font-bold">{isZh ? '零上传服务器体检' : '0-Upload Host Probe'}</span>
+          <h3 class="text-[20px] font-extrabold text-white">{isZh ? '一行命令离线体检 Linux 主机' : 'Audit Your Linux Server Offline'}</h3>
+          <p class="text-[14px] text-[#B4B4B4] leading-relaxed">
+            {isZh ? '一次性查清宿主机 SSH、Nginx、数据库与 Docker 容器的真实加密状态。' : 'Discover real PQC status across SSH, Nginx, databases, and containers locally.'}
+          </p>
+        </div>
+        <span class="text-[14px] font-extrabold text-[#A5FD02] group-hover:text-white">{isZh ? '获取离线探针 →' : 'Get Offline CLI →'}</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- Section 3: FAQ Drawers                                              -->
+  <!-- =================================================================== -->
+  <section class="max-w-[960px] mx-auto px-4 sm:px-8 pt-10 pb-8 space-y-6">
+    <h2 class="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-[#141414]">
+      {isZh ? '常见疑问解答' : 'Frequently Asked Questions'}
+    </h2>
+
+    <div class="rounded-[26px] bg-white border border-black/8 divide-y divide-black/7 overflow-hidden">
+      {faqs.map((item, idx) => (
+        <details class="group" open={idx === 0}>
+          <summary class="px-6 py-5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-[#FAFBF9] transition-colors">
+            <span class="text-[16.5px] font-extrabold text-[#141414]">{item.q}</span>
+            <span class="w-7 h-7 rounded-full bg-[#F3F5F2] text-[#141414] flex items-center justify-center font-bold text-[14px] transition-transform group-open:rotate-45 shrink-0">
+              +
+            </span>
+          </summary>
+          <div class="px-6 pb-6 pt-1 text-[15px] text-[#4E4E4E] leading-[1.75]">
+            {item.a}
+          </div>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <script define:vars={{ isZh }}>
+    const form = document.getElementById('ai-form');
+    const input = document.getElementById('ai-input');
+    const submitBtn = document.getElementById('ai-submit');
+    const submitLbl = document.getElementById('ai-submit-label');
+    const beam = document.getElementById('ai-beam');
+    const errBox = document.getElementById('ai-error');
+
+    const verdictBox = document.getElementById('ai-verdict-box');
+    const badgeEl = document.getElementById('ai-badge');
+    const metaEl = document.getElementById('ai-meta');
+    const headlineEl = document.getElementById('ai-headline');
+    const adviceEl = document.getElementById('ai-advice');
+
+    const kexVal = document.getElementById('ai-kex-val');
+    const kexSub = document.getElementById('ai-kex-sub');
+    const protoVal = document.getElementById('ai-proto-val');
+    const protoSub = document.getElementById('ai-proto-sub');
+    const edgeVal = document.getElementById('ai-edge-val');
+    const edgeSub = document.getElementById('ai-edge-sub');
+
+    let busy = false;
+
+    function setBusy(b) {
+      busy = b;
+      if (beam) beam.classList.toggle('ut-scan-beam', b);
+      if (submitBtn) submitBtn.disabled = b;
+      if (submitLbl) submitLbl.textContent = b ? (isZh ? '正在体检…' : 'Checking…') : (isZh ? '一键体检通信安全' : 'Check Traffic Security');
+    }
+
+    function localizeErr(raw) {
+      const m = String(raw || '');
+      if (!isZh) return m || 'Check failed.';
+      if (/private|loopback|internal|reserved|ssrf/i.test(m)) return '公网体检仅支持公开域名，内网服务请使用离线探针。';
+      if (/timeout|timed out|deadline/i.test(m)) return '连接超时，请确认该域名已开放 443 HTTPS 端口。';
+      if (/dns|resolve|no such host/i.test(m)) return '域名无法解析，请检查输入是否有误。';
+      return '检测未完成，请确认该域名支持公网 HTTPS 访问。';
+    }
+
+    function renderScan(d) {
+      const hasPqc = Boolean(d.tls?.isHybridMlKem || d.tls?.isPureMlKem);
+      const group = String(d.tls?.negotiatedGroup || 'Classical');
+      const tlsVer = String(d.tls?.version || 'TLS').replace('TLSv', 'TLS ');
+      const legacyAccepted = d.legacyTls?.overallStatus === 'legacy_accepted';
+      const rawCdn = String(d.edgeVsOrigin?.cdnDetected || '');
+      const hasCdn = Boolean(rawCdn && !/^no cdn/i.test(rawCdn));
+      const hostName = String(d.host || '').slice(0, 80);
+
+      if (metaEl) {
+        metaEl.textContent = `${hostName} · ${tlsVer} · ${d.tls?.handshakeMs ?? '—'} ms`;
+      }
+
+      if (hasPqc && !hasCdn) {
+        if (verdictBox) verdictBox.className = 'rounded-2xl bg-[#EFFCEB] border border-[#1D8C00]/25 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+        if (badgeEl) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#1D8C00] border border-[#1D8C00]/25 text-[13px] font-extrabold';
+          badgeEl.textContent = isZh ? '🛡️ 防护领先 · 原生开启抗量子加密' : '🛡️ Ahead of Curve · Native PQC Active';
+        }
+        if (headlineEl) headlineEl.textContent = isZh ? `你的网站已启用 ${group} 抗量子混合加密，可抵御“先截获、后解密”威胁` : `Active ${group} key exchange protects against Harvest-Now-Decrypt-Later`;
+        if (adviceEl) adviceEl.textContent = isZh ? '公网直连握手已验证通过后量子保护！下一步建议用离线探针顺手检查服务器内部 SSH 与数据库连接是否同样完成加固。' : 'Public TLS negotiates post-quantum key exchange! Next, verify internal SSH and database links with our offline probe.';
+      } else if (hasPqc && hasCdn) {
+        if (verdictBox) verdictBox.className = 'rounded-2xl bg-[#EFFCEB] border border-[#1D8C00]/25 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+        if (badgeEl) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#1D8C00] border border-[#1D8C00]/25 text-[13px] font-extrabold';
+          badgeEl.textContent = isZh ? '⚡ 边缘已保护 · 留意源站回源链路' : '⚡ Edge Protected · Check Origin Link';
+        }
+        if (headlineEl) headlineEl.textContent = isZh ? `访客到 CDN 边缘已开启 ${group} 抗量子加密，别忘了加固源站服务器` : `CDN edge negotiates ${group}, but verify your CDN-to-origin connection`;
+        if (adviceEl) adviceEl.textContent = isZh ? `检出 ${rawCdn} 边缘节点已保护前端访问流量；建议在源站 Nginx/Caddy 同步开启混合后量子配置，防止跨网回源段成为短板。` : `${rawCdn} protects visitor-to-edge traffic; harden your origin Nginx/Caddy so origin pulls are equally quantum-safe.`;
+      } else {
+        if (verdictBox) verdictBox.className = 'rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+        if (badgeEl) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[13px] font-extrabold';
+          badgeEl.textContent = isZh ? '⚠ 传统加密阶段 · 建议免费升级' : '⚠ Classical Only · Free Upgrade Recommended';
+        }
+        if (headlineEl) headlineEl.textContent = isZh ? '尚未开启抗量子加密：能防当下明文窃听，但无法抵御“先截获密文、后批量解密”' : 'Post-quantum key exchange not active: vulnerable to Harvest-Now-Decrypt-Later capture';
+        if (adviceEl) adviceEl.textContent = isZh ? `当前连接协商为传统算法（${group}）。可点击右侧按钮免费生成兼容老设备的混合后量子配置，10 分钟完成无感升级。` : `Currently negotiating classical ${group}. Generate a free drop-in hybrid PQC config with 100% legacy browser compatibility.`;
+      }
+
+      if (kexVal && kexSub) {
+        if (hasPqc) {
+          kexVal.textContent = group;
+          kexVal.className = 'font-mono text-[17px] font-extrabold text-[#1D8C00] truncate';
+          kexSub.textContent = isZh ? '✓ 已具备抗截获回溯解密保护' : '✓ Protected against HNDL capture';
+        } else {
+          kexVal.textContent = isZh ? `传统 ${group}（未开启）` : `Classical ${group}`;
+          kexVal.className = 'font-mono text-[17px] font-extrabold text-[#B45309] truncate';
+          kexSub.textContent = isZh ? '建议升级至 X25519MLKEM768' : 'Upgrade to X25519MLKEM768';
+        }
+      }
+
+      if (protoVal && protoSub) {
+        if (legacyAccepted) {
+          protoVal.textContent = isZh ? `${tlsVer} · 旧协议未关` : `${tlsVer} · Legacy Open`;
+          protoVal.className = 'text-[17px] font-extrabold text-[#C81E1E] truncate';
+          protoSub.textContent = isZh ? '仍接受不安全的 TLS 1.0/1.1 降级' : 'Still accepts legacy TLS 1.0/1.1';
+        } else {
+          protoVal.textContent = isZh ? `${tlsVer} · 已拒旧协议` : `${tlsVer} · Legacy Rejected`;
+          protoVal.className = 'text-[17px] font-extrabold text-[#1D8C00] truncate';
+          protoSub.textContent = d.http3Quic?.isHybridMlKem
+            ? (isZh ? 'HTTP/3 极速通道同样支持后量子' : 'HTTP/3 QUIC also PQC-enabled')
+            : (isZh ? '已安全拒绝 TLS 1.0 / 1.1 降级' : 'TLS 1.0 / 1.1 safely rejected');
+        }
+      }
+
+      if (edgeVal && edgeSub) {
+        if (hasCdn) {
+          edgeVal.textContent = isZh ? `${rawCdn.replace(/\s*Edge$/i, '')} 边缘托管` : rawCdn;
+          edgeSub.textContent = isZh ? '公网只能看到边缘，源站需离线探针核查' : 'Audit origin server via Offline CLI';
+        } else {
+          edgeVal.textContent = isZh ? '源站直连' : 'Direct Origin';
+          edgeSub.textContent = isZh ? '可直接在源站开启后量子配方' : 'Ready for direct origin recipe';
+        }
+      }
+    }
+
+    async function runCheck(rawHost) {
+      const host = String(rawHost || '').trim().replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
+      if (!host || busy) return;
+      if (input) input.value = host;
+      errBox?.classList.add('hidden');
+      setBusy(true);
+
+      const tsField = document.querySelector('input[name="cf-turnstile-response"]');
+      const turnstileToken = tsField ? tsField.value : undefined;
+
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ host, protocol: 'https', turnstileToken }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Check failed');
+        renderScan(data);
+      } catch (e) {
+        if (errBox) {
+          errBox.textContent = localizeErr(e instanceof Error ? e.message : '');
+          errBox.classList.remove('hidden');
+        }
+      } finally {
+        setBusy(false);
+        if (window.turnstile && typeof window.turnstile.reset === 'function') {
+          window.turnstile.reset();
+        }
+      }
+    }
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      runCheck(input ? input.value : '');
+    });
+
+    document.querySelectorAll('[data-ai-quick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const h = btn.getAttribute('data-ai-quick');
+        if (h) runCheck(h);
+      });
+    });
+  </script>
+</AxnixLayout>

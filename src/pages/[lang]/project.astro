@@ -4,124 +4,166 @@ import { buildCanonicalPath, parseLang } from '../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
+const isZh = lang === 'zh';
 
-const copy =
-  lang === 'zh'
-    ? {
-        title: '依赖快速检查（Dependency Quick Check · 100% 浏览器本地）',
-        desc: '0 字节上传的轻量密码学依赖快速检查器：解析 go.mod、Cargo.lock、package-lock.json、requirements.txt、composer.lock、pom.xml 并导出 CycloneDX 1.7 CBOM；深度源码/容器盘点可导入 Trivy、CBOMkit 或 cdxgen 报告。',
-        pill: 'Dependency Quick Check · 0B Uploaded · Pairs with Trivy / CBOMkit',
-        h1: '依赖快速检查（Dependency Quick Check）',
-        sub: '直接拖入或粘贴 go.mod / Cargo.lock / package-lock.json / requirements.txt / composer.lock / pom.xml，100% 浏览器本地快速筛查 ~25 个高频密码学依赖并导出 CycloneDX 1.7 CBOM。注：本工具定位为轻量依赖清单快查，非完整源码 AST 扫描器；完整代码或镜像盘点请运行 CBOMkit / Trivy / cdxgen 并把 CBOM 导入“离线审计台”。',
-        dropLabel: '拖入或点击选择依赖清单文件（≤ 5 MB）',
-        pastePh: '或直接粘贴 go.mod / Cargo.lock / package.json / requirements.txt 内容...',
-        analyzeBtn: '本地分析密码依赖',
-        exportBtn: '↓ 导出 CycloneDX 1.7 CBOM',
-      }
-    : {
-        title: 'Dependency Quick Check (100% Browser-Local PQC Manifest Screener)',
-        desc: '0-byte upload lightweight manifest screener for go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock, and pom.xml with CycloneDX 1.7 CBOM export. Pair with Trivy/CBOMkit/cdxgen for full source/container audits.',
-        pill: 'Dependency Quick Check · 0B Uploaded · Pairs with Trivy / CBOMkit',
-        h1: 'Dependency Quick Check',
-        sub: 'Drop or paste go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock, or pom.xml for fast, 100% browser-local screening of ~25 common cryptographic libraries and CycloneDX 1.7 CBOM export. Scope note: lightweight manifest screener (not a full AST source scanner) — import Trivy, CBOMkit, or cdxgen CBOMs in /audit/ for deep audits.',
-        dropLabel: 'Drop or select a dependency manifest (≤ 5 MB)',
-        pastePh: 'Or paste go.mod / Cargo.lock / package.json / requirements.txt contents here...',
-        analyzeBtn: 'Audit Dependencies Locally',
-        exportBtn: '↓ Export CycloneDX 1.7 CBOM',
-      };
+const copy = isZh
+  ? {
+      title: '项目密码依赖快速筛查（纯浏览器本地解析）',
+      desc: '零字节上传的轻量密码学依赖快速检查器：浏览器本地解析 go.mod、Cargo.lock、package-lock.json、requirements.txt、composer.lock、pom.xml 并导出 CycloneDX 1.7 CBOM。',
+      pill: '纯浏览器本地解析 · 零字节上传 · 支持导出 CycloneDX 1.7 CBOM',
+      h1: '项目密码依赖快速筛查',
+      sub: '选入或粘贴项目的 go.mod、Cargo.lock、package.json、requirements.txt、composer.lock 或 pom.xml，在浏览器本地快速筛查约 25 类高频密码学与 TLS 依赖。完整源码或容器深度盘点可结合 Trivy / CBOMkit 并在离线审计台导入。',
+      samplePrefix: '切换示例清单：',
+      zeroUpload: '零字节上传',
+      dropLabel: '点击选择或拖入项目依赖清单文件（≤ 5 MB）',
+      dropSub: '支持 go.mod · Cargo.lock · package-lock.json · requirements.txt · composer.lock · pom.xml',
+      pasteDrawer: '展开手动粘贴或编辑清单文本',
+      pastePh: '在此粘贴 go.mod / Cargo.lock / package.json / requirements.txt 内容...',
+      analyzeBtn: '重新解析清单',
+      exportBtn: '导出 CycloneDX 1.7 CBOM',
+      auditLink: '前往离线审计台导入完整 CBOM →',
+      kpiReady: '后量子就绪',
+      kpiUpg: '需升级或传统',
+      kpiRt: '依赖运行环境',
+      kpiTot: '识别密码组件',
+      scopeNote: '定位说明：本页面仅对依赖声明清单做快速静态筛查，不扫描业务源码 AST；编译产物的真实动态库链接请以离线探针为准。',
+    }
+  : {
+      title: 'Dependency Quick Check (100% Browser-Local PQC Manifest Screener)',
+      desc: '0-byte upload lightweight manifest screener for go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock, and pom.xml with CycloneDX 1.7 CBOM export.',
+      pill: 'Browser-Local Manifest Screener · 0B Uploaded · CycloneDX 1.7 Export',
+      h1: 'Project Dependency Quick Check',
+      sub: 'Select or paste go.mod, Cargo.lock, package-lock.json, requirements.txt, composer.lock, or pom.xml for fast browser-local screening of ~25 common cryptographic libraries and CycloneDX 1.7 CBOM export.',
+      samplePrefix: 'Switch sample:',
+      zeroUpload: '0B UPLOADED',
+      dropLabel: 'Select or drop a dependency manifest file (≤ 5 MB)',
+      dropSub: 'Supports go.mod · Cargo.lock · package-lock.json · requirements.txt · composer.lock · pom.xml',
+      pasteDrawer: 'Expand manual paste / manifest editor',
+      pastePh: 'Paste go.mod / Cargo.lock / package.json / requirements.txt contents here...',
+      analyzeBtn: 'Analyze Manifest Locally',
+      exportBtn: 'Export CycloneDX 1.7 CBOM',
+      auditLink: 'Import full CBOM in /audit/ →',
+      kpiReady: 'PQC Ready',
+      kpiUpg: 'Upgrade / Classical',
+      kpiRt: 'Runtime Dependent',
+      kpiTot: 'Crypto Matches',
+      scopeNote: 'Scope note: Lightweight manifest screener (not a full AST source scanner) — import Trivy, CBOMkit, or cdxgen CBOMs in /audit/ for deep audits.',
+    };
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="project" activeNav="project">
-  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
-    <div class="max-w-5xl mx-auto px-4 sm:px-8">
-      <div class="max-w-3xl">
-        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#111418] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
-        <p class="mt-3 text-[15px] text-[#3D4550] leading-[1.75]">{copy.sub}</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-6">
-    <!-- Input Workbench -->
-    <div class="ax-card rounded-[4px] p-6 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
-          <span class="text-[#5F6873] mr-1">{lang === 'zh' ? '加载示例：' : 'Load sample:'}</span>
-          <button type="button" data-sample="go" class="prj-sample px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white cursor-pointer">go.mod</button>
-          <button type="button" data-sample="rust" class="prj-sample px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white cursor-pointer">Cargo.lock</button>
-          <button type="button" data-sample="node" class="prj-sample px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white cursor-pointer">package.json</button>
-          <button type="button" data-sample="python" class="prj-sample px-2.5 py-1 rounded-[2px] bg-[#F4F5F7] hover:bg-[#111418] hover:text-white cursor-pointer">requirements.txt</button>
+  <div id="project-page-root" data-lang={lang}>
+    <section class="ax-sub-bloom border-b border-black/6 py-12 sm:py-14">
+      <div class="max-w-[1120px] mx-auto px-4 sm:px-8">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-black/8 text-[13px] font-semibold text-[#141414]">
+            <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+            <span>{copy.pill}</span>
+          </div>
+          <h1 class="mt-4 text-3xl sm:text-5xl font-extrabold text-[#141414] tracking-tight">{copy.h1}</h1>
+          <p class="mt-3 text-[16.5px] text-[#555555] leading-relaxed">{copy.sub}</p>
         </div>
-        <span class="px-2.5 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[11.5px] font-bold">0B UPLOADED</span>
-      </div>
 
-      <label class="block rounded-[4px] border-2 border-dashed border-black/15 hover:border-[#1F7A3A] bg-[#F7F8FA] p-5 text-center cursor-pointer transition-colors">
-        <input id="prj-file" type="file" accept=".mod,.lock,.json,.txt,.toml,.xml" class="hidden" />
-        <div class="font-mono text-xs font-bold text-[#111418]">{copy.dropLabel}</div>
-        <div id="prj-file-name" class="font-mono text-[12.5px] text-[#5F6873] mt-1">go.mod · Cargo.lock · package-lock.json · requirements.txt · composer.lock · pom.xml</div>
-      </label>
+        <!-- Clean Input Workbench -->
+        <div class="mt-8 ax-card rounded-[28px] p-6 sm:p-8 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 text-[13.5px]">
+              <span class="text-[#555555] font-semibold mr-1">{copy.samplePrefix}</span>
+              <button type="button" data-sample="go" class="prj-sample px-3.5 py-1.5 rounded-full bg-[#141414] text-white font-mono font-semibold cursor-pointer transition-colors">go.mod</button>
+              <button type="button" data-sample="rust" class="prj-sample px-3.5 py-1.5 rounded-full bg-[#F2F3F5] text-[#333333] hover:bg-[#141414] hover:text-white font-mono font-semibold cursor-pointer transition-colors">Cargo.lock</button>
+              <button type="button" data-sample="node" class="prj-sample px-3.5 py-1.5 rounded-full bg-[#F2F3F5] text-[#333333] hover:bg-[#141414] hover:text-white font-mono font-semibold cursor-pointer transition-colors">package.json</button>
+              <button type="button" data-sample="python" class="prj-sample px-3.5 py-1.5 rounded-full bg-[#F2F3F5] text-[#333333] hover:bg-[#141414] hover:text-white font-mono font-semibold cursor-pointer transition-colors">requirements.txt</button>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold">{copy.zeroUpload}</span>
+          </div>
 
-      <textarea
-        id="prj-text"
-        rows="7"
-        placeholder={copy.pastePh}
-        class="w-full p-4 rounded-[4px] bg-[#F4F5F7] border border-black/10 focus:border-[#111418] focus:bg-white outline-none font-mono text-xs text-[#111418]"
-      ></textarea>
+          <label class="block rounded-2xl border-2 border-dashed border-black/14 hover:border-[#3CD600] bg-[#F8F9FA] p-6 text-center cursor-pointer transition-colors">
+            <input id="prj-file" type="file" accept=".mod,.lock,.json,.txt,.toml,.xml" class="hidden" />
+            <div class="text-[15.5px] font-extrabold text-[#141414]">{copy.dropLabel}</div>
+            <div id="prj-file-name" class="text-[13px] text-[#666666] mt-1.5">{copy.dropSub}</div>
+          </label>
 
-      <div id="prj-err" class="hidden p-3 rounded-[3px] bg-[#FCEBEE] border border-[#C8102E]/25 font-mono text-xs text-[#C8102E]"></div>
+          <!-- Progressive Drawer for Raw Manifest Textarea -->
+          <details id="prj-paste-drawer" class="group rounded-2xl bg-[#FAFAFA] border border-black/8 overflow-hidden">
+            <summary class="px-5 py-3.5 cursor-pointer list-none flex items-center justify-between text-[14px] font-bold text-[#141414] hover:bg-[#F2F3F5] transition-colors">
+              <span>{copy.pasteDrawer}</span>
+              <span class="text-[#666666] group-open:rotate-180 transition-transform">▾</span>
+            </summary>
+            <div class="p-4 pt-2 border-t border-black/6 space-y-3 bg-white">
+              <textarea
+                id="prj-text"
+                rows="7"
+                placeholder={copy.pastePh}
+                class="w-full p-4 rounded-xl bg-[#F8F9FA] border border-black/10 focus:border-[#141414] focus:bg-white outline-none font-mono text-[13px] text-[#141414] leading-relaxed"
+              ></textarea>
+              <div class="flex justify-end">
+                <button id="prj-run" type="button" class="px-5 py-2 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[13.5px] font-bold cursor-pointer transition-colors">
+                  {copy.analyzeBtn}
+                </button>
+              </div>
+            </div>
+          </details>
 
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <button id="prj-run" type="button" class="px-6 py-2.5 rounded-[2px] bg-[#111418] hover:bg-[#1F7A3A] hover:text-[#111418] text-white font-mono text-xs font-bold cursor-pointer transition-colors">
-          {copy.analyzeBtn}
-        </button>
-        <div class="flex items-center gap-2">
-          <button id="prj-export-cbom" type="button" class="hidden px-4 py-2 rounded-[2px] bg-[#E8F3EC] hover:bg-[#1F7A3A] text-[#111418] font-mono text-xs font-bold cursor-pointer transition-colors">
-            {copy.exportBtn}
-          </button>
-          <a href={buildCanonicalPath(lang, 'audit')} class="font-mono text-xs text-[#4B5563] hover:text-[#111418] underline">
-            {lang === 'zh' ? '在离线工作台导入 CBOM →' : 'Import CBOM in /audit/ →'}
-          </a>
+          <div id="prj-err" class="hidden p-3.5 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[13.5px] font-medium text-[#C81E1E]"></div>
+
+          <div class="pt-3 border-t border-black/8 flex flex-wrap items-center justify-end gap-3">
+            <button id="prj-export-cbom" type="button" class="hidden px-4 py-2 rounded-full bg-[#E8FDE0] hover:bg-[#3CD600] text-[#141414] text-[13px] font-bold cursor-pointer transition-colors">
+              {copy.exportBtn}
+            </button>
+            <a href={buildCanonicalPath(lang, 'audit')} class="text-[13.5px] font-semibold text-[#444444] hover:text-[#141414] underline">
+              {copy.auditLink}
+            </a>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- Results Area -->
-    <div id="prj-results" class="hidden space-y-5">
-      <div class="ax-card rounded-[4px] p-6">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-black/6">
-          <div>
-            <div id="prj-eco" class="font-mono text-xs text-[#1F7A3A] font-bold"></div>
-            <h2 id="prj-title" class="text-xl font-extrabold text-[#111418] mt-0.5"></h2>
+    <section class="max-w-[1120px] mx-auto px-4 sm:px-8 py-10">
+      <div id="prj-results" class="hidden space-y-6">
+        <div class="ax-card rounded-[28px] p-6 sm:p-8">
+          <div class="flex flex-wrap items-start justify-between gap-3 pb-5 border-b border-black/6">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="prj-source-tag" class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold">
+                  {isZh ? '示例数据' : 'DEMO SAMPLE'}
+                </span>
+                <span id="prj-eco" class="text-[13.5px] text-[#1D8C00] font-bold"></span>
+              </div>
+              <h2 id="prj-title" class="text-[22px] sm:text-2xl font-extrabold text-[#141414] mt-2"></h2>
+            </div>
+            <div id="prj-scanned" class="hidden"></div>
           </div>
-          <div id="prj-scanned" class="font-mono text-xs text-[#5F6873]"></div>
+
+          <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+            <div class="p-4 rounded-2xl bg-[#E8FDE0]">
+              <div class="text-[13px] text-[#1D8C00] font-bold">{copy.kpiReady}</div>
+              <div id="prj-c-ready" class="text-[28px] font-extrabold font-mono text-[#1D8C00] mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-[#FEF2F2]">
+              <div class="text-[13px] text-[#C81E1E] font-bold">{copy.kpiUpg}</div>
+              <div id="prj-c-upg" class="text-[28px] font-extrabold font-mono text-[#C81E1E] mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-[#FFFBEB]">
+              <div class="text-[13px] text-[#B45309] font-bold">{copy.kpiRt}</div>
+              <div id="prj-c-rt" class="text-[28px] font-extrabold font-mono text-[#B45309] mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-[#141414] text-white">
+              <div class="text-[13px] text-[#A5FD02] font-bold">{copy.kpiTot}</div>
+              <div id="prj-c-tot" class="text-[28px] font-extrabold font-mono mt-1">0</div>
+            </div>
+          </div>
         </div>
 
-        <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-center">
-          <div class="p-3 rounded-[4px] bg-[#E8F3EC]">
-            <div class="text-[11.5px] text-[#1F7A3A] font-bold">PQC READY</div>
-            <div id="prj-c-ready" class="text-2xl font-extrabold text-[#1F7A3A] mt-1">0</div>
-          </div>
-          <div class="p-3 rounded-[4px] bg-[#FCEBEE]">
-            <div class="text-[11.5px] text-[#C8102E] font-bold">UPGRADE / CLASSICAL</div>
-            <div id="prj-c-upg" class="text-2xl font-extrabold text-[#C8102E] mt-1">0</div>
-          </div>
-          <div class="p-3 rounded-[4px] bg-[#FBF3E2]">
-            <div class="text-[11.5px] text-[#8A5A00] font-bold">RUNTIME DEPENDENT</div>
-            <div id="prj-c-rt" class="text-2xl font-extrabold text-[#8A5A00] mt-1">0</div>
-          </div>
-          <div class="p-3 rounded-[4px] bg-[#111418] text-white">
-            <div class="text-[11.5px] text-[#7FD69B] font-bold">CRYPTO MATCHES</div>
-            <div id="prj-c-tot" class="text-2xl font-extrabold mt-1">0</div>
-          </div>
-        </div>
+        <div id="prj-list" class="space-y-4"></div>
       </div>
-
-      <div id="prj-list" class="space-y-3"></div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <script>
     import { analyzeProjectManifest, type ProjectAuditResult } from '../../lib/projectDepAudit';
+
+    const isZh = document.getElementById('project-page-root')?.getAttribute('data-lang') === 'zh';
 
     const SAMPLES: Record<string, { name: string; content: string }> = {
       go: {
@@ -160,7 +202,8 @@ const copy =
     const errEl = document.getElementById('prj-err');
     const resultsEl = document.getElementById('prj-results');
     const exportBtn = document.getElementById('prj-export-cbom');
-    let curFileName = 'manifest';
+    let curFileName = 'go.mod';
+    let isSampleMode = true;
     let lastResult: ProjectAuditResult | null = null;
 
     function setText(id: string, val: string) {
@@ -168,14 +211,42 @@ const copy =
       if (el) el.textContent = val;
     }
 
+    function highlightSampleBtn(activeKey: string | null) {
+      document.querySelectorAll<HTMLButtonElement>('.prj-sample').forEach((btn) => {
+        const isAct = activeKey !== null && btn.getAttribute('data-sample') === activeKey;
+        btn.className = isAct
+          ? 'prj-sample px-3.5 py-1.5 rounded-full bg-[#141414] text-white font-mono font-semibold cursor-pointer transition-colors'
+          : 'prj-sample px-3.5 py-1.5 rounded-full bg-[#F2F3F5] text-[#333333] hover:bg-[#141414] hover:text-white font-mono font-semibold cursor-pointer transition-colors';
+      });
+    }
+
     function renderResult(res: ProjectAuditResult) {
       lastResult = res;
       resultsEl?.classList.remove('hidden');
       exportBtn?.classList.remove('hidden');
 
+      const srcTag = document.getElementById('prj-source-tag');
+      if (srcTag) {
+        srcTag.textContent = isSampleMode
+          ? isZh
+            ? '示例数据'
+            : 'DEMO SAMPLE'
+          : isZh
+            ? '本地文件解析'
+            : 'LOCAL PARSE';
+        srcTag.className = isSampleMode
+          ? 'px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold'
+          : 'px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold';
+      }
+
       setText('prj-eco', res.ecosystem);
-      setText('prj-title', `${res.fileName} · ${res.totalDependenciesScanned} dependencies inspected`);
-      setText('prj-scanned', res.scannedAt);
+      setText(
+        'prj-title',
+        isZh
+          ? `${res.fileName} · 共扫描 ${res.totalDependenciesScanned} 项依赖声明`
+          : `${res.fileName} · ${res.totalDependenciesScanned} dependencies inspected`
+      );
+      setText('prj-scanned', res.scannedAt.replace('T', ' ').slice(0, 19) + ' UTC');
       setText('prj-c-ready', String(res.counts.pqcReady));
       setText('prj-c-upg', String(res.counts.upgradeNeeded + res.counts.classicalOnly));
       setText('prj-c-rt', String(res.counts.runtimeDependent + res.counts.gmCrypto));
@@ -187,8 +258,10 @@ const copy =
 
       if (res.findings.length === 0) {
         const empty = document.createElement('div');
-        empty.className = 'ax-card rounded-[4px] p-6 font-mono text-xs text-[#4B5563]';
-        empty.textContent = 'No known cryptography/TLS packages matched in this manifest. Check your runtime (Go/OpenSSL/Node/JDK) directly with the offline Go probe.';
+        empty.className = 'ax-card rounded-[24px] p-6 text-[14.5px] text-[#555555] leading-relaxed';
+        empty.textContent = isZh
+          ? '当前清单中未匹配到内置规则收录的密码学或 TLS 组件；请使用离线探针直接检查运行环境的底层密码库版本。'
+          : 'No known cryptography/TLS packages matched in this manifest. Check your runtime (Go/OpenSSL/Node/JDK) directly with the offline Go probe.';
         listEl.appendChild(empty);
         return;
       }
@@ -197,57 +270,74 @@ const copy =
       const toRender = res.findings.slice(0, MAX_RENDER_FINDINGS);
       if (res.findings.length > MAX_RENDER_FINDINGS) {
         const warn = document.createElement('div');
-        warn.className = 'p-3.5 rounded-[4px] bg-[#FBF3E2] border border-[#8A5A00]/25 font-mono text-xs text-[#8A5A00]';
-        warn.textContent = `Showing first ${MAX_RENDER_FINDINGS} of ${res.findings.length} matched dependencies to keep browser rendering responsive.`;
+        warn.className = 'p-4 rounded-2xl bg-[#FFFBEB] border border-[#B45309]/25 text-[13.5px] text-[#B45309] font-medium';
+        warn.textContent = isZh
+          ? `为保持浏览器流畅，页面展示前 ${MAX_RENDER_FINDINGS} 项匹配组件（共 ${res.findings.length} 项；导出 CBOM 时包含全量数据）。`
+          : `Showing first ${MAX_RENDER_FINDINGS} of ${res.findings.length} matched dependencies to keep browser rendering responsive.`;
         listEl.appendChild(warn);
       }
 
       toRender.forEach((f) => {
         const card = document.createElement('div');
-        card.className = 'ax-card rounded-[4px] p-5';
+        card.className = 'ax-card rounded-[24px] p-6';
 
         const top = document.createElement('div');
-        top.className = 'flex flex-wrap items-center justify-between gap-2';
+        top.className = 'flex flex-wrap items-center justify-between gap-3';
         const title = document.createElement('div');
-        title.className = 'font-bold text-sm text-[#111418] font-mono';
+        title.className = 'font-extrabold text-[16.5px] text-[#141414]';
         title.textContent = `${f.pkg}  (${f.version})`;
 
         const badge = document.createElement('span');
         badge.className =
           f.status === 'pqc_ready'
-            ? 'px-3 py-1 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-mono text-[12.5px] font-bold'
+            ? 'px-3.5 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold'
             : f.status === 'upgrade_needed' || f.status === 'classical_only'
-              ? 'px-3 py-1 rounded-[2px] bg-[#FCEBEE] text-[#C8102E] font-mono text-[12.5px] font-bold'
-              : 'px-3 py-1 rounded-[2px] bg-[#FBF3E2] text-[#8A5A00] font-mono text-[12.5px] font-bold';
+              ? 'px-3.5 py-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[12.5px] font-bold'
+              : 'px-3.5 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold';
         badge.textContent = f.statusLabel;
         top.append(title, badge);
 
         const sum = document.createElement('p');
-        sum.className = 'mt-2 text-xs sm:text-sm text-[#3D4550] leading-relaxed';
+        sum.className = 'mt-2.5 text-[14.5px] text-[#444444] leading-relaxed';
         sum.textContent = f.summary;
 
-        const rem = document.createElement('div');
-        rem.className = 'mt-3 p-3 rounded-[3px] bg-[#F7F8FA] border border-black/6 font-mono text-xs text-[#111418]';
-        rem.textContent = `Next Step: ${f.remediation}`;
+        if (f.algorithms && f.algorithms.length > 0) {
+          const algRow = document.createElement('div');
+          algRow.className = 'mt-3 flex flex-wrap gap-2';
+          f.algorithms.forEach((alg) => {
+            const chip = document.createElement('span');
+            chip.className = 'px-2.5 py-1 rounded-lg bg-[#F2F3F5] text-[#222222] font-mono text-[12.5px] font-medium';
+            chip.textContent = alg;
+            algRow.appendChild(chip);
+          });
+          card.append(top, sum, algRow);
+        } else {
+          card.append(top, sum);
+        }
 
-        card.append(top, sum, rem);
+        const rem = document.createElement('div');
+        rem.className = 'mt-3.5 p-3.5 rounded-xl bg-[#FAFAFA] border border-black/6 text-[13.5px] text-[#141414] leading-relaxed';
+        rem.textContent = isZh ? `建议动作：${f.remediation}` : `Recommended Action: ${f.remediation}`;
+        card.appendChild(rem);
+
         listEl.appendChild(card);
       });
     }
 
-    function runAudit() {
+    function runAudit(fromSample = false) {
       if (!textEl || !errEl) return;
+      isSampleMode = fromSample;
       errEl.classList.add('hidden');
       if (textEl.value.length > 5 * 1024 * 1024) {
-        errEl.textContent = 'Pasted manifest exceeds 5 MB browser safety limit.';
+        errEl.textContent = isZh ? '粘贴文本超过 5 MB 浏览器安全上限。' : 'Pasted manifest exceeds 5 MB browser safety limit.';
         errEl.classList.remove('hidden');
         return;
       }
       try {
-        const res = analyzeProjectManifest(curFileName, textEl.value);
+        const res = analyzeProjectManifest(curFileName, textEl.value, isZh ? 'zh' : 'en');
         renderResult(res);
       } catch (e) {
-        errEl.textContent = e instanceof Error ? e.message : 'Failed to parse manifest.';
+        errEl.textContent = e instanceof Error ? e.message : isZh ? '解析依赖清单失败。' : 'Failed to parse manifest.';
         errEl.classList.remove('hidden');
       }
     }
@@ -257,34 +347,42 @@ const copy =
       if (!f) return;
       if (f.size > 5 * 1024 * 1024) {
         if (errEl) {
-          errEl.textContent = 'File exceeds 5 MB browser limit.';
+          errEl.textContent = isZh ? '文件大小超过 5 MB 浏览器安全上限。' : 'File exceeds 5 MB browser limit.';
           errEl.classList.remove('hidden');
         }
         return;
       }
       curFileName = f.name;
-      setText('prj-file-name', `${f.name} (${(f.size / 1024).toFixed(1)} KB)`);
+      highlightSampleBtn(null);
+      setText('prj-file-name', `✓ ${f.name} (${(f.size / 1024).toFixed(1)} KB)`);
       const reader = new FileReader();
       reader.onload = () => {
         if (textEl) textEl.value = String(reader.result || '');
-        runAudit();
+        runAudit(false);
       };
       reader.readAsText(f);
     });
 
+    function loadSampleKey(k: string) {
+      const s = SAMPLES[k];
+      if (!s || !textEl) return;
+      curFileName = s.name;
+      highlightSampleBtn(k);
+      setText('prj-file-name', isZh ? `当前加载内置示例：${s.name}` : `Loaded sample: ${s.name}`);
+      textEl.value = s.content;
+      runAudit(true);
+    }
+
     document.querySelectorAll<HTMLButtonElement>('.prj-sample').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const k = btn.getAttribute('data-sample') || 'go';
-        const s = SAMPLES[k];
-        if (!s || !textEl) return;
-        curFileName = s.name;
-        setText('prj-file-name', `Sample loaded: ${s.name}`);
-        textEl.value = s.content;
-        runAudit();
+        loadSampleKey(btn.getAttribute('data-sample') || 'go');
       });
     });
 
-    document.getElementById('prj-run')?.addEventListener('click', runAudit);
+    document.getElementById('prj-run')?.addEventListener('click', () => {
+      highlightSampleBtn(null);
+      runAudit(false);
+    });
 
     function classifyAlgorithmMeta(algName: string): { primitive: string; nistLevel?: number } {
       const u = algName.toUpperCase();
@@ -305,12 +403,13 @@ const copy =
       if (!lastResult || typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') return;
       if (lastResult.findings.length > 5000) {
         if (errEl) {
-          errEl.textContent = `Refusing CBOM export: ${lastResult.findings.length} findings exceeds 5,000 browser export safety limit (no silent truncation).`;
+          errEl.textContent = isZh
+            ? `拒绝导出：匹配项 (${lastResult.findings.length}) 超过浏览器 5,000 条上限。`
+            : `Refusing CBOM export: ${lastResult.findings.length} findings exceeds 5,000 browser export safety limit.`;
           errEl.classList.remove('hidden');
         }
         return;
       }
-      // Export ALL findings (never silently applying the 250-card UI render cap to exported CBOM data — Codex P2-5).
       const components: Array<Record<string, unknown>> = [];
       const dependencies: Array<{ ref: string; dependsOn: string[] }> = [];
       const algRefs = new Map<string, string>();
@@ -381,5 +480,8 @@ const copy =
       a.click();
       URL.revokeObjectURL(url);
     });
+
+    // Show clean default sample immediately on load
+    loadSampleKey('go');
   </script>
 </AxnixLayout>

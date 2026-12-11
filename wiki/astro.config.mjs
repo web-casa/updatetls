@@ -100,6 +100,26 @@ export default defineConfig({
 			head: [
 				{ tag: 'link', attrs: { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' } },
 			],
+			expressiveCode: {
+				themes: ['github-dark-high-contrast'],
+				styleOverrides: {
+					borderRadius: '14px',
+					codeBackground: '#141414',
+					borderColor: 'rgba(255, 255, 255, 0.12)',
+					frames: {
+						editorActiveTabBackground: '#1c1e1b',
+						editorActiveTabForeground: '#ffffff',
+						editorTabBarBackground: '#191b18',
+						terminalTitlebarBackground: '#191b18',
+						terminalTitlebarBorderBottomColor: 'rgba(255, 255, 255, 0.09)',
+						terminalTitlebarDotsForeground: '#9ca399',
+						terminalTitlebarDotsOpacity: '0.85',
+						terminalBackground: '#141414',
+						tooltipSuccessBackground: '#a5fd02',
+						tooltipSuccessForeground: '#111111',
+					},
+				},
+			},
 			lastUpdated: false,
 			routeMiddleware: './src/route-data.ts',
 			customCss: [
@@ -109,7 +129,6 @@ export default defineConfig({
 				'./src/theme/styles/common.css',
 				'./src/theme/styles/wiki.css',
 				'./src/theme/styles/casa.css',
-				'./src/theme/styles/report.css',
 			],
 			components: {
 				ThemeProvider: './src/theme/overrides/ThemeProvider.astro',

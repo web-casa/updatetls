@@ -8,8 +8,8 @@ const { route, data, t, isWiki, locale } = wikiRoute(Astro.locals);
 const rel = isWiki ? relationsOf(data.id, locale) : { outgoing: [], incoming: [], backlinks: [] };
 const relatedIds = new Set<string>();
 const related = [
-	...rel.outgoing.map((r: any) => ({ label: t.relation[r.type] ?? r.type, entry: r.entry, translated: r.translated })),
-	...rel.incoming.map((r: any) => ({ label: t.inverse[r.type] ?? r.type, entry: r.entry, translated: r.translated })),
+	...rel.outgoing.map((r: any) => ({ type: r.type, label: t.relation[r.type] ?? r.type, entry: r.entry, translated: r.translated })),
+	...rel.incoming.map((r: any) => ({ type: r.type, label: t.inverse[r.type] ?? r.type, entry: r.entry, translated: r.translated })),
 ].filter((r) => !relatedIds.has(r.entry.id) && relatedIds.add(r.entry.id));
 const backlinks = rel.backlinks.filter((b: any) => !relatedIds.has(b.entry.id));
 const local = isWiki ? localGraph(data.id, locale) : undefined;
@@ -46,9 +46,9 @@ const local = isWiki ? localGraph(data.id, locale) : undefined;
 	<nav class="right-sidebar-panel sl-hidden lg:sl-block" aria-labelledby="wiki-related">
 		<h2 id="wiki-related">{t.related}</h2>
 		<ul class="related-list">
-			{related.slice(0, 7).map((r) => (
+			{related.slice(0, 8).map((r) => (
 				<li>
-					{r.label !== '相关' && r.label !== 'Related' && <span class="related-list__type">{r.label}</span>}
+					{r.type !== 'related' && <span class="related-list__type">{r.label}</span>}
 					<a href={r.entry.href} hreflang={r.translated ? undefined : 'en'}>{r.entry.title}{!r.translated && ' (EN)'}</a>
 				</li>
 			))}
@@ -87,12 +87,12 @@ const local = isWiki ? localGraph(data.id, locale) : undefined;
 		.related-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
 		.related-list a { font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); text-decoration: none; overflow-wrap: anywhere; }
 		.related-list a:hover { color: var(--sl-color-white); }
-		.local-graph { display: block; width: 100%; max-width: 13.5rem; height: auto; margin-block: 0.35rem 0.5rem; }
-		.local-graph__edge { stroke: var(--sl-color-hairline-shade); stroke-width: 0.85; }
-		.local-graph__edge--link { stroke-dasharray: 2.5 2.5; }
-		.local-graph__center { fill: var(--topic); stroke: var(--sl-color-white); stroke-width: 1.75; }
-		.local-graph__node circle { fill: var(--topic); opacity: 0.82; stroke: var(--sl-color-bg); stroke-width: 1.5; transition: opacity 0.15s, stroke 0.15s; }
-		.local-graph__node:hover circle, .local-graph__node:focus-visible circle { opacity: 1; stroke: var(--sl-color-white); stroke-width: 2; }
+		.local-graph { display: block; width: 100%; max-width: 15rem; height: auto; margin-block: 0.25rem 0.5rem; }
+		.local-graph__edge { stroke: var(--sl-color-gray-4); stroke-width: 1; }
+		.local-graph__edge--link { stroke-dasharray: 3 3; }
+		.local-graph__center { fill: var(--topic); stroke: var(--sl-color-white); stroke-width: 2; }
+		.local-graph__node circle { fill: var(--topic); stroke: var(--sl-color-bg); stroke-width: 1.5; transition: r 0.15s; }
+		.local-graph__node:hover circle, .local-graph__node:focus-visible circle { stroke: var(--sl-color-white); stroke-width: 2; }
 		.local-graph__node:focus { outline: none; }
 		.related-list__type {
 			display: block;

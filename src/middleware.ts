@@ -11,7 +11,7 @@ export const onRequest = defineMiddleware(async ({ url }, next) => {
   // Strict CSP: zero external font/analytics requests; only self + Cloudflare Turnstile widget
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     "img-src 'self' data:",

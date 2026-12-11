@@ -1,94 +1,122 @@
 ---
-// 1:1 visual & structural match with main site AxnixLayout.astro architectural footer.
+// 1:1 visual & structural match with main site combined footer:
+// - F2 Top Dark CLI CTA Banner (Offline Host Probe)
+// - F3 Bento Three-Card Grid
+// - F6 Crisp Zero-Upload & No-Login Privacy Badges
 const locale = Astro.locals.starlightRoute.locale === 'zh' ? 'zh' : 'en';
+const isZh = locale === 'zh';
 
-const copy = locale === 'zh'
+const copy = isZh
 	? {
-			desc: 'UpdateTLS — 开源密码学安全检测与后量子迁移平台。基于统一 Go 1.27 静态引擎，覆盖在线检测、Chrome 2027 信任路径、兼容知识库、配置生成与离线主机审计。',
-			privacy: '隐私边界：离线 Go 探针仅在本地写入 0600 报告文件，零遥测零上传；公网在线扫描会将你输入的域名发往本服务端与 Cloudflare Turnstile/WAF 用于防刷校验。',
-			modulesTitle: '功能模块',
-			endpointsTitle: '公开接口',
-			modules: [
-				['/zh/', '在线 TLS & QUIC'],
-				['/zh/chrome-2027/', 'Chrome 2027 证书检测'],
-				['/zh/docs/', '知识库 (Docs)'],
-				['/zh/matrix/', 'PQC 兼容矩阵'],
+			ctaTag: '内网主机离线体检',
+			ctaTitle: '一行命令盘点 Linux 服务器后量子就绪状态',
+			ctaBtn: '获取离线探针 →',
+			desc: 'UpdateTLS — 开源密码学安全检测与后量子迁移平台。基于统一静态引擎，覆盖在线检测、Chrome 2027 信任路径、兼容知识库、配置生成与离线主机审计。',
+			badge1: '✓ 离线探针 0 字节外发',
+			badge2: '✓ 免注册免登录',
+			toolsTitle: '核心工作台直达',
+			apiTitle: '公开数据接口与开源源码',
+			apiSub: '免鉴权机器可读接口，供 CI 与智能体直接调用',
+			tools: [
+				['/zh/', '在线协议检测'],
+				['/zh/march-2027/', '2027.03 打得开吗'],
+				['/zh/ai-era-security/', 'AI 时代通信安全'],
+				['/zh/chrome-2027/', 'Chrome 2027'],
+				['/zh/docs/', '知识库文档'],
+				['/zh/matrix/', '兼容矩阵'],
 				['/zh/generator/', '配置生成器'],
 				['/zh/audit/', '离线主机探针'],
-				['/zh/project/', '依赖快速检查'],
-				['/zh/fleet/', '多主机 Fleet 汇总'],
-				['/zh/browser/', '浏览器 PQC 检测'],
-				['/zh/gm/', '国密 TLCP 专题'],
-				['/zh/roadmap/', '标准跟踪中心'],
+				['/zh/project/', '项目依赖快查'],
+				['/zh/gm/', '国密与信创'],
 			],
 		}
 	: {
+			ctaTag: 'AIR-GAPPED HOST AUDIT',
+			ctaTitle: 'Audit any Linux server locally with zero network uploads',
+			ctaBtn: 'Get Offline CLI →',
 			desc: 'UpdateTLS — The Open-Source Cryptographic Readiness Platform. Detect, assess, upgrade, and verify your infrastructure for the post-quantum era with a unified Go 1.27 engine.',
-			privacy: 'Privacy boundary: The offline Go CLI writes 0600 files locally and sends zero telemetry. Public web scans transmit the target hostname to our server and Cloudflare Turnstile/WAF for abuse prevention.',
-			modulesTitle: 'Modules',
-			endpointsTitle: 'Public Endpoints',
-			modules: [
-				['/en/', 'Live TLS & QUIC'],
-				['/en/chrome-2027/', 'Chrome 2027 Checker'],
+			badge1: '✓ 0-Byte Offline Probe',
+			badge2: '✓ No Account Required',
+			toolsTitle: 'Core Workbenches',
+			apiTitle: 'Open Data APIs & Source',
+			apiSub: 'Zero-auth JSON endpoints for CI & coding agents',
+			tools: [
+				['/en/', 'Live Scanner'],
+				['/en/march-2027/', 'March 2027 Check'],
+				['/en/ai-era-security/', 'AI-Era Security'],
+				['/en/chrome-2027/', 'Chrome 2027'],
 				['/en/docs/', 'Docs Wiki'],
 				['/en/matrix/', 'PQC Matrix'],
-				['/en/generator/', 'Config Generator'],
-				['/en/audit/', 'Offline Host CLI'],
-				['/en/project/', 'Dependency Quick Check'],
-				['/en/fleet/', 'Multi-Host Fleet'],
-				['/en/browser/', 'Browser PQC Check'],
-				['/en/gm/', 'GM/TLCP Hub'],
-				['/en/roadmap/', 'Standards Tracker'],
+				['/en/generator/', 'Config Recipes'],
+				['/en/audit/', 'Offline Probe'],
+				['/en/project/', 'Dep Quick Check'],
+				['/en/gm/', 'GM / TLCP Hub'],
 			],
 		};
 ---
 
 <footer class="ax-footer not-content print:hidden">
-	<div class="ax-footer__inner">
-		<div class="ax-footer__brand">
-			<div class="ax-footer__logo-row">
-				<svg width="22" height="22" viewBox="0 0 26 26" fill="none" aria-hidden="true" class="ax-footer__mark">
-					<rect x="1" y="1" width="24" height="24" stroke="currentColor" stroke-width="2" />
-					<path d="M1 8.5h24" stroke="currentColor" stroke-width="2" />
-					<path d="M7.5 15.5l3.5 3.5 7.5-7.5" stroke="#1F7A3A" stroke-width="2.4" stroke-linecap="square" />
-				</svg>
-				<span class="ax-footer__name">UpdateTLS</span>
-				<span class="ax-footer__ver">v2.15.0</span>
+	<div class="ax-footer__wrap">
+		<!-- F2 Top Dark CLI CTA Banner -->
+		<div class="ax-footer__cta">
+			<div class="ax-footer__cta-copy">
+				<span class="ax-footer__cta-tag">{copy.ctaTag}</span>
+				<h3 class="ax-footer__cta-title">{copy.ctaTitle}</h3>
 			</div>
-			<p class="ax-footer__desc">{copy.desc}</p>
-			<p class="ax-footer__privacy">{copy.privacy}</p>
+			<div class="ax-footer__cta-actions">
+				<code class="ax-footer__cta-cmd">./updatetls probe --format html,cdx</code>
+				<a href={`/${locale}/audit/`} class="ax-footer__cta-btn">{copy.ctaBtn}</a>
+			</div>
 		</div>
 
-		<div class="ax-footer__col">
-			<h2 class="ax-footer__heading">{copy.modulesTitle}</h2>
-			<ul class="ax-footer__list">
-				{copy.modules.map(([href, label]) => (
-					<li><a href={href}>{label}</a></li>
-				))}
-			</ul>
-		</div>
+		<!-- F3 Bento Three-Card Grid + F6 Privacy Badges -->
+		<div class="ax-footer__bento">
+			<!-- Card 1: Brand & F6 Badges -->
+			<div class="ax-footer__card">
+				<div class="ax-footer__brand-top">
+					<div class="ax-footer__logo-row">
+						<svg class="ax-footer__mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+							<rect width="36" height="36" rx="10" fill="#141414" />
+							<rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="#FFFFFF" stroke-opacity="0.14" />
+							<rect x="8.5" y="18.5" width="19" height="10.5" rx="3.5" fill="#FFFFFF" />
+							<circle cx="18" cy="23.8" r="2" fill="#141414" />
+							<path d="M12.5 18.5V14.5C12.5 11.4624 14.9624 9 18 9C21.0376 9 23.5 11.4624 23.5 14.5V15.5" stroke="#A5FD02" stroke-width="3.2" stroke-linecap="round" />
+							<path d="M20.2 13.2L23.5 16.5L26.8 13.2" stroke="#A5FD02" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+						</svg>
+						<span class="ax-footer__name">UpdateTLS</span>
+						<span class="ax-footer__ver">v2.16.0</span>
+					</div>
+					<p class="ax-footer__desc">{copy.desc}</p>
+				</div>
 
-		<div class="ax-footer__endpoints">
-			<h2 class="ax-footer__heading">{copy.endpointsTitle}</h2>
-			<div class="ax-footer__rows">
-				<div class="ax-footer__ep ax-footer__ep--split">
-					<span class="ax-footer__ep-main">POST /api/scan</span>
-					<span class="ax-footer__ep-sub">8 protocols · Go 1.27.5</span>
+				<div class="ax-footer__badges">
+					<span class="ax-footer__badge ax-footer__badge--lime">{copy.badge1}</span>
+					<span class="ax-footer__badge">{copy.badge2}</span>
 				</div>
-				<div class="ax-footer__ep">
-					<a href="/api/v1/matrix">/api/v1/matrix</a>
-					<a href="/api/v1/check-version?product=openssl&version=3.5.0">/check-version</a>
-					<a href="/api/v1/policies">/policies</a>
+			</div>
+
+			<!-- Card 2: Core Workbenches Pill Matrix -->
+			<div class="ax-footer__card">
+				<div class="ax-footer__heading">{copy.toolsTitle}</div>
+				<div class="ax-footer__tools-grid">
+					{copy.tools.map(([href, label]) => (
+						<a href={href} class="ax-footer__tool-pill">{label}</a>
+					))}
 				</div>
-				<div class="ax-footer__ep">
-					<a href="/feeds/standards.xml">Atom</a>
-					<a href="/feeds/standards.rss">RSS</a>
-					<a href="/feeds/standards.json">JSON Feed</a>
-					<a href="/llms.txt">llms.txt</a>
+			</div>
+
+			<!-- Card 3: Dark Open Data APIs & Source -->
+			<div class="ax-footer__card ax-footer__card--dark">
+				<div>
+					<div class="ax-footer__heading ax-footer__heading--dark">{copy.apiTitle}</div>
+					<p class="ax-footer__api-sub">{copy.apiSub}</p>
 				</div>
-				<div class="ax-footer__ep ax-footer__ep--split">
-					<a href="/sitemap-index.xml">sitemap-index.xml</a>
-					<a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener noreferrer" class="ax-footer__gh">web-casa/updatetls</a>
+				<div class="ax-footer__api-list">
+					<a href="/api/v1/matrix" class="ax-footer__api-link">GET /api/v1/matrix →</a>
+					<a href="/llms.txt" class="ax-footer__api-link">GET /llms.txt →</a>
+					<a href="https://github.com/web-casa/updatetls" target="_blank" rel="noopener noreferrer" class="ax-footer__api-link">
+						GitHub: web-casa/updatetls ↗
+					</a>
 				</div>
 			</div>
 		</div>
@@ -96,45 +124,197 @@ const copy = locale === 'zh'
 </footer>
 
 <style>
-	/* Colophon (mirrors src/layouts/AxnixLayout.astro) */
-	.ax-footer { margin-top: 7rem; background: var(--sl-color-bg); }
-	.ax-footer__inner {
-		max-width: 1280px; margin-inline: auto; padding: 2.5rem 1.25rem 3.5rem;
-		border-top: 2px solid var(--rpt-steel);
-		display: grid; grid-template-columns: 1fr; gap: 2.5rem;
+	.ax-footer {
+		margin-top: 4.5rem;
+		padding-bottom: 3.5rem;
 	}
-	@media (min-width: 40rem) { .ax-footer__inner { margin-inline: 2.5rem; padding-inline: 0; } }
-	@media (min-width: 1360px) { .ax-footer__inner { margin-inline: auto; } }
-	@media (min-width: 48rem) {
-		.ax-footer__inner { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-		.ax-footer__brand { grid-column: span 5 / span 5; }
-		.ax-footer__col { grid-column: span 3 / span 3; }
-		.ax-footer__endpoints { grid-column: span 4 / span 4; }
+	.ax-footer__wrap {
+		max-width: 1560px;
+		margin-inline: auto;
+		padding-inline: 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
 	}
-	.ax-footer__brand { display: flex; flex-direction: column; gap: 1rem; }
-	.ax-footer__logo-row { display: flex; align-items: center; gap: 0.625rem; }
-	.ax-footer__mark { color: var(--sl-color-white); }
-	.ax-footer__name { font-weight: 700; font-size: 16px; letter-spacing: -0.02em; color: var(--sl-color-white); }
+	@media (min-width: 40rem) {
+		.ax-footer__wrap { padding-inline: 2rem; }
+	}
+
+	/* F2 Top Dark CLI CTA Banner */
+	.ax-footer__cta {
+		border-radius: 28px;
+		background: #141414;
+		border: 1px solid rgba(255, 255, 255, 0.1);
+		color: #ffffff;
+		padding: 1.75rem 2rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.3);
+	}
+	@media (min-width: 64rem) {
+		.ax-footer__cta {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			padding: 2.1rem 2.35rem;
+		}
+	}
+	.ax-footer__cta-copy {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		max-width: 36rem;
+	}
+	.ax-footer__cta-tag {
+		font-size: 13px;
+		font-weight: 700;
+		color: #a5fd02;
+	}
+	.ax-footer__cta-title {
+		margin: 0;
+		font-size: 1.55rem;
+		font-weight: 800;
+		line-height: 1.3;
+		color: #ffffff;
+	}
+	.ax-footer__cta-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.ax-footer__cta-cmd {
+		padding: 0.72rem 1.1rem;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.55);
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		font-family: var(--sl-font-mono);
+		font-size: 13.5px;
+		color: #a5fd02;
+	}
+	.ax-footer__cta-btn {
+		padding: 0.75rem 1.45rem;
+		border-radius: 999px;
+		background: #a5fd02;
+		color: #111111;
+		font-size: 14px;
+		font-weight: 800;
+		text-decoration: none;
+		transition: background-color 0.15s;
+	}
+	.ax-footer__cta-btn:hover { background: #ffffff; }
+
+	/* F3 Bento 3-Card Grid */
+	.ax-footer__bento {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 1.25rem;
+	}
+	@media (min-width: 64rem) {
+		.ax-footer__bento { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	}
+	.ax-footer__card {
+		border-radius: 28px;
+		background: var(--casa-card);
+		border: 1px solid var(--wiki-border);
+		padding: 1.75rem;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 1.25rem;
+	}
+	.ax-footer__card--dark {
+		background: #141414;
+		border-color: rgba(255, 255, 255, 0.1);
+		color: #ffffff;
+	}
+	.ax-footer__brand-top { display: flex; flex-direction: column; gap: 0.85rem; }
+	.ax-footer__logo-row { display: flex; align-items: center; gap: 0.6rem; }
+	.ax-footer__mark { width: 1.75rem; height: 1.75rem; display: block; flex-shrink: 0; }
+	.ax-footer__name { font-weight: 800; font-size: 19px; color: var(--sl-color-white); }
 	.ax-footer__ver { font-family: var(--sl-font-mono); font-size: 12px; color: var(--sl-color-gray-3); }
-	.ax-footer__desc { margin: 0; color: var(--sl-color-gray-2); line-height: 1.75; font-size: 14px; max-width: 28rem; }
-	.ax-footer__privacy { margin: 0; font-size: 12.5px; color: var(--sl-color-gray-3); line-height: 1.7; max-width: 28rem; }
+	.ax-footer__desc { margin: 0; color: var(--sl-color-gray-2); line-height: 1.65; font-size: 14px; }
+
+	.ax-footer__badges { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+	.ax-footer__badge {
+		padding: 0.38rem 0.78rem;
+		border-radius: 12px;
+		background: var(--sl-color-bg);
+		border: 1px solid var(--sl-color-hairline);
+		color: var(--sl-color-white);
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.ax-footer__badge--lime {
+		background: #effceb;
+		border-color: rgba(29, 140, 0, 0.18);
+		color: #1d8c00;
+	}
+	:global([data-theme='dark']) .ax-footer__badge--lime {
+		background: rgba(165, 253, 2, 0.15);
+		border-color: rgba(165, 253, 2, 0.3);
+		color: #a5fd02;
+	}
+
 	.ax-footer__heading {
-		margin: 0; padding-bottom: 0.75rem; border-bottom: 1px solid var(--sl-color-hairline);
-		font-size: 12px; font-weight: 600; color: var(--rpt-steel); letter-spacing: 0;
+		font-size: 15px;
+		font-weight: 800;
+		color: var(--sl-color-white);
 	}
-	.ax-footer__list {
-		list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1rem; font-size: 13.5px;
+	.ax-footer__heading--dark { color: #ffffff; }
+
+	.ax-footer__tools-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.6rem;
 	}
-	@media (min-width: 48rem) { .ax-footer__list { grid-template-columns: 1fr; } }
-	.ax-footer__list a { color: var(--sl-color-gray-2); text-decoration: none; }
-	.ax-footer__list a:hover { color: var(--sl-color-white); text-decoration: underline; text-underline-offset: 3px; }
-	.ax-footer__rows { font-size: 13px; color: var(--sl-color-gray-2); }
-	.ax-footer__ep { padding-block: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; border-bottom: 1px solid var(--sl-color-hairline); }
-	.ax-footer__ep--split { justify-content: space-between; }
-	.ax-footer__ep-main { font-family: var(--sl-font-mono); color: var(--sl-color-white); }
-	.ax-footer__ep-sub { color: var(--sl-color-gray-3); }
-	.ax-footer__ep a { color: inherit; text-decoration: none; }
-	.ax-footer__ep a:hover { color: var(--sl-color-white); text-decoration: underline; text-underline-offset: 3px; }
-	.ax-footer__gh { color: var(--sl-color-white) !important; font-weight: 600; }
+	.ax-footer__tool-pill {
+		padding: 0.62rem 0.85rem;
+		border-radius: 12px;
+		background: var(--sl-color-bg);
+		border: 1px solid var(--sl-color-hairline);
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--sl-color-white);
+		text-decoration: none;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		transition: background-color 0.15s, color 0.15s;
+	}
+	.ax-footer__tool-pill:hover {
+		background: #141414;
+		color: #ffffff;
+	}
+	:global([data-theme='dark']) .ax-footer__tool-pill:hover {
+		background: #a5fd02;
+		color: #111111;
+	}
+
+	.ax-footer__api-sub {
+		margin: 0.35rem 0 0;
+		font-size: 13.5px;
+		color: #a3a3a3;
+	}
+	.ax-footer__api-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		font-family: var(--sl-font-mono);
+		font-size: 13px;
+	}
+	.ax-footer__api-link {
+		display: block;
+		padding: 0.65rem 1rem;
+		border-radius: 12px;
+		background: rgba(255, 255, 255, 0.07);
+		color: #ffffff;
+		text-decoration: none;
+		transition: background-color 0.15s, color 0.15s;
+	}
+	.ax-footer__api-link:hover {
+		background: #a5fd02;
+		color: #111111;
+	}
 </style>

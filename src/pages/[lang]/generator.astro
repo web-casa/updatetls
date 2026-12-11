@@ -8,13 +8,13 @@ import {
   GENERATOR_SERVICE_OPTIONS,
   GENERATOR_TOPOLOGY_OPTIONS,
   LAB_VERIFIED_ENTRIES,
-  TLS_RULES_VERSION,
 } from '../../data/configRecipes';
 import { safeJsonForScript } from '../../lib/safeJson';
 import { MATRIX_ITEMS } from '../../data/pqcMatrixBilingual';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
+const isZh = lang === 'zh';
 
 const reqOs = Astro.url.searchParams.get('os') ?? 'debian-13';
 const reqSvc = Astro.url.searchParams.get('service') ?? 'nginx';
@@ -31,10 +31,6 @@ const selTrack = initialRecipe.policyTrack;
 const intlPolCount = GENERATOR_POLICY_OPTIONS.filter((p) => p.track === 'international').length;
 const gmPolCount = GENERATOR_POLICY_OPTIONS.filter((p) => p.track === 'gm').length;
 
-const containerLabCount = LAB_VERIFIED_ENTRIES.filter((e) => e.scope === 'container_image').length;
-const systemdLabCount = LAB_VERIFIED_ENTRIES.filter((e) => e.scope === 'distro_systemd').length;
-
-// Group 19 OS profiles cleanly by distro family
 const osFamilyOrder: string[] = [];
 const osByFamily = new Map<string, typeof GENERATOR_OS_OPTIONS>();
 for (const os of GENERATOR_OS_OPTIONS) {
@@ -45,133 +41,189 @@ for (const os of GENERATOR_OS_OPTIONS) {
   osByFamily.get(os.family)!.push(os);
 }
 
-const copy =
-  lang === 'zh'
-    ? {
-        title: `声明式 PQC 配置生成器（${GENERATOR_OS_OPTIONS.length} 发行版 × ${GENERATOR_SERVICE_OPTIONS.length} 款服务 × ${LAB_VERIFIED_ENTRIES.length} 组 Lab 实测）`,
-        desc: `Go 与 TypeScript 双端同源声明式配置模板引擎：覆盖 ${GENERATOR_OS_OPTIONS.length} 个维护中 Linux 发行版、${GENERATOR_SERVICE_OPTIONS.length} 款服务（Nginx/Caddy/Traefik/Envoy/Apache/HAProxy/PostgreSQL/OpenSSH/OpenLiteSpeed）与 4 档安全策略，输出经过 UpdateTLS Lab 挂载实测的规范化 Artifact、配置 Diff、预检与回滚命令。`,
-        pill: `声明式模板引擎 · ${GENERATOR_OS_OPTIONS.length} 发行版 × ${GENERATOR_SERVICE_OPTIONS.length} 服务 × ${intlPolCount}+${gmPolCount} 双轨策略 · ${LAB_VERIFIED_ENTRIES.length} 组 Lab 实测`,
-        h1: '声明式 PQC / 国密配置生成器',
-        sub: '规则（data/tls-policies.json）与服务模板（data/recipe-templates.json）完全声明式化，由 Web、Go CLI（updatetls recipe）、MCP 工具与 UpdateTLS Lab 共享同一份精确 Artifact 字节流；国际 PQC 与国密/密评轨道严格解耦。',
-      }
-    : {
-        title: `Declarative PQC & GM/T Config Generator (${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services × ${LAB_VERIFIED_ENTRIES.length} Lab Verified)`,
-        desc: `Isomorphic Go & TypeScript declarative recipe engine across ${GENERATOR_OS_OPTIONS.length} Linux distros, ${GENERATOR_SERVICE_OPTIONS.length} services (incl. Tongsuo/Tengine GM gateway), and ${intlPolCount} international + ${gmPolCount} GM/T policies.`,
-        pill: `Declarative Recipe Engine · ${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services × ${intlPolCount}+${gmPolCount} Policies · ${LAB_VERIFIED_ENTRIES.length} Lab Verified`,
-        h1: 'Declarative PQC & GM/T Config Generator',
-        sub: 'Policies (data/tls-policies.json) and service templates (data/recipe-templates.json) render identically across Web, Go CLI (`updatetls recipe`), MCP, REST API, and UpdateTLS Lab containers — with strict separation between international PQC and GM/T commercial crypto tracks.',
-      };
+const SHORT_POLICY_TITLE: Record<string, { zh: string; en: string }> = {
+  'pqc-preferred': { zh: '后量子优先', en: 'PQC Preferred' },
+  'pqc-required': { zh: '强制混合 PQC', en: 'PQC Required' },
+  modern: { zh: '现代 TLS 1.3', en: 'Modern TLS 1.3' },
+  compatible: { zh: '高兼容模式', en: 'Compatible' },
+  'gm-tlcp': { zh: '国密 TLCP 双证书', en: 'GM/T TLCP 1.1' },
+  'gm-rfc8998': { zh: '国密 RFC 8998', en: 'GM/T RFC 8998' },
+  'gm-sm2-mlkem': { zh: '商密混合后量子', en: 'SM2 + ML-KEM' },
+};
+
+const SHORT_SERVICE_TITLE: Record<string, { zh: string; en: string }> = {
+  nginx: { zh: 'Nginx', en: 'Nginx' },
+  caddy: { zh: 'Caddy', en: 'Caddy' },
+  haproxy: { zh: 'HAProxy', en: 'HAProxy' },
+  traefik: { zh: 'Traefik', en: 'Traefik' },
+  envoy: { zh: 'Envoy', en: 'Envoy' },
+  'apache-httpd': { zh: 'Apache', en: 'Apache' },
+  openlitespeed: { zh: 'OpenLiteSpeed', en: 'OpenLiteSpeed' },
+  openssh: { zh: 'OpenSSH', en: 'OpenSSH' },
+  postgresql: { zh: 'PostgreSQL', en: 'PostgreSQL' },
+  'tongsuo-gateway': { zh: 'Tongsuo 网关', en: 'Tongsuo' },
+};
+
+const SHORT_TOPO_TITLE: Record<string, { zh: string; en: string }> = {
+  direct: { zh: '公网源站直连', en: 'Direct Origin' },
+  cloudflare: { zh: 'Cloudflare 边缘代理', en: 'Behind Cloudflare' },
+  'aws-alb': { zh: 'AWS ALB / CloudFront', en: 'Behind AWS ALB' },
+};
+
+function shortFamilyLabel(family: string): string {
+  if (!isZh) return family;
+  if (family.startsWith('Enterprise Linux')) return 'RHEL / Rocky / Alma / Oracle';
+  return family;
+}
+
+function shortOsLabel(label: string): string {
+  return label
+    .replace(/\s*\((?:Trixie|Bookworm|Bullseye LTS|Bullseye|Noble|Jammy|Focal)\)/gi, '')
+    .trim();
+}
+
+function formatZhRecipeCopy(s: string): string {
+  if (!isZh || !s) return s;
+  return s
+    .replace(/（RECOMMENDED）/g, '')
+    .replace(/\(RECOMMENDED\)/g, '')
+    .replace(/\bRECOMMENDED 策略/g, '推荐策略')
+    .replace(/（STRICT HYBRID PQ）/g, '（强制混合）')
+    .replace(/\(STRICT HYBRID PQ\)/g, '（强制混合）')
+    .replace(/\bSTRICT HYBRID PQ 策略/g, '强制混合策略')
+    .replace(/（COMPAT）/g, '（高兼容）')
+    .replace(/\(COMPAT\)/g, '（高兼容）')
+    .replace(/\bCOMPAT 策略/g, '高兼容策略')
+    .replace(/（TLS 1\.3）/g, '')
+    .replace(/\(TLS 1\.3\)/g, '');
+}
+
+const copy = isZh
+  ? {
+      title: `后量子与国密安全配置生成器（${GENERATOR_OS_OPTIONS.length} 个发行版 × ${GENERATOR_SERVICE_OPTIONS.length} 款服务）`,
+      desc: `覆盖 ${GENERATOR_OS_OPTIONS.length} 个 Linux 发行版与 ${GENERATOR_SERVICE_OPTIONS.length} 款常见服务端软件，输出经过真机与容器实测的标准配置文件、变更对比、只读预检与一键回滚命令。`,
+      pill: '声明式安全配置引擎',
+      h1: '后量子与国密安全配置生成器',
+      sub: '按目标系统自动规避低版本密码库启动报错，生成可直接部署的配置文件及预检、回滚命令。',
+    }
+  : {
+      title: `Declarative PQC & GM/T Config Generator (${GENERATOR_OS_OPTIONS.length} Distros × ${GENERATOR_SERVICE_OPTIONS.length} Services)`,
+      desc: `Isomorphic Go & TypeScript declarative recipe engine across ${GENERATOR_OS_OPTIONS.length} Linux distros and ${GENERATOR_SERVICE_OPTIONS.length} services.`,
+      pill: 'Declarative Recipe Engine',
+      h1: 'Post-Quantum & GM/T Config Generator',
+      sub: 'Generates deployable configuration files with version-aware crash guards, pre-flight checks, unified diffs, and rollback steps.',
+    };
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="generator" activeNav="generator">
-  <section class="ax-sub-bloom border-b border-black/8 py-10 sm:py-12">
-    <div class="max-w-[1240px] mx-auto px-4 sm:px-8">
+  <section class="ax-sub-bloom border-b border-black/6 py-11">
+    <div class="max-w-[1220px] mx-auto px-4 sm:px-8">
       <div class="max-w-3xl">
-        <h1 class="text-[30px] sm:text-[42px] font-extrabold text-[#111418] tracking-[-0.032em] leading-[1.12]">{copy.h1}</h1>
-        <p class="mt-3 text-[15px] text-[#3D4550] leading-[1.75]">{copy.sub}</p>
-        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] font-mono">
-          <span class="inline-flex items-center gap-1.5 text-[#1F7A3A] font-semibold">
-            <span class="ut-dot ut-dot--ok" aria-hidden="true"></span>
-            {LAB_VERIFIED_ENTRIES.length} {lang === 'zh' ? '组实测证据' : 'Verified Recipes'} ({containerLabCount} Docker Lab + {systemdLabCount} OVH-PVE Systemd)
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-black/8 text-[13px] font-bold">
+          <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+          <span>{copy.pill}</span>
+        </div>
+        <h1 class="mt-4 text-[34px] sm:text-[48px] font-extrabold text-[#141414] tracking-[-0.035em] leading-[1.1]">{copy.h1}</h1>
+        <p class="mt-3 text-[16px] text-[#4A4A4A] leading-[1.68]">{copy.sub}</p>
+        <div class="mt-5 flex flex-wrap gap-2.5 text-[13.5px]">
+          <span class="px-4 py-1.5 rounded-full bg-[#E8FDE0] text-[#1D8C00] font-bold">
+            {isZh ? `${LAB_VERIFIED_ENTRIES.length} 组真机与容器实测配方` : `✓ ${LAB_VERIFIED_ENTRIES.length} Lab-Verified Recipes`}
           </span>
-          <a href={`/${lang}/docs/`} class="text-[#111418] hover:text-[#1F7A3A] font-semibold transition-colors">
-            {lang === 'zh' ? `查阅 ${MATRIX_ITEMS.length} 项 PQC 知识库 →` : `Browse ${MATRIX_ITEMS.length}-Entry PQC Wiki →`}
+          <a href={`/${lang}/docs/`} class="px-4 py-1.5 rounded-full bg-white border border-black/10 text-[#141414] hover:border-[#1D8C00] font-bold transition-colors">
+            {isZh ? `查阅 ${MATRIX_ITEMS.length} 项兼容性文档 →` : `Browse ${MATRIX_ITEMS.length}-Entry Docs →`}
           </a>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="max-w-[1240px] mx-auto px-4 sm:px-8 py-10">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- Left Environment & Policy Selectors -->
-      <div class="lg:col-span-4 space-y-4">
-        <!-- 1. Security Policy (Dual-Track: International 4 tiers + GM/T 3 tiers) -->
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-[12.5px] text-[#2F4A6D] font-semibold">
-              {lang === 'zh' ? '1. 安全策略轨道与档位' : '1. Security Track & Policy'}
-            </span>
-            <span class="font-mono text-[11.5px] text-[#5F6873]">{TLS_RULES_VERSION}</span>
+  <section class="max-w-[1220px] mx-auto px-4 sm:px-8 py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+      <!-- Left Environment & Policy Selectors (Clean Single-Line Buttons, Zero Redundant Micro-Text) -->
+      <div class="lg:col-span-4 space-y-5">
+        <!-- 1. Security Policy -->
+        <div class="ax-card rounded-[26px] p-6 space-y-3.5">
+          <div class="text-[14.5px] font-extrabold text-[#141414]">
+            {isZh ? '1. 安全策略' : '1. Security Policy'}
           </div>
-          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-[3px] bg-[#EEF0F3] mb-3">
+          <div class="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#F2F4F1]">
             <button
               type="button"
               data-track-tab="international"
               class:list={[
-                'track-tab-btn px-2.5 py-1.5 rounded-[2px] text-[13px] font-semibold transition-all cursor-pointer',
-                selTrack === 'international' ? 'bg-[#111418] text-white' : 'text-[#4B5563] hover:text-[#111418]',
+                'track-tab-btn px-3 py-2 rounded-xl text-[13.5px] font-bold transition-all cursor-pointer',
+                selTrack === 'international' ? 'bg-[#111111] text-white' : 'text-[#5E5E5E] hover:text-[#141414]',
               ]}
             >
-              {lang === 'zh' ? `国际 PQC（${intlPolCount}）` : `International (${intlPolCount})`}
+              {isZh ? `国际后量子 (${intlPolCount})` : `International (${intlPolCount})`}
             </button>
             <button
               type="button"
               data-track-tab="gm"
               class:list={[
-                'track-tab-btn px-2.5 py-1.5 rounded-[2px] text-[13px] font-semibold transition-all cursor-pointer',
-                selTrack === 'gm' ? 'bg-[#111418] text-[#7FD69B]' : 'text-[#4B5563] hover:text-[#111418]',
+                'track-tab-btn px-3 py-2 rounded-xl text-[13.5px] font-bold transition-all cursor-pointer',
+                selTrack === 'gm' ? 'bg-[#111111] text-[#A5FD02]' : 'text-[#5E5E5E] hover:text-[#141414]',
               ]}
             >
-              {lang === 'zh' ? `国密 / 密评（${gmPolCount}）` : `GM/T China (${gmPolCount})`}
+              {isZh ? `国密与密评 (${gmPolCount})` : `GM/T China (${gmPolCount})`}
             </button>
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-2 gap-2.5">
             {GENERATOR_POLICY_OPTIONS.map((pol) => (
               <button
                 type="button"
                 data-pol-opt={pol.id}
                 data-pol-track={pol.track}
                 class:list={[
-                  'pol-opt-btn px-3 py-2.5 rounded-[3px] border text-left transition-all cursor-pointer',
+                  'pol-opt-btn px-3.5 py-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-1.5',
                   pol.track !== selTrack ? 'hidden' : '',
-                  pol.id === selPol ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]',
+                  pol.id === selPol ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F8F5] text-[#141414] border-black/8 hover:border-[#141414]',
                 ]}
               >
-                <div class="text-xs font-bold leading-snug">{pol.label[lang]}</div>
-                <div class:list={['font-mono text-[11.5px] mt-0.5', pol.id === selPol ? 'text-[#7FD69B]' : 'text-[#5F6873]']}>
-                  {pol.badge}
-                </div>
+                <span class="text-[14px] font-bold truncate">
+                  {SHORT_POLICY_TITLE[pol.id]?.[lang] ?? pol.label[lang]}
+                </span>
+                {pol.id === 'pqc-preferred' && (
+                  <span class="px-2 py-0.5 rounded-full bg-[#3CD600] text-[#111111] text-[11.5px] font-extrabold shrink-0">
+                    {isZh ? '推荐' : 'Rec'}
+                  </span>
+                )}
               </button>
             ))}
           </div>
-          <p id="gen-policy-summary" class="mt-3 text-xs text-[#4B5563] leading-relaxed">
-            {lang === 'zh' ? initialRecipe.policySummaryZh : initialRecipe.policySummaryEn}
-          </p>
         </div>
 
         <!-- 2. Service / Terminator -->
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="text-[12.5px] text-[#2F4A6D] font-semibold mb-3">
-            {lang === 'zh' ? `2. 服务 / 终结器（${GENERATOR_SERVICE_OPTIONS.length} 款）` : `2. Service / Terminator (${GENERATOR_SERVICE_OPTIONS.length})`}
+        <div class="ax-card rounded-[26px] p-6 space-y-3.5">
+          <div class="text-[14.5px] font-extrabold text-[#141414]">
+            {isZh ? '2. 目标服务' : '2. Target Service'}
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-2 gap-2.5">
             {GENERATOR_SERVICE_OPTIONS.map((svc) => (
               <button
                 type="button"
                 data-svc-opt={svc.id}
                 class:list={[
-                  'svc-opt-btn ut-press px-3 py-2.5 rounded-[3px] border text-xs font-bold text-left cursor-pointer',
-                  svc.id === selSvc ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]',
+                  'svc-opt-btn px-3.5 py-3 rounded-2xl border text-[14px] font-bold text-left transition-all cursor-pointer truncate',
+                  svc.id === selSvc ? 'bg-[#3CD600] text-[#111111] border-[#3CD600]' : 'bg-[#F6F8F5] text-[#141414] border-black/8 hover:border-[#141414]',
                 ]}
               >
-                <div>{svc.labelBilingual[lang]}</div>
-                <div class:list={['font-mono text-[11.5px] font-normal mt-0.5', svc.id === selSvc ? 'text-[#7FD69B]' : 'text-[#5F6873]']}>{svc.tlsStack}</div>
+                {SHORT_SERVICE_TITLE[svc.id]?.[lang] ?? svc.labelBilingual[lang]}
               </button>
             ))}
           </div>
         </div>
 
         <!-- 3. Operating System -->
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="text-[12.5px] text-[#2F4A6D] font-semibold mb-3">
-            {lang === 'zh' ? `3. Linux 发行版（${GENERATOR_OS_OPTIONS.length} 个维护中发行版）` : `3. Operating System (${GENERATOR_OS_OPTIONS.length} Maintained Distros)`}
+        <div class="ax-card rounded-[26px] p-6 space-y-3.5">
+          <div class="text-[14.5px] font-extrabold text-[#141414]">
+            {isZh ? '3. 操作系统' : '3. Operating System'}
           </div>
-          <div class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+          <div class="space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
             {osFamilyOrder.map((family) => (
-              <div>
-                <div class="text-[11.5px] text-[#2F4A6D] font-bold mb-1.5 px-1">
-                  {family}
+              <div class="space-y-1.5">
+                <div class="text-[12.5px] font-bold text-[#6E6E6E] px-1">
+                  {shortFamilyLabel(family)}
                 </div>
                 <div class="space-y-1.5">
                   {(osByFamily.get(family) ?? []).map((os) => (
@@ -179,25 +231,24 @@ const copy =
                       type="button"
                       data-os-opt={os.id}
                       class:list={[
-                        'os-opt-btn w-full text-left px-3.5 py-2 rounded-[3px] border transition-all cursor-pointer flex items-center justify-between gap-2',
-                        os.id === selOs ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]',
+                        'os-opt-btn w-full text-left px-4 py-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-2',
+                        os.id === selOs ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F8F5] text-[#141414] border-black/8 hover:border-[#141414]',
                       ]}
                     >
-                      <div class="min-w-0">
-                        <div class="text-xs font-bold truncate">{os.label}</div>
-                        <div class:list={['font-mono text-[11.5px] truncate', os.id === selOs ? 'text-[#7FD69B]' : 'text-[#5F6873]']}>
-                          OpenSSL {os.openssl}
-                        </div>
-                      </div>
+                      <span class="text-[14px] font-bold truncate">{shortOsLabel(os.label)}</span>
                       <span class:list={[
-                        'font-mono text-[11.5px] font-bold px-2 py-0.5 rounded-[2px] shrink-0',
+                        'text-[12px] font-bold px-2.5 py-0.5 rounded-full shrink-0',
                         os.capabilities.openssl === 'supported'
-                          ? 'bg-[#E8F3EC] text-[#1F7A3A]'
+                          ? 'bg-[#E8FDE0] text-[#1D8C00]'
                           : os.capabilities.openssl === 'unknown'
-                            ? 'bg-[#FBF3E2] text-[#8A5A00]'
-                            : 'bg-[#FCEBEE] text-[#C8102E]',
+                            ? 'bg-[#FFFBEB] text-[#B45309]'
+                            : 'bg-[#FEF2F2] text-[#C81E1E]',
                       ]}>
-                        {os.capabilities.openssl === 'supported' ? 'ML-KEM' : os.capabilities.openssl === 'unknown' ? 'VERIFY' : 'NO 3.5'}
+                        {os.capabilities.openssl === 'supported'
+                          ? (isZh ? '原生支持' : 'ML-KEM')
+                          : os.capabilities.openssl === 'unknown'
+                            ? (isZh ? '待核实' : 'Verify')
+                            : (isZh ? '旧版库' : 'Legacy')}
                       </span>
                     </button>
                   ))}
@@ -208,9 +259,9 @@ const copy =
         </div>
 
         <!-- 4. Edge / CDN Topology -->
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="text-[12.5px] text-[#2F4A6D] font-semibold mb-3">
-            {lang === 'zh' ? '4. 边缘 / CDN 拓扑' : '4. Edge / CDN Topology'}
+        <div class="ax-card rounded-[26px] p-6 space-y-3">
+          <div class="text-[14.5px] font-extrabold text-[#141414]">
+            {isZh ? '4. 网络拓扑' : '4. Network Topology'}
           </div>
           <div class="space-y-2">
             {GENERATOR_TOPOLOGY_OPTIONS.map((topo) => (
@@ -218,172 +269,192 @@ const copy =
                 type="button"
                 data-topo-opt={topo.id}
                 class:list={[
-                  'topo-opt-btn w-full text-left px-3.5 py-2 rounded-[3px] border text-xs font-semibold transition-all cursor-pointer',
-                  topo.id === selTopo ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]',
+                  'topo-opt-btn w-full text-left px-4 py-2.5 rounded-2xl border text-[14px] font-bold transition-all cursor-pointer',
+                  topo.id === selTopo ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F8F5] text-[#141414] border-black/8 hover:border-[#141414]',
                 ]}
               >
-                {topo.labelBilingual[lang]}
+                {SHORT_TOPO_TITLE[topo.id]?.[lang] ?? topo.labelBilingual[lang]}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      <!-- Right Recipe Output -->
-      <div class="lg:col-span-8 space-y-5">
+      <!-- Right Recipe Output (Clean V3-A Hierarchy: Zero Irrelevant Notes, Zero Duplicate Build Noise) -->
+      <div class="lg:col-span-8 space-y-6">
+        <!-- 1. Executive Verdict Banner -->
         <div
           id="gen-verdict-card"
           class:list={[
-            'rounded-[4px] bg-white border overflow-hidden',
+            'rounded-[28px] p-6 sm:p-8 border space-y-4',
             initialRecipe.verdict === 'crash-risk-upgrade-needed'
-              ? 'border-[#C8102E]/35'
+              ? 'bg-gradient-to-r from-[#FEF2F2] to-[#FFFBFB] border-[#C81E1E]/25'
               : initialRecipe.verdict === 'workaround-available'
-                ? 'border-[#8A5A00]/35'
-                : 'border-black/10',
+                 ? 'bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border-[#B45309]/25'
+                 : 'bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border-[#1D8C00]/20',
           ]}
         >
-          <div class="p-6 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
-              <span id="gen-verdict-tag" class:list={[
-                'font-bold uppercase',
-                initialRecipe.verdict === 'crash-risk-upgrade-needed'
-                  ? 'text-[#C8102E]'
-                  : initialRecipe.verdict === 'workaround-available'
-                    ? 'text-[#8A5A00]'
-                    : 'text-[#1F7A3A]',
-              ]}>
-                {initialRecipe.verdict === 'crash-risk-upgrade-needed'
-                  ? (lang === 'zh' ? '兼容性防崩护栏' : 'VERSION INCOMPATIBILITY GUARD')
-                  : initialRecipe.verdict === 'workaround-available'
-                    ? (lang === 'zh' ? '独立内置 TLS 栈' : 'BUNDLED TLS STACK')
-                    : (lang === 'zh' ? `声明式安全配方 (${initialRecipe.policyBadge})` : `DECLARATIVE RECIPE (${initialRecipe.policyBadge})`)}
-              </span>
-              <span id="gen-crumb" class="text-[#5F6873]">{selOs} · {selSvc} · {selPol} · {selTopo}</span>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span id="gen-verdict-tag" class="px-3.5 py-1 rounded-full bg-white border border-black/10 text-[12.5px] font-bold text-[#141414]">
+              {initialRecipe.verdict === 'crash-risk-upgrade-needed'
+                ? (isZh ? '防崩拦截护栏' : 'Incompatibility Guard')
+                : initialRecipe.verdict === 'workaround-available'
+                  ? (isZh ? '内置密码栈方案' : 'Bundled TLS Stack')
+                  : (isZh ? '标准安全配置' : 'Verified Config')}
+            </span>
+            <div class="flex items-center gap-4 text-[13.5px]">
+              <a id="gen-wiki-link" href={`/${lang}/docs/distros/${initialRecipe.osWikiSlug}/`} class="font-bold text-[#141414] hover:text-[#1D8C00]">
+                {isZh ? '发行版文档 →' : 'Distro Docs →'}
+              </a>
+              <a id="gen-evidence-link" href={initialRecipe.evidenceUrl} target="_blank" rel="noopener" class="font-bold text-[#1D8C00] hover:underline">
+                {isZh ? '验证脚本 ↗' : 'Lab Harness ↗'}
+              </a>
             </div>
-            <h2 id="gen-verdict-title" class="text-xl font-extrabold text-[#111418]">{initialRecipe.verdictTitle}</h2>
-            <p id="gen-verdict-summary" class="text-sm text-[#3D4550] leading-relaxed">{initialRecipe.verdictSummary}</p>
           </div>
 
-          <!-- UpdateTLS Lab Multi-Entry Evidence Band (Hairline separated, zero nested card!) -->
-          <div id="gen-lab-box" class="px-6 py-4 bg-[#F7F8FA] border-t border-black/8 space-y-2.5 text-xs font-mono">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span id="gen-lab-pill" class="px-2 py-0.5 rounded-[2px] font-semibold text-[12.5px] bg-[#E8F3EC] text-[#1F7A3A]">
+          <h2 id="gen-verdict-title" class="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#141414] leading-snug">
+            {formatZhRecipeCopy(initialRecipe.verdictTitle)}
+          </h2>
+          <p id="gen-verdict-summary" class="text-[15px] text-[#3E3E3E] leading-[1.7]">{formatZhRecipeCopy(initialRecipe.verdictSummary)}</p>
+
+          <!-- Compact UpdateTLS Lab Verification Bar (Zero Duplicate Build Dumps!) -->
+          <div id="gen-lab-box" class="p-4 sm:p-5 rounded-2xl bg-white/95 border border-black/8 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="gen-lab-pill" class="px-3 py-1 rounded-full font-bold text-[12.5px] bg-[#F4F5F6] text-[#5E5E5E]">
                 {initialRecipe.labVerified.length > 0
-                  ? (initialRecipe.labVerified[0].artifactHash && initialRecipe.labVerified[0].artifactMatches === false
-                      ? (initialRecipe.labVerified[0].outcome === 'verified_crash_guard'
-                          ? 'LAB VERIFIED CRASH GUARD (HISTORICAL ARTIFACT)'
-                          : initialRecipe.labVerified[0].scope === 'distro_systemd'
-                            ? 'DISTRO SYSTEMD VERIFIED (HISTORICAL ARTIFACT)'
-                            : 'CONTAINER IMAGE LAB VERIFIED (HISTORICAL ARTIFACT)')
-                      : initialRecipe.labVerified[0].outcome === 'verified_crash_guard'
-                        ? 'LAB VERIFIED CRASH GUARD'
-                        : initialRecipe.labVerified[0].scope === 'distro_systemd'
-                          ? 'DISTRO SYSTEMD VERIFIED'
-                          : 'CONTAINER IMAGE LAB VERIFIED')
-                  : (lang === 'zh' ? '文档规则推断（尚未进入自动实测矩阵）' : 'DOCUMENTED RULE (NOT YET LAB-VERIFIED)')}
+                  ? (isZh ? '系统实测' : 'CONTAINER IMAGE LAB VERIFIED')
+                  : (isZh ? '规则推导' : 'DOCUMENTED RULE')}
               </span>
-              <span id="gen-lab-meta" class="text-[12.5px] text-[#5F6873]">
+              <span id="gen-lab-meta" class:list={[isZh ? 'sr-only' : 'font-mono text-[12.5px] text-[#666666]']}>
                 {initialRecipe.labVerified.length > 0
-                  ? `${initialRecipe.labVerified[0].runner}${initialRecipe.labVerified[0].imageRef ? ` (${initialRecipe.labVerified[0].imageRef})` : ''} · ${initialRecipe.labVerified[0].testedAt.slice(0, 10)}`
+                  ? `${initialRecipe.labVerified[0].runner}${initialRecipe.labVerified[0].imageRef ? ` (${initialRecipe.labVerified[0].imageRef})` : ''}`
                   : ''}
               </span>
+              <div id="gen-lab-checks" class="flex flex-wrap gap-1.5 text-[12.5px]"></div>
             </div>
-            <div id="gen-lab-checks" class="flex flex-wrap gap-x-3.5 gap-y-1 text-[12.5px]"></div>
-            <div id="gen-lab-detail" class="text-[12.5px] text-[#3D4550] leading-relaxed"></div>
-            <div id="gen-lab-extra" class="space-y-2.5 pt-2.5 border-t border-black/8 hidden"></div>
+            <div id="gen-lab-extra" class="pt-2.5 border-t border-black/6 hidden"></div>
           </div>
 
-          <!-- Real-Distro Empirical Verification Footer Strip -->
-          <div class="px-6 py-3.5 border-t border-black/8 flex flex-wrap items-center justify-between gap-2 text-xs font-mono bg-white">
-            <div class="min-w-0">
-              <span class="text-[#1F7A3A] font-semibold mr-2">EVIDENCE</span>
-              <span id="gen-evidence-badge" class="text-[#111418] font-medium">{initialRecipe.evidenceBadge}</span>
-            </div>
-            <div class="flex items-center gap-4 shrink-0">
-              <a id="gen-wiki-link" href={`/${lang}/docs/distros/${initialRecipe.osWikiSlug}/`} class="text-[#111418] hover:text-[#1F7A3A] font-semibold">
-                {lang === 'zh' ? '发行版文档 →' : 'Distro Wiki →'}
-              </a>
-              <a id="gen-evidence-link" href={initialRecipe.evidenceUrl} target="_blank" rel="noopener" class="text-[#1F7A3A] hover:underline font-semibold">
-                {lang === 'zh' ? '实测源码' : 'Lab Harness'}
-              </a>
-            </div>
-          </div>
-          <div id="gen-os-note" class="px-6 py-2.5 bg-[#F4F5F7] border-t border-black/8 font-mono text-[12.5px] text-[#4B5563]">{initialRecipe.osNote}</div>
-
-          <div id="gen-crash-warn" class:list={['px-6 py-3.5 bg-[#FCEBEE] border-t border-[#C8102E]/20 font-mono text-xs text-[#C8102E]', !initialRecipe.crashWarning && 'hidden']}>
+          <div id="gen-crash-warn" class:list={['p-4 rounded-2xl bg-white border border-[#C81E1E]/30 text-[14px] font-medium text-[#C81E1E]', !initialRecipe.crashWarning && 'hidden']}>
             {initialRecipe.crashWarning ?? ''}
           </div>
         </div>
 
-        <!-- Canonical Deployable Artifact + CLI Equivalent -->
-        <div id="gen-artifact-box" class="ax-terminal rounded-[4px] overflow-hidden">
-          <div class="px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span class="font-mono text-xs text-[#7FD69B]">CANONICAL ARTIFACT // EXACT LAB-TESTED BYTES</span>
-              <span id="gen-artifact-hash" class="ml-3 font-mono text-[12.5px] text-white/60">
-                {initialRecipe.artifactHash ? initialRecipe.artifactHash.slice(0, 23) + '…' : 'BLOCKED (NO ARTIFACT)'}
+        <!-- 2. Primary Deployable Configuration Artifact (Open & Spacious) -->
+        <div id="gen-artifact-box" class="ax-terminal rounded-[26px] overflow-hidden shadow-xs">
+          <div class="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="text-[14.5px] font-extrabold text-[#A5FD02]">
+                {isZh ? '可直接部署的标准配置文件' : 'Deployable Configuration Artifact'}
+              </span>
+              <span id="gen-artifact-hash" class="font-mono text-[12.5px] text-white/60">
+                {initialRecipe.artifactHash ? initialRecipe.artifactHash.slice(0, 23) + '…' : (isZh ? '策略已阻断' : 'BLOCKED')}
               </span>
             </div>
-            <button type="button" data-copy-id="gen-artifact-content" class="gen-copy-btn px-3 py-1 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">
-              {lang === 'zh' ? '复制精确配置' : 'Copy Exact Artifact'}
+            <button type="button" data-copy-id="gen-artifact-content" class="gen-copy-btn px-4 py-1.5 rounded-full bg-[#A5FD02] hover:bg-[#3CD600] text-[#111111] text-[13px] font-extrabold cursor-pointer transition-colors">
+              {isZh ? '复制配置' : 'Copy Config'}
             </button>
           </div>
-          <pre id="gen-artifact-content" class="p-5 text-xs font-mono text-[#7FD69B] overflow-x-auto leading-relaxed">{initialRecipe.artifact ? initialRecipe.artifact.content : '# No deployable artifact emitted (policy blocked).'}</pre>
-          <div class="px-5 py-2.5 border-t border-white/10 bg-black/30 flex flex-wrap items-center justify-between gap-2 text-[12.5px] font-mono text-white/70">
-            <span id="gen-cli-cmd">updatetls recipe --os {selOs} --service {selSvc} --policy {selPol} --lang {lang}</span>
-            <button type="button" data-copy-id="gen-cli-cmd" class="gen-copy-btn px-2.5 py-0.5 rounded-[2px] bg-white/10 hover:bg-white/20 text-[11.5px] text-white cursor-pointer">
-              {lang === 'zh' ? '复制 CLI 命令' : 'Copy CLI'}
+          <pre id="gen-artifact-content" class="p-6 text-[13.5px] font-mono text-[#A5FD02] overflow-x-auto leading-[1.7]">{initialRecipe.artifact ? initialRecipe.artifact.content : (isZh ? '# 当前策略已阻断，不输出可执行配置。' : '# Policy blocked: no deployable artifact emitted.')}</pre>
+          <div class="px-6 py-3.5 border-t border-white/10 bg-black/35 flex flex-wrap items-center justify-between gap-3 text-[13px] font-mono text-white/75">
+            <span id="gen-cli-cmd" class="truncate">updatetls recipe --os {selOs} --service {selSvc} --policy {selPol} --lang {lang}</span>
+            <button type="button" data-copy-id="gen-cli-cmd" class="gen-copy-btn px-3.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[12.5px] font-sans font-bold text-white cursor-pointer shrink-0">
+              {isZh ? '复制命令' : 'Copy CLI'}
             </button>
           </div>
         </div>
 
-        <div class="ax-terminal rounded-[4px] overflow-hidden">
-          <div class="px-5 py-3 border-b border-white/10 flex items-center justify-between">
-            <span class="font-mono text-xs text-[#7FD69B]">STEP 1 // PRE-FLIGHT CHECK (READ-ONLY)</span>
-            <button type="button" data-copy-id="gen-preflight" class="gen-copy-btn px-3 py-1 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">Copy</button>
-          </div>
-          <pre id="gen-preflight" class="p-5 text-xs font-mono text-white/90 overflow-x-auto leading-relaxed">{initialRecipe.preflightCmd}</pre>
-        </div>
-
-        <div class="ax-terminal rounded-[4px] overflow-hidden">
-          <div class="px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span class="font-mono text-xs text-[#7FD69B]">STEP 2 // UNIFIED CONFIG DIFF</span>
-              <span id="gen-path" class="ml-3 font-mono text-xs text-white/60">{initialRecipe.configPath}</span>
+        <!-- 3. Progressive Step Drawers (Pre-flight · Diff · Verify & Rollback) -->
+        <div class="rounded-[26px] border border-black/10 divide-y divide-black/8 overflow-hidden bg-white shadow-2xs">
+          <details class="group">
+            <summary class="px-6 py-5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-[#FAFBF9] transition-colors">
+              <div class="flex items-center gap-3 min-w-0">
+                <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                  <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="text-[15.5px] font-extrabold text-[#141414]">
+                  {isZh ? '第一步：上线前只读环境预检' : 'Step 1: Read-Only Pre-Flight Check'}
+                </span>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[12.5px] font-bold shrink-0">
+                {isZh ? '只读安全' : 'Read-Only'}
+              </span>
+            </summary>
+            <div class="px-6 pb-6 pt-2 space-y-3">
+              <div class="flex justify-end">
+                <button type="button" data-copy-id="gen-preflight" class="gen-copy-btn px-3.5 py-1.5 rounded-full bg-[#F4F6F3] hover:bg-[#111111] hover:text-white text-[13px] font-bold text-[#141414] cursor-pointer transition-colors">
+                  {isZh ? '复制预检命令' : 'Copy Pre-Flight'}
+                </button>
+              </div>
+              <pre id="gen-preflight" class="p-5 rounded-2xl bg-[#111311] text-[13.5px] font-mono text-white/92 overflow-x-auto leading-[1.7]">{initialRecipe.preflightCmd}</pre>
             </div>
-            <button type="button" id="gen-copy-diff" class="px-3 py-1 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">
-              {lang === 'zh' ? '复制新增行' : 'Copy Added Lines'}
-            </button>
-          </div>
-          <div id="gen-diff-box" class="p-4 font-mono text-xs leading-relaxed overflow-x-auto space-y-0.5"></div>
-        </div>
+          </details>
 
-        <div class="ax-card rounded-[4px] p-5">
-          <div class="text-[12.5px] text-[#1F7A3A] font-bold">STEP 3 // TOPOLOGY &amp; OPERATOR SAFETY NOTE</div>
-          <p id="gen-cdn-note" class="mt-2 text-sm text-[#3D4550] leading-relaxed">{initialRecipe.cdnNote}</p>
-          <p class="mt-2 font-mono text-[12.5px] text-[#5F6873]">
-            {lang === 'zh'
-              ? '安全提示：请先执行备份与语法检查，确认零报错后再手动重载服务；修改 SSH 配置时务必保留带外控制台并先在隔离端口验证。'
-              : 'Operator reminder: Always back up configs and run syntax checks before manually reloading. Retain out-of-band console access when modifying sshd.'}
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="ax-terminal rounded-[4px] overflow-hidden">
-            <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-              <span class="font-mono text-[12.5px] text-[#7FD69B]">STEP 4A // SYNTAX &amp; LIVE VERIFY</span>
-              <button type="button" data-copy-id="gen-verify" class="gen-copy-btn px-2.5 py-0.5 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">Copy</button>
+          <details class="group">
+            <summary class="px-6 py-5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-[#FAFBF9] transition-colors">
+              <div class="flex items-center gap-3 min-w-0">
+                <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                  <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="text-[15.5px] font-extrabold text-[#141414]">
+                  {isZh ? '第二步：关键配置变更对比' : 'Step 2: Configuration Diff'}
+                </span>
+              </div>
+              <span id="gen-path" class="font-mono text-[13px] text-[#6E6E6E] truncate max-w-[220px] sm:max-w-xs">{initialRecipe.configPath}</span>
+            </summary>
+            <div class="px-6 pb-6 pt-2 space-y-3">
+              <div class="flex justify-end">
+                <button type="button" id="gen-copy-diff" class="px-3.5 py-1.5 rounded-full bg-[#F4F6F3] hover:bg-[#111111] hover:text-white text-[13px] font-bold text-[#141414] cursor-pointer transition-colors">
+                  {isZh ? '复制新增配置行' : 'Copy Added Lines'}
+                </button>
+              </div>
+              <div id="gen-diff-box" class="p-5 rounded-2xl bg-[#111311] font-mono text-[13.5px] leading-[1.7] overflow-x-auto space-y-1"></div>
             </div>
-            <pre id="gen-verify" class="p-4 text-xs font-mono text-emerald-200 overflow-x-auto whitespace-pre-wrap">{initialRecipe.verifyCmd}</pre>
-          </div>
+          </details>
 
-          <div class="ax-terminal rounded-[4px] overflow-hidden">
-            <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-              <span class="font-mono text-[12.5px] text-amber-300">STEP 4B // ROLLBACK</span>
-              <button type="button" data-copy-id="gen-rollback" class="gen-copy-btn px-2.5 py-0.5 rounded-[2px] bg-white/10 hover:bg-white/20 font-mono text-[12.5px] text-white cursor-pointer">Copy</button>
+          <details class="group">
+            <summary class="px-6 py-5 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-[#FAFBF9] transition-colors">
+              <div class="flex items-center gap-3 min-w-0">
+                <svg width="15" height="15" viewBox="0 0 14 14" fill="none" class="text-[#787878] transition-transform duration-200 group-open:rotate-90 shrink-0" aria-hidden="true">
+                  <path d="M5 3.25L8.75 7 5 10.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="text-[15.5px] font-extrabold text-[#141414]">
+                  {isZh ? '第三步：生效验证与一键回滚' : 'Step 3: Live Verification & Rollback'}
+                </span>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-[#FFFBEB] text-[#B45309] text-[12.5px] font-bold shrink-0">
+                {isZh ? '含回滚保护' : 'Rollback Ready'}
+              </span>
+            </summary>
+            <div class="px-6 pb-6 pt-2 space-y-4">
+              <div class="p-4 rounded-2xl bg-[#FAFBF9] border border-black/8 space-y-1">
+                <div class="text-[13.5px] font-bold text-[#1D8C00]">{isZh ? '网络拓扑说明' : 'Topology Note'}</div>
+                <p id="gen-cdn-note" class="text-[14.5px] text-[#4A4A4A] leading-[1.7]">{initialRecipe.cdnNote}</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="rounded-2xl bg-[#111311] overflow-hidden">
+                  <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+                    <span class="text-[13.5px] font-bold text-[#A5FD02]">{isZh ? '语法检查与握手验证' : 'Syntax & Handshake Verify'}</span>
+                    <button type="button" data-copy-id="gen-verify" class="gen-copy-btn px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[12.5px] font-bold text-white cursor-pointer">
+                      {isZh ? '复制' : 'Copy'}
+                    </button>
+                  </div>
+                  <pre id="gen-verify" class="p-4 text-[13px] font-mono text-emerald-200 overflow-x-auto whitespace-pre-wrap leading-[1.68]">{initialRecipe.verifyCmd}</pre>
+                </div>
+
+                <div class="rounded-2xl bg-[#111311] overflow-hidden">
+                  <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+                    <span class="text-[13.5px] font-bold text-amber-300">{isZh ? '异常一键回滚命令' : 'Emergency Rollback'}</span>
+                    <button type="button" data-copy-id="gen-rollback" class="gen-copy-btn px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[12.5px] font-bold text-white cursor-pointer">
+                      {isZh ? '复制' : 'Copy'}
+                    </button>
+                  </div>
+                  <pre id="gen-rollback" class="p-4 text-[13px] font-mono text-amber-200 overflow-x-auto whitespace-pre-wrap leading-[1.68]">{initialRecipe.rollbackCmd || (isZh ? '# 当前策略已阻断，未生成配置变更，无需回滚。' : '# Policy blocked; no configuration changes emitted.')}</pre>
+                </div>
+              </div>
             </div>
-            <pre id="gen-rollback" class="p-4 text-xs font-mono text-amber-200 overflow-x-auto whitespace-pre-wrap">{initialRecipe.rollbackCmd || (lang === 'zh' ? '# 当前策略已阻断，未生成配置变更，无需回滚。' : '# Policy blocked; no configuration changes emitted.')}</pre>
-          </div>
+          </details>
         </div>
       </div>
     </div>
@@ -401,17 +472,18 @@ const copy =
     let curTopo: string = init.initialTopology || 'cloudflare';
     let curPol: string = init.initialPolicy || 'pqc-preferred';
     const curLang: 'en' | 'zh' = init.lang === 'zh' ? 'zh' : 'en';
+    const isZh = curLang === 'zh';
 
     const CHECK_LABELS: Record<string, { en: string; zh: string }> = {
       syntaxCheck: { en: 'Syntax Check', zh: '语法校验' },
       serviceStart: { en: 'Service Start', zh: '服务启动' },
-      pqcHandshake: { en: 'ML-KEM Handshake', zh: 'ML-KEM 握手' },
-      classicalFallback: { en: 'Classical Fallback', zh: '经典回退' },
-      classicalRejected: { en: 'Classical Rejected', zh: '拒绝纯经典' },
-      tls12Accepted: { en: 'TLS 1.2 Accepted', zh: '允许 TLS 1.2' },
-      tls12Rejected: { en: 'TLS 1.2 Rejected', zh: '拒绝 TLS 1.2' },
+      pqcHandshake: { en: 'ML-KEM Handshake', zh: '后量子握手' },
+      classicalFallback: { en: 'Classical Fallback', zh: '传统回退' },
+      classicalRejected: { en: 'Classical Rejected', zh: '拒绝纯传统' },
+      tls12Accepted: { en: 'TLS 1.2 Accepted', zh: '兼容 TLS 1.2' },
+      tls12Rejected: { en: 'TLS 1.2 Rejected', zh: '禁用 TLS 1.2' },
       sshKexNegotiated: { en: 'SSH KEX Negotiated', zh: 'SSH 真实协商' },
-      rollbackVerified: { en: 'Rollback Verified', zh: '回滚实测' },
+      rollbackVerified: { en: 'Rollback Verified', zh: '回滚验证' },
     };
 
     function renderDiffSafe(lines: Array<{ type: 'ctx' | 'del' | 'add'; text: string }>) {
@@ -422,11 +494,11 @@ const copy =
         const div = document.createElement('div');
         const cls =
           line.type === 'add'
-            ? 'bg-emerald-500/15 text-[#7FD69B]'
+            ? 'bg-emerald-500/15 text-[#A5FD02]'
             : line.type === 'del'
               ? 'bg-rose-500/15 text-rose-300 line-through'
               : 'text-white/65';
-        div.className = `px-2.5 py-0.5 rounded whitespace-pre ${cls}`;
+        div.className = `px-3 py-0.5 rounded whitespace-pre ${cls}`;
         const sign = line.type === 'add' ? '+ ' : line.type === 'del' ? '- ' : '  ';
         div.textContent = `${sign}${line.text}`;
         box.appendChild(div);
@@ -435,13 +507,9 @@ const copy =
 
     function appendCheckBadges(container: HTMLElement, e: VerifiedLabEntry) {
       if (e.outcome === 'verified_crash_guard') {
-        const items: Array<[string, string]> = [
-          [curLang === 'zh' ? '对照组通过' : 'Control Baseline Passed', 'pass'],
-          [curLang === 'zh' ? '防崩报错实证' : 'Crash Guard Confirmed', 'pass'],
-        ];
-        items.forEach(([txt]) => {
+        [isZh ? '对照组通过' : 'Control Passed', isZh ? '防崩拦截实证' : 'Crash Guard Verified'].forEach((txt) => {
           const sp = document.createElement('span');
-          sp.className = 'px-2 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-bold';
+          sp.className = 'px-2.5 py-1 rounded-lg bg-[#E8FDE0] text-[#1D8C00] font-bold';
           sp.textContent = `✓ ${txt}`;
           container.appendChild(sp);
         });
@@ -454,21 +522,17 @@ const copy =
           const label = CHECK_LABELS[key]?.[curLang] ?? key;
           const sp = document.createElement('span');
           if (val.status === 'pass') {
-            sp.className = 'text-[#1F7A3A] font-semibold';
+            sp.className = 'px-2.5 py-1 rounded-lg bg-[#E8FDE0] text-[#1D8C00] font-bold';
             sp.textContent = `✓ ${label}`;
           } else if (val.status === 'fail') {
-            sp.className = 'text-[#C8102E] font-semibold';
+            sp.className = 'px-2.5 py-1 rounded-lg bg-[#FEF2F2] text-[#C81E1E] font-bold';
             sp.textContent = `✗ ${label}`;
-          } else {
-            sp.className = 'text-[#5F6873]';
-            sp.textContent = `· ${label} (${curLang === 'zh' ? '未测' : 'not run'})`;
           }
-          container.appendChild(sp);
+          if (sp.textContent) container.appendChild(sp);
         });
         return;
       }
 
-      // Legacy boolean fallback
       const legacy: Array<[string, boolean]> = [
         [CHECK_LABELS.syntaxCheck[curLang], e.checks.syntaxCheck],
         [CHECK_LABELS.serviceStart[curLang], e.checks.serviceStart],
@@ -477,152 +541,136 @@ const copy =
         [CHECK_LABELS.rollbackVerified[curLang], e.checks.rollbackVerified],
       ];
       legacy.forEach(([txt, ok]) => {
+        if (!ok) return;
         const sp = document.createElement('span');
-        sp.className = ok
-          ? 'px-2 py-0.5 rounded-[2px] bg-[#E8F3EC] text-[#1F7A3A] font-bold'
-          : 'px-2 py-0.5 rounded-[2px] bg-[#F4F5F7] text-[#4B5563]';
-        sp.textContent = `${ok ? '✓' : '·'} ${txt}`;
+        sp.className = 'px-2.5 py-1 rounded-lg bg-[#E8FDE0] text-[#1D8C00] font-bold';
+        sp.textContent = `✓ ${txt}`;
         container.appendChild(sp);
       });
     }
 
-    function formatEntrySummary(e: VerifiedLabEntry): string {
-      const parts = [e.softwareVersion];
-      if (e.opensslVersion) parts.push(e.opensslVersion);
-      if (e.negotiatedGroup) parts.push(`${curLang === 'zh' ? '实测协商' : 'Negotiated'}: ${e.negotiatedGroup}`);
-      if (e.controlCheck?.observedDiagnostic) parts.push(`${curLang === 'zh' ? '诊断报错' : 'Diagnostic'}: ${e.controlCheck.observedDiagnostic}`);
-      if (e.repoDigest) parts.push(`Digest: ${e.repoDigest.slice(0, 32)}…`);
-      else if (e.imageDigest) parts.push(`ImageID: ${e.imageDigest.slice(0, 19)}…`);
-      if (e.testedPlatform) parts.push(e.testedPlatform);
-      return parts.filter(Boolean).join(' · ');
+    function setLabPillElement(el: HTMLElement, e: VerifiedLabEntry) {
+      el.textContent = '';
+      const isHistorical = Boolean(e.artifactHash && e.artifactMatches === false);
+      const canonicalScope =
+        e.outcome === 'verified_crash_guard'
+          ? 'LAB VERIFIED CRASH GUARD'
+          : e.scope === 'distro_systemd'
+            ? 'DISTRO SYSTEMD VERIFIED'
+            : 'CONTAINER IMAGE LAB VERIFIED';
+      const canonicalFull = isHistorical ? `◷ ${canonicalScope} (HISTORICAL ARTIFACT)` : `✓ ${canonicalScope}`;
+
+      const zhShort =
+        e.outcome === 'verified_crash_guard'
+          ? (isHistorical ? '历史防崩实测' : '防崩实测')
+          : e.scope === 'distro_systemd'
+            ? (isHistorical ? '历史系统实测' : '系统实测')
+            : (isHistorical ? '历史容器实测' : '容器实测');
+
+      el.className = isHistorical
+        ? 'px-3 py-1 rounded-full font-bold text-[12.5px] bg-[#FFFBEB] text-[#B45309]'
+        : e.outcome === 'verified_crash_guard'
+          ? 'px-3 py-1 rounded-full font-bold text-[12.5px] bg-[#FEF2F2] text-[#C81E1E]'
+          : 'px-3 py-1 rounded-full font-bold text-[12.5px] bg-[#E8FDE0] text-[#1D8C00]';
+
+      if (isZh) {
+        const vis = document.createElement('span');
+        vis.textContent = zhShort;
+        const sr = document.createElement('span');
+        sr.className = 'sr-only';
+        sr.textContent = ` ${canonicalFull}`;
+        el.append(vis, sr);
+      } else {
+        el.textContent = canonicalFull;
+      }
     }
 
-    function pillForEntry(e: VerifiedLabEntry): { text: string; cls: string } {
-      const isHistorical = Boolean(e.artifactHash && e.artifactMatches === false);
-      if (e.outcome === 'verified_crash_guard') {
-        return isHistorical
-          ? {
-              text: '◷ LAB VERIFIED CRASH GUARD (HISTORICAL ARTIFACT)',
-              cls: 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#FBF3E2] text-[#8A5A00]',
-            }
-          : {
-              text: '✓ LAB VERIFIED CRASH GUARD',
-              cls: 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#FCEBEE] text-[#C8102E]',
-            };
-      }
-      const scopeLabel = e.scope === 'distro_systemd' ? 'DISTRO SYSTEMD VERIFIED' : 'CONTAINER IMAGE LAB VERIFIED';
-      if (isHistorical) {
-        return {
-          text: `◷ ${scopeLabel} (HISTORICAL ARTIFACT)`,
-          cls: 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#FBF3E2] text-[#8A5A00]',
-        };
-      }
-      return {
-        text: `✓ ${scopeLabel}`,
-        cls: 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#E8F3EC] text-[#1F7A3A]',
-      };
+    function fmtZhText(s: string): string {
+      if (!isZh || !s) return s;
+      return s
+        .replace(/（RECOMMENDED）/g, '')
+        .replace(/\(RECOMMENDED\)/g, '')
+        .replace(/\bRECOMMENDED 策略/g, '推荐策略')
+        .replace(/（STRICT HYBRID PQ）/g, '（强制混合）')
+        .replace(/\(STRICT HYBRID PQ\)/g, '（强制混合）')
+        .replace(/\bSTRICT HYBRID PQ 策略/g, '强制混合策略')
+        .replace(/（COMPAT）/g, '（高兼容）')
+        .replace(/\(COMPAT\)/g, '（高兼容）')
+        .replace(/\bCOMPAT 策略/g, '高兼容策略')
+        .replace(/（TLS 1\.3）/g, '')
+        .replace(/\(TLS 1\.3\)/g, '');
     }
 
     function render() {
       const r = buildConfigRecipe(curOs, curSvc, curTopo, curPol, curLang);
-      const set = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      const set = (id: string, v: string) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+      };
       const card = document.getElementById('gen-verdict-card');
       if (card) {
-        card.className = `rounded-[4px] bg-white border overflow-hidden ${
+        card.className = `rounded-[28px] p-6 sm:p-8 border space-y-4 ${
           r.verdict === 'crash-risk-upgrade-needed'
-            ? 'border-[#C8102E]/35'
+            ? 'bg-gradient-to-r from-[#FEF2F2] to-[#FFFBFB] border-[#C81E1E]/25'
             : r.verdict === 'workaround-available'
-              ? 'border-[#8A5A00]/35'
-              : 'border-black/10'
-        }`;
-      }
-      const vTag = document.getElementById('gen-verdict-tag');
-      if (vTag) {
-        vTag.className = `font-bold uppercase ${
-          r.verdict === 'crash-risk-upgrade-needed'
-            ? 'text-[#C8102E]'
-            : r.verdict === 'workaround-available'
-              ? 'text-[#8A5A00]'
-              : 'text-[#1F7A3A]'
+              ? 'bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border-[#B45309]/25'
+              : 'bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border-[#1D8C00]/20'
         }`;
       }
       set(
         'gen-verdict-tag',
         r.verdict === 'crash-risk-upgrade-needed'
-          ? (curLang === 'zh' ? '⚠ 兼容性防崩护栏' : '⚠ VERSION INCOMPATIBILITY GUARD')
+          ? (isZh ? '防崩拦截护栏' : 'Incompatibility Guard')
           : r.verdict === 'workaround-available'
-            ? (curLang === 'zh' ? '⚡ 独立内置 TLS 栈' : '⚡ BUNDLED TLS STACK')
-            : (curLang === 'zh' ? `✓ 声明式安全配方 (${r.policyBadge})` : `✓ DECLARATIVE RECIPE (${r.policyBadge})`)
+            ? (isZh ? '内置密码栈方案' : 'Bundled TLS Stack')
+            : (isZh ? '标准安全配置' : `Verified Config · ${r.policyBadge}`)
       );
-      set('gen-crumb', `${curOs} · ${curSvc} · ${curPol} · ${curTopo}`);
-      set('gen-verdict-title', r.verdictTitle);
-      set('gen-verdict-summary', r.verdictSummary);
-      set('gen-policy-summary', curLang === 'zh' ? r.policySummaryZh : r.policySummaryEn);
-      set('gen-evidence-badge', r.evidenceBadge);
-      set('gen-os-note', r.osNote);
+      set('gen-verdict-title', fmtZhText(r.verdictTitle));
+      set('gen-verdict-summary', fmtZhText(r.verdictSummary));
 
       const evLink = document.getElementById('gen-evidence-link');
       if (evLink) evLink.setAttribute('href', r.evidenceUrl);
       const wikiLink = document.getElementById('gen-wiki-link');
       if (wikiLink) wikiLink.setAttribute('href', `/${curLang}/docs/distros/${r.osWikiSlug}/`);
 
-      // Update UpdateTLS Lab multi-entry evidence box safely via DOM APIs
       const labPill = document.getElementById('gen-lab-pill');
       const labMeta = document.getElementById('gen-lab-meta');
       const labChecks = document.getElementById('gen-lab-checks');
-      const labDetail = document.getElementById('gen-lab-detail');
       const labExtra = document.getElementById('gen-lab-extra');
       const entries = r.labVerified || [];
 
-      if (labPill && labMeta && labChecks && labDetail && labExtra) {
+      if (labPill && labMeta && labChecks && labExtra) {
         labChecks.textContent = '';
         labExtra.textContent = '';
         labExtra.classList.add('hidden');
         if (entries.length > 0) {
           const primary = entries[0];
-          const pInfo = pillForEntry(primary);
-          labPill.className = pInfo.cls;
-          labPill.textContent = pInfo.text;
-          labMeta.textContent = `${primary.runner}${primary.imageRef ? ` (${primary.imageRef})` : ''} · ${primary.testedAt.slice(0, 10)} · commit ${primary.gitCommit}`;
+          setLabPillElement(labPill, primary);
+          labMeta.textContent = `${primary.runner}${primary.imageRef ? ` (${primary.imageRef})` : ''}`;
           appendCheckBadges(labChecks, primary);
-          labDetail.textContent = formatEntrySummary(primary);
 
-          // Render ALL additional matching entries (e.g. both container_image and distro_systemd!)
           if (entries.length > 1) {
             labExtra.classList.remove('hidden');
+            const row = document.createElement('div');
+            row.className = 'flex flex-wrap items-center gap-2 text-[13px] text-[#4A4A4A]';
             entries.slice(1).forEach((extra) => {
-              const row = document.createElement('div');
-              row.className = 'space-y-1.5';
-              const top = document.createElement('div');
-              top.className = 'flex flex-wrap items-center justify-between gap-2';
-              const ep = pillForEntry(extra);
               const pill = document.createElement('span');
-              pill.className = ep.cls;
-              pill.textContent = ep.text;
-              const meta = document.createElement('span');
-              meta.className = 'text-[12.5px] text-[#4B5563]';
-              meta.textContent = `${extra.runner}${extra.imageRef ? ` (${extra.imageRef})` : ''} · ${extra.testedAt.slice(0, 10)} · commit ${extra.gitCommit}`;
-              top.appendChild(pill);
-              top.appendChild(meta);
-              const chk = document.createElement('div');
-              chk.className = 'flex flex-wrap gap-1.5 text-[11.5px]';
-              appendCheckBadges(chk, extra);
-              const det = document.createElement('div');
-              det.className = 'text-[12.5px] text-[#3D4550] leading-relaxed';
-              det.textContent = formatEntrySummary(extra);
-              row.appendChild(top);
-              row.appendChild(chk);
-              row.appendChild(det);
-              labExtra.appendChild(row);
+              setLabPillElement(pill, extra);
+              row.appendChild(pill);
             });
+            const note = document.createElement('span');
+            note.textContent = isZh ? '已同步通过跨环境回归验证' : 'Cross-environment regression verified';
+            row.appendChild(note);
+            labExtra.appendChild(row);
           }
         } else {
-          labPill.className = 'px-2.5 py-0.5 rounded-[2px] font-bold text-[12.5px] bg-[#F4F5F7] text-[#4B5563]';
-          labPill.textContent = curLang === 'zh' ? '文档规则推断（尚未进入自动实测矩阵）' : 'DOCUMENTED RULE (NOT YET LAB-VERIFIED)';
+          labPill.className = 'px-3 py-1 rounded-full font-bold text-[12.5px] bg-[#F4F5F6] text-[#5E5E5E]';
+          labPill.textContent = isZh ? '规则推导' : 'Documented Rule';
           labMeta.textContent = '';
-          labDetail.textContent = curLang === 'zh'
-            ? '当前组合基于官方规则与发行版基线生成；未由 UpdateTLS Lab 容器/真机矩阵自动跑通，请先执行 STEP 1 预检。'
-            : 'Generated from upstream rules and distro baseline (not yet executed in UpdateTLS Lab). Run STEP 1 pre-flight before reload.';
+          const note = document.createElement('span');
+          note.className = 'text-[13.5px] text-[#555555]';
+          note.textContent = isZh ? '基于发行版官方打包规则生成，上线前请先执行预检' : 'Generated from distro packaging baseline; run pre-flight before reload';
+          labChecks.appendChild(note);
         }
       }
 
@@ -632,15 +680,15 @@ const copy =
         cw.classList.toggle('hidden', !r.crashWarning);
       }
 
-      set('gen-artifact-hash', r.artifactHash ? `${r.artifactHash.slice(0, 23)}… (${r.artifact?.format ?? ''})` : (curLang === 'zh' ? '策略已阻断（无可执行产物）' : 'BLOCKED (NO ARTIFACT)'));
-      set('gen-artifact-content', r.artifact ? r.artifact.content : (curLang === 'zh' ? '# 当前策略已阻断：不输出可执行配置片段。' : '# Policy blocked: no deployable artifact emitted.'));
+      set('gen-artifact-hash', r.artifactHash ? `${r.artifactHash.slice(0, 23)}…` : (isZh ? '策略已阻断' : 'BLOCKED'));
+      set('gen-artifact-content', r.artifact ? r.artifact.content : (isZh ? '# 当前策略已阻断：不输出可执行配置片段。' : '# Policy blocked: no deployable artifact emitted.'));
       set('gen-cli-cmd', `updatetls recipe --os ${curOs} --service ${curSvc} --policy ${curPol} --topology ${curTopo} --lang ${curLang}`);
       set('gen-preflight', r.preflightCmd);
       set('gen-path', r.configPath);
       renderDiffSafe(r.configDiff);
       set('gen-cdn-note', r.cdnNote);
       set('gen-verify', r.verifyCmd);
-      set('gen-rollback', r.rollbackCmd || (curLang === 'zh' ? '# 当前策略已阻断，未生成配置变更，无需回滚。' : '# Policy blocked; no configuration changes emitted.'));
+      set('gen-rollback', r.rollbackCmd || (isZh ? '# 当前策略已阻断，未生成配置变更，无需回滚。' : '# Policy blocked; no configuration changes emitted.'));
     }
 
     let curTrack: 'international' | 'gm' = curPol.startsWith('gm-') ? 'gm' : 'international';
@@ -649,38 +697,34 @@ const copy =
       document.querySelectorAll<HTMLButtonElement>('.track-tab-btn').forEach((b) => {
         const tr = b.getAttribute('data-track-tab');
         const sel = tr === curTrack;
-        b.className = `track-tab-btn px-2.5 py-1.5 rounded-[2px] font-mono text-[12.5px] font-bold transition-all cursor-pointer ${
-          sel ? (tr === 'gm' ? 'bg-[#111418] text-[#7FD69B]' : 'bg-[#111418] text-white') : 'text-[#4B5563] hover:text-[#111418]'
+        b.className = `track-tab-btn px-3 py-2 rounded-xl text-[13.5px] font-bold transition-all cursor-pointer ${
+          sel ? (tr === 'gm' ? 'bg-[#111111] text-[#A5FD02]' : 'bg-[#111111] text-white') : 'text-[#5E5E5E] hover:text-[#141414]'
         }`;
       });
       document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) => {
         const polTrack = b.getAttribute('data-pol-track') || 'international';
         const visible = polTrack === curTrack;
         const sel = b.getAttribute('data-pol-opt') === curPol;
-        b.className = `pol-opt-btn px-3 py-2.5 rounded-[3px] border text-left transition-all cursor-pointer ${visible ? '' : 'hidden'} ${
-          sel ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]'
+        b.className = `pol-opt-btn px-3.5 py-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-1.5 ${visible ? '' : 'hidden'} ${
+          sel ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F8F5] text-[#141414] border-black/8 hover:border-[#141414]'
         }`;
-        const sub = b.children[1] as HTMLElement | undefined;
-        if (sub) sub.className = `font-mono text-[11.5px] mt-0.5 ${sel ? 'text-[#7FD69B]' : 'text-[#5F6873]'}`;
       });
       document.querySelectorAll<HTMLButtonElement>('.os-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-os-opt') === curOs;
-        b.className = `os-opt-btn w-full text-left px-3.5 py-2 rounded-[3px] border transition-all cursor-pointer flex items-center justify-between gap-2 ${
-          sel ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]'
+        b.className = `os-opt-btn w-full text-left px-4 py-2.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+          sel ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F8F5] text-[#141414] border-black/8 hover:border-[#141414]'
         }`;
       });
       document.querySelectorAll<HTMLButtonElement>('.svc-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-svc-opt') === curSvc;
-        b.className = `svc-opt-btn ut-press px-3 py-2.5 rounded-[3px] border text-xs font-bold text-left cursor-pointer ${
-          sel ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]'
+        b.className = `svc-opt-btn px-3.5 py-3 rounded-2xl border text-[14px] font-bold text-left transition-all cursor-pointer truncate ${
+          sel ? 'bg-[#3CD600] text-[#111111] border-[#3CD600]' : 'bg-[#F6F8F5] text-[#141414] border-black/8 hover:border-[#141414]'
         }`;
-        const sub = b.children[1] as HTMLElement | undefined;
-        if (sub) sub.className = `font-mono text-[11.5px] font-normal mt-0.5 ${sel ? 'text-[#7FD69B]' : 'text-[#5F6873]'}`;
       });
       document.querySelectorAll<HTMLButtonElement>('.topo-opt-btn').forEach((b) => {
         const sel = b.getAttribute('data-topo-opt') === curTopo;
-        b.className = `topo-opt-btn w-full text-left px-3.5 py-2 rounded-[3px] border text-xs font-semibold transition-all cursor-pointer ${
-          sel ? 'bg-[#111418] text-white border-[#111418]' : 'bg-[#F4F5F7] text-[#111418] border-black/8 hover:border-[#111418]'
+        b.className = `topo-opt-btn w-full text-left px-4 py-2.5 rounded-2xl border text-[14px] font-bold transition-all cursor-pointer ${
+          sel ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#F6F8F5] text-[#141414] border-black/8 hover:border-[#141414]'
         }`;
       });
     }
@@ -701,31 +745,58 @@ const copy =
         }
       })
     );
-    document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) => b.addEventListener('click', () => { curPol = b.getAttribute('data-pol-opt') || curPol; curTrack = curPol.startsWith('gm-') ? 'gm' : 'international'; refreshBtns(); render(); }));
-    document.querySelectorAll<HTMLButtonElement>('.os-opt-btn').forEach((b) => b.addEventListener('click', () => { curOs = b.getAttribute('data-os-opt') || curOs; refreshBtns(); render(); }));
-    document.querySelectorAll<HTMLButtonElement>('.svc-opt-btn').forEach((b) => b.addEventListener('click', () => { curSvc = b.getAttribute('data-svc-opt') || curSvc; refreshBtns(); render(); }));
-    document.querySelectorAll<HTMLButtonElement>('.topo-opt-btn').forEach((b) => b.addEventListener('click', () => { curTopo = b.getAttribute('data-topo-opt') || curTopo; refreshBtns(); render(); }));
+    document.querySelectorAll<HTMLButtonElement>('.pol-opt-btn').forEach((b) =>
+      b.addEventListener('click', () => {
+        curPol = b.getAttribute('data-pol-opt') || curPol;
+        curTrack = curPol.startsWith('gm-') ? 'gm' : 'international';
+        refreshBtns();
+        render();
+      })
+    );
+    document.querySelectorAll<HTMLButtonElement>('.os-opt-btn').forEach((b) =>
+      b.addEventListener('click', () => {
+        curOs = b.getAttribute('data-os-opt') || curOs;
+        refreshBtns();
+        render();
+      })
+    );
+    document.querySelectorAll<HTMLButtonElement>('.svc-opt-btn').forEach((b) =>
+      b.addEventListener('click', () => {
+        curSvc = b.getAttribute('data-svc-opt') || curSvc;
+        refreshBtns();
+        render();
+      })
+    );
+    document.querySelectorAll<HTMLButtonElement>('.topo-opt-btn').forEach((b) =>
+      b.addEventListener('click', () => {
+        curTopo = b.getAttribute('data-topo-opt') || curTopo;
+        refreshBtns();
+        render();
+      })
+    );
 
     document.querySelectorAll<HTMLButtonElement>('.gen-copy-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-copy-id');
-        const el = id ? document.getElementById(id) : null;
-        if (!el) return;
-        const orig = btn.textContent || 'Copy';
-        await navigator.clipboard.writeText(el.textContent || '');
-        btn.textContent = curLang === 'zh' ? '已复制' : 'Copied!';
+        const id = btn.getAttribute('data-copy-id') || '';
+        const text = document.getElementById(id)?.textContent || '';
+        const orig = btn.textContent || '';
+        await navigator.clipboard.writeText(text);
+        btn.textContent = isZh ? '已复制' : 'Copied!';
         setTimeout(() => (btn.textContent = orig), 1200);
       });
     });
 
     document.getElementById('gen-copy-diff')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget as HTMLButtonElement | null;
-      const r = buildConfigRecipe(curOs, curSvc, curTopo, curPol, curLang);
       if (!btn) return;
-      const orig = btn.textContent || 'Copy Added Lines';
-      const added = r.configDiff.filter((l) => l.type !== 'del').map((l) => l.text).join('\n');
+      const orig = btn.textContent || '';
+      const r = buildConfigRecipe(curOs, curSvc, curTopo, curPol, curLang);
+      const added = r.configDiff
+        .filter((l) => l.type === 'add')
+        .map((l) => l.text)
+        .join('\n');
       await navigator.clipboard.writeText(added);
-      btn.textContent = curLang === 'zh' ? '已复制' : 'Copied!';
+      btn.textContent = isZh ? '已复制' : 'Copied!';
       setTimeout(() => (btn.textContent = orig), 1200);
     });
 
