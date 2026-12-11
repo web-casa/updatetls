@@ -34,12 +34,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     useradd --system --uid 10001 --create-home --shell /usr/sbin/nologin updatetls
 
 WORKDIR /app
-COPY --from=go-builder /out/updatetls /app/bin/updatetls
-COPY --from=web-builder /src/dist /app/dist
-COPY --from=web-builder /src/node_modules /app/node_modules
-COPY --from=web-builder /src/package.json /app/package.json
+COPY --from=go-builder --chown=updatetls:updatetls /out/updatetls /app/bin/updatetls
+COPY --from=web-builder --chown=updatetls:updatetls /src/dist /app/dist
+COPY --from=web-builder --chown=updatetls:updatetls /src/node_modules /app/node_modules
+COPY --from=web-builder --chown=updatetls:updatetls /src/package.json /app/package.json
 
-RUN chown -R updatetls:updatetls /app
 USER updatetls
 
 ENV NODE_ENV=production
