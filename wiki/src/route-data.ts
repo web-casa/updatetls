@@ -21,6 +21,15 @@ function hideDrafts(sidebar: Sidebar, drafts: Map<string, string | null>): Sideb
 	});
 }
 
+function safeJsonLd(value: unknown): string {
+	return JSON.stringify(value)
+		.replace(/</g, '\\u003c')
+		.replace(/>/g, '\\u003e')
+		.replace(/&/g, '\\u0026')
+		.replace(/\u2028/g, '\\u2028')
+		.replace(/\u2029/g, '\\u2029');
+}
+
 export const onRequest = defineRouteMiddleware((context) => {
 	const route = context.locals.starlightRoute;
 	const data = route.entry.data as typeof route.entry.data & {
@@ -91,7 +100,41 @@ export const onRequest = defineRouteMiddleware((context) => {
 
 	route.head.push({ tag: 'meta', attrs: { name: 'robots', content: 'max-image-preview:large' } });
 
-	if (!data.id || data.template === 'splash') return;
+	const pageUrl = new URL(context.url.pathname, site).href;
+	const docsRootUrl = new URL(hrefFor(locale, ''), site).href;
+	const siteHomeUrl = new URL(`/${locale}/`, site).href;
+	const docsTitle = locale === 'zh' ? 'UpdateTLS 知识库' : 'UpdateTLS Docs';
+
+	if (!data.id || data.template === 'splash') {
+		const isDocsHome = context.url.pathname === hrefFor(locale, '');
+		const crumbs: { name: string; item: string }[] = [
+			{ name: locale === 'zh' ? 'UpdateTLS 首页' : 'UpdateTLS Home', item: siteHomeUrl },
+			{ name: docsTitle, item: docsRootUrl },
+		];
+		if (!isDocsHome) {
+			crumbs.push({ name: data.title, item: pageUrl });
+		}
+		const collectionGraph: object[] = [
+			{
+				'@type': 'CollectionPage',
+				name: data.title,
+				description: data.description,
+				inLanguage: locale === 'zh' ? 'zh-Hans' : 'en',
+				url: pageUrl,
+				publisher: { '@type': 'Organization', name: 'UpdateTLS', url: siteHomeUrl, logo: new URL('/og-card.png', site).href },
+			},
+			{
+				'@type': 'BreadcrumbList',
+				itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, ...c })),
+			},
+		];
+		route.head.push({
+			tag: 'script',
+			attrs: { type: 'application/ld+json' },
+			content: safeJsonLd({ '@context': 'https://schema.org', '@graph': collectionGraph }),
+		});
+		return;
+	}
 
 	// Advertise plain-Markdown twin for AI agents.
 	route.head.push({
@@ -100,11 +143,9 @@ export const onRequest = defineRouteMiddleware((context) => {
 	});
 
 	// Structured JSON-LD (TechArticle + BreadcrumbList).
-	const pageUrl = new URL(context.url.pathname, site).href;
-	const docsRootUrl = new URL(hrefFor(locale, ''), site).href;
 	const topic = index.taxonomy.find((t: any) => t.id === data.topic);
 	const crumbs: { name: string; item: string }[] = [
-		{ name: locale === 'zh' ? 'UpdateTLS 知识库' : 'UpdateTLS Docs', item: docsRootUrl },
+		{ name: docsTitle, item: docsRootUrl },
 	];
 	if (topic) {
 		crumbs.push({ name: topic.label[locale] ?? topic.label.en, item: docsRootUrl + `#topic-${topic.id}` });
@@ -129,6 +170,6 @@ export const onRequest = defineRouteMiddleware((context) => {
 	route.head.push({
 		tag: 'script',
 		attrs: { type: 'application/ld+json' },
-		content: JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }),
+		content: safeJsonLd({ '@context': 'https://schema.org', '@graph': graph }),
 	});
 });

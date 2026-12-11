@@ -3,8 +3,8 @@ id: legacy-os-custom-openssl
 kind: guide
 status: published
 topic: guides
-title: "Post-Quantum TLS on Legacy Linux Without OS Upgrades: Isolated Repos & Multi-Stack Builds (OpenSSL 3.5 / AWS-LC / BoringSSL)"
-description: Production playbook for AlmaLinux 8 / Rocky 8 / RHEL 8–9, Debian 11–12, and Ubuntu 20.04–24.04 — covering ready-to-use ABI-isolated RPM/DEB repositories (haproxy-awslc, CodeIT, GetPageSpeed), common "false-upgrade" repo pitfalls, and static isolated builds against OpenSSL 3.5.6, AWS-LC v5.16, and Google BoringSSL.
+title: "Post-Quantum TLS on Legacy Linux: Isolated Repos & Builds"
+description: Playbook for AlmaLinux/Rocky/RHEL 8–9, Debian 11–12 & Ubuntu 20.04–24.04 using ABI-isolated repos and static OpenSSL 3.5, AWS-LC, or BoringSSL builds.
 summary: Enable hybrid X25519MLKEM768 on legacy LTS Linux distributions without upgrading the host OS or overwriting system OpenSSL 1.1.1 / 3.0 libraries—either via ABI-isolated RPM/DEB repositories or by statically embedding OpenSSL 3.5.6+, AWS-LC, or Google BoringSSL under isolated prefixes (/opt/nginx-pqc, /opt/httpd-pqc, /opt/haproxy-pqc).
 evidence: official
 aliases:

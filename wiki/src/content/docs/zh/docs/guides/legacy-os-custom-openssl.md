@@ -3,8 +3,8 @@ id: legacy-os-custom-openssl
 kind: guide
 status: published
 topic: guides
-title: 旧版 Linux 免升系统启用后量子 TLS 指南：隔离软件源与多密码栈编译（OpenSSL 3.5 / AWS-LC / BoringSSL）
-description: 面向 AlmaLinux 8 / Rocky 8 / RHEL 8–9、Debian 11–12、Ubuntu 20.04–24.04 的生产级后量子升级全攻略：涵盖现成隔离 RPM/DEB 软件源（haproxy-awslc、CodeIT、GetPageSpeed）、常见“伪升级源”避雷，以及 OpenSSL 3.5.6、AWS-LC v5.16、Google BoringSSL 静态隔离编译与 nfpm 打包实战。
+title: 旧版 Linux 免升系统启用后量子 TLS：隔离源与多密码栈编译
+description: 面向 AlmaLinux/Rocky/RHEL 8–9、Debian 11–12 与 Ubuntu 20.04–24.04 的后量子升级攻略：隔离 RPM/DEB 源避坑与 OpenSSL 3.5/AWS-LC/BoringSSL 编译。
 summary: 在不重装操作系统、绝不覆盖系统默认 OpenSSL 1.1.1 / 3.0 库的前提下，通过选用 ABI 隔离的 RPM/DEB 软件源，或将 OpenSSL 3.5.6+、AWS-LC、Google BoringSSL 静态编译至独立前缀（/opt/nginx-pqc、/opt/httpd-pqc、/opt/haproxy-pqc），为存量老系统安全启用 X25519MLKEM768 后量子混合密钥交换。
 evidence: official
 aliases:

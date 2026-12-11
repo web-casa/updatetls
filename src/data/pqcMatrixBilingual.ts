@@ -1,4 +1,5 @@
 import type { Lang } from '../i18n/config';
+import { resolveDocHrefForItem } from '../lib/seoSitemap';
 import rawMatrixDataset from '../../data/pqc-matrix.json';
 
 export type MatrixStatus = 'default' | 'capable' | 'partial' | 'unsupported';
@@ -77,9 +78,7 @@ export function getMatrixItem(slug: string): MatrixItem | undefined {
 }
 
 export function docHrefForItem(item: MatrixItem, lang: Lang): string {
-  const fallback = `${item.category === 'distro' ? 'distros' : item.category === 'library' ? 'libraries' : item.category === 'webserver' ? 'webservers' : item.category === 'ssh-proxy' ? 'ssh-proxies' : item.category === 'runtime-db' ? 'runtimes-dbs' : 'edge-clients'}/${item.slug}`;
-  const clean = (item.docPath ?? fallback).replace(/^\/+|\/+$/g, '').replace(/^docs\/?/, '');
-  return `/${lang}/docs/${clean}/`;
+  return resolveDocHrefForItem(item, lang);
 }
 
 export function categoryLabel(category: MatrixCategory, lang: Lang): string {

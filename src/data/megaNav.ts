@@ -155,7 +155,7 @@ export function getMegaNavGroups(lang: Lang): MegaNavGroup[] {
             id: 'matrix',
             href: buildCanonicalPath(lang, 'matrix'),
             title: '后量子兼容矩阵',
-            desc: '52 款发行版、密码库、Web 服务器与数据库支持状态全景对比',
+            desc: '64 款发行版、密码库、Web 服务器与数据库支持状态全景对比',
             icon: 'grid',
           },
           {
@@ -411,7 +411,7 @@ export function getMegaNavGroups(lang: Lang): MegaNavGroup[] {
           id: 'matrix',
           href: buildCanonicalPath(lang, 'matrix'),
           title: 'PQC Compatibility Matrix',
-          desc: 'Compare 52 OS distros, crypto libraries, web servers, and runtimes',
+          desc: 'Compare 64 OS distros, crypto libraries, web servers, and runtimes',
           icon: 'grid',
         },
         {

@@ -23,8 +23,8 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [Guide: Audit Your Chain via CLI (EN)](${base}/en/chrome-2027/check-chain/): Hands-on OpenSSL, UpdateTLS CLI & ZLint commands for verifying Chrome 2027 chains.`,
     `- [Guide: NIST IR 8547 Migration Playbook (EN)](${base}/en/guides/nist-ir-8547/): Oct 2026 NIST IR 8547 deadlines (2030/2035), ML-KEM-768 deployment, RHEL/Rocky 9 crypto-policies pitfalls & CLI policy verification.`,
     `- [Guide: NIST IR 8547 后量子迁移实战指南 (ZH)](${base}/zh/guides/nist-ir-8547/): 详解 NIST IR 8547 终稿时间表、ML-KEM-768 升级、Linux crypto-policies 实测避坑与离线合规审计。`,
-    `- [Playbook: Post-Quantum TLS on Legacy Linux Without OS Upgrades (EN)](${base}/en/docs/guides/legacy-os-custom-openssl/): ABI-isolated RPM/DEB repos (haproxy-awslc, CodeIT, GetPageSpeed) plus static OpenSSL 3.5.6, AWS-LC v5.16 & Google BoringSSL builds for RHEL/Alma/Rocky 8–9, Debian 11–12 & Ubuntu 20.04–24.04.`,
-    `- [实战指南：旧版 Linux 免升系统隔离源与多密码栈编译 (ZH)](${base}/zh/docs/guides/legacy-os-custom-openssl/): 覆盖 haproxy-awslc / CodeIT / GetPageSpeed 隔离 RPM/DEB 源、常见伪升级源避雷，以及 OpenSSL 3.5.6 / AWS-LC / BoringSSL 静态隔离编译手册。`,
+    `- [Playbook: Post-Quantum TLS on Legacy Linux Without OS Upgrades (EN)](${base}/en/docs/guides/legacy-os-custom-openssl/) ([Markdown](${base}/en/docs/guides/legacy-os-custom-openssl.md)): ABI-isolated RPM/DEB repos (haproxy-awslc, CodeIT, GetPageSpeed) plus static OpenSSL 3.5.6, AWS-LC v5.16 & Google BoringSSL builds for RHEL/Alma/Rocky 8–9, Debian 11–12 & Ubuntu 20.04–24.04.`,
+    `- [实战指南：旧版 Linux 免升系统隔离源与多密码栈编译 (ZH)](${base}/zh/docs/guides/legacy-os-custom-openssl/) ([Markdown](${base}/zh/docs/guides/legacy-os-custom-openssl.md)): 覆盖 haproxy-awslc / CodeIT / GetPageSpeed 隔离 RPM/DEB 源、常见伪升级源避雷，以及 OpenSSL 3.5.6 / AWS-LC / BoringSSL 静态隔离编译手册。`,
     `- [Chrome 2027 证书兼容检测 (ZH)](${base}/zh/chrome-2027/): 基于内置 Chrome Root Store v45 真实构建 VerifiedChains，排查 2027-03-15 ECDSA P-256 CA 停信影响。`,
     `- [PQC Compatibility Matrix (EN)](${base}/en/matrix/): Filterable comparison table for ${MATRIX_ITEMS.length} tracked Linux distros, cryptographic libraries, web servers, SSH, runtimes & GM/T stacks.`,
     `- [Safe Upgrade Config Recipes](${base}/en/generator/): Tested config diffs, syntax pre-flight checks, and rollback commands.`,
@@ -53,6 +53,9 @@ export const GET: APIRoute = async ({ site, url }) => {
 
   return new Response(lines.join('\n') + '\n', {
     status: 200,
-    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+    },
   });
 };

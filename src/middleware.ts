@@ -24,6 +24,13 @@ export const onRequest = defineMiddleware(async ({ url }, next) => {
   ].join('; ');
   response.headers.set('Content-Security-Policy', csp);
 
+  // Prevent duplicate search indexing of plain-Markdown AI twins while keeping them open for AI agents
+  if ((url.pathname.startsWith('/en/docs/') || url.pathname.startsWith('/zh/docs/')) && url.pathname.endsWith('.md')) {
+    const htmlCanonical = `${url.origin}${url.pathname.slice(0, -3)}/`;
+    response.headers.set('X-Robots-Tag', 'noindex, follow');
+    response.headers.set('Link', `<${htmlCanonical}>; rel="canonical"`);
+  }
+
   // Explicit CDN caching rules: never cache /api/scan or error pages; allow edge cache on public GET content pages
   if (url.pathname === '/api/scan' || url.pathname.startsWith('/api/scan/')) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');

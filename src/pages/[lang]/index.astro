@@ -62,8 +62,8 @@ const title = isZh
   : 'The Open-Source Cryptographic Readiness Platform';
 
 const desc = isZh
-  ? 'UpdateTLS 是开源密码学安全检测与后量子迁移平台：支持混合 ML-KEM 与纯 MLKEM1024 实时握手、Chrome 2027 信任路径核验、多发行版零上传离线探针与 CycloneDX 1.7 CBOM。'
-  : 'Detect, assess, upgrade, and verify your infrastructure for the post-quantum era: unified Go 1.27 engine with hybrid ML-KEM & pure MLKEM1024 probing, Chrome Root Store v45 trust-path verification, and zero-telemetry CycloneDX 1.7 CBOM audits.';
+  ? '开源后量子 TLS 检测与迁移平台：实时验证混合 ML-KEM 与 QUIC 握手、Chrome 2027 证书链、64 项兼容知识库及零上传离线主机探针。'
+  : 'Open-source post-quantum TLS readiness platform: live hybrid ML-KEM & QUIC probing, Chrome 2027 trust-path checks, 64-entry wiki, and offline CBOM audits.';
 
 const pipelineSteps = [
   {
@@ -110,11 +110,38 @@ const pipelineSteps = [
 
 const jsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: 'UpdateTLS',
-  url: `https://updatetls.com/${lang}/`,
-  description: desc,
-  inLanguage: isZh ? 'zh-Hans' : 'en',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': 'https://updatetls.com/#organization',
+      name: 'UpdateTLS',
+      url: 'https://updatetls.com/',
+      logo: 'https://updatetls.com/og-card.png',
+      sameAs: ['https://github.com/web-casa/updatetls'],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `https://updatetls.com/${lang}/#website`,
+      name: 'UpdateTLS',
+      url: `https://updatetls.com/${lang}/`,
+      description: desc,
+      inLanguage: isZh ? 'zh-Hans' : 'en',
+      publisher: { '@id': 'https://updatetls.com/#organization' },
+    },
+    {
+      '@type': 'SoftwareApplication',
+      name: 'UpdateTLS CLI & Web Platform',
+      applicationCategory: 'SecurityApplication',
+      operatingSystem: 'Linux, macOS, Windows',
+      softwareVersion: '2.17.0',
+      license: 'https://opensource.org/licenses/MIT',
+      isAccessibleForFree: true,
+      url: `https://updatetls.com/${lang}/`,
+      downloadUrl: 'https://github.com/web-casa/updatetls/releases',
+      description: desc,
+      publisher: { '@id': 'https://updatetls.com/#organization' },
+    },
+  ],
 };
 ---
 

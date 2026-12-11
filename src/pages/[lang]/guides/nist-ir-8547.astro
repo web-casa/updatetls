@@ -8,15 +8,15 @@ const isZh = lang === 'zh';
 
 const copy = isZh
   ? {
-      title: 'NIST IR 8547 后量子密码迁移指南（2026 终稿）：ML-KEM-768、时间表与 Linux 实操验证',
-      desc: '详解 2026 年 10 月 27 日发布的 NIST IR 8547 终稿迁移时间表（2030 弃用 / 2035 禁用），对比 FIPS 203 ML-KEM-768、CNSA 2.0 与 Linux crypto-policies 实测避坑，提供离线合规审计命令。',
+      title: 'NIST IR 8547 后量子迁移指南：ML-KEM-768 与 Linux 实操',
+      desc: '详解 NIST IR 8547 终稿时间表（2030 弃用 / 2035 禁用），对比 ML-KEM-768、CNSA 2.0 与 Linux crypto-policies 避坑及离线审计命令。',
       pill: 'NIST IR 8547 正式终稿 · 2026-10-27',
       h1: 'NIST IR 8547 终稿迁移实战：从密码资产发现到 ML-KEM-768 实测验证',
       sub: 'NIST 于 2026 年 10 月 27 日正式发布 IR 8547 终稿，明确了所有量子脆弱公钥算法（含 RSA-2048/3072/4096 与 ECDSA/ECDH P-256/P-384/P-521）在 2030 年后弃用、2035 年后全面禁用的迁移路线。本指南将标准要求拆解为可直接在 Linux 与 CI 中落地的检测、升级与验证闭环。',
     }
   : {
-      title: 'NIST IR 8547 Post-Quantum Migration Guide (2026 Final): ML-KEM-768, Deadlines & Linux Verification',
-      desc: 'Practical engineering guide to NIST IR 8547 (published October 27, 2026): 2030 deprecation vs 2035 disallowance deadlines, ML-KEM-768 / ML-DSA adoption, RHEL/Rocky 9 crypto-policies pitfalls, and automated CLI verification.',
+      title: 'NIST IR 8547 PQC Migration Guide: ML-KEM & Linux',
+      desc: 'Engineering guide to NIST IR 8547 (Oct 2026 final): 2030/2035 deadlines, ML-KEM-768 deployment, RHEL/Rocky 9 crypto-policies pitfalls, and CLI audits.',
       pill: 'NIST IR 8547 Final · October 27, 2026',
       h1: 'NIST IR 8547 Migration Playbook: From Cryptographic Discovery to Verified ML-KEM-768',
       sub: 'Published on October 27, 2026, NIST IR 8547 establishes the transition timeline away from quantum-vulnerable public-key algorithms across all approved classical strengths (≥112-bit, including RSA-2048/3072/4096 and ECDSA/ECDH P-256/P-384/P-521): deprecated after 2030 and disallowed after 2035.',

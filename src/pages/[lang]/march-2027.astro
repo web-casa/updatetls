@@ -10,12 +10,12 @@ const isZh = lang === 'zh';
 const turnstileSiteKey = getTurnstileSiteKey();
 
 const title = isZh
-  ? '我的网站 2027 年 3 月还打得开吗？Chrome 证书停信一键自查'
-  : 'Will My Website Still Open in March 2027? Chrome Certificate Distrust Check';
+  ? '我的网站 2027 年 3 月还打得开吗？Chrome 证书停信自查'
+  : 'Will My Website Open in March 2027? Chrome CA Check';
 
 const desc = isZh
-  ? '2027 年 3 月 15 日起 Chrome 164+ 计划停止信任 ECDSA P-256 中间与根 CA 证书（约波及全球 25% 未过期证书链）。输入域名 3 秒免费自查你的网站是否会弹出红色不安全拦截警告，并获取无痛修复清单。'
-  : 'Starting March 15, 2027, Chrome 164+ plans to distrust ECDSA P-256 intermediate and root CA certificates (~25% of active chains). Enter your domain for an instant plain-English check and 3-step fix guide.';
+  ? '2027 年 3 月 15 日起 Chrome 164+ 停信 ECDSA P-256 CA 证书。输入域名 3 秒免费自查网站是否受影响，并获取无痛修复清单。'
+  : 'Starting March 15, 2027, Chrome 164+ distrusts ECDSA P-256 CA certificates. Check your domain in 3 seconds and get a plain-English 3-step fix guide.';
 
 const faqs = isZh
   ? [

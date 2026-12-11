@@ -99,6 +99,11 @@ export default defineConfig({
 			},
 			head: [
 				{ tag: 'link', attrs: { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' } },
+				{ tag: 'meta', attrs: { property: 'og:image', content: `${SITE}/og-card.png` } },
+				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+				{ tag: 'meta', attrs: { name: 'twitter:image', content: `${SITE}/og-card.png` } },
 			],
 			expressiveCode: {
 				themes: ['github-dark-high-contrast'],
