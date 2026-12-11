@@ -11,10 +11,10 @@
 #      encrypted ports (pass `--auto-targets=false` for zero local socket connections).
 #
 # Usage:
-#   curl -fsSL https://updatetls.dev/probe.sh | sh
-#   curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
-#   curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --auto-targets=false
-#   curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --format html,cdx --out ./my-audit
+#   curl -fsSL https://updatetls.com/probe.sh | sh
+#   curl -fsSL https://updatetls.com/probe.sh | sh -s -- --redact
+#   curl -fsSL https://updatetls.com/probe.sh | sh -s -- --auto-targets=false
+#   curl -fsSL https://updatetls.com/probe.sh | sh -s -- --format html,cdx --out ./my-audit
 
 set -eu
 
@@ -153,4 +153,4 @@ chmod 0755 "$TMP_DIR/updatetls"
 
 "$TMP_DIR/updatetls" probe --overwrite "$@"
 
-echo "[updatetls] Done. Open report.html directly or import report.json at https://updatetls.dev/zh/audit/ (100% browser-local, zero upload)."
+echo "[updatetls] Done. Open report.html directly or import report.json at https://updatetls.com/zh/audit/ (100% browser-local, zero upload)."

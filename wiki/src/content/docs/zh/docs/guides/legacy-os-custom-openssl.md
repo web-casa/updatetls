@@ -564,5 +564,5 @@ global
 ./updatetls probe --target 'https://127.0.0.1:443?sni=example.com' --out ./pqc-verify
 
 # 方式 B：先下载审阅引导脚本再执行（probe.sh 内部会在运行二进制前对发行包强制校验 SHA256SUMS）
-curl -fsSLO https://updatetls.dev/probe.sh && less ./probe.sh && sh ./probe.sh
+curl -fsSLO https://updatetls.com/probe.sh && less ./probe.sh && sh ./probe.sh
 ```

@@ -680,7 +680,7 @@ func probePinnedHTTPHeaders(ctx context.Context, pinnedIP netip.Addr, host strin
 		return false, err.Error(), "", "", signals, false, false
 	}
 	req.Host = host
-	req.Header.Set("User-Agent", "UpdateTLS-GoProbe/1.0 (+https://updatetls.dev)")
+	req.Header.Set("User-Agent", "UpdateTLS-GoProbe/1.0 (+https://updatetls.com)")
 
 	resp, err := client.Do(req)
 	if err != nil {

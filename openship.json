@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openship.io/openship.schema.json",
+  "runtime": "docker",
+  "port": 4321,
+  "domains": ["updatetls.com"]
+}

@@ -85,7 +85,7 @@ jobs:
 
             ### 1. One-Line Verified Offline Host Audit (0 Bytes Uploaded)
             ```bash
-            curl -fsSL https://updatetls.dev/probe.sh | sh
+            curl -fsSL https://updatetls.com/probe.sh | sh
             ```
             Automatically verifies `SHA256SUMS` before extracting, discovers local loopback encrypted listeners (`22/443/8443/5432/3306/...`), and writes `0600` local reports (`./updatetls-report/report.html`, `report.json`, `cbom.cyclonedx.json`).
 

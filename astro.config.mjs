@@ -3,7 +3,7 @@ import node from '@astrojs/node';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  site: 'https://updatetls.dev',
+  site: 'https://updatetls.com',
   output: 'server',
   adapter: node({
     mode: 'standalone',

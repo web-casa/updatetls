@@ -1,6 +1,6 @@
 # Stage 1: Build Go 1.27.5 static single binary (CGO_ENABLED=0)
 FROM golang:1.27.5-bookworm AS go-builder
-ARG VERSION=v2.16.0
+ARG VERSION=v2.17.0
 ARG COMMIT=docker
 WORKDIR /src/engine
 COPY engine/go.mod engine/go.sum ./

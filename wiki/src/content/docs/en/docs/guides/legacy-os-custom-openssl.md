@@ -564,5 +564,5 @@ Traditional vulnerability scanners inspect only `rpm -q openssl` or `/usr/bin/op
 ./updatetls probe --target 'https://127.0.0.1:443?sni=example.com' --out ./pqc-verify
 
 # Option B: Download and inspect probe.sh locally first (probe.sh verifies the release archive against SHA256SUMS before running)
-curl -fsSLO https://updatetls.dev/probe.sh && less ./probe.sh && sh ./probe.sh
+curl -fsSLO https://updatetls.com/probe.sh && less ./probe.sh && sh ./probe.sh
 ```

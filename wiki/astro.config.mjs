@@ -6,7 +6,7 @@ import remarkDirective from 'remark-directive';
 import remarkWiki from './src/lib/wiki/remark-wiki.mjs';
 import { buildIndex } from './src/lib/wiki/content-index.mjs';
 
-const SITE = process.env.SITE_URL ?? 'https://updatetls.dev';
+const SITE = process.env.SITE_URL ?? 'https://updatetls.com';
 const index = buildIndex();
 
 /**

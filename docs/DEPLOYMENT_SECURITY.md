@@ -10,7 +10,7 @@ In `NODE_ENV=production`, `POST /api/scan` is **disabled by default** (`503 Serv
 ENABLE_PUBLIC_SCANNER=true
 TURNSTILE_SITE_KEY=<your-site-key>
 TURNSTILE_SECRET_KEY=<your-secret-key>
-TURNSTILE_EXPECTED_HOSTNAME=updatetls.dev
+TURNSTILE_EXPECTED_HOSTNAME=updatetls.com
 ```
 
 Knowledge base (`/matrix/`, `/generator/`, `/chrome-2027/leaf-vs-ca/`, `/roadmap/`, `/feeds/*`), offline workbenches (`/audit/`, `/project/`, `/fleet/`), and JSON APIs (`/api/v1/matrix`, `/api/v1/policies`) remain fully operational even when `ENABLE_PUBLIC_SCANNER=false`.

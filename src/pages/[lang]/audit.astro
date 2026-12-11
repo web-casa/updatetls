@@ -383,7 +383,7 @@ const copy = isZh
           <!-- Pane 1 (Default Visible): One-Line Verified Command -->
           <div id="pane-audit-quick" role="tabpanel" aria-labelledby="tab-audit-quick" data-audit-cli-pane="quick" class="space-y-4">
             <div class="p-4 sm:p-5 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <code id="cli-quick-cmd" class="font-mono text-[15px] sm:text-[16.5px] font-bold text-[#A5FD02] break-all select-all">curl -fsSL https://updatetls.dev/probe.sh | sh</code>
+              <code id="cli-quick-cmd" class="font-mono text-[15px] sm:text-[16.5px] font-bold text-[#A5FD02] break-all select-all">curl -fsSL https://updatetls.com/probe.sh | sh</code>
               <button
                 type="button"
                 data-copy-cmd="cli-quick-cmd"
@@ -503,7 +503,7 @@ Expand-Archive updatetls.zip -DestinationPath .\\updatetls-bin -Force
             <div class="p-4 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <pre id="cli-go-cmd" class="font-mono text-[13.5px] text-[#A5FD02] overflow-x-auto leading-relaxed">{isZh
                 ? `# 1. 全量脱敏直跑（隐藏主机名、内网 IP 与证书主体，适合外发评审）
-curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
+curl -fsSL https://updatetls.com/probe.sh | sh -s -- --redact
 
 # 2. 按需指定输出格式（支持 json,html,md,cdx,sarif）或指定 SNI 端点
 ./updatetls probe --format json,html,cdx --target 'https://127.0.0.1:443?sni=example.com' --out ./before-fix
@@ -511,7 +511,7 @@ curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
 # 3. 升级修复后再次采样，直接在终端离线对比升级成效
 ./updatetls probe --out ./after-fix && ./updatetls diff ./before-fix/report.json ./after-fix/report.json`
                 : `# 1. Full shareable redaction (scrubs hostname, internal IPs & cert subjects)
-curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
+curl -fsSL https://updatetls.com/probe.sh | sh -s -- --redact
 
 # 2. Select specific output formats (json,html,md,cdx,sarif) or explicit SNI target
 ./updatetls probe --format json,html,cdx --target 'https://127.0.0.1:443?sni=example.com' --out ./before-fix
