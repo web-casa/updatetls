@@ -98,6 +98,14 @@ export function getMegaNavGroups(lang: Lang): MegaNavGroup[] {
             icon: 'shield',
           },
           {
+            id: 'cert-lifecycle',
+            href: buildCanonicalPath(lang, 'certificate-readiness'),
+            title: '证书生命周期就绪度',
+            desc: '对照 SC-081v3 核验 200 天 / 100 天 / 47 天有效期与自动化改造',
+            badge: '新',
+            icon: 'clock',
+          },
+          {
             id: 'browser',
             href: buildCanonicalPath(lang, 'browser'),
             title: '浏览器后量子检测',
@@ -352,6 +360,14 @@ export function getMegaNavGroups(lang: Lang): MegaNavGroup[] {
           desc: 'Audit verified paths against Chrome Root Store v45 for P-256 CA distrust',
           badge: 'Urgent',
           icon: 'shield',
+        },
+        {
+          id: 'cert-lifecycle',
+          href: buildCanonicalPath(lang, 'certificate-readiness'),
+          title: 'Certificate Lifecycle (100d / 47d)',
+          desc: 'Check SC-081v3 200d → 100d → 47d validity caps & ACME readiness',
+          badge: 'New',
+          icon: 'clock',
         },
         {
           id: 'browser',

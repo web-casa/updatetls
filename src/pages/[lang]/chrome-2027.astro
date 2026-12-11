@@ -495,13 +495,83 @@ const jsonLd = {
     </div>
   </section>
 
+  <!-- Policy Scope, Cross-Browser Deadlines & Cloud/CA Migration Playbook -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-6 pb-16 space-y-8">
+    <div class="rounded-[24px] bg-white border border-black/8 shadow-[0_12px_36px_-18px_rgba(0,0,0,0.08)] p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-[22px] sm:text-[26px] font-extrabold tracking-tight text-[#141414]">
+            {isZh ? '政策边界、跨平台时间线与主流平台迁移清单' : 'Policy Scope, Cross-Platform Deadlines & Migration Playbook'}
+          </h2>
+          <p class="text-[14.5px] text-[#5E5E5E] mt-1">
+            {isZh
+              ? '依据 2026-12-03 Chrome Root Program 官方公告整理：规则文本仅针对通往 Chrome Root Store 的公网证书链；本地信任的私有/企业根不在 Chrome 规则文本范围内。'
+              : 'Based on Google’s Dec 3, 2026 Chrome Root Program notice: applies strictly to public chains leading to roots in the Chrome Root Store; locally trusted private/enterprise roots are outside Chrome’s published rule text.'}
+          </p>
+        </div>
+        <a
+          href={buildCanonicalPath(lang, 'certificate-readiness')}
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#141414] text-[#A5FD02] text-[13px] font-bold hover:bg-black transition-colors"
+        >
+          {isZh ? '同步核查 100 天证书周期（SC-081v3）→' : 'Check 100-Day Cert Cap (SC-081v3) →'}
+        </a>
+      </div>
+
+      <!-- Cross-platform milestone strip -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-4 space-y-1">
+          <div class="font-mono text-[12px] font-bold text-[#1D8C00]">2027-01-15</div>
+          <div class="text-[15px] font-extrabold text-[#141414]">{isZh ? 'Cloudflare 计划完成重签' : 'Cloudflare Re-Issuance Target'}</div>
+          <p class="text-[13.5px] text-[#5E5E5E] leading-relaxed">{isZh ? 'Cloudflare 公开承诺在该日前完成边缘 P-256→P-384 重签（以厂商公告与实测为准）。' : 'Cloudflare announced target completion of P-256→P-384 edge re-issuance (verify live).'}</p>
+        </div>
+        <div class="rounded-2xl bg-[#FFFBEB] border border-[#B45309]/18 p-4 space-y-1">
+          <div class="font-mono text-[12px] font-bold text-[#B45309]">2027-02-23</div>
+          <div class="text-[15px] font-extrabold text-[#141414]">{isZh ? 'Windows 平台同类停信' : 'Windows Platform Cutoff'}</div>
+          <p class="text-[13.5px] text-[#5E5E5E] leading-relaxed">{isZh ? '微软 Windows 生态早于 Chrome 执行；私有/企业 AD CS 根适用范围请核对微软公告。' : 'Microsoft Windows enforces earlier than Chrome; confirm enterprise AD CS root scope separately.'}</p>
+        </div>
+        <div class="rounded-2xl bg-[#FEF2F2] border border-[#C81E1E]/18 p-4 space-y-1">
+          <div class="font-mono text-[12px] font-bold text-[#C81E1E]">2027-03-15</div>
+          <div class="text-[15px] font-extrabold text-[#141414]">{isZh ? 'Chrome 164+ & Edge 生效 + 100 天上限' : 'Chrome 164+ & Edge + 100d Cap'}</div>
+          <p class="text-[13.5px] text-[#5E5E5E] leading-relaxed">{isZh ? 'Chrome 164+ 与 Edge 停信公网 P-256 CA，且同日叠加 CA/B Forum 100 天证书上限。' : 'Chrome 164+ & Edge distrust public P-256 CAs on the same day CA/B Forum drops max validity to 100 days.'}</p>
+        </div>
+      </div>
+
+      <!-- Platform migration checklist -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="rounded-2xl border border-black/8 p-5 space-y-2">
+          <div class="text-[15px] font-extrabold text-[#141414]">{isZh ? 'Cloudflare / AWS ACM / 阿里云 SSL & ESA' : 'Cloudflare / AWS ACM / Alibaba Cloud'}</div>
+          <ul class="text-[13.5px] text-[#4A4A4A] space-y-1.5 list-disc pl-5">
+            <li>{isZh ? 'Cloudflare：开启 Universal SSL 托管证书通常会自动轮换，但自定义上传证书与固定源站链需手动重签。' : 'Cloudflare: Managed Universal SSL rotates automatically, but custom uploaded certs & pinned origin chains must be reissued.'}</li>
+            <li>{isZh ? 'AWS ACM：默认使用 Amazon Trust Services RSA/P-384 中间链，导入的第三方 P-256 链需在 ACM 中替换。' : 'AWS ACM: Managed ATS chains avoid P-256 CAs; imported third-party P-256 chains must be replaced.'}</li>
+            <li>{isZh ? '阿里云 SSL / ESA：检查控制台已部署证书的中间 CA 密钥类型，若为 ECDSA P-256 请切换至 RSA 或 P-384 签发链重新部署。' : 'Alibaba Cloud / CDN: Inspect intermediate CA key type on deployed certs and reissue under RSA or P-384 if P-256.'}</li>
+          </ul>
+        </div>
+        <div class="rounded-2xl border border-black/8 p-5 space-y-2">
+          <div class="text-[15px] font-extrabold text-[#141414]">{isZh ? '自建 Let’s Encrypt / acme.sh / Certbot' : 'Self-Hosted Let’s Encrypt / acme.sh / Certbot'}</div>
+          <ul class="text-[13.5px] text-[#4A4A4A] space-y-1.5 list-disc pl-5">
+            <li>{isZh ? 'Let’s Encrypt 现代默认中间 CA（E5/E6 使用 ECDSA P-384，R10/R11 使用 RSA）均不在 P-256 CA 停信范围内。' : 'Modern Let’s Encrypt intermediates (E5/E6 use ECDSA P-384; R10/R11 use RSA) are unaffected by the P-256 CA distrust.'}</li>
+            <li>{isZh ? '务必排查 acme.sh / Certbot / Caddy 中是否硬编码了旧的 --preferred-chain 或手动拼接了旧中间证书文件。' : 'Audit acme.sh / Certbot / Caddy configs for pinned legacy --preferred-chain flags or stale bundled intermediates.'}</li>
+            <li>{isZh ? '切勿仅凭“证书到期早于 2027-03-15”就认定无风险：公网扫描无法验证自动续签任务是否健康，请在源站直接核查 certbot/acme.sh 定时任务与续签日志。' : 'Never assume early expiry guarantees safety: public scans cannot verify renewal cron jobs — audit certbot/acme.sh timers directly on the host.'}</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <script define:vars={{ btnText: copy.btn, probingText: copy.probing, isZh }}>
     const DEMO_C27 = {
       isDemo: true,
       host: 'cloudflare.com',
       port: 443,
       pinnedIp: '104.16.132.229',
-      edgeVsOrigin: { hsts: 'enabled' },
+      edgeVsOrigin: { hsts: 'enabled', httpProbeStatus: 'ok', cdnDetected: 'Cloudflare Edge', originVisibilityWarning: true },
+      certificateLifecycle: {
+        status: 'ready_100d',
+        issuedValidityDays: 90,
+        daysRemaining: 58,
+        applicableCapDays: 200,
+        compliantWithApplicableCap: true,
+      },
       chrome2027: {
         status: 'affected_all_paths',
         chromeRootStoreVersion: 'chrome-root-store-v45',
@@ -765,7 +835,7 @@ const jsonLd = {
       setText(
         'c27-leaf-sub',
         c.leafExpiresBeforeEnforcement
-          ? (isZh ? '将于 2027-03-15 前到期自动续签' : 'Current leaf expires before Mar 15, 2027')
+          ? (isZh ? '当前叶子证书早于 2027-03-15 到期（续签后需复测）' : 'Current leaf expires before Mar 15, 2027 (re-verify after renewal)')
           : (isZh ? '停信规则仅针对 CA 签发密钥' : '2027 rule applies to CA keys only')
       );
 
@@ -898,8 +968,8 @@ const jsonLd = {
             const expItem = document.createElement('div');
             expItem.className = 'p-3.5 rounded-xl bg-[#EFF6FF] border border-[#1D4ED8]/18 text-[#1E40AF]';
             expItem.textContent = isZh
-              ? '到期窗口提示：当前站点证书将在 2027-03-15 政策生效前自然到期，下次自动续签时签发机构可能会自动切换至新中间 CA。'
-              : 'Expiry window: Current leaf certificate expires before March 15, 2027 and will be renewed prior to enforcement.';
+              ? '到期窗口提示：当前站点证书将在 2027-03-15 政策生效前到期。公网扫描无法验证源站自动续签或 CA 切链是否正常，请在续签后重新实测确认。'
+              : 'Expiry window: Current leaf certificate expires before March 15, 2027. Public scans cannot prove automated renewal or issuer-chain switching; re-verify after renewal.';
             sctDrawer.appendChild(expItem);
           }
           if (!sctDrawer.childNodes.length) {

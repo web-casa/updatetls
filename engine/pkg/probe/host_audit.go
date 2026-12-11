@@ -44,7 +44,7 @@ const (
 )
 
 // EngineVersion is overridden at build time via ldflags for tagged releases.
-var EngineVersion = "2.17.0"
+var EngineVersion = "2.18.0"
 
 var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 

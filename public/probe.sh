@@ -18,7 +18,7 @@
 
 set -eu
 
-VER="${UPDATETLS_VERSION:-v2.17.0}"
+VER="${UPDATETLS_VERSION:-v2.18.0}"
 if ! printf '%s\n' "$VER" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9._-]+)?$'; then
   echo "[updatetls] ERROR: invalid UPDATETLS_VERSION '$VER' (expected strict semver vX.Y.Z)" >&2
   exit 1

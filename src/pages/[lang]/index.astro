@@ -133,7 +133,7 @@ const jsonLd = {
       name: 'UpdateTLS CLI & Web Platform',
       applicationCategory: 'SecurityApplication',
       operatingSystem: 'Linux, macOS, Windows',
-      softwareVersion: '2.17.0',
+      softwareVersion: '2.18.0',
       license: 'https://opensource.org/licenses/MIT',
       isAccessibleForFree: true,
       url: `https://updatetls.com/${lang}/`,
@@ -168,6 +168,11 @@ const jsonLd = {
         {isZh ? '输入域名，快速核验' : 'Enter any domain to verify'}<br />
         {isZh ? '后量子与证书风险' : 'post-quantum & certificate risks'}
       </h1>
+      <p class="max-w-2xl mx-auto text-[15px] sm:text-[17px] text-[#555555] font-medium leading-relaxed">
+        {isZh
+          ? '3 秒检查网站是否已抵御 AI/量子时代截获解密、是否受 2027 年 Chrome 证书停信与 100 天证书周期缩短影响。'
+          : 'Check in 3 seconds whether your site negotiates post-quantum TLS, passes Chrome’s March 2027 CA rule, and is ready for 100-day / 47-day certificate lifetimes.'}
+      </p>
 
       <!-- Dual-Engine Pill Switcher -->
       <div class="inline-flex items-center p-1.5 rounded-full bg-white border border-black/10 shadow-xs">

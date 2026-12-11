@@ -92,3 +92,31 @@ test('no stale 52-item count drift remains in nav, roadmap, or wiki index', () =
     assert.ok(!/\b52\s+(?:款|项|OS distros)/.test(text), `stale 52-item count found in ${rel}`);
   }
 });
+
+test('version parity across package.json, Go engine, README, layout, index JSON-LD, and probe.sh', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { version: string };
+  const ver = pkg.version;
+  assert.match(ver, /^\d+\.\d+\.\d+$/);
+
+  const checks: Array<[string, RegExp]> = [
+    ['engine/pkg/probe/host_audit.go', new RegExp(`EngineVersion\\s*=\\s*"${ver.replace(/\./g, '\\.')}"`)],
+    ['engine/cmd/updatetls/main.go', new RegExp(`version\\s*=\\s*"${ver.replace(/\./g, '\\.')}"`)],
+    ['README.md', new RegExp(`v${ver.replace(/\./g, '\\.')}`)],
+    ['src/pages/[lang]/index.astro', new RegExp(`softwareVersion:\\s*'${ver.replace(/\./g, '\\.')}'`)],
+    ['src/layouts/AxnixLayout.astro', new RegExp(`v${ver.replace(/\./g, '\\.')}`)],
+    ['public/probe.sh', new RegExp(`UPDATETLS_VERSION:-v${ver.replace(/\./g, '\\.')}`)],
+  ];
+  for (const [rel, re] of checks) {
+    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.match(text, re, `version ${ver} missing or mismatched in ${rel}`);
+  }
+
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(!readme.includes('VER="v2.0.0"'), 'README must not reference stale v2.0.0');
+  assert.ok(readme.includes('gh attestation verify'), 'README must document SLSA attestation verification');
+  assert.ok(readme.includes('CycloneDX 1.7'), 'README must document CycloneDX 1.7');
+
+  const c27 = fs.readFileSync(path.join(ROOT, 'src/pages/[lang]/chrome-2027.astro'), 'utf8');
+  assert.ok(!c27.includes('到期自动续签'), 'chrome-2027.astro must not claim automatic renewal from public scan');
+  assert.ok(!c27.includes('可能会自动切换'), 'chrome-2027.astro must not speculate CA auto-switching');
+});

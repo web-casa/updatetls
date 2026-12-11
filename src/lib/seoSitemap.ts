@@ -5,6 +5,7 @@ export const STATIC_SITEMAP_PATHS = [
   'chrome-2027',
   'chrome-2027/leaf-vs-ca',
   'chrome-2027/check-chain',
+  'certificate-readiness',
   'guides/nist-ir-8547',
   'docs',
   'docs/guides/legacy-os-custom-openssl',

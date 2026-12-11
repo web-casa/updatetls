@@ -1,0 +1,401 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { getTurnstileSiteKey } from '../../lib/scanGate';
+import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return Astro.redirect('/en/certificate-readiness/', 301);
+const isZh = lang === 'zh';
+const turnstileSiteKey = getTurnstileSiteKey();
+
+const title = isZh
+  ? '证书生命周期就绪度：200 天 / 100 天 / 47 天有效期自查'
+  : 'Certificate Lifecycle Readiness: 200d / 100d / 47d Checker';
+
+const desc = isZh
+  ? '对照 CA/Browser Forum Ballot SC-081v3（2026-03 200天、2027-03 100天、2029-03 47天），按 RFC 5280 含首尾秒规则检测站点证书周期与 ACME 自动化就绪度。'
+  : 'Check your domain against CA/Browser Forum Ballot SC-081v3 (200d → 100d → 47d) using RFC 5280 inclusive validity semantics plus ACME automation readiness.';
+
+const milestones = isZh
+  ? [
+      { date: '2026-03-15 前', certCap: '398 天', dcvCap: '398 天', status: '历史基线', tone: 'bg-[#F3F5F2] text-[#4A4A4A]' },
+      { date: '2026-03-15', certCap: '≤ 200 天', dcvCap: '≤ 200 天', status: '已生效', tone: 'bg-[#E8FDE0] text-[#1D8C00]' },
+      { date: '2027-03-15', certCap: '≤ 100 天', dcvCap: '≤ 100 天', status: '叠加 Chrome 停信', tone: 'bg-[#FFFBEB] text-[#B45309]' },
+      { date: '2029-03-15', certCap: '≤ 47 天', dcvCap: '≤ 10 天', status: '终期目标', tone: 'bg-[#FEF2F2] text-[#C81E1E]' },
+    ]
+  : [
+      { date: 'Before 2026-03-15', certCap: '398 days', dcvCap: '398 days', status: 'Legacy', tone: 'bg-[#F3F5F2] text-[#4A4A4A]' },
+      { date: '2026-03-15', certCap: '≤ 200 days', dcvCap: '≤ 200 days', status: 'Active', tone: 'bg-[#E8FDE0] text-[#1D8C00]' },
+      { date: '2027-03-15', certCap: '≤ 100 days', dcvCap: '≤ 100 days', status: '+ Chrome P-256 Rule', tone: 'bg-[#FFFBEB] text-[#B45309]' },
+      { date: '2029-03-15', certCap: '≤ 47 days', dcvCap: '≤ 10 days', status: 'Final Target', tone: 'bg-[#FEF2F2] text-[#C81E1E]' },
+    ];
+
+const faqs = isZh
+  ? [
+      {
+        q: '为什么证书有效期正好 100 天整（8,640,000 秒）反而会超限？',
+        a: '依据 RFC 5280 §4.1.2.5 与 CA/B Forum 基线要求，证书有效期为 notBefore 到 notAfter 含首尾秒（inclusive）。因此 notAfter - notBefore 恰好等于 N×86400 秒时，实际跨度是 N 天 + 1 秒，会被浏览器与 CA 审计工具计为 N+1 天。合规签发必须严格小于 N×86400 秒（例如 CA 通常按 199 天、99 天或 46 天签发）。',
+      },
+      {
+        q: '2026-03-15 之前签发的 398 天旧证书会被浏览器立即拒绝吗？',
+        a: '不会。CA/B Forum Ballot SC-081v3 仅按证书签发日（NotBefore）约束新签发证书，不追溯已签发且在当时合规的旧证书。但在旧证书到期续签时，CA 将强制执行届时生效的 200 天、100 天或 47 天上限。',
+      },
+      {
+        q: '在线检测显示当前证书是 90 天，是不是代表我的自动续签就一定没问题？',
+        a: '不是。公网 TLS 扫描只能观测当前正在下发的证书有效期，无法验证你服务器内部的 ACME 客户端、systemd timer、DNS-01 API 凭据或 Nginx reload 脚本是否健康。请在目标主机直接核查 certbot renew --dry-run / systemctl list-timers 等续签配置，并用 updatetls probe 盘点本机密码库与监听证书。',
+      },
+    ]
+  : [
+      {
+        q: 'Why does a certificate with NotAfter - NotBefore equal to exactly 100 days exceed the 100-day cap?',
+        a: 'Under RFC 5280 §4.1.2.5 and CA/B Forum BR §6.3.2, validity spans from notBefore through notAfter inclusive. A delta of exactly N × 86,400 seconds represents N days + 1 second (counted as N+1 days). Compliant certificates must satisfy delta < N × 86,400 seconds (CAs typically issue 199d, 99d, or 46d certs).',
+      },
+      {
+        q: 'Does Ballot SC-081v3 retroactively invalidate 398-day certificates issued before March 15, 2026?',
+        a: 'No. SC-081v3 applies by certificate issuance date (NotBefore). Legally issued pre-cutoff certificates remain valid until expiry, but any renewal issued on or after each cutoff must comply with the new cap (200d / 100d / 47d).',
+      },
+      {
+        q: 'If my live certificate is 90 days, does that prove my automated renewal is healthy?',
+        a: 'No. Public TLS observation can only inspect the currently served certificate span—it cannot verify origin ACME timers, DNS-01 credentials, or web server reload hooks. Audit renewal automation directly on the host (e.g., certbot renew --dry-run, systemctl list-timers) and use updatetls probe to inventory host TLS libraries.',
+      },
+    ];
+
+const pageUrl = `https://updatetls.com/${lang}/certificate-readiness/`;
+const homeUrl = `https://updatetls.com/${lang}/`;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebApplication',
+      name: title,
+      description: desc,
+      url: pageUrl,
+      applicationCategory: 'SecurityApplication',
+      operatingSystem: 'Any',
+      isAccessibleForFree: true,
+      inLanguage: isZh ? 'zh-Hans' : 'en',
+      publisher: { '@type': 'Organization', name: 'UpdateTLS', url: homeUrl, logo: 'https://updatetls.com/og-card.png' },
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: isZh ? 'UpdateTLS 首页' : 'UpdateTLS Home', item: homeUrl },
+        { '@type': 'ListItem', position: 2, name: title, item: pageUrl },
+      ],
+    },
+  ],
+};
+---
+
+<AxnixLayout
+  lang={lang}
+  title={title}
+  description={desc}
+  subPath="certificate-readiness"
+  activeNav="chrome2027"
+  jsonLd={jsonLd}
+  includeTurnstileScript={Boolean(turnstileSiteKey)}
+>
+  <section class="ax-hero-bloom pt-12 pb-14 border-b border-black/6">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/95 border border-black/8 text-[13px] font-bold text-[#141414] shadow-2xs">
+        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+        <span>CA/Browser Forum Ballot SC-081v3 · RFC 5280 Inclusive</span>
+      </div>
+      <h1 class="text-[36px] sm:text-[50px] font-extrabold tracking-[-0.035em] leading-[1.1] text-[#141414]">
+        {isZh ? '200 天 → 100 天 → 47 天' : '200d → 100d → 47d'}<br />
+        {isZh ? '证书生命周期就绪度核验' : 'Certificate Lifecycle Readiness'}
+      </h1>
+      <p class="max-w-2xl mx-auto text-[15.5px] sm:text-[17px] text-[#555555] leading-relaxed">
+        {isZh
+          ? '输入公网域名，按 RFC 5280 含首尾秒规则实测当前叶子证书的签发周期、剩余天数与 SC-081v3 跨档就绪度，并同步核查 2027-03-15 Chrome 停信叠加风险。'
+          : 'Inspect your live leaf certificate validity span under RFC 5280 inclusive semantics against CA/B Forum SC-081v3 caps and Chrome’s March 15, 2027 CA rule.'}
+      </p>
+
+      <!-- Live Input Bar -->
+      <div class="max-w-2xl mx-auto pt-2">
+        <form id="cl-form" class="flex flex-col sm:flex-row gap-2.5 p-2 rounded-[22px] bg-white border border-black/10 shadow-[0_14px_38px_-16px_rgba(0,0,0,0.12)]">
+          <input
+            id="cl-host"
+            type="text"
+            value="cloudflare.com"
+            placeholder={isZh ? '输入域名，例如 example.com' : 'Enter domain, e.g. example.com'}
+            class="flex-1 px-4 py-3 text-[15.5px] font-mono font-semibold text-[#141414] bg-transparent outline-none"
+            required
+          />
+          <button
+            id="cl-submit"
+            type="submit"
+            class="px-7 py-3 rounded-[15px] bg-[#141414] hover:bg-black text-[#A5FD02] font-bold text-[15px] transition-colors cursor-pointer shrink-0"
+          >
+            {isZh ? '立即检测周期' : 'Check Lifecycle'}
+          </button>
+        </form>
+        {turnstileSiteKey && (
+          <div class="mt-3 flex justify-center">
+            <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-appearance="interaction-only" data-size="normal"></div>
+          </div>
+        )}
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-[13px] text-[#6E6E6E]">
+          <span>{isZh ? '快速示例：' : 'Examples:'}</span>
+          {QUICK_DOMAINS.slice(0, 4).map((domain) => (
+            <button type="button" data-cl-sample={domain} class="px-3 py-1 rounded-full bg-white border border-black/8 hover:border-black/25 font-mono text-[12.5px] text-[#141414] cursor-pointer">
+              {domain}
+            </button>
+          ))}
+        </div>
+        <p id="cl-err" class="hidden mt-3 text-[13.5px] font-semibold text-[#C81E1E]"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Result Panel -->
+  <section class="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 space-y-8">
+    <div id="cl-result" class="rounded-[24px] bg-white border border-black/8 shadow-[0_14px_40px_-18px_rgba(0,0,0,0.09)] p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/7">
+        <div class="flex items-center gap-3">
+          <span id="cl-mode" class="px-3 py-1 rounded-full bg-[#141414] text-[#A5FD02] text-[12px] font-bold">{isZh ? '示例基线' : 'DEMO'}</span>
+          <span id="cl-target" class="font-mono text-[15px] font-bold text-[#141414]">cloudflare.com:443</span>
+        </div>
+        <span id="cl-status-pill" class="px-3.5 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[13px] font-bold">
+          {isZh ? '符合 2027 100 天上限' : 'Meets 2027 100d Cap'}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-5 space-y-1">
+          <div class="text-[13px] font-bold text-[#6E6E6E]">{isZh ? '签发总有效期（含首尾秒）' : 'Issued Validity (Inclusive)'}</div>
+          <div id="cl-issued" class="font-mono text-[26px] font-extrabold text-[#141414]">90 {isZh ? '天' : 'days'}</div>
+          <div id="cl-applicable" class="text-[13px] text-[#5E5E5E]">{isZh ? '签发日适用上限：≤ 200 天' : 'Applicable cap at issuance: ≤ 200d'}</div>
+        </div>
+        <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-5 space-y-1">
+          <div class="text-[13px] font-bold text-[#6E6E6E]">{isZh ? '距离到期剩余' : 'Remaining Until Expiry'}</div>
+          <div id="cl-remaining" class="font-mono text-[26px] font-extrabold text-[#1D8C00]">58 {isZh ? '天' : 'days'}</div>
+          <div id="cl-next-cap" class="text-[13px] text-[#5E5E5E]">{isZh ? '下一收紧节点：2029-03-15（≤ 47 天）' : 'Next tighter cap: 2029-03-15 (≤ 47d)'}</div>
+        </div>
+        <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-5 space-y-1">
+          <div class="text-[13px] font-bold text-[#6E6E6E]">{isZh ? '叠加 Chrome 2027 状态' : 'Chrome 2027 Status'}</div>
+          <div id="cl-c27" class="font-mono text-[20px] font-extrabold text-[#B45309]">{isZh ? 'P-256 中间 CA' : 'P-256 CA Chain'}</div>
+          <a id="cl-c27-link" href={buildCanonicalPath(lang, 'chrome-2027')} class="text-[13px] font-bold text-[#1D8C00] hover:underline">
+            {isZh ? '查看完整信任路径 →' : 'Inspect trust paths →'}
+          </a>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-[#FFFBEB] border border-[#B45309]/20 p-4 text-[13.5px] text-[#78350F] leading-relaxed">
+        <strong>{isZh ? '证据边界说明：' : 'Observation Boundary: '}</strong>
+        {isZh
+          ? '公网扫描仅观测当前下发证书的有效期跨度，无法证明源站 ACME 自动续签任务或 DCV 域名验证链路是否健康。请在源站直接核查 certbot/acme.sh 定时任务与 reload hook，并用 updatetls probe 离线盘点主机密码库。'
+          : 'Public TLS scanning only observes the currently served certificate span; it cannot prove origin ACME renewal timers or DCV pipelines are healthy. Audit renewal cron/systemd timers directly on the host and use updatetls probe to inventory TLS libraries.'}
+      </div>
+    </div>
+
+    <!-- SC-081v3 Timeline Table -->
+    <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-8 space-y-5">
+      <div>
+        <h2 class="text-[22px] font-extrabold text-[#141414]">
+          {isZh ? 'CA/Browser Forum Ballot SC-081v3 缩减时间表' : 'CA/Browser Forum Ballot SC-081v3 Reduction Schedule'}
+        </h2>
+        <p class="text-[14px] text-[#5E5E5E] mt-1">
+          {isZh
+            ? '不仅证书最长有效期分三步压缩至 47 天，域名控制权验证（DCV）复用窗口也同步缩减至 10 天，人工手工换证将彻底不可持续。'
+            : 'Both maximum TLS certificate validity and Domain Control Validation (DCV) reuse windows shrink in lockstep, making manual renewals unsustainable.'}
+        </p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {milestones.map((m) => (
+          <div class="rounded-2xl border border-black/8 p-4 space-y-2 bg-[#FAFBF9]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[13px] font-bold text-[#141414]">{m.date}</span>
+              <span class={`px-2.5 py-0.5 rounded-full text-[11.5px] font-bold ${m.tone}`}>{m.status}</span>
+            </div>
+            <div class="text-[22px] font-extrabold text-[#141414]">{m.certCap}</div>
+            <div class="text-[13px] text-[#5E5E5E]">
+              {isZh ? `DCV 复用上限：${m.dcvCap}` : `DCV reuse cap: ${m.dcvCap}`}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- ACME Automation Checklist + FAQ -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-4">
+        <h2 class="text-[20px] font-extrabold text-[#141414]">
+          {isZh ? '47 天时代 ACME 自动化改造核查清单' : 'ACME Automation Checklist for 47-Day Certs'}
+        </h2>
+        <ul class="space-y-2.5 text-[14px] text-[#4A4A4A] list-disc pl-5 leading-relaxed">
+          <li>{isZh ? '优先启用 ACME Renewal Information (ARI, RFC 9773)：让 Certbot / Caddy / acme.sh 自动响应 CA 提前续签与紧急吊销窗口。' : 'Enable ACME Renewal Information (ARI, RFC 9773) in Certbot, Caddy, or acme.sh for dynamic renewal windows.'}</li>
+          <li>{isZh ? '为多节点集群配置 DNS-01 自动化或集中式证书分发（如 cert-manager / Caddy 集群存储），避免 10 天 DCV 复用期失效导致单点过期。' : 'Use DNS-01 automation or centralized distribution (cert-manager / shared storage) so 10-day DCV reuse windows never stall renewals.'}</li>
+          <li>{isZh ? '在 Nginx / HAProxy / Envoy 中确认部署了零停机 reload hook，且续签监控告警阈值按 47 天周期重设为剩余 ≤ 14 天。' : 'Verify zero-downtime reload hooks in Nginx/HAProxy/Envoy and adjust expiry alerts to ≤ 14 days for 47-day certificates.'}</li>
+        </ul>
+        <div class="pt-2">
+          <a href={buildCanonicalPath(lang, 'audit')} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#141414] text-[#A5FD02] text-[13px] font-bold hover:bg-black transition-colors">
+            {isZh ? '使用离线探针本地核验主机证书 →' : 'Audit Host Certificates Offline →'}
+          </a>
+        </div>
+      </div>
+
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-4">
+        <h2 class="text-[20px] font-extrabold text-[#141414]">{isZh ? '常见问题' : 'Frequently Asked Questions'}</h2>
+        <div class="divide-y divide-black/7">
+          {faqs.map((f) => (
+            <details class="py-3 group">
+              <summary class="font-bold text-[14.5px] text-[#141414] cursor-pointer list-none flex items-center justify-between gap-2">
+                <span>{f.q}</span>
+                <span class="text-[#787878] group-open:rotate-45 transition-transform">+</span>
+              </summary>
+              <p class="mt-2 text-[13.5px] text-[#555555] leading-relaxed">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script define:vars={{ isZh, c27Base: buildCanonicalPath(lang, 'chrome-2027') }}>
+    const form = document.getElementById('cl-form');
+    const hostInput = document.getElementById('cl-host');
+    const btn = document.getElementById('cl-submit');
+    const errEl = document.getElementById('cl-err');
+
+    async function waitForTurnstileToken(maxWaitMs = 2800) {
+      const read = () => document.querySelector('input[name="cf-turnstile-response"]')?.value || '';
+      const immediate = read();
+      if (immediate) return immediate;
+      if (!document.querySelector('.cf-turnstile')) return '';
+      const start = Date.now();
+      while (Date.now() - start < maxWaitMs) {
+        await new Promise((r) => setTimeout(r, 150));
+        const tok = read();
+        if (tok) return tok;
+      }
+      return '';
+    }
+
+    function renderLifecycle(d) {
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setText('cl-mode', d.cached ? (isZh ? '实时实测 · 缓存' : 'LIVE · CACHED') : (isZh ? '实时实测' : 'LIVE SCAN'));
+      setText('cl-target', `${d.host}:${d.port}${d.pinnedIp ? ` (${d.pinnedIp})` : ''}`);
+
+      const lc = d.certificateLifecycle;
+      const pill = document.getElementById('cl-status-pill');
+      const remEl = document.getElementById('cl-remaining');
+      if (lc && lc.status) {
+        setText('cl-issued', `${lc.issuedValidityDays} ${isZh ? '天' : 'days'}`);
+        setText('cl-applicable', isZh ? `签发日适用上限：≤ ${lc.applicableCapDays} 天` : `Applicable cap at issuance: ≤ ${lc.applicableCapDays}d`);
+        setText('cl-remaining', `${lc.daysRemaining} ${isZh ? '天' : 'days'}`);
+        setText(
+          'cl-next-cap',
+          lc.nextTighterDeadline
+            ? (isZh ? `下一收紧节点：${lc.nextTighterDeadline}（≤ ${lc.nextTighterMaxDays} 天）` : `Next tighter cap: ${lc.nextTighterDeadline} (≤ ${lc.nextTighterMaxDays}d)`)
+            : (isZh ? '已满足 2029-03-15 终期 47 天要求' : 'Already meets 2029-03-15 47-day cap')
+        );
+
+        const map = {
+          ready_47d: [isZh ? '已满足 2029 47 天上限' : 'Ready for 2029 47d Cap', 'bg-[#E8FDE0] text-[#1D8C00]'],
+          ready_100d: [isZh ? '符合 2027 100 天上限' : 'Meets 2027 100d Cap', 'bg-[#E8FDE0] text-[#1D8C00]'],
+          ready_200d: [isZh ? '2027-03 起需缩至 ≤ 100 天' : 'Must Shorten ≤ 100d by 2027-03', 'bg-[#FFFBEB] text-[#B45309]'],
+          legacy_pre_2026_03_15: [isZh ? '合法旧档证（续签将受限）' : 'Legacy Valid (Renewal Capped)', 'bg-[#F3F5F2] text-[#4A4A4A]'],
+          non_compliant_at_issuance: [isZh ? '签发跨度超限' : 'Exceeds Issuance Cap', 'bg-[#FEF2F2] text-[#C81E1E]'],
+          expired: [isZh ? '证书已过期' : 'Expired', 'bg-[#FEF2F2] text-[#C81E1E]'],
+          not_yet_valid: [isZh ? '尚未生效' : 'Not Yet Valid', 'bg-[#FEF2F2] text-[#C81E1E]'],
+          invalid_validity: [isZh ? '有效期字段异常' : 'Invalid Validity', 'bg-[#FEF2F2] text-[#C81E1E]'],
+          unknown: [isZh ? '未观测到叶子证书' : 'Unknown', 'bg-[#F3F5F2] text-[#5E5E5E]'],
+        };
+        const [label, cls] = map[lc.status] || [isZh ? '未知' : 'Unknown', 'bg-[#F3F5F2] text-[#5E5E5E]'];
+        if (pill) {
+          pill.textContent = label;
+          pill.className = `px-3.5 py-1 rounded-full text-[13px] font-bold ${cls}`;
+        }
+        if (remEl) {
+          remEl.className = lc.status === 'expired' || lc.daysRemaining <= 14
+            ? 'font-mono text-[26px] font-extrabold text-[#C81E1E]'
+            : 'font-mono text-[26px] font-extrabold text-[#1D8C00]';
+        }
+      } else {
+        setText('cl-issued', isZh ? '未提供' : 'N/A');
+        setText('cl-remaining', isZh ? '未提供' : 'N/A');
+      }
+
+      const c27St = d.chrome2027?.status || 'unknown';
+      const c27El = document.getElementById('cl-c27');
+      const c27Map = {
+        not_affected_verified: [isZh ? '不受影响（已验证）' : 'Clear (Verified)', 'text-[#1D8C00]'],
+        affected_all_paths: [isZh ? '全部路径含 P-256 CA' : 'All Paths Affected', 'text-[#C81E1E]'],
+        observed_p256_ca: [isZh ? '观测到 P-256 CA' : 'P-256 CA Observed', 'text-[#C81E1E]'],
+        affected_partial_paths: [isZh ? '部分路径受限' : 'Partial CA Risk', 'text-[#B45309]'],
+      };
+      const [c27Label, c27Cls] = c27Map[c27St] || [isZh ? '待进一步核验' : 'Needs Check', 'text-[#5E5E5E]'];
+      if (c27El) {
+        c27El.textContent = c27Label;
+        c27El.className = `font-mono text-[20px] font-extrabold ${c27Cls}`;
+      }
+      const link = document.getElementById('cl-c27-link');
+      if (link) link.setAttribute('href', `${c27Base}?host=${encodeURIComponent(d.host || '')}`);
+    }
+
+    let isChecking = false;
+    let reqSeq = 0;
+
+    function setControlsDisabled(disabled) {
+      if (btn) btn.disabled = disabled;
+      document.querySelectorAll('[data-cl-sample]').forEach((b) => { b.disabled = disabled; });
+    }
+
+    async function runCheck(host) {
+      if (!host || isChecking) return;
+      isChecking = true;
+      const mySeq = ++reqSeq;
+      if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+      setControlsDisabled(true);
+      if (btn) btn.textContent = isZh ? '检测中...' : 'Checking...';
+      try {
+        const turnstileToken = await waitForTurnstileToken();
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ host, protocol: 'https', turnstileToken }),
+        });
+        const data = await res.json();
+        if (mySeq !== reqSeq) return;
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        renderLifecycle(data);
+      } catch (e) {
+        if (mySeq !== reqSeq) return;
+        if (errEl) {
+          errEl.textContent = e instanceof Error ? e.message : String(e);
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (window.turnstile && typeof window.turnstile.reset === 'function') {
+          try { window.turnstile.reset(); } catch {}
+        }
+        isChecking = false;
+        setControlsDisabled(false);
+        if (btn) btn.textContent = isZh ? '立即检测周期' : 'Check Lifecycle';
+      }
+    }
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      runCheck((hostInput?.value || '').trim());
+    });
+    document.querySelectorAll('[data-cl-sample]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const h = b.getAttribute('data-cl-sample') || '';
+        if (hostInput) hostInput.value = h;
+        runCheck(h);
+      });
+    });
+  </script>
+</AxnixLayout>

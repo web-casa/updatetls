@@ -130,6 +130,8 @@ const MAIN_SITE_ROUTES = new Set([
 	'/zh/gm/',
 	'/en/chrome-2027/',
 	'/zh/chrome-2027/',
+	'/en/certificate-readiness/',
+	'/zh/certificate-readiness/',
 	'/en/roadmap/',
 	'/zh/roadmap/',
 	'/en/project/',

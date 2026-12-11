@@ -19,6 +19,8 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [Bilingual PQC Knowledge Base Wiki (EN)](${base}/en/docs/): Evidence-driven Starlight Wiki with machine-readable version ranges, Pagefind offline search, A–Z Glossary (${base}/en/docs/glossary/), Knowledge Graph (${base}/en/docs/graph/), Methodology (${base}/en/docs/methodology/), and plain-Markdown \`.md\` twins.`,
     `- [双语后量子安全知识库 Wiki (ZH)](${base}/zh/docs/): 含机器可读版本区间、Pagefind 中文离线检索、A–Z 索引（${base}/zh/docs/glossary/）、知识关系图谱（${base}/zh/docs/graph/）与 \`.md\` 纯文本副本。`,
     `- [Chrome 2027 P-256 CA Compatibility Checker (EN)](${base}/en/chrome-2027/): Verified trust-path check against embedded Chrome Root Store v45 (95 roots, anchor-constraint aware) for Chrome’s planned March 15, 2027 ECDSA P-256 CA distrust.`,
+    `- [Certificate Lifecycle Readiness (200d / 100d / 47d) (EN)](${base}/en/certificate-readiness/): CA/Browser Forum Ballot SC-081v3 validity cap checker (RFC 5280 inclusive semantics), DCV reuse timeline, and ACME automation checklist.`,
+    `- [证书生命周期就绪度专题（200天/100天/47天） (ZH)](${base}/zh/certificate-readiness/): 对照 CA/B Forum Ballot SC-081v3 核验站点证书签发周期、DCV 复用期缩减与 ACME 自动化自查清单。`,
     `- [Guide: P-256 Leaf vs CA Keys (EN)](${base}/en/chrome-2027/leaf-vs-ca/): Why Chrome 164+ blocks ECDSA P-256 CA keys separately from subscriber leaf keys.`,
     `- [Guide: Audit Your Chain via CLI (EN)](${base}/en/chrome-2027/check-chain/): Hands-on OpenSSL, UpdateTLS CLI & ZLint commands for verifying Chrome 2027 chains.`,
     `- [Guide: NIST IR 8547 Migration Playbook (EN)](${base}/en/guides/nist-ir-8547/): Oct 2026 NIST IR 8547 deadlines (2030/2035), ML-KEM-768 deployment, RHEL/Rocky 9 crypto-policies pitfalls & CLI policy verification.`,

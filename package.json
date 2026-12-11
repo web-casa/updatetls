@@ -1,7 +1,7 @@
 {
   "name": "updatetls",
   "type": "module",
-  "version": "2.17.0",
+  "version": "2.18.0",
   "description": "UpdateTLS — Post-Quantum TLS Diagnostics, Compatibility Matrix, Safe Upgrade Generator, Host Audit & MCP Hub",
   "scripts": {
     "dev": "astro dev --host 0.0.0.0 --port 4321",

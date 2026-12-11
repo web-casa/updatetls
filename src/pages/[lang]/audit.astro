@@ -228,7 +228,7 @@ const copy = isZh
       quickCheck1: '自动校验 SHA-256 并探测本机 22 / 443 / 5432 等加密端口',
       quickCheck2: '免 root 免安装，仅在当前目录生成 ./updatetls-report/',
       scriptSourceLink: '审阅脚本源码 (/probe.sh) ↗',
-      offlineHint: '内网断网服务器：直接下载下方零依赖静态单文件包（v2.17.0），上传至主机解压即跑：',
+      offlineHint: '内网断网服务器：直接下载下方零依赖静态单文件包（v2.18.0），支持 SLSA 溯源验签与 SHA-256 校验：',
       releasesLink: '全部平台与历史版本 (GitHub Releases) ↗',
       cliBoundary: '只读安全边界：绝不修改线上配置文件、不重启任何服务、零遥测外发；报告均以 0600 权限写入本机目录。',
       step2Badge: '第 2 步',
@@ -276,7 +276,7 @@ const copy = isZh
       quickCheck1: 'Verifies SHA-256 & auto-probes local 22 / 443 / 5432 encrypted listeners',
       quickCheck2: 'Zero install & no root required — writes ./updatetls-report/ locally',
       scriptSourceLink: 'Audit script (/probe.sh) ↗',
-      offlineHint: 'Air-gapped servers: download the zero-glibc static archive (v2.17.0), copy to host, extract and run:',
+      offlineHint: 'Air-gapped servers: download the zero-glibc static archive (v2.18.0) with SLSA build provenance & SHA-256 verification:',
       releasesLink: 'All platforms & checksums (GitHub Releases) ↗',
       cliBoundary: 'Read-only boundary: Never edits configs, never restarts services, zero telemetry uploaded; writes 0600 artifacts locally.',
       step2Badge: 'STEP 02',
@@ -448,37 +448,37 @@ Expand-Archive updatetls.zip -DestinationPath .\\updatetls-bin -Force
 
             <div class="flex flex-wrap items-center gap-2.5">
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_linux_amd64.tar.gz"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.18.0/updatetls_v2.18.0_linux_amd64.tar.gz"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ Linux x86_64 (.tar.gz)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_linux_arm64.tar.gz"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.18.0/updatetls_v2.18.0_linux_arm64.tar.gz"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ Linux ARM64 (.tar.gz)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_linux_loong64.tar.gz"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.18.0/updatetls_v2.18.0_linux_loong64.tar.gz"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ LoongArch64 (.tar.gz)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_windows_amd64.zip"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.18.0/updatetls_v2.18.0_windows_amd64.zip"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ Windows x64 (.zip)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_darwin_arm64.tar.gz"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.18.0/updatetls_v2.18.0_darwin_arm64.tar.gz"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ macOS Apple Silicon (.tar.gz)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/SHA256SUMS"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.18.0/SHA256SUMS"
                 class="px-4 py-2 rounded-full border border-white/20 hover:border-[#A5FD02] text-white/85 hover:text-[#A5FD02] font-mono text-[12.5px] font-bold transition-colors"
               >
                 SHA256SUMS
@@ -486,7 +486,9 @@ Expand-Archive updatetls.zip -DestinationPath .\\updatetls-bin -Force
             </div>
 
             <div class="p-4 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <pre id="cli-offline-cmd" class="font-mono text-[13.5px] text-[#A5FD02] overflow-x-auto leading-relaxed">{`tar -xzf updatetls_v2.17.0_*.tar.gz updatetls
+              <pre id="cli-offline-cmd" class="font-mono text-[13.5px] text-[#A5FD02] overflow-x-auto leading-relaxed">{`gh attestation verify updatetls_v2.18.0_*.tar.gz --repo web-casa/updatetls
+grep updatetls_v2.18.0_ SHA256SUMS | sha256sum -c -
+tar -xzf updatetls_v2.18.0_*.tar.gz updatetls
 ./updatetls probe --overwrite`}</pre>
               <button
                 type="button"

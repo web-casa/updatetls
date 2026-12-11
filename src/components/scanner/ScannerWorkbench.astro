@@ -176,6 +176,25 @@ const isZh = lang === 'zh';
         </div>
       </div>
 
+      <!-- Honest Security Boundaries & SC-081v3 Certificate Lifecycle Strip -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-2xl bg-[#FAFBF9] border border-black/8 p-4 sm:p-5">
+        <div class="space-y-1">
+          <div class="text-[12px] font-bold uppercase tracking-wider text-[#6E6E6E]">{isZh ? '后量子身份认证' : 'PQC Authentication'}</div>
+          <div data-sc-b-auth class="text-[14px] font-bold text-[#141414]">{isZh ? '传统 X.509（ECDSA P-256）· 尚未 PQC' : 'Classical X.509 (ECDSA P-256) · Not PQC'}</div>
+        </div>
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[12px] font-bold uppercase tracking-wider text-[#6E6E6E]">{isZh ? '证书生命周期（SC-081v3）' : 'Cert Lifecycle (SC-081v3)'}</span>
+            <a href={buildCanonicalPath(lang, 'certificate-readiness')} class="text-[12px] font-bold text-[#1D8C00] hover:underline">{isZh ? '专题 →' : 'Guide →'}</a>
+          </div>
+          <div data-sc-b-lifecycle class="text-[14px] font-bold text-[#1D8C00]">{isZh ? '90 天签发 · 符合 2027 100 天上限' : '90d issued · Meets 2027 100d cap'}</div>
+        </div>
+        <div class="space-y-1">
+          <div class="text-[12px] font-bold uppercase tracking-wider text-[#6E6E6E]">{isZh ? '边缘与源站边界' : 'Edge vs Origin Boundary'}</div>
+          <div data-sc-b-origin class="text-[14px] font-bold text-[#B45309]">{isZh ? 'CDN 边缘已测 · 源站未知（需离线探针）' : 'CDN edge observed · Origin unknown'}</div>
+        </div>
+      </div>
+
       <!-- 4 All-Closed-By-Default Progressive Drawers with Crisp Summary Capsules -->
       <div class="rounded-2xl border border-black/8 divide-y divide-black/7 overflow-hidden bg-[#FAFBF9]">
         <details class="group">
@@ -361,6 +380,18 @@ const isZh = lang === 'zh';
       cdnDetected: 'Cloudflare Edge',
       hsts: 'enabled',
       http3Advertised: 'advertised',
+      originVisibilityWarning: true,
+    },
+    certificateLifecycle: {
+      status: 'ready_100d',
+      issuedValiditySeconds: 7775999,
+      issuedValidityDays: 90,
+      expiresInSeconds: 5011200,
+      daysRemaining: 58,
+      applicableCapDays: 200,
+      compliantWithApplicableCap: true,
+      nextTighterDeadline: '2029-03-15',
+      nextTighterMaxDays: 47,
     },
     http3Quic: {
       status: 'negotiated',
@@ -747,6 +778,66 @@ const isZh = lang === 'zh';
     const httpSt = d.edgeVsOrigin?.httpProbeStatus || 'unknown';
     const cdnTxt = formatCdnName(d.edgeVsOrigin?.cdnDetected, httpSt);
     setAllText('[data-sc-cdn]', cdnTxt);
+
+    // 4b. Honest 3-column Security Boundary & SC-081v3 Certificate Lifecycle Strip
+    const authType = dims.authentication?.type || 'unknown';
+    const bAuthTxt =
+      authType === 'mldsa_x509'
+        ? (isZh ? `后量子签名证书（${leafKey}）· 已就绪` : `Post-Quantum Cert (${leafKey}) · Ready`)
+        : authType === 'classical_x509'
+          ? (isZh ? `传统 X.509（${leafKey}）· 尚未 PQC` : `Classical X.509 (${leafKey}) · Not PQC`)
+          : (isZh ? '证书身份算法未知' : 'Certificate auth unknown');
+    setAllText('[data-sc-b-auth]', bAuthTxt);
+    document.querySelectorAll('[data-sc-b-auth]').forEach((el) => {
+      el.className = authType === 'mldsa_x509'
+        ? 'text-[14px] font-bold text-[#1D8C00]'
+        : 'text-[14px] font-bold text-[#141414]';
+    });
+
+    const lc = d.certificateLifecycle;
+    let lcTxt = isZh ? '生命周期数据未提供' : 'Lifecycle not provided';
+    let lcTone = 'text-[#5E5E5E]';
+    if (lc && lc.status) {
+      const dIss = lc.issuedValidityDays;
+      const dRem = lc.daysRemaining;
+      const lcMap = {
+        ready_47d: [isZh ? `${dIss} 天签发（余 ${dRem} 天）· 已满足 2029 47 天上限` : `${dIss}d issued (${dRem}d left) · Ready for 2029 47d cap`, 'text-[#1D8C00]'],
+        ready_100d: [isZh ? `${dIss} 天签发（余 ${dRem} 天）· 符合 2027 100 天上限` : `${dIss}d issued (${dRem}d left) · Meets 2027 100d cap`, 'text-[#1D8C00]'],
+        ready_200d: [isZh ? `${dIss} 天签发（余 ${dRem} 天）· 2027-03 起需缩至 ≤100 天` : `${dIss}d issued (${dRem}d left) · Must shorten ≤100d by 2027-03`, 'text-[#B45309]'],
+        legacy_pre_2026_03_15: [isZh ? `${dIss} 天旧档期合规证（余 ${dRem} 天）· 续签将受限` : `${dIss}d legacy cert (${dRem}d left) · Renewal capped`, 'text-[#4A4A4A]'],
+        non_compliant_at_issuance: [isZh ? `${dIss} 天签发 · 超过签发日 ${lc.applicableCapDays} 天上限` : `${dIss}d issued · Exceeds ${lc.applicableCapDays}d cap`, 'text-[#C81E1E]'],
+        expired: [isZh ? `证书已过期（签发 ${dIss} 天）` : `Certificate expired (${dIss}d issued)`, 'text-[#C81E1E]'],
+        not_yet_valid: [isZh ? '证书尚未生效' : 'Certificate not yet valid', 'text-[#C81E1E]'],
+        invalid_validity: [isZh ? '证书有效期字段异常' : 'Malformed certificate validity', 'text-[#C81E1E]'],
+        unknown: [isZh ? '未观测到叶子证书' : 'No leaf certificate observed', 'text-[#5E5E5E]'],
+      };
+      const pair = lcMap[lc.status] || [isZh ? '证书周期未知' : 'Lifecycle unknown', 'text-[#5E5E5E]'];
+      lcTxt = pair[0];
+      lcTone = pair[1];
+    }
+    setAllText('[data-sc-b-lifecycle]', lcTxt);
+    document.querySelectorAll('[data-sc-b-lifecycle]').forEach((el) => {
+      el.className = `text-[14px] font-bold ${lcTone}`;
+    });
+
+    // Strict 4-state Edge vs Origin boundary (never infer direct origin from missing CDN header)
+    const originWarn = Boolean(d.edgeVsOrigin?.originVisibilityWarning);
+    let bOriginTxt = isZh ? '未执行 HTTP 边缘探针（非 HTTPS 或预算跳过）' : 'HTTP edge probe not performed (non-HTTPS or budget skip)';
+    let bOriginTone = 'text-[#5E5E5E]';
+    if (httpSt === 'failed') {
+      bOriginTxt = isZh ? '边缘/源站边界未知（HTTP 探针失败）' : 'Boundary unknown (HTTP probe failed)';
+      bOriginTone = 'text-[#5E5E5E]';
+    } else if (httpSt === 'ok' && originWarn) {
+      bOriginTxt = isZh ? `${d.edgeVsOrigin?.cdnDetected || 'CDN'} 边缘已测 · 源站未知（需离线探针）` : `${d.edgeVsOrigin?.cdnDetected || 'CDN'} edge observed · Origin unknown`;
+      bOriginTone = 'text-[#B45309]';
+    } else if (httpSt === 'ok' && !originWarn) {
+      bOriginTxt = isZh ? '未检出 CDN 特征头（不能证明直连源站）' : 'No CDN header seen (does not prove direct origin)';
+      bOriginTone = 'text-[#4A4A4A]';
+    }
+    setAllText('[data-sc-b-origin]', bOriginTxt);
+    document.querySelectorAll('[data-sc-b-origin]').forEach((el) => {
+      el.className = `text-[14px] font-bold ${bOriginTone}`;
+    });
 
     const hstsTxt = isZh
       ? (d.edgeVsOrigin?.hsts === 'enabled' ? 'HSTS 已开启' : d.edgeVsOrigin?.hsts === 'not_set' ? '未设置 HSTS' : 'HSTS 未知')

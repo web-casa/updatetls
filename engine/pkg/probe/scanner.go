@@ -27,7 +27,7 @@ import (
 
 const (
 	ScanSchemaVersion = "updatetls.scan.v1"
-	RulesVersion      = "updatetls.rules.2026-12-09.1"
+	RulesVersion      = "updatetls.rules.2026-12-12.1"
 )
 
 type CertAnalysis struct {
@@ -71,6 +71,9 @@ type Chrome2027Assessment struct {
 	StatusLabel                  string                 `json:"statusLabel"`
 	Summary                      string                 `json:"summary"`
 	Caveat                       string                 `json:"caveat"`
+	PolicyPublishedAt            string                 `json:"policyPublishedAt,omitempty"`
+	PolicySourceURL              string                 `json:"policySourceUrl,omitempty"`
+	PrivatePKIScopeNote          string                 `json:"privatePkiScopeNote,omitempty"`
 	EvaluatedChromeVersion       string                 `json:"evaluatedChromeVersion,omitempty"`
 	ChromeRootStoreVersion       string                 `json:"chromeRootStoreVersion"`
 	ChromeRootStoreDate          string                 `json:"chromeRootStoreDate"`
@@ -217,7 +220,8 @@ type ScanObservation struct {
 	DNSSecurity     *DNSSecurityObservation `json:"dnsSecurity,omitempty"`
 	BudgetExhausted bool                    `json:"budgetExhausted,omitempty"`
 
-	Chrome2027 Chrome2027Assessment `json:"chrome2027"`
+	Chrome2027           Chrome2027Assessment            `json:"chrome2027"`
+	CertificateLifecycle *CertificateLifecycleAssessment `json:"certificateLifecycle,omitempty"`
 
 	Limitations []string `json:"limitations"`
 }
@@ -388,6 +392,9 @@ func analyzeChrome2027WithRoots(host string, certs []*x509.Certificate, tlsSCTs 
 		AffectedCAs:            []string{},
 		VerifiedPaths:          []VerifiedPathAnalysis{},
 		ServedChain:            make([]CertAnalysis, 0, len(certs)),
+		PolicyPublishedAt:      "2026-12-03",
+		PolicySourceURL:        "https://blog.google/security/keeping-https-connections-safe-in-chrome/",
+		PrivatePKIScopeNote:    "Chrome's March 15, 2027 P-256 CA distrust applies to public chains leading to roots in the Chrome Root Store; locally trusted private/enterprise roots are outside Chrome's published rule text (note: Windows 2027-02-23 and Edge 2027-03-15 enforce parallel policies — verify Microsoft guidance separately).",
 		Caveat:                 fmt.Sprintf("Evaluated for Chrome %s against embedded %s (%d roots, %s) + Chrome CT Log List v%s (%d logs, %s). Evaluates X.509/TLS RFC 6962 SCTs against root ConstraintSets only; does NOT replicate full Chrome CT Policy (multi-operator diversity), OCSP stapled SCTs, revocation, AIA fetching, or platform overrides.", chromeroots.TargetChromeVersion27, storeVersion, rootCount, storeDate, ctMeta.Version, ctMeta.LogCount, ctMeta.LogListTimestamp),
 	}
 
@@ -1268,8 +1275,10 @@ func scanPinnedPublicHostWithOptions(ctx context.Context, host string, port int,
 		obs.DNSSecurity = &dnsSecObs
 	}
 
-	// Chrome 2027 VerifiedChains + RFC 6962 SCT ConstraintSet Analysis against embedded Chrome Root Store snapshot
-	obs.Chrome2027 = AnalyzeChrome2027WithSCTs(host, pqcState.PeerCertificates, pqcState.SignedCertificateTimestamps, time.Now())
+	// Chrome 2027 VerifiedChains + RFC 6962 SCT ConstraintSet + SC-081v3 Certificate Lifecycle Analysis
+	evalNow := time.Now().UTC()
+	obs.Chrome2027 = AnalyzeChrome2027WithSCTs(host, pqcState.PeerCertificates, pqcState.SignedCertificateTimestamps, evalNow)
+	applyCertificateLifecycle(obs, pqcState.PeerCertificates, evalNow)
 
 	// Dimension 5: Certificate authentication & Chrome 2027 trust path status
 	populateAuthDimension(obs)
@@ -1481,7 +1490,9 @@ func scanPinnedDoQPrimary(ctx context.Context, workDeadline time.Time, host stri
 		obs.DNSSecurity = &dnsSecObs
 	}
 
-	obs.Chrome2027 = AnalyzeChrome2027WithSCTs(host, primaryTLS.PeerCertificates, primaryTLS.SignedCertificateTimestamps, time.Now())
+	evalNow := time.Now().UTC()
+	obs.Chrome2027 = AnalyzeChrome2027WithSCTs(host, primaryTLS.PeerCertificates, primaryTLS.SignedCertificateTimestamps, evalNow)
+	applyCertificateLifecycle(obs, primaryTLS.PeerCertificates, evalNow)
 	populateAuthDimension(obs)
 
 	obs.Limitations = []string{
