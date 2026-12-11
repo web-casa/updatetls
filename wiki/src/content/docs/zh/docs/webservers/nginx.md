@@ -21,6 +21,8 @@ relations:
     target: openssl-3-5
   - type: related
     target: debian-13
+  - type: related
+    target: legacy-os-custom-openssl
 sources:
   - src-nginx
 gotcha: 1) 旧加固配置 `ssl_ecdh_curve X25519:secp384r1;` 会在 Debian 13 上屏蔽 ML-KEM；2) 在 Ubuntu 24.04 上写 `X25519MLKEM768` 会让 `nginx -t` 报错。重载前务必先做语法校验。
@@ -52,11 +54,13 @@ Nginx 的后量子能力完全取决于实际链接的 OpenSSL 版本，因此 `
 
 ## 关键避坑与边界说明
 
-1) 旧加固配置 `ssl_ecdh_curve X25519:secp384r1;` 会在 Debian 13 上屏蔽 ML-KEM；2) 在 Ubuntu 24.04 上写 `X25519MLKEM768` 会让 `nginx -t` 报错。重载前务必先做语法校验。
+1) 旧加固配置 `ssl_ecdh_curve X25519:secp384r1;` 会在 Debian 13 上屏蔽 ML-KEM；2) 在 Ubuntu 24.04 / AlmaLinux 8 上，哪怕换用 `nginx.org` 官方软件源，预编译包依然动态链接宿主机旧版 `libssl`，写 `X25519MLKEM768` 会让 `nginx -t` 直接报错。重载前务必先做语法校验。
 
 ## 升级与迁移建议
 
 先用 `nginx -V` 确认 OpenSSL 3.5+，配置带古典回退的 `ssl_ecdh_curve` 与 `$ssl_curve` 日志，经 `nginx -t` 校验后再手动重载。
+
+若宿主机为 AlmaLinux 8 / Rocky 8 / Debian 11–12 / Ubuntu 20.04–24.04 且暂不能升级系统，推荐使用 `./configure --prefix=/opt/nginx-pqc --with-openssl=/usr/local/src/pqc-nginx/openssl-3.5.6` 将 OpenSSL 3.5+ **静态编译进独立目录的 `nginx` 单文件**（运行时零系统 `libssl.so` 依赖且不会被包管理器回滚，详见 [[legacy-os-custom-openssl]]）。
 
 ## 实测验证命令
 
@@ -75,3 +79,4 @@ nginx -V 2>&1 | grep -oE "OpenSSL [0-9.a-z-]+" && sudo nginx -t
 
 - [[openssl-3-5]]（prerequisite）
 - [[debian-13]]（related）
+- [[legacy-os-custom-openssl]]（related）

@@ -16,13 +16,15 @@ mkdir -p "$OUT_DIR"
 
 LDFLAGS="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}"
 
-# 5-platform pure-Go static build matrix (includes linux/loong64 for Loongson LoongArch64)
+# 7-platform pure-Go static build matrix (includes linux/loong64 and windows/amd64+arm64)
 TARGETS=(
   "linux/amd64"
   "linux/arm64"
   "linux/loong64"
   "darwin/amd64"
   "darwin/arm64"
+  "windows/amd64"
+  "windows/arm64"
 )
 
 echo "Building UpdateTLS ${VERSION} (commit=${COMMIT}, date=${BUILD_DATE})"
@@ -31,7 +33,11 @@ for target in "${TARGETS[@]}"; do
   GOOS="${target%/*}"
   GOARCH="${target#*/}"
   STAGE="$OUT_DIR/stage-${GOOS}-${GOARCH}"
-  BIN_PATH="$STAGE/updatetls"
+  BIN_NAME="updatetls"
+  if [ "$GOOS" = "windows" ]; then
+    BIN_NAME="updatetls.exe"
+  fi
+  BIN_PATH="$STAGE/$BIN_NAME"
   ARCHIVE="updatetls_${VERSION}_${GOOS}_${GOARCH}.tar.gz"
 
   mkdir -p "$STAGE"
@@ -81,7 +87,13 @@ for target in "${TARGETS[@]}"; do
 
   cp "$ROOT_DIR/LICENSE" "$STAGE/LICENSE"
   cp "$ROOT_DIR/README.md" "$STAGE/README.md"
-  tar -C "$STAGE" -czf "$OUT_DIR/$ARCHIVE" updatetls LICENSE README.md
+  if [ "$GOOS" = "windows" ]; then
+    ZIP_ARCHIVE="updatetls_${VERSION}_${GOOS}_${GOARCH}.zip"
+    (cd "$STAGE" && zip -q "$OUT_DIR/$ZIP_ARCHIVE" "$BIN_NAME" LICENSE README.md)
+    cp "$OUT_DIR/$ZIP_ARCHIVE" "$OUT_DIR/updatetls_${GOOS}_${GOARCH}.zip"
+  else
+    tar -C "$STAGE" -czf "$OUT_DIR/$ARCHIVE" "$BIN_NAME" LICENSE README.md
+  fi
   rm -rf "$STAGE"
 done
 
@@ -89,9 +101,9 @@ done
 (
   cd "$OUT_DIR"
   if command -v sha256sum >/dev/null 2>&1; then
-    LC_ALL=C sha256sum updatetls_*.tar.gz > SHA256SUMS
+    LC_ALL=C sha256sum updatetls_*.tar.gz updatetls_*.zip > SHA256SUMS
   else
-    LC_ALL=C shasum -a 256 updatetls_*.tar.gz > SHA256SUMS
+    LC_ALL=C shasum -a 256 updatetls_*.tar.gz updatetls_*.zip > SHA256SUMS
   fi
 )
 

@@ -4,19 +4,25 @@ kind: library
 status: published
 topic: libraries
 title: BoringSSL (Google)
-description: Google’s OpenSSL fork powering Chrome, Envoy, Cloudflare Pingora/Quiche ecosystems, and OpenLiteSpeed; one of the earliest production implementations of X25519MLKEM768 and Chrome M
+description: Google’s OpenSSL fork powering Chrome, Envoy, Cloudflare Pingora/Quiche ecosystems, and OpenLiteSpeed; one of the earliest production implementations of X25519MLKEM768 and Chrome MTC.
 summary: Google’s OpenSSL fork powering Chrome, Envoy, Cloudflare Pingora/Quiche ecosystems, and OpenLiteSpeed; one of the earliest production implementations of X25519MLKEM768 and Chrome MTC.
 evidence: official
 aliases:
   - boringssl
-lastReviewed: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-11
+upstreamCheckedAt: 2026-12-11
 reviewEvery: 180
-relations: []
+relations:
+  - type: related
+    target: legacy-os-custom-openssl
+  - type: related
+    target: nginx
+  - type: related
+    target: envoy
 sources:
   - src-boringssl
 gotcha: BoringSSL has no semver release tags and is usually statically linked into Envoy/OpenLiteSpeed/Node/gRPC — host OpenSSL version tells you nothing about BoringSSL-linked apps.
-upgradePath: Track the parent application release (e.g., Envoy 1.33+, OpenLiteSpeed 1.8.4+) and verify live wire negotiation.
+upgradePath: Track the parent application release (e.g., Envoy 1.33+, OpenLiteSpeed 1.8.4+) and verify live wire negotiation. For statically compiling BoringSSL into Nginx on legacy LTS distributions (`CMake + Ninja + -lstdc++`), see [[legacy-os-custom-openssl]].
 pqcStatus: default
 verificationTier: upstream_documented
 runtimeTestRequired: true
@@ -92,7 +98,7 @@ BoringSSL has no semver release tags and is usually statically linked into Envoy
 
 ## Upgrade & migration path
 
-Track the parent application release (e.g., Envoy 1.33+, OpenLiteSpeed 1.8.4+) and verify live wire negotiation.
+Track the parent application release (e.g., Envoy 1.33+, OpenLiteSpeed 1.8.4+) and verify live wire negotiation. For statically compiling BoringSSL into Nginx on legacy LTS distributions (`CMake + Ninja + -lstdc++`), see [[legacy-os-custom-openssl]].
 
 ## Verification command
 

@@ -919,12 +919,13 @@ const isZh = lang === 'zh';
       document.querySelectorAll('[data-sc-ds-secondary]').forEach((secEl) => {
         if (ds.secondary) {
           const fam = String(ds.secondary.family || 'ipv6').toUpperCase();
+          const assistedSuffix = ds.ipv6Assisted ? (isZh ? ' · 跨节点 IPv6 互补' : ' · Cross-node IPv6') : '';
           secEl.classList.remove('hidden');
           secEl.textContent = ds.secondary.error
             ? (isZh ? `副栈 ${fam}（${ds.secondary.ip}）· 连接未通` : `Secondary ${fam} (${ds.secondary.ip}) · Unreachable`)
             : (isZh
-                ? `副栈 ${fam}（${ds.secondary.ip}）· ${formatTlsVersion(ds.secondary.tlsVersion)} · ${ds.secondary.negotiatedGroup || '—'}`
-                : `Secondary ${fam} (${ds.secondary.ip}) · ${formatTlsVersion(ds.secondary.tlsVersion)} · ${ds.secondary.negotiatedGroup || '—'}`);
+                ? `副栈 ${fam}（${ds.secondary.ip}）· ${formatTlsVersion(ds.secondary.tlsVersion)} · ${ds.secondary.negotiatedGroup || '—'}${assistedSuffix}`
+                : `Secondary ${fam} (${ds.secondary.ip}) · ${formatTlsVersion(ds.secondary.tlsVersion)} · ${ds.secondary.negotiatedGroup || '—'}${assistedSuffix}`);
         } else {
           secEl.classList.add('hidden');
         }

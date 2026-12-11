@@ -9,22 +9,25 @@ summary: 高性能四/七层负载均衡，链接 OpenSSL 3.5 或 AWS-LC 时即�
 evidence: live_tested
 aliases:
   - haproxy
-lastReviewed: 2026-12-01
-translatedFrom: 2026-12-01
-upstreamCheckedAt: 2026-12-10
+  - haproxy-awslc
+lastReviewed: 2026-12-11
+translatedFrom: 2026-12-11
+upstreamCheckedAt: 2026-12-11
 reviewEvery: 180
 relations:
   - type: prerequisite
     target: openssl-3-5
+  - type: related
+    target: legacy-os-custom-openssl
 sources:
   - src-haproxy
 gotcha: 在 OpenSSL 3.0 构建版本上写入 `X25519MLKEM768` 会导致 `haproxy -c` 配置检验失败。
 upgradePath: 先用 `haproxy -vv` 核对 TLS 后端版本，配置带古典回退的曲线并通过 `haproxy -c` 预检。
 pqcStatus: capable
 verificationTier: live_tested_ovh_pve
-minPqcVersion: 3.0+ (OpenSSL 3.5 or AWS-LC)
+minPqcVersion: 3.1+ (OpenSSL 3.5 or AWS-LC)
 defaultEnabledVersion: 3.2 LTS (depends on TLS backend)
-verifyCommand: haproxy -vv | grep -E "OpenSSL|AWS-LC" && haproxy -c -f /etc/haproxy/haproxy.cfg
+verifyCommand: haproxy -vv | grep -E "USE_OPENSSL_AWSLC|SSL library version|OpenSSL" && haproxy -c -f /etc/haproxy/haproxy.cfg
 productFamily: haproxy
 ---
 
@@ -38,7 +41,7 @@ productFamily: haproxy
 
 | 维度 | 支持情况 |
 | --- | --- |
-| 最低 PQC 支持版本 | `3.0+ (OpenSSL 3.5 or AWS-LC)` |
+| 最低 PQC 支持版本 | `3.1+ (OpenSSL 3.5 or AWS-LC)` |
 | 默认启用版本 | `3.2 LTS (depends on TLS backend)` |
 | TLS 1.3 ML-KEM | Via OpenSSL 3.5 / AWS-LC |
 | ML-DSA 数字签名 | Via TLS backend |
@@ -51,7 +54,7 @@ productFamily: haproxy
 
 ## 升级与迁移建议
 
-先用 `haproxy -vv` 核对 TLS 后端版本，配置带古典回退的曲线并通过 `haproxy -c` 预检。
+先用 `haproxy -vv` 核对 TLS 后端版本，配置带古典回退的曲线并通过 `haproxy -c` 预检。在 EL8 / Debian 12 / Ubuntu 24.04 等旧系统上，可通过 `SSL_INC=/opt/openssl-3.5/include SSL_LIB=/opt/openssl-3.5/lib64 ADDLIB="-Wl,-rpath,/opt/openssl-3.5/lib64"` 隔离编译绑定 OpenSSL 3.5+ 或 [[aws-lc]]（详见 [[legacy-os-custom-openssl]]）。
 
 ## 实测验证命令
 
@@ -69,3 +72,4 @@ haproxy -vv | grep -E "OpenSSL|AWS-LC" && haproxy -c -f /etc/haproxy/haproxy.cfg
 ## 关联条目
 
 - [[openssl-3-5]]（prerequisite）
+- [[legacy-os-custom-openssl]]（related）

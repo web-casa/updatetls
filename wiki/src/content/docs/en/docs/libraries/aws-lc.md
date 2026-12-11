@@ -11,19 +11,27 @@ aliases:
   - aws-lc
   - aws-lc-rs
   - aws-lc-sys
-lastReviewed: 2026-12-01
-upstreamCheckedAt: 2026-12-10
+  - awslc-libs
+  - libssl-awslc
+lastReviewed: 2026-12-11
+upstreamCheckedAt: 2026-12-11
 reviewEvery: 180
-relations: []
+relations:
+  - type: related
+    target: legacy-os-custom-openssl
+  - type: related
+    target: haproxy
+  - type: related
+    target: nginx
 sources:
   - src-aws-lc
 gotcha: Cross-compiling `aws-lc-sys` to `aarch64-unknown-linux-musl` requires careful musl C toolchain setup (`cross` container recommended) and avoiding `opt-level="s/z"` bugs.
-upgradePath: Keep `aws-lc-rs` updated and avoid forcing legacy `ring` provider in Rustls.
+upgradePath: Keep `aws-lc` (C/C++ mainline at `v5.16.0+`) and `aws-lc-rs` updated, and avoid forcing legacy `ring` provider in Rustls. On legacy Linux distros, install official `haproxy-awslc` performance packages or statically link AWS-LC into Nginx / HAProxy (`USE_OPENSSL_AWSLC=1`) following [[legacy-os-custom-openssl]].
 pqcStatus: default
 verificationTier: upstream_documented
 runtimeTestRequired: false
-minPqcVersion: 1.38.0
-defaultEnabledVersion: 1.46.0+
+minPqcVersion: "C/C++ aws-lc 1.38+ (v5.16+) / Rust aws-lc-rs 1.8+"
+defaultEnabledVersion: "C/C++ aws-lc 1.46+ (v5.x) / Rust aws-lc-rs 1.12+"
 capabilities:
   mlKemTls: X25519MLKEM768, SecP256r1MLKEM768
   mlDsaSig: ML-DSA-44/65/87
@@ -44,11 +52,15 @@ distroRows:
 versionRanges:
   productFamily: aws-lc
   scheme: semver
-  packages: []
+  packages:
+    - awslc-libs
+    - libssl-awslc
   aliases:
     - aws-lc
     - aws-lc-rs
     - aws-lc-sys
+    - awslc-libs
+    - libssl-awslc
   rules:
     - id: awslc-112-default
       min: 1.12.0
@@ -87,8 +99,8 @@ AWS’s general-purpose cryptographic library powering CloudFront, ALB, and Rust
 
 | Dimension | Support |
 | --- | --- |
-| Minimum PQC version | `1.38.0` |
-| Default enabled | `1.46.0+` |
+| Minimum PQC version | `C/C++ aws-lc 1.38+ (v5.16+) / Rust aws-lc-rs 1.8+` |
+| Default enabled | `C/C++ aws-lc 1.46+ (v5.x) / Rust aws-lc-rs 1.12+` |
 | ML-KEM (TLS 1.3) | X25519MLKEM768, SecP256r1MLKEM768 |
 | ML-DSA signatures | ML-DSA-44/65/87 |
 | X.509 / Certificates | Supported |
@@ -100,7 +112,7 @@ Cross-compiling `aws-lc-sys` to `aarch64-unknown-linux-musl` requires careful mu
 
 ## Upgrade & migration path
 
-Keep `aws-lc-rs` updated and avoid forcing legacy `ring` provider in Rustls.
+Keep `aws-lc` (C/C++ mainline at `v5.16.0+`) and `aws-lc-rs` updated, and avoid forcing legacy `ring` provider in Rustls. On legacy Linux distros, install official `haproxy-awslc` performance packages or statically link AWS-LC into Nginx / HAProxy (`USE_OPENSSL_AWSLC=1`) following [[legacy-os-custom-openssl]].
 
 ## Verification command
 

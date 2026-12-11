@@ -54,7 +54,7 @@ glibc 2.28 极老，多数新编译的动态工具无法启动；UpdateTLS 提�
 
 ## 升级与迁移建议
 
-长期规划升级至 Rocky Linux 10（OpenSSL 3.5），短期可通过 Caddy 2.10+ 或新版 Envoy 终结公网 TLS。
+长期规划升级至 Rocky Linux 10（OpenSSL 3.5）；若暂不升级系统，可使用 `--with-openssl` 将 OpenSSL 3.5+ 静态编译进 Nginx（完整构建脚本见 [[legacy-os-custom-openssl]]），或前置 Caddy 2.10+ / OpenLiteSpeed 1.8.4+ 终结公网 TLS。
 
 ## 实测验证命令
 
@@ -74,3 +74,4 @@ updatetls probe --target 127.0.0.1:443 --out ./el8-audit
 - [[openssl-3-5]]（related）
 - [[openssh]]（related）
 - [[nginx]]（related）
+- [[legacy-os-custom-openssl]]（related）

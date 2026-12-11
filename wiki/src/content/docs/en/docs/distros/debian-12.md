@@ -91,7 +91,7 @@ Adding `ssl_ecdh_curve X25519MLKEM768;` to stock Nginx fails `nginx -t` immediat
 
 ## Upgrade & migration path
 
-Upgrade to Debian 13 (Trixie), or front HTTPS traffic with a static Go 1.24+/1.27 binary such as Caddy 2.10+.
+Upgrade to Debian 13 (Trixie), statically compile Nginx with OpenSSL 3.5+ (`--with-openssl`, see [[legacy-os-custom-openssl]]), or front HTTPS traffic with a static Go 1.24+/1.27 binary such as Caddy 2.10+.
 
 ## Verification command
 
@@ -112,3 +112,4 @@ updatetls probe --target 127.0.0.1:443 --sni example.com
 - [[openssl-3-5]] (related)
 - [[openssh]] (related)
 - [[nginx]] (related)
+- [[legacy-os-custom-openssl]] (related)

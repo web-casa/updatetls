@@ -13,6 +13,7 @@ export interface VersionRule {
   min?: string;
   maxExclusive?: string;
   distroMatch?: string[];
+  packageMatch?: string[];
   state: 'default_enabled' | 'capable' | 'possible_backport' | 'interim' | 'conditional' | 'unsupported' | 'unknown';
   evidenceState: 'capable' | 'unknown' | 'classical_only';
   articleSlug?: string;
@@ -238,8 +239,18 @@ for (const item of matrixData.items as RawEntry[]) {
   }
 }
 
+const RE_CODEIT_LIBSSL_QUIC = /^libssl-quic\d+(?:\.\d+)*$/;
+const RE_POSTGRES_MAJOR_PKG = /^postgresql-\d+$/;
+
+function normalizeDynamicPkgKey(low: string): string {
+  if (RE_CODEIT_LIBSSL_QUIC.test(low)) return 'libssl-quic';
+  if (RE_POSTGRES_MAJOR_PKG.test(low)) return 'postgresql';
+  return low;
+}
+
 export function evaluateVersion(req: VersionEvalRequest): VersionVerdict {
-  const prodKey = (req.product ?? '').trim().toLowerCase();
+  const rawProdKey = (req.product ?? '').trim().toLowerCase();
+  const normProdKey = normalizeDynamicPkgKey(rawProdKey);
   const rawVer = (req.version ?? '').trim();
   const distroKey = (req.distro ?? '').trim().toLowerCase();
 
@@ -256,9 +267,10 @@ export function evaluateVersion(req: VersionEvalRequest): VersionVerdict {
     label: 'Unmatched Product',
     limitations: 'Version-based inference reflects upstream/packaged capability only and cannot prove runtime activation or live TLS negotiation.',
   };
-  if (!prodKey) return verdict;
+  if (!rawProdKey) return verdict;
 
-  const legacyOwner = legacyOwnerByPkg.get(prodKey);
+  const legacyOwner =
+    legacyOwnerByPkg.get(rawProdKey) ?? (normProdKey !== rawProdKey ? legacyOwnerByPkg.get(normProdKey) : undefined);
   if (legacyOwner?.versionRanges) {
     const vr = legacyOwner.versionRanges;
     verdict.matched = true;
@@ -280,9 +292,9 @@ export function evaluateVersion(req: VersionEvalRequest): VersionVerdict {
     return verdict;
   }
 
-  let owner = ownerByKey.get(prodKey);
+  let owner = ownerByKey.get(rawProdKey) ?? (normProdKey !== rawProdKey ? ownerByKey.get(normProdKey) : undefined);
   if (!owner) {
-    const direct = bySlug.get(prodKey);
+    const direct = bySlug.get(rawProdKey) ?? (normProdKey !== rawProdKey ? bySlug.get(normProdKey) : undefined);
     if (direct?.versionRanges?.delegatesTo) {
       owner = bySlug.get(direct.versionRanges.delegatesTo.toLowerCase());
     }
@@ -315,6 +327,14 @@ export function evaluateVersion(req: VersionEvalRequest): VersionVerdict {
   verdict.parseConfidence = parsed.upstreamExtracted ? 'upstream_extracted' : 'exact';
 
   for (const rule of vr.rules ?? []) {
+    if (rule.packageMatch?.length) {
+      if (!rule.packageMatch.some((p) => {
+        const low = p.toLowerCase();
+        return low === rawProdKey || low === normProdKey;
+      })) {
+        continue;
+      }
+    }
     if (rule.distroMatch?.length) {
       if (!distroKey || !rule.distroMatch.some((d) => d.toLowerCase() === distroKey)) {
         continue;

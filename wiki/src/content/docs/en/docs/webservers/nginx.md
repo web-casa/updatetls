@@ -20,6 +20,8 @@ relations:
     target: openssl-3-5
   - type: related
     target: debian-13
+  - type: related
+    target: legacy-os-custom-openssl
 sources:
   - src-nginx
 gotcha: 1) Legacy `ssl_ecdh_curve X25519:secp384r1;` blocks ML-KEM even on Debian 13; 2) Pasting `X25519MLKEM768` on Ubuntu 24.04 breaks `nginx -t`. Always verify syntax before reloading.
@@ -109,11 +111,13 @@ Nginx inherits post-quantum TLS directly from its linked OpenSSL build — makin
 
 ## Key caveats & gotchas
 
-1) Legacy `ssl_ecdh_curve X25519:secp384r1;` blocks ML-KEM even on Debian 13; 2) Pasting `X25519MLKEM768` on Ubuntu 24.04 breaks `nginx -t`. Always verify syntax before reloading.
+1) Legacy `ssl_ecdh_curve X25519:secp384r1;` blocks ML-KEM even on Debian 13; 2) Even `nginx.org` official mainline packages dynamically link the host OS's system `libssl` (OpenSSL 1.1.1k on EL8, 3.0.x on Ubuntu 24.04 / Debian 12), so pasting `X25519MLKEM768` breaks `nginx -t`. Always verify syntax before reloading.
 
 ## Upgrade & migration path
 
 Run `nginx -V` to confirm OpenSSL 3.5+, update `ssl_ecdh_curve` with classical fallback, log `$ssl_curve`, and run `nginx -t` before reloading.
+
+On legacy LTS hosts (AlmaLinux 8 / Rocky 8 / Debian 11–12 / Ubuntu 20.04–24.04) that cannot upgrade the OS yet, compile Nginx under `/opt/nginx-pqc` with `--with-openssl=/usr/local/src/pqc-nginx/openssl-3.5.6` to **statically embed OpenSSL 3.5+** with zero system `libssl.so` conflict or package-manager rollback (see [[legacy-os-custom-openssl]]).
 
 ## Verification command
 
@@ -132,3 +136,4 @@ nginx -V 2>&1 | grep -oE "OpenSSL [0-9.a-z-]+" && sudo nginx -t
 
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
+- [[legacy-os-custom-openssl]] (related)

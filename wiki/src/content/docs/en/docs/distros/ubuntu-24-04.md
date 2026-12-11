@@ -91,7 +91,7 @@ Copying `ssl_ecdh_curve X25519MLKEM768;` from online blogs onto Ubuntu 24.04 cau
 
 ## Upgrade & migration path
 
-Upgrade to Ubuntu 26.04 LTS when ready, or deploy Caddy 2.10+ (Go 1.24+ static binary) in front of local apps without replacing OS OpenSSL.
+Upgrade to Ubuntu 26.04 LTS when ready, compile Nginx/Apache against isolated OpenSSL 3.5+ without modifying system `libssl.so.3` (see [[legacy-os-custom-openssl]]), or deploy Caddy 2.10+ (Go 1.24+ static binary) in front of local apps.
 
 ## Verification command
 
@@ -112,3 +112,4 @@ openssl version && updatetls probe --target 127.0.0.1:443
 - [[openssl-3-5]] (related)
 - [[openssh]] (related)
 - [[nginx]] (related)
+- [[legacy-os-custom-openssl]] (related)

@@ -823,8 +823,8 @@
         "source": "OpenSSL 3.5 Release Notes",
         "url": "https://openssl-library.org/news/openssl-3.5-notes/",
         "verifiedAt": "2026-12-10",
-        "humanVerifiedAt": "2026-12-10",
-        "upstreamCheckedAt": "2026-12-10"
+        "humanVerifiedAt": "2026-12-11",
+        "upstreamCheckedAt": "2026-12-11"
       },
       "identifiers": {
         "cpe": "cpe:2.3:a:openssl:openssl:3.5",
@@ -834,7 +834,13 @@
           "openssl-libs",
           "libssl3",
           "libssl3t64",
-          "libcrypto3"
+          "libcrypto3",
+          "openssl35",
+          "openssl35-libs",
+          "libssl35",
+          "openssl-quic",
+          "openssl-quic-libs",
+          "libssl-quic"
         ]
       },
       "versionCommand": "openssl version",
@@ -846,7 +852,13 @@
           "libssl3t64",
           "libcrypto3",
           "libssl4",
-          "libcrypto4"
+          "libcrypto4",
+          "openssl35",
+          "openssl35-libs",
+          "libssl35",
+          "openssl-quic",
+          "openssl-quic-libs",
+          "libssl-quic"
         ],
         "pqcMinMajor": 3,
         "pqcMinMinor": 5,
@@ -877,7 +889,13 @@
           "libssl3t64",
           "libcrypto3",
           "libssl4",
-          "libcrypto4"
+          "libcrypto4",
+          "openssl35",
+          "openssl35-libs",
+          "libssl35",
+          "openssl-quic",
+          "openssl-quic-libs",
+          "libssl-quic"
         ],
         "aliases": [
           "openssl",
@@ -966,6 +984,10 @@
         {
           "type": "related",
           "target": "postgresql"
+        },
+        {
+          "type": "related",
+          "target": "legacy-os-custom-openssl"
         }
       ],
       "sources": [
@@ -1115,8 +1137,8 @@
       "status": "default",
       "verificationTier": "upstream_documented",
       "runtimeTestRequired": false,
-      "minPqcVersion": "1.38.0",
-      "defaultEnabledVersion": "1.46.0+",
+      "minPqcVersion": "C/C++ aws-lc 1.38+ (v5.16+) / Rust aws-lc-rs 1.8+",
+      "defaultEnabledVersion": "C/C++ aws-lc 1.46+ (v5.x) / Rust aws-lc-rs 1.12+",
       "capabilities": {
         "mlKemTls": "X25519MLKEM768, SecP256r1MLKEM768",
         "mlDsaSig": "ML-DSA-44/65/87",
@@ -1132,8 +1154,8 @@
         "zh": "交叉编译 `aws-lc-sys` 到 `aarch64-unknown-linux-musl` 易遇到 linker/头文件坑，建议用 `cross` 并避免 `opt-level=\"s/z\"`。"
       },
       "upgradePath": {
-        "en": "Keep `aws-lc-rs` updated and avoid forcing legacy `ring` provider in Rustls.",
-        "zh": "保持 `aws-lc-rs` 更新，避免在 Rustls 中切回不支持 ML-KEM 的 `ring`。"
+        "en": "Keep `aws-lc` (C/C++ mainline at `v5.16.0+`) and `aws-lc-rs` updated, and avoid forcing legacy `ring` provider in Rustls. On legacy Linux distros, install official `haproxy-awslc` performance packages or statically link AWS-LC into Nginx / HAProxy (`USE_OPENSSL_AWSLC=1`) following [[legacy-os-custom-openssl]].",
+        "zh": "保持 `aws-lc`（C/C++ 主线已迭代至 `v5.16.0`）与 `aws-lc-rs` 更新，避免在 Rustls 中切回不支持 ML-KEM 的 `ring`。在旧版 Linux 上可直接通过官方性能源安装 `haproxy-awslc`，或将 AWS-LC 静态编译进 Nginx / HAProxy（`USE_OPENSSL_AWSLC=1`），完整步骤见 [[legacy-os-custom-openssl]]。"
       },
       "verifyCommand": "cargo tree | grep -E \"rustls|aws-lc\"",
       "distroRows": [
@@ -1151,8 +1173,8 @@
         "source": "AWS-LC Releases",
         "url": "https://github.com/aws/aws-lc",
         "verifiedAt": "2026-12-01",
-        "humanVerifiedAt": "2026-12-01",
-        "upstreamCheckedAt": "2026-12-10"
+        "humanVerifiedAt": "2026-12-11",
+        "upstreamCheckedAt": "2026-12-11"
       },
       "identifiers": {
         "cpe": "cpe:2.3:a:amazon:aws-lc:-",
@@ -1162,11 +1184,16 @@
       "versionRanges": {
         "productFamily": "aws-lc",
         "scheme": "semver",
-        "packages": [],
+        "packages": [
+          "awslc-libs",
+          "libssl-awslc"
+        ],
         "aliases": [
           "aws-lc",
           "aws-lc-rs",
-          "aws-lc-sys"
+          "aws-lc-sys",
+          "awslc-libs",
+          "libssl-awslc"
         ],
         "rules": [
           {
@@ -1204,7 +1231,20 @@
           }
         ]
       },
-      "relations": [],
+      "relations": [
+        {
+          "type": "related",
+          "target": "legacy-os-custom-openssl"
+        },
+        {
+          "type": "related",
+          "target": "haproxy"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        }
+      ],
       "sources": [
         "src-aws-lc"
       ]
@@ -1439,6 +1479,10 @@
         {
           "type": "related",
           "target": "debian-13"
+        },
+        {
+          "type": "related",
+          "target": "legacy-os-custom-openssl"
         }
       ],
       "sources": [
@@ -1978,7 +2022,7 @@
       "status": "capable",
       "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
-      "minPqcVersion": "3.0+ (OpenSSL 3.5 or AWS-LC)",
+      "minPqcVersion": "3.1+ (OpenSSL 3.5 or AWS-LC)",
       "defaultEnabledVersion": "3.2 LTS (depends on TLS backend)",
       "capabilities": {
         "mlKemTls": "Via OpenSSL 3.5 / AWS-LC",
@@ -1998,7 +2042,7 @@
         "en": "Check `haproxy -vv` TLS backend first, configure curves with classical tail, and validate via `haproxy -c -f /etc/haproxy/haproxy.cfg`.",
         "zh": "先用 `haproxy -vv` 核对 TLS 后端版本，配置带古典回退的曲线并通过 `haproxy -c` 预检。"
       },
-      "verifyCommand": "haproxy -vv | grep -E \"OpenSSL|AWS-LC\" && haproxy -c -f /etc/haproxy/haproxy.cfg",
+      "verifyCommand": "haproxy -vv | grep -E \"USE_OPENSSL_AWSLC|SSL library version|OpenSSL\" && haproxy -c -f /etc/haproxy/haproxy.cfg",
       "distroRows": [
         {
           "target": "Debian 13 / RHEL 10",
@@ -2027,14 +2071,15 @@
         "source": "HAProxy Documentation",
         "url": "https://www.haproxy.org/",
         "verifiedAt": "2026-12-01",
-        "humanVerifiedAt": "2026-12-01",
-        "upstreamCheckedAt": "2026-12-10"
+        "humanVerifiedAt": "2026-12-11",
+        "upstreamCheckedAt": "2026-12-11"
       },
       "identifiers": {
         "cpe": "cpe:2.3:a:haproxy:haproxy:-",
         "repology": "haproxy",
         "packages": [
-          "haproxy"
+          "haproxy",
+          "haproxy-awslc"
         ]
       },
       "versionCommand": "haproxy -vv",
@@ -2042,7 +2087,8 @@
         "productFamily": "haproxy",
         "scheme": "semver",
         "packages": [
-          "haproxy"
+          "haproxy",
+          "haproxy-awslc"
         ],
         "aliases": [
           "haproxy"
@@ -2055,6 +2101,19 @@
           }
         ],
         "rules": [
+          {
+            "id": "haproxy-awslc-32-capable",
+            "min": "3.2.0",
+            "packageMatch": [
+              "haproxy-awslc"
+            ],
+            "state": "capable",
+            "evidenceState": "capable",
+            "algorithms": [
+              "X25519MLKEM768"
+            ],
+            "label": "Capable (Official haproxy-awslc Bundled AWS-LC; Verify Bind Curve Config)"
+          },
           {
             "id": "haproxy-31-conditional",
             "min": "3.1.0",
@@ -2079,6 +2138,10 @@
         {
           "type": "prerequisite",
           "target": "openssl-3-5"
+        },
+        {
+          "type": "related",
+          "target": "legacy-os-custom-openssl"
         }
       ],
       "sources": [
@@ -3246,8 +3309,8 @@
         "zh": "BoringSSL 不发布语义化版本号且通常静态编译进 Envoy/OpenLiteSpeed/gRPC 中，宿主机 OpenSSL 版本与这些应用完全无关。"
       },
       "upgradePath": {
-        "en": "Track the parent application release (e.g., Envoy 1.33+, OpenLiteSpeed 1.8.4+) and verify live wire negotiation.",
-        "zh": "跟随宿主软件版本（如 Envoy 1.33+、OpenLiteSpeed 1.8.4+）升级，并以实时握手结果为准。"
+        "en": "Track the parent application release (e.g., Envoy 1.33+, OpenLiteSpeed 1.8.4+) and verify live wire negotiation. For statically compiling BoringSSL into Nginx on legacy LTS distributions (`CMake + Ninja + -lstdc++`), see [[legacy-os-custom-openssl]].",
+        "zh": "跟随宿主软件版本（如 Envoy 1.33+、OpenLiteSpeed 1.8.4+）升级，并以实时握手结果为准。若需在 AlmaLinux 8 / Debian 12 / Ubuntu 24.04 等旧版系统上将 BoringSSL 静态编译进 Nginx（`CMake + Ninja + -lstdc++`），请参考 [[legacy-os-custom-openssl]]。"
       },
       "verifyCommand": "updatetls probe --target \"https://127.0.0.1:443?sni=example.com\"",
       "distroRows": [
@@ -3278,8 +3341,8 @@
         "source": "BoringSSL Upstream",
         "url": "https://boringssl.googlesource.com/boringssl/",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
-        "upstreamCheckedAt": "2026-12-10"
+        "humanVerifiedAt": "2026-12-11",
+        "upstreamCheckedAt": "2026-12-11"
       },
       "identifiers": {
         "cpe": "cpe:2.3:a:google:boringssl:-"
@@ -3313,7 +3376,20 @@
           }
         ]
       },
-      "relations": [],
+      "relations": [
+        {
+          "type": "related",
+          "target": "legacy-os-custom-openssl"
+        },
+        {
+          "type": "related",
+          "target": "nginx"
+        },
+        {
+          "type": "related",
+          "target": "envoy"
+        }
+      ],
       "sources": [
         "src-boringssl"
       ]
@@ -4047,6 +4123,10 @@
         {
           "type": "related",
           "target": "debian-13"
+        },
+        {
+          "type": "related",
+          "target": "legacy-os-custom-openssl"
         }
       ],
       "sources": [
@@ -5577,8 +5657,8 @@
         "zh": "AlmaLinux 8 官方安全支持将持续至 2029 年 5 月，但默认 OpenSSL 1.1.1k 与 OpenSSH 8.0p1 均不支持 FIPS 203 ML-KEM，且 glibc 2.28 会导致依赖新版 glibc 的动态扫描工具无法启动。"
       },
       "upgradePath": {
-        "en": "Migrate long-lived workloads to AlmaLinux 10 (native OpenSSL 3.5), or terminate public TLS in front of EL8 using Caddy 2.10+ / Envoy / Cloudflare Edge while auditing locally with UpdateTLS's static Go 1.27 binary.",
-        "zh": "长期业务建议规划迁移至 AlmaLinux 10（原生 OpenSSL 3.5）；过渡期可在 EL8 前端通过 Caddy 2.10+ / Envoy / Cloudflare 边缘卸载公网后量子 TLS，并使用 UpdateTLS 静态 Go 1.27 探针做本地审计。"
+        "en": "Migrate long-lived workloads to AlmaLinux 10 (native OpenSSL 3.5), statically compile Nginx against OpenSSL 3.5+ (--with-openssl) without touching system libssl.so.1.1, or terminate TLS via Caddy 2.10+ / OpenLiteSpeed 1.8.4+.",
+        "zh": "长期业务建议规划迁移至 AlmaLinux 10（原生 OpenSSL 3.5）；若暂不升级系统，可静态编译绑定 OpenSSL 3.5+ 的 Nginx（--with-openssl）或通过 Caddy 2.10+ / OpenLiteSpeed 1.8.4+ 网关卸载后量子 TLS。"
       },
       "verifyCommand": "updatetls probe --target 127.0.0.1:443 --out ./almalinux8-audit",
       "distroRows": [
@@ -5638,6 +5718,10 @@
         {
           "type": "related",
           "target": "almalinux-10"
+        },
+        {
+          "type": "related",
+          "target": "legacy-os-custom-openssl"
         },
         {
           "type": "compares-with",

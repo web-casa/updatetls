@@ -20,6 +20,8 @@ relations:
     target: openssl-3-5
   - type: related
     target: debian-13
+  - type: related
+    target: legacy-os-custom-openssl
 sources:
   - src-apache-httpd
 gotcha: Legacy hardening snippets often set `SSLProtocol -all +TLSv1.2` (disabling TLS 1.3 and ML-KEM completely) or `SSLOpenSSLConfCmd Curves X25519:secp384r1`.
@@ -114,6 +116,8 @@ Legacy hardening snippets often set `SSLProtocol -all +TLSv1.2` (disabling TLS 1
 
 Ensure `SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1` (enabling TLSv1.3) and configure `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp384r1` on OpenSSL 3.5+ hosts.
 
+On legacy LTS hosts (AlmaLinux 8 / Rocky 8–9 / Debian 12 / Ubuntu 22.04–24.04), build OpenSSL 3.5+ with `no-shared -fPIC` under `/opt/openssl-3.5-static`, compile `httpd` under `/opt/httpd-pqc` with `--enable-ssl-staticlib-deps --enable-mods-static=ssl` (preventing `libcrypto.so.3` same-SONAME hijacking on Ubuntu 24.04/EL9), and run PHP via out-of-process `php-fpm` (see [[legacy-os-custom-openssl]]).
+
 ## Verification command
 
 ```bash
@@ -131,3 +135,4 @@ apache2ctl -t && updatetls probe --target "https://127.0.0.1:443?sni=example.com
 
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
+- [[legacy-os-custom-openssl]] (related)

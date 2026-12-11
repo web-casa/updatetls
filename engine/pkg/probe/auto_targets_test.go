@@ -66,3 +66,28 @@ func TestRunHostAuditSelectiveFormats(t *testing.T) {
 		t.Fatalf("expected report.json not to be written when Formats=[html,cdx]")
 	}
 }
+
+func TestBuildELFCryptoFindingStaticOpenSSL(t *testing.T) {
+	f35 := buildELFCryptoFinding("proc-elf-crypto-nginx-abc", host.ProcessOwner{
+		PID:         1234,
+		Comm:        "nginx",
+		ExePath:     "/usr/sbin/nginx",
+		CryptoHints: []string{"hint:openssl-static-with-mlkem:3.5.5 (static .rodata markers)"},
+	})
+	if f35.EvidenceState != "capable" {
+		t.Fatalf("expected static OpenSSL 3.5.5 nginx to be capable, got %s (%s)", f35.EvidenceState, f35.EvidenceLabel)
+	}
+	if f35.EvidenceModel == nil || f35.EvidenceModel.Capability.Status != "inferred" {
+		t.Fatalf("expected Capability.Status=inferred for static .rodata hint, got %+v", f35.EvidenceModel)
+	}
+
+	f30 := buildELFCryptoFinding("proc-elf-crypto-nginx-old", host.ProcessOwner{
+		PID:         1235,
+		Comm:        "nginx",
+		ExePath:     "/usr/sbin/nginx",
+		CryptoHints: []string{"hint:openssl-static-pre35:3.0.15 (static .rodata markers)"},
+	})
+	if f30.EvidenceState != "unknown" {
+		t.Fatalf("expected static OpenSSL 3.0.15 nginx to be unknown (<3.5), got %s", f30.EvidenceState)
+	}
+}

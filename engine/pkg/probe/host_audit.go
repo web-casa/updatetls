@@ -19,7 +19,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/updatetls/updatetls/engine/pkg/catalog"
@@ -45,7 +44,7 @@ const (
 )
 
 // EngineVersion is overridden at build time via ldflags for tagged releases.
-var EngineVersion = "2.16.0"
+var EngineVersion = "2.17.0"
 
 var trustedBinDirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 
@@ -135,6 +134,11 @@ func resolveConfinedHostDir(hostRoot *os.Root, hostRootDir, absPath string, warn
 }
 
 func readOSPrettyNameAt(hostRoot *os.Root) string {
+	if hostRoot == nil && runtime.GOOS == "windows" {
+		if info, ok := host.ReadWindowsOSInfo(); ok && info.PrettyName != "" {
+			return info.PrettyName
+		}
+	}
 	for _, rel := range []string{"/etc/os-release", "/usr/lib/os-release"} {
 		b, err := readHostFile(hostRoot, rel)
 		if err != nil {
@@ -153,6 +157,11 @@ func readOSPrettyNameAt(hostRoot *os.Root) string {
 // from os-release (e.g., "rocky-9", "rhel-9", "almalinux-9", "debian-13", "ubuntu-24.04") so
 // distro-specific backport rules in versionRanges fire accurately during host and --host-root audits.
 func readNormalizedDistroAt(hostRoot *os.Root) string {
+	if hostRoot == nil && runtime.GOOS == "windows" {
+		if info, ok := host.ReadWindowsOSInfo(); ok && info.NormalizedID != "" {
+			return info.NormalizedID
+		}
+	}
 	for _, rel := range []string{"/etc/os-release", "/usr/lib/os-release"} {
 		b, err := readHostFile(hostRoot, rel)
 		if err != nil {
@@ -194,6 +203,11 @@ func readKernelReleaseAt(hostRoot *os.Root) string {
 }
 
 func readMachineIDAt(hostRoot *os.Root) string {
+	if hostRoot == nil && runtime.GOOS == "windows" {
+		if guid := host.ReadWindowsMachineGUID(); guid != "" {
+			return guid
+		}
+	}
 	for _, p := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
 		if b, err := readHostFile(hostRoot, p); err == nil {
 			if s := strings.TrimSpace(string(b)); s != "" {
@@ -213,22 +227,14 @@ func stableShortHash(s string) string {
 // When running as root (euid==0), it additionally enforces root ownership (Uid==0) and rejects
 // group/world-writable binaries (Mode&0o022 != 0) to prevent untrusted execution.
 func findTrustedBinary(name string, warnings *[]string) (string, bool) {
-	isRoot := os.Geteuid() == 0
 	for _, dir := range trustedBinDirs {
 		cand := filepath.Join(dir, name)
 		st, err := os.Stat(cand)
 		if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0o111 == 0 {
 			continue
 		}
-		if isRoot {
-			if sys, ok := st.Sys().(*syscall.Stat_t); ok {
-				if sys.Uid != 0 || st.Mode().Perm()&0o022 != 0 {
-					if warnings != nil {
-						*warnings = append(*warnings, fmt.Sprintf("skipped untrusted helper binary %s (uid=%d mode=%04o)", cand, sys.Uid, st.Mode().Perm()))
-					}
-					continue
-				}
-			}
+		if !isTrustedHelperOwnedByRoot(st, cand, warnings) {
+			continue
 		}
 		return cand, true
 	}
@@ -505,6 +511,11 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	// 3c. Conservative same-namespace config-vs-mapped-library advisory (never infers from system dpkg/rpm — Codex P1-11)
 	appendConfigLibraryMismatchAdvisories(rep, disc)
 
+	// 3c-win. Native Windows Schannel / CNG TLS 1.3 & PQC policy audit (registry-only, zero writes)
+	if hostRoot == "" && runtime.GOOS == "windows" {
+		appendWindowsSchannelFinding(rep)
+	}
+
 	// 3d. Optional pure-Go static SM2 dual-certificate PEM check (--gm-sign-cert / --gm-enc-cert)
 	var gmCertRedactTerms []string
 	if strings.TrimSpace(opts.GMSignCertFile) != "" || strings.TrimSpace(opts.GMEncCertFile) != "" {
@@ -519,13 +530,22 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	// 4. Bounded concurrent active local/explicit --target handshakes
 	// When --auto-targets is enabled (default on CLI) and no explicit --target or --host-root was given,
 	// safely auto-discover loopback-reachable encrypted listeners so zero-arg `./updatetls probe` produces real Observed Live evidence.
+	usedAutoTargets := false
 	if len(specs) == 0 && opts.AutoTargets && hostRoot == "" {
-		autoRaw := discoverAutoLoopbackTargets(disc.Listeners, runtime.GOOS != "linux" && opts.ProcRoot == "")
+		autoRaw, autoWarns := discoverAutoLoopbackTargetsWithWarnings(disc.Listeners, runtime.GOOS != "linux" && runtime.GOOS != "windows" && opts.ProcRoot == "")
+		rep.Warnings = append(rep.Warnings, autoWarns...)
 		if len(autoRaw) > 0 {
-			if autoSpecs, aErr := wire.ParseTargets(autoRaw, "", false); aErr == nil {
+			autoSpecs, aErr := wire.ParseTargets(autoRaw, "", false)
+			if aErr == nil {
 				specs = autoSpecs
+				usedAutoTargets = true
+			} else {
+				rep.Warnings = append(rep.Warnings, fmt.Sprintf("auto-targets discovery skipped due to target parse error: %v", aErr))
 			}
 		}
+	}
+	if usedAutoTargets {
+		rep.PrivacyBoundary = "Host-local offline mode: zero external telemetry uploaded, zero config edits, zero service reloads. Auto-discovered loopback (--auto-targets) handshakes connect to 127.0.0.1/[::1] local listeners and produce normal local connection logs (pass --auto-targets=false for zero local socket connections)."
 	}
 	// Dynamic global timeout ensures up to MaxProbeTargets (32) all get a fair dial budget unless overridden.
 	if len(specs) > 0 {
@@ -645,14 +665,20 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 }
 
 // discoverAutoLoopbackTargets maps discovered wildcard or loopback LISTEN sockets on standard
-// encrypted service ports to strictly loopback target URLs (capped at 8 targets, deduplicated per port).
+// encrypted service ports to strictly loopback target URLs (deduplicated per port).
 func discoverAutoLoopbackTargets(listeners []host.ListenerEntry, allowFallbackDial bool) []string {
-	const maxAutoTargets = 8
+	out, _ := discoverAutoLoopbackTargetsWithWarnings(listeners, allowFallbackDial)
+	return out
+}
+
+func discoverAutoLoopbackTargetsWithWarnings(listeners []host.ListenerEntry, allowFallbackDial bool) ([]string, []string) {
+	const maxAutoTargets = 10
 	type portCandidate struct {
 		ipv4Host string
 		ipv6Host string
 	}
 	byPort := make(map[int]*portCandidate)
+	var warnings []string
 	recordPort := func(port int, dialHost string, isV6 bool) {
 		c, ok := byPort[port]
 		if !ok {
@@ -708,11 +734,12 @@ func discoverAutoLoopbackTargets(listeners []host.ListenerEntry, allowFallbackDi
 	}
 
 	if len(byPort) == 0 {
-		return nil
+		return nil, warnings
 	}
 
 	orderedPorts := []int{443, 8443, 22, 5432, 3306, 6380, 465, 587, 993, 143}
 	out := make([]string, 0, len(byPort))
+	var skipped []string
 	for _, port := range orderedPorts {
 		c, ok := byPort[port]
 		if !ok {
@@ -726,13 +753,17 @@ func discoverAutoLoopbackTargets(listeners []host.ListenerEntry, allowFallbackDi
 			continue
 		}
 		if u, ok := autoTargetURLForPort(port, dialHost); ok {
-			out = append(out, u)
 			if len(out) >= maxAutoTargets {
-				break
+				skipped = append(skipped, strconv.Itoa(port))
+				continue
 			}
+			out = append(out, u)
 		}
 	}
-	return out
+	if len(skipped) > 0 {
+		warnings = append(warnings, fmt.Sprintf("auto-targets capped at %d loopback ports; skipped ports: %s", maxAutoTargets, strings.Join(skipped, ",")))
+	}
+	return out, warnings
 }
 
 func autoTargetURLForPort(port int, dialHost string) (string, bool) {
@@ -936,6 +967,7 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 	algs := []string{}
 	capStatus := "unknown"
 	joinedHints := strings.ToLower(strings.Join(owner.CryptoHints, " "))
+	staticOpenSSLVer, staticOpenSSLPQC := extractStaticOpenSSLHint(owner.CryptoHints)
 
 	switch {
 	case mappedCapable:
@@ -943,11 +975,20 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 		capStatus = "supported"
 		label = "Runtime Mapped PQC-Capable Library (Activation Unknown)"
 		algs = []string{"X25519MLKEM768"}
+	case staticOpenSSLVer != "" && staticOpenSSLPQC:
+		state = "capable"
+		capStatus = "inferred"
+		label = fmt.Sprintf("Static Embedded OpenSSL %s (ML-KEM Capable · Activation Unknown)", staticOpenSSLVer)
+		algs = []string{"X25519MLKEM768", "ML-KEM"}
 	case strings.Contains(joinedHints, "aws-lc-with-mlkem") || strings.Contains(joinedHints, "boringssl-with-mlkem") || strings.Contains(joinedHints, "rustls-aws-lc-rs"):
 		state = "capable"
 		capStatus = "inferred"
 		label = "Inferred Bundled PQC Crypto (Static ELF Markers)"
 		algs = []string{"X25519MLKEM768"}
+	case staticOpenSSLVer != "" && !staticOpenSSLPQC:
+		state = "unknown"
+		capStatus = "inferred"
+		label = fmt.Sprintf("Static Embedded OpenSSL %s (< 3.5 Native ML-KEM · Verify Live)", staticOpenSSLVer)
 	case mappedPrePQC != "":
 		state = "unknown"
 		capStatus = "inferred"
@@ -994,6 +1035,27 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 	em.PolicyResult = "unknown"
 	f.EvidenceModel = em
 	return f
+}
+
+func extractStaticOpenSSLHint(hints []string) (version string, pqcCapable bool) {
+	for _, h := range hints {
+		for _, prefix := range []struct {
+			tag string
+			pqc bool
+		}{
+			{"hint:openssl-static-with-mlkem:", true},
+			{"hint:openssl-static-pre35:", false},
+		} {
+			if strings.HasPrefix(h, prefix.tag) {
+				rest := strings.TrimPrefix(h, prefix.tag)
+				if sp := strings.IndexByte(rest, ' '); sp > 0 {
+					rest = rest[:sp]
+				}
+				return strings.TrimSpace(rest), prefix.pqc
+			}
+		}
+	}
+	return "", false
 }
 
 func semverAtLeast(v string, wantMaj, wantMin, wantPatch int) bool {
@@ -2527,7 +2589,7 @@ func appendConfigLibraryMismatchAdvisories(rep *HostAuditReport, disc *host.Disc
 	for _, l := range disc.Listeners {
 		for _, owner := range l.Owners {
 			lowHints := strings.ToLower(strings.Join(owner.CryptoHints, " "))
-			if strings.Contains(lowHints, "boringssl") || strings.Contains(lowHints, "aws-lc") || strings.Contains(lowHints, "rustls") {
+			if strings.Contains(lowHints, "boringssl") || strings.Contains(lowHints, "aws-lc") || strings.Contains(lowHints, "rustls") || strings.Contains(lowHints, "openssl-static-with-mlkem") {
 				continue
 			}
 			for _, lib := range owner.CryptoLibs {

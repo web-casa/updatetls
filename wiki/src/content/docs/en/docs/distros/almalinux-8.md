@@ -20,12 +20,14 @@ relations:
     target: openssh
   - type: related
     target: almalinux-10
+  - type: related
+    target: legacy-os-custom-openssl
   - type: compares-with
     target: rocky-linux-8
 sources:
   - src-almalinux-8
 gotcha: AlmaLinux 8 remains under security maintenance until May 2029, but its stock OpenSSL 1.1.1k and OpenSSH 8.0p1 do not implement FIPS 203 ML-KEM; glibc 2.28 also blocks dynamically linked modern scanners.
-upgradePath: Migrate long-lived workloads to AlmaLinux 10 (native OpenSSL 3.5), or terminate public TLS in front of EL8 using Caddy 2.10+ / Envoy / Cloudflare Edge while auditing locally with UpdateTLS's static Go 1.27 binary.
+upgradePath: Migrate long-lived workloads to AlmaLinux 10 (native OpenSSL 3.5), statically compile Nginx against OpenSSL 3.5+ (--with-openssl) without touching system libssl.so.1.1, or terminate TLS via Caddy 2.10+ / OpenLiteSpeed 1.8.4+.
 pqcStatus: unsupported
 verificationTier: upstream_documented
 runtimeTestRequired: false
@@ -94,7 +96,11 @@ AlmaLinux 8 remains under security maintenance until May 2029, so many productio
 
 ## Upgrade & migration path
 
-Plan an in-place or side-by-side migration toward [[almalinux-10]] (native [[openssl-3-5]] + [[openssh]] 9.9+/10). For hosts that must remain on AlmaLinux 8 during transition, offload external HTTPS to a [[caddy]] 2.10+ / [[envoy]] edge proxy or run self-contained Go 1.24+/Rustls services.
+Plan an in-place or side-by-side migration toward [[almalinux-10]] (native [[openssl-3-5]] + [[openssh]] 9.9+/10).
+
+For hosts that must stay on AlmaLinux 8 without modifying `/usr/lib64/libssl.so.1.1`, use either of two safe in-place tracks (full build scripts and symbol-collision checks in [[legacy-os-custom-openssl]]):
+1. **ABI-isolated custom OpenSSL 3.5+ builds:** Compile [[nginx]] statically with `--with-openssl=/usr/local/src/pqc-nginx/openssl-3.5.6` into `/opt/nginx-pqc`, or compile [[apache-httpd]] with `no-shared -fPIC` static OpenSSL + `--enable-mods-static=ssl` under `/opt/httpd-pqc` (using out-of-process `php-fpm` to avoid dual-OpenSSL segfaults);
+2. **Zero-compile bundled-crypto gateways:** Offload HTTPS to [[caddy]] 2.10+, [[openlitespeed]] 1.8.4+ (bundled BoringSSL), or Debian 13 Podman/Docker containers.
 
 ## Verification command
 
@@ -115,4 +121,5 @@ updatetls probe --target 127.0.0.1:443 --out ./almalinux8-audit
 - [[openssl-3-5]] (related)
 - [[openssh]] (related)
 - [[almalinux-10]] (related)
+- [[legacy-os-custom-openssl]] (related)
 - [[rocky-linux-8]] (compares-with)

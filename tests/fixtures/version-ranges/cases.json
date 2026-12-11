@@ -254,6 +254,69 @@
       "product": "nonexistent-crypto-widget",
       "version": "1.0.0",
       "expect": { "matched": false, "state": "unknown", "evidenceState": "unknown" }
+    },
+    {
+      "name": "isolated-getpagespeed-openssl35-rpm",
+      "product": "openssl35-libs",
+      "version": "3.5.6-1.el8",
+      "ecosystem": "rpm",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "openssl-35-native", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "isolated-codeit-openssl-quic-rpm-404",
+      "product": "openssl-quic-libs",
+      "version": "4.0.4-1.codeit.el8",
+      "ecosystem": "rpm",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "openssl-35-native", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "isolated-codeit-libssl-quic-soname-deb",
+      "product": "libssl-quic81.4",
+      "version": "4.0.4-1~codeit+bookworm1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "openssl", "matrixSlug": "openssl-3-5", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "openssl-35-native", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "isolated-codeit-libssl-quic-dev-unmatched",
+      "product": "libssl-quic81.4-dev",
+      "version": "4.0.4-1~codeit+bookworm1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": false, "state": "unknown", "evidenceState": "unknown" }
+    },
+    {
+      "name": "official-haproxy-awslc-package-capable",
+      "product": "haproxy-awslc",
+      "version": "3.2.28-1~noble1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "haproxy", "matrixSlug": "haproxy", "state": "capable", "evidenceState": "capable", "matchedRuleId": "haproxy-awslc-32-capable", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "haproxy-perf-isolated-awslc-libs-rpm",
+      "product": "awslc-libs",
+      "version": "3.6.0-1.el9_ha32",
+      "ecosystem": "rpm",
+      "expect": { "matched": true, "productFamily": "aws-lc", "matrixSlug": "aws-lc", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "awslc-112-default", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "haproxy-perf-isolated-libssl-awslc-deb",
+      "product": "libssl-awslc",
+      "version": "3.6.0-0+ha32+ubuntu24.04u1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "aws-lc", "matrixSlug": "aws-lc", "state": "default_enabled", "evidenceState": "capable", "matchedRuleId": "awslc-112-default", "parseConfidence": "upstream_extracted" }
+    },
+    {
+      "name": "dynamic-postgresql-18-server-pkg",
+      "product": "postgresql-18",
+      "version": "18.1-1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "postgresql", "matrixSlug": "postgresql", "state": "conditional", "evidenceState": "unknown", "matchedRuleId": "pg-18-ssl-groups", "parseConfidence": "upstream_extracted", "hasRequires": true }
+    },
+    {
+      "name": "stock-haproxy-package-stays-conditional",
+      "product": "haproxy",
+      "version": "3.2.8-1",
+      "ecosystem": "dpkg",
+      "expect": { "matched": true, "productFamily": "haproxy", "matrixSlug": "haproxy", "state": "conditional", "evidenceState": "unknown", "matchedRuleId": "haproxy-31-conditional", "parseConfidence": "upstream_extracted", "hasRequires": true }
     }
   ]
 }

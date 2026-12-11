@@ -21,6 +21,8 @@ relations:
     target: openssl-3-5
   - type: related
     target: debian-13
+  - type: related
+    target: legacy-os-custom-openssl
 sources:
   - src-apache-httpd
 gotcha: 历史安全加固模板常包含 `SSLProtocol -all +TLSv1.2`（直接禁用 TLS 1.3 与 ML-KEM）或硬编码经典 `SSLOpenSSLConfCmd Curves`。
@@ -58,6 +60,8 @@ OVH-PVE 真机实测（Ubuntu 24.04 Apache 2.4.58）：`mod_ssl` 将 TLS 1.3 曲
 
 确保开启 TLSv1.3，并在 OpenSSL 3.5+ 主机上配置 `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp384r1`。
 
+若在 AlmaLinux 8 / Rocky 8–9 / Debian 12 / Ubuntu 22.04–24.04 等旧版系统上自编译 `httpd` + `mod_ssl`，推荐先将 OpenSSL 3.5+ 以 `no-shared -fPIC` 编译至 `/opt/openssl-3.5-static`，再用 `--enable-ssl-staticlib-deps --enable-mods-static=ssl` 静态焊入 `/opt/httpd-pqc/bin/httpd`（避免 Ubuntu 24.04/EL9 上的 `libcrypto.so.3` 同 SONAME 劫持），并改用 `php-fpm` 防止双 OpenSSL 冲突（完整步骤见 [[legacy-os-custom-openssl]]）。
+
 ## 实测验证命令
 
 ```bash
@@ -75,3 +79,4 @@ apache2ctl -t && updatetls probe --target "https://127.0.0.1:443?sni=example.com
 
 - [[openssl-3-5]]（prerequisite）
 - [[debian-13]]（related）
+- [[legacy-os-custom-openssl]]（related）

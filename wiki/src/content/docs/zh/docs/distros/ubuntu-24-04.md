@@ -54,7 +54,7 @@ verifyCommand: openssl version && updatetls probe --target 127.0.0.1:443
 
 ## 升级与迁移建议
 
-条件允许时升级至 Ubuntu 26.04 LTS；如需零系统升级过渡，可用 Caddy 2.10+ 静态二进制接管 443 端口。
+条件允许时升级至 Ubuntu 26.04 LTS；如需在 Ubuntu 24.04 原地启用后量子 TLS，可通过 `--with-openssl` 静态编译绑定 OpenSSL 3.5+ 的 Nginx / `/opt/openssl-3.5` RPATH 隔离编译 Apache（见 [[legacy-os-custom-openssl]]），或用 Caddy 2.10+ 静态二进制接管 443 端口。
 
 ## 实测验证命令
 
@@ -75,3 +75,4 @@ openssl version && updatetls probe --target 127.0.0.1:443
 - [[openssl-3-5]]（related）
 - [[openssh]]（related）
 - [[nginx]]（related）
+- [[legacy-os-custom-openssl]]（related）

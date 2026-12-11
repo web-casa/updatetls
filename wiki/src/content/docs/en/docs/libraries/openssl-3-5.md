@@ -16,8 +16,14 @@ aliases:
   - libssl3
   - libssl3t64
   - libcrypto3
-lastReviewed: 2026-12-10
-upstreamCheckedAt: 2026-12-10
+  - openssl35
+  - openssl35-libs
+  - libssl35
+  - openssl-quic
+  - openssl-quic-libs
+  - libssl-quic
+lastReviewed: 2026-12-11
+upstreamCheckedAt: 2026-12-11
 reviewEvery: 180
 relations:
   - type: related
@@ -26,6 +32,8 @@ relations:
     target: nginx
   - type: related
     target: postgresql
+  - type: related
+    target: legacy-os-custom-openssl
 sources:
   - src-openssl-3-5
 gotcha: "Having OpenSSL 3.5 installed does NOT guarantee services use it: OpenLiteSpeed bundles BoringSSL, Go uses stdlib, and explicit `SSL_CTX_set1_groups_list` overrides defaults."
@@ -51,6 +59,12 @@ identifiers:
     - libssl3
     - libssl3t64
     - libcrypto3
+    - openssl35
+    - openssl35-libs
+    - libssl35
+    - openssl-quic
+    - openssl-quic-libs
+    - libssl-quic
 distroRows:
   - target: Debian 13 / Ubuntu 26.04 / RHEL 10
     version: 3.5.x
@@ -75,6 +89,12 @@ versionRanges:
     - libcrypto3
     - libssl4
     - libcrypto4
+    - openssl35
+    - openssl35-libs
+    - libssl35
+    - openssl-quic
+    - openssl-quic-libs
+    - libssl-quic
   aliases:
     - openssl
     - openssl-3-5

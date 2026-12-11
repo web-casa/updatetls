@@ -41,6 +41,9 @@ func TestCatalogLoadsAndEvaluatesPackagesFromSingleSource(t *testing.T) {
 	if !IsTrackedPackage("libssl3t64") || !IsTrackedPackage("tongsuo") || !IsTrackedPackage("openssh-server") {
 		t.Fatalf("expected core packages to be dynamically tracked from catalog")
 	}
+	if !IsTrackedPackage("libssl-quic81.4") || !IsTrackedPackage("postgresql-18") || !IsTrackedPackage("haproxy-awslc") || !IsTrackedPackage("awslc-libs") {
+		t.Fatalf("expected dynamic/isolated crypto packages to be tracked via single-source IsTrackedPackage")
+	}
 	if IsTrackedPackage("postgresql-18-jit") || IsTrackedPackage("definitely-not-crypto") {
 		t.Fatalf("unexpected non-crypto package marked tracked")
 	}

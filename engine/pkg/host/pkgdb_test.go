@@ -69,4 +69,28 @@ V:1.28.0-r0
 	if len(rpmPkgs) != 2 || rpmPkgs[0].Name != "openssh-server" || rpmPkgs[1].Name != "openssl-libs" {
 		t.Fatalf("unexpected rpm parse result: %+v", rpmPkgs)
 	}
+
+	// Verify ABI-isolated third-party PQC packages (haproxy-awslc, CodeIT openssl-quic-libs/libssl-quic*, GetPageSpeed openssl35)
+	isolatedRPM := "openssl35-libs\t3.5.6-1.el8\nopenssl-quic-libs\t4.0.4-1.codeit.el8\nhaproxy-awslc\t3.2.8-1.el9\n"
+	isoRPMPkgs := ParseRPMQueryOutput(isolatedRPM)
+	if len(isoRPMPkgs) != 3 {
+		t.Fatalf("expected 3 isolated RPM crypto pkgs, got %+v", isoRPMPkgs)
+	}
+
+	isolatedDpkg := `Package: libssl-quic81.4
+Status: install ok installed
+Version: 4.0.4-1~codeit+bookworm1
+
+Package: libssl-quic81.4-dev
+Status: install ok installed
+Version: 4.0.4-1~codeit+bookworm1
+
+Package: haproxy-awslc
+Status: install ok installed
+Version: 3.2.8-1~noble1
+`
+	isoDebPkgs := ParseDpkgStatus(strings.NewReader(isolatedDpkg), "/var/lib/dpkg/status")
+	if len(isoDebPkgs) != 2 || isoDebPkgs[0].Name != "haproxy-awslc" || isoDebPkgs[1].Name != "libssl-quic81.4" {
+		t.Fatalf("expected haproxy-awslc and libssl-quic81.4 (skipping -dev), got %+v", isoDebPkgs)
+	}
 }

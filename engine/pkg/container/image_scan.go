@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -16,7 +15,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/updatetls/updatetls/engine/pkg/probe"
@@ -89,7 +87,7 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 		return nil, fmt.Errorf("symlink in parent directory path is rejected for safety")
 	}
 
-	f, err := os.OpenFile(absPath, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, err := openRegularNoFollow(absPath)
 	if err != nil {
 		return nil, fmt.Errorf("safe open image tar failed: %w", err)
 	}

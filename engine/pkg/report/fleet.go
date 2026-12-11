@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -191,7 +190,7 @@ func LoadReportsFromDir(dir string) ([]*HostAuditReport, []string, error) {
 		}
 
 		fullPath := filepath.Join(absDir, name)
-		f, oErr := os.OpenFile(fullPath, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		f, oErr := openRegularNoFollow(fullPath)
 		if oErr != nil {
 			skipped = append(skipped, fmt.Sprintf("%s: %v", name, oErr))
 			continue

@@ -217,14 +217,18 @@ const copy = isZh
       sub: '两步完成服务器后量子体检：先在主机运行一行只读体检命令生成本机报告，再把 report.json 选入下方工作台，即可在浏览器纯本地核验密码证据与升级前后变化。',
       step1Badge: '第 1 步',
       step1Title: '在服务器运行只读体检命令',
-      tabQuick: '一行命令直跑（推荐）',
+      tabQuick: 'Linux 一行直跑',
+      tabWindows: 'Windows (PowerShell)',
       tabOffline: '纯内网离线包',
       tabAdv: '脱敏与升级对比',
+      winHint: '支持 Windows Server 2016 / 2019 / 2022 / 2025 与 Windows 10 / 11（纯 Go 单文件免安装，只读审计 Schannel / CNG 策略、本机监听进程与 PE 密码库）：',
+      winCheck1: '零写入注册表 · 无需安装运行时 · 自动检测 Schannel PQC 与本机环回监听',
+      winCheck2: '生成 .\\updatetls-report\\report.json，直接拖入下方即可本地查看对比',
       copyBtn: '复制命令',
       quickCheck1: '自动校验 SHA-256 并探测本机 22 / 443 / 5432 等加密端口',
       quickCheck2: '免 root 免安装，仅在当前目录生成 ./updatetls-report/',
       scriptSourceLink: '审阅脚本源码 (/probe.sh) ↗',
-      offlineHint: '内网断网服务器：直接下载下方零依赖静态单文件包（v2.16.0），上传至主机解压即跑：',
+      offlineHint: '内网断网服务器：直接下载下方零依赖静态单文件包（v2.17.0），上传至主机解压即跑：',
       releasesLink: '全部平台与历史版本 (GitHub Releases) ↗',
       cliBoundary: '只读安全边界：绝不修改线上配置文件、不重启任何服务、零遥测外发；报告均以 0600 权限写入本机目录。',
       step2Badge: '第 2 步',
@@ -261,14 +265,18 @@ const copy = isZh
       sub: 'Two steps to audit any Linux or macOS host: run the read-only probe command on your server to emit local 0600 artifacts, then load report.json below for 100% browser-local inspection and Before/After Diff.',
       step1Badge: 'STEP 01',
       step1Title: 'Run Read-Only Host Probe on Your Server',
-      tabQuick: 'One-Line Run (Recommended)',
+      tabQuick: 'Linux One-Line',
+      tabWindows: 'Windows (PowerShell)',
       tabOffline: 'Air-Gapped Binary',
       tabAdv: 'Redact & Diff Flags',
+      winHint: 'Supports Windows Server 2016 / 2019 / 2022 / 2025 and Windows 10 / 11 (single static .exe, read-only Schannel/CNG policy, listener & PE binary crypto audit):',
+      winCheck1: 'Zero registry edits · No runtime install · Audits Schannel PQC & local loopback listeners',
+      winCheck2: 'Writes .\\updatetls-report\\report.json — drop it below for 100% browser-local diff',
       copyBtn: 'Copy Command',
       quickCheck1: 'Verifies SHA-256 & auto-probes local 22 / 443 / 5432 encrypted listeners',
       quickCheck2: 'Zero install & no root required — writes ./updatetls-report/ locally',
       scriptSourceLink: 'Audit script (/probe.sh) ↗',
-      offlineHint: 'Air-gapped servers: download the zero-glibc static archive (v2.16.0), copy to host, extract and run:',
+      offlineHint: 'Air-gapped servers: download the zero-glibc static archive (v2.17.0), copy to host, extract and run:',
       releasesLink: 'All platforms & checksums (GitHub Releases) ↗',
       cliBoundary: 'Read-only boundary: Never edits configs, never restarts services, zero telemetry uploaded; writes 0600 artifacts locally.',
       step2Badge: 'STEP 02',
@@ -327,6 +335,9 @@ const copy = isZh
             <div class="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white/8 border border-white/10" role="tablist">
               <button
                 type="button"
+                role="tab"
+                id="tab-audit-quick"
+                aria-controls="pane-audit-quick"
                 data-audit-cli-tab="quick"
                 aria-selected="true"
                 class="px-4 py-1.5 rounded-full bg-[#A5FD02] text-[#111111] text-[13px] font-extrabold transition-colors cursor-pointer"
@@ -335,6 +346,20 @@ const copy = isZh
               </button>
               <button
                 type="button"
+                role="tab"
+                id="tab-audit-windows"
+                aria-controls="pane-audit-windows"
+                data-audit-cli-tab="windows"
+                aria-selected="false"
+                class="px-4 py-1.5 rounded-full text-white/80 hover:text-white text-[13px] font-bold transition-colors cursor-pointer"
+              >
+                {copy.tabWindows}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-audit-offline"
+                aria-controls="pane-audit-offline"
                 data-audit-cli-tab="offline"
                 aria-selected="false"
                 class="px-4 py-1.5 rounded-full text-white/80 hover:text-white text-[13px] font-bold transition-colors cursor-pointer"
@@ -343,6 +368,9 @@ const copy = isZh
               </button>
               <button
                 type="button"
+                role="tab"
+                id="tab-audit-adv"
+                aria-controls="pane-audit-adv"
                 data-audit-cli-tab="adv"
                 aria-selected="false"
                 class="px-4 py-1.5 rounded-full text-white/80 hover:text-white text-[13px] font-bold transition-colors cursor-pointer"
@@ -353,7 +381,7 @@ const copy = isZh
           </div>
 
           <!-- Pane 1 (Default Visible): One-Line Verified Command -->
-          <div data-audit-cli-pane="quick" class="space-y-4">
+          <div id="pane-audit-quick" role="tabpanel" aria-labelledby="tab-audit-quick" data-audit-cli-pane="quick" class="space-y-4">
             <div class="p-4 sm:p-5 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <code id="cli-quick-cmd" class="font-mono text-[15px] sm:text-[16.5px] font-bold text-[#A5FD02] break-all select-all">curl -fsSL https://updatetls.dev/probe.sh | sh</code>
               <button
@@ -382,8 +410,35 @@ const copy = isZh
             </div>
           </div>
 
+          <!-- Pane 1b: Windows / Windows Server PowerShell Command -->
+          <div id="pane-audit-windows" role="tabpanel" aria-labelledby="tab-audit-windows" data-audit-cli-pane="windows" class="hidden space-y-4">
+            <p class="text-[14px] text-white/85">{copy.winHint}</p>
+            <div class="p-4 sm:p-5 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <pre id="cli-win-cmd" class="font-mono text-[13.5px] sm:text-[14px] font-bold text-[#A5FD02] overflow-x-auto leading-relaxed select-all">{`Invoke-WebRequest -Uri "https://github.com/web-casa/updatetls/releases/latest/download/updatetls_windows_amd64.zip" -OutFile updatetls.zip
+Expand-Archive updatetls.zip -DestinationPath .\\updatetls-bin -Force
+.\\updatetls-bin\\updatetls.exe probe --overwrite`}</pre>
+              <button
+                type="button"
+                data-copy-cmd="cli-win-cmd"
+                class="px-5 py-2.5 rounded-full bg-[#A5FD02] hover:bg-white text-[#111111] text-[13.5px] font-extrabold transition-colors shrink-0 cursor-pointer"
+              >
+                {copy.copyBtn}
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px] text-white/80">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="text-[#A5FD02] font-bold">✓</span>
+                <span>{copy.winCheck1}</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="text-[#A5FD02] font-bold">✓</span>
+                <span>{copy.winCheck2}</span>
+              </span>
+            </div>
+          </div>
+
           <!-- Pane 2: Air-Gapped Single Static Binary Direct Downloads -->
-          <div data-audit-cli-pane="offline" class="hidden space-y-4">
+          <div id="pane-audit-offline" role="tabpanel" aria-labelledby="tab-audit-offline" data-audit-cli-pane="offline" class="hidden space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <p class="text-[14px] text-white/85">{copy.offlineHint}</p>
               <a href="https://github.com/web-casa/updatetls/releases" target="_blank" rel="noopener" class="text-[13.5px] text-[#A5FD02] hover:underline font-semibold">
@@ -393,31 +448,37 @@ const copy = isZh
 
             <div class="flex flex-wrap items-center gap-2.5">
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/updatetls_v2.16.0_linux_amd64.tar.gz"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_linux_amd64.tar.gz"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ Linux x86_64 (.tar.gz)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/updatetls_v2.16.0_linux_arm64.tar.gz"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_linux_arm64.tar.gz"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ Linux ARM64 (.tar.gz)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/updatetls_v2.16.0_linux_loong64.tar.gz"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_linux_loong64.tar.gz"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ LoongArch64 (.tar.gz)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/updatetls_v2.16.0_darwin_arm64.tar.gz"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_windows_amd64.zip"
+                class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
+              >
+                ↓ Windows x64 (.zip)
+              </a>
+              <a
+                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/updatetls_v2.17.0_darwin_arm64.tar.gz"
                 class="px-4 py-2 rounded-full bg-white/10 hover:bg-[#A5FD02] hover:text-[#111111] text-[13px] font-bold transition-colors"
               >
                 ↓ macOS Apple Silicon (.tar.gz)
               </a>
               <a
-                href="https://github.com/web-casa/updatetls/releases/download/v2.16.0/SHA256SUMS"
+                href="https://github.com/web-casa/updatetls/releases/download/v2.17.0/SHA256SUMS"
                 class="px-4 py-2 rounded-full border border-white/20 hover:border-[#A5FD02] text-white/85 hover:text-[#A5FD02] font-mono text-[12.5px] font-bold transition-colors"
               >
                 SHA256SUMS
@@ -425,7 +486,7 @@ const copy = isZh
             </div>
 
             <div class="p-4 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <pre id="cli-offline-cmd" class="font-mono text-[13.5px] text-[#A5FD02] overflow-x-auto leading-relaxed">{`tar -xzf updatetls_v2.16.0_*.tar.gz updatetls
+              <pre id="cli-offline-cmd" class="font-mono text-[13.5px] text-[#A5FD02] overflow-x-auto leading-relaxed">{`tar -xzf updatetls_v2.17.0_*.tar.gz updatetls
 ./updatetls probe --overwrite`}</pre>
               <button
                 type="button"
@@ -438,7 +499,7 @@ const copy = isZh
           </div>
 
           <!-- Pane 3: Redaction, Format Filter & Before/After CLI Diff -->
-          <div data-audit-cli-pane="adv" class="hidden space-y-3">
+          <div id="pane-audit-adv" role="tabpanel" aria-labelledby="tab-audit-adv" data-audit-cli-pane="adv" class="hidden space-y-3">
             <div class="p-4 rounded-2xl bg-black/55 border border-white/12 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <pre id="cli-go-cmd" class="font-mono text-[13.5px] text-[#A5FD02] overflow-x-auto leading-relaxed">{isZh
                 ? `# 1. 全量脱敏直跑（隐藏主机名、内网 IP 与证书主体，适合外发评审）
@@ -1197,13 +1258,24 @@ curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
       reader.readAsText(file);
     }
 
+    const defaultLabelBefore = document.getElementById('label-before')?.textContent || '';
+    const defaultLabelAfter = document.getElementById('label-after')?.textContent || '';
+
     document.getElementById('file-before')?.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement | null;
-      handleUpload('before', input?.files?.[0]);
+      try {
+        handleUpload('before', input?.files?.[0]);
+      } finally {
+        if (input) input.value = '';
+      }
     });
     document.getElementById('file-after')?.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement | null;
-      handleUpload('after', input?.files?.[0]);
+      try {
+        handleUpload('after', input?.files?.[0]);
+      } finally {
+        if (input) input.value = '';
+      }
     });
 
     document.getElementById('btn-demo-diff')?.addEventListener('click', () => {
@@ -1213,12 +1285,15 @@ curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
       hasRealBaseline = false;
       hasRealCompare = false;
       selectedFindingId = 'live-local-tls';
+      setText('label-before', defaultLabelBefore);
+      setText('label-after', defaultLabelAfter);
       renderAll();
     });
 
     document.getElementById('btn-clear-diff')?.addEventListener('click', () => {
       compareReport = null;
       hasRealCompare = false;
+      setText('label-after', defaultLabelAfter);
       renderAll();
     });
 
@@ -1229,6 +1304,8 @@ curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
       isRealLocal = false;
       hasRealBaseline = false;
       hasRealCompare = false;
+      setText('label-before', defaultLabelBefore);
+      setText('label-after', defaultLabelAfter);
       const msg = document.getElementById('import-msg');
       if (msg) {
         if (cleared) {
@@ -1450,8 +1527,34 @@ curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
       const a = document.createElement('a');
       a.href = url;
       a.download = `cbom-${specVersion}-${rep.hostname.replace(/[^a-z0-9.-]/gi, '_')}.cyclonedx.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    async function copyWithFallback(text: string): Promise<boolean> {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const legacyExec = (document as unknown as { execCommand?: (cmd: string) => boolean }).execCommand;
+        const ok = legacyExec ? legacyExec.call(document, 'copy') : false;
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
     }
 
     document.getElementById('btn-print-pdf')?.addEventListener('click', () => window.print());
@@ -1482,8 +1585,8 @@ curl -fsSL https://updatetls.dev/probe.sh | sh -s -- --redact
         const text = document.getElementById(targetId)?.textContent?.trim() || '';
         if (!text) return;
         const orig = btn.textContent || '';
-        await navigator.clipboard.writeText(text);
-        btn.textContent = isZh ? '已复制 ✓' : 'Copied ✓';
+        const ok = await copyWithFallback(text);
+        btn.textContent = ok ? (isZh ? '已复制 ✓' : 'Copied ✓') : (isZh ? '请手动复制' : 'Select manually');
         setTimeout(() => (btn.textContent = orig), 1400);
       });
     });

@@ -54,7 +54,7 @@ Bookworm 官方源自带 OpenSSL 3.0.15 与 OpenSSH 9.2（仅支持非 NIST 标�
 
 ## 升级与迁移建议
 
-计划升级至 Debian 13 (Trixie)，或在不动系统库的前提下前置 Caddy 2.10+（Go 1.24+ 静态编译）终结 HTTPS。
+计划升级至 Debian 13 (Trixie)；若短期保留 Debian 12，可通过 `--with-openssl` 静态编译绑定 OpenSSL 3.5+ 的 Nginx（见 [[legacy-os-custom-openssl]]），或前置 Caddy 2.10+（Go 1.24+ 静态编译）终结 HTTPS。
 
 ## 实测验证命令
 
@@ -75,3 +75,4 @@ updatetls probe --target 127.0.0.1:443 --sni example.com
 - [[openssl-3-5]]（related）
 - [[openssh]]（related）
 - [[nginx]]（related）
+- [[legacy-os-custom-openssl]]（related）

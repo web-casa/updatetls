@@ -24,36 +24,7 @@ type InstalledCryptoPkg struct {
 }
 
 func isTrackedCryptoPkg(name string) bool {
-	low := strings.ToLower(strings.TrimSpace(name))
-	if low == "" {
-		return false
-	}
-	// Single source of truth: tracked crypto packages derived from embedded data/pqc-matrix.json versionRanges
-	if catalog.IsTrackedPackage(low) {
-		return true
-	}
-	return isPostgresServerPkg(low)
-}
-
-// isPostgresServerPkg matches PostgreSQL server packages strictly (postgresql, postgresql-server, postgresql-17, postgresql-18)
-// without matching extensions/helpers such as postgresql-18-jit or postgresql-client-18 (Codex P2-6).
-func isPostgresServerPkg(low string) bool {
-	if low == "postgresql" || low == "postgresql-server" {
-		return true
-	}
-	if !strings.HasPrefix(low, "postgresql-") {
-		return false
-	}
-	suffix := strings.TrimPrefix(low, "postgresql-")
-	if suffix == "" {
-		return false
-	}
-	for i := 0; i < len(suffix); i++ {
-		if suffix[i] < '0' || suffix[i] > '9' {
-			return false
-		}
-	}
-	return true
+	return catalog.IsTrackedPackage(name)
 }
 
 // ParseDpkgStatus parses Debian/Ubuntu /var/lib/dpkg/status content strictly read-only in pure Go.

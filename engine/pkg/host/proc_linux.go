@@ -88,9 +88,10 @@ func DiscoverListenersAndProcesses(procRoot string) *DiscoveryResult {
 		res.Warnings = append(res.Warnings, scanWarn)
 	}
 
-	// Inspect each matched PID once (deduplicated) under a shared time/byte/library budget (Codex P2-6)
+	// Inspect each matched PID once (deduplicated) under a shared time/byte/library budget (Codex P2-6 & Pi P2-5)
 	pidCache := make(map[int]ProcessOwner)
 	libCache := make(map[string]libVersionCacheEntry)
+	exeCache := make(map[string]*ELFInspectResult)
 	budget := &libScanBudget{
 		deadline:       time.Now().Add(MaxProcScanDuration),
 		remainingBytes: MaxTotalLibVersionBytes,
@@ -99,7 +100,7 @@ func DiscoverListenersAndProcesses(procRoot string) *DiscoveryResult {
 	for _, pids := range inodeToPIDs {
 		for _, pid := range pids {
 			if _, ok := pidCache[pid]; !ok {
-				pidCache[pid] = inspectPID(procRoot, pid, libCache, budget)
+				pidCache[pid] = inspectPID(procRoot, pid, libCache, exeCache, budget)
 			}
 		}
 	}
@@ -340,7 +341,7 @@ func readPIDStartTime(procRoot string, pid int) string {
 	return ""
 }
 
-func inspectPID(procRoot string, pid int, libCache map[string]libVersionCacheEntry, budget *libScanBudget) ProcessOwner {
+func inspectPID(procRoot string, pid int, libCache map[string]libVersionCacheEntry, exeCache map[string]*ELFInspectResult, budget *libScanBudget) ProcessOwner {
 	owner := ProcessOwner{PID: pid}
 	pidDir := filepath.Join(procRoot, strconv.Itoa(pid))
 	startBefore := readPIDStartTime(procRoot, pid)
@@ -377,13 +378,33 @@ func inspectPID(procRoot string, pid int, libCache map[string]libVersionCacheEnt
 		owner.InspectError = "permission denied reading /proc/<pid>/maps"
 	}
 
-	// Inspect the executable via /proc/<pid>/exe handle directly (works even across deleted/renamed paths where permitted)
-	if elfRes, err := InspectExecutable(exeLinkPath); err == nil && elfRes != nil {
+	// Inspect the executable via /proc/<pid>/exe handle directly, deduplicating by dev:inode across multi-worker daemons (Pi P2-5)
+	var exeKey string
+	if st, stErr := os.Stat(exeLinkPath); stErr == nil {
+		if sys, ok := st.Sys().(*syscall.Stat_t); ok {
+			exeKey = fmt.Sprintf("%d:%d:%d", sys.Dev, sys.Ino, st.Size())
+		}
+	}
+	var elfRes *ELFInspectResult
+	var elfErr error
+	if exeKey != "" {
+		if cached, ok := exeCache[exeKey]; ok {
+			elfRes = cached
+		} else {
+			elfRes, elfErr = InspectExecutable(exeLinkPath)
+			if elfErr == nil && elfRes != nil {
+				exeCache[exeKey] = elfRes
+			}
+		}
+	} else {
+		elfRes, elfErr = InspectExecutable(exeLinkPath)
+	}
+	if elfErr == nil && elfRes != nil {
 		owner.GoVersion = elfRes.GoVersion
 		owner.DTNeeded = elfRes.DTNeeded
 		owner.CryptoHints = elfRes.CryptoHints
-	} else if err != nil && owner.InspectError == "" {
-		owner.InspectError = "executable inspection skipped: " + err.Error()
+	} else if elfErr != nil && owner.InspectError == "" {
+		owner.InspectError = "executable inspection skipped: " + elfErr.Error()
 	}
 
 	// Guard against PID reuse during inspection: discard ALL attributed fields if start time changed (Pi P2-13)

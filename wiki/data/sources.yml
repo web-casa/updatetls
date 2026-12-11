@@ -321,3 +321,58 @@ sources:
     publisher: UnionTech (统信软件)
     url: https://www.chinauos.com/resource/download-server
     verifiedAt: 2026-12-10
+  src-nginx-custom-openssl:
+    title: "Building NGINX from Sources (Static OpenSSL Build Flag)"
+    publisher: F5 NGINX
+    url: https://nginx.org/en/docs/configure.html
+    verifiedAt: 2026-12-11
+  src-apache-mod-ssl-build:
+    title: "Apache HTTP Server 2.4 Compiling and Installing (Custom OpenSSL Prefix & RPATH)"
+    publisher: Apache Software Foundation
+    url: https://httpd.apache.org/docs/2.4/install.html
+    verifiedAt: 2026-12-11
+  src-nginx-build-cli:
+    title: nginx-build — Automated NGINX Source Builder with Custom OpenSSL
+    publisher: Tatsuhiko Kubo (cubicdaiya)
+    url: https://github.com/cubicdaiya/nginx-build
+    verifiedAt: 2026-12-11
+  src-centminmod:
+    title: Centmin Mod Enterprise Linux Automated NGINX & Custom TLS Stack
+    publisher: Centmin Mod
+    url: https://github.com/centminmod/centminmod
+    verifiedAt: 2026-12-11
+  src-nfpm:
+    title: nFPM — Zero-Dependency DEB, RPM, and APK Packager
+    publisher: GoReleaser
+    url: https://github.com/goreleaser/nfpm
+    verifiedAt: 2026-12-11
+  src-oqs-provider:
+    title: Open Quantum Safe oqs-provider for OpenSSL 3
+    publisher: Open Quantum Safe (Linux Foundation PQCA)
+    url: https://github.com/open-quantum-safe/oqs-provider
+    verifiedAt: 2026-12-11
+  src-angie-webserver:
+    title: Angie Open-Source Web Server & Reverse Proxy Documentation
+    publisher: Web Server LLC
+    url: https://github.com/webserver-llc/angie
+    verifiedAt: 2026-12-11
+  src-codeit-repo:
+    title: CodeIT Signed RPM & DEB Repository (NGINX, Apache HTTP/3 & Isolated OpenSSL 4)
+    publisher: CodeIT
+    url: https://codeit.guru/
+    verifiedAt: 2026-12-11
+  src-getpagespeed-repo:
+    title: GetPageSpeed Enterprise Linux & APT Repository (ABI-Isolated OpenSSL 3.5 & NGINX)
+    publisher: GetPageSpeed
+    url: https://www.getpagespeed.com/repo-subscribe
+    verifiedAt: 2026-12-11
+  src-haproxy-perf-repo:
+    title: HAProxy Community Performance Packages (haproxy-awslc & awslc-libs / libssl-awslc)
+    publisher: HAProxy Technologies
+    url: https://www.haproxy.com/download/haproxy/performance/
+    verifiedAt: 2026-12-11
+  src-aws-lc-releases:
+    title: AWS-LC (AWS LibCrypto) Official GitHub Releases
+    publisher: Amazon Web Services
+    url: https://github.com/aws/aws-lc/releases
+    verifiedAt: 2026-12-11

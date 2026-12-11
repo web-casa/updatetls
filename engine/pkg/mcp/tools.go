@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 
 	"github.com/updatetls/updatetls/engine/pkg/catalog"
 	"github.com/updatetls/updatetls/engine/pkg/container"
@@ -612,7 +610,7 @@ func loadSafeReportSingleOpen(p string) (*report.HostAuditReport, error) {
 		return nil, fmt.Errorf("symlink in parent directory path is rejected for safety")
 	}
 
-	f, err := os.OpenFile(absPath, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, err := openRegularNoFollow(absPath)
 	if err != nil {
 		return nil, fmt.Errorf("safe open failed (symlinks rejected): %w", err)
 	}

@@ -9,12 +9,15 @@ summary: High-performance L4/L7 load balancer supporting hybrid ML-KEM when link
 evidence: live_tested
 aliases:
   - haproxy
-lastReviewed: 2026-12-01
-upstreamCheckedAt: 2026-12-10
+  - haproxy-awslc
+lastReviewed: 2026-12-11
+upstreamCheckedAt: 2026-12-11
 reviewEvery: 180
 relations:
   - type: prerequisite
     target: openssl-3-5
+  - type: related
+    target: legacy-os-custom-openssl
 sources:
   - src-haproxy
 gotcha: Setting `ssl-default-bind-curves X25519MLKEM768` on an OpenSSL 3.0 build fails `haproxy -c` config check.
@@ -22,20 +25,21 @@ upgradePath: Check `haproxy -vv` TLS backend first, configure curves with classi
 pqcStatus: capable
 verificationTier: live_tested_ovh_pve
 runtimeTestRequired: true
-minPqcVersion: 3.0+ (OpenSSL 3.5 or AWS-LC)
+minPqcVersion: 3.1+ (OpenSSL 3.5 or AWS-LC)
 defaultEnabledVersion: 3.2 LTS (depends on TLS backend)
 capabilities:
   mlKemTls: Via OpenSSL 3.5 / AWS-LC
   mlDsaSig: Via TLS backend
   x509MlDsa: Via TLS backend
   mtcSupport: Not yet verified
-verifyCommand: haproxy -vv | grep -E "OpenSSL|AWS-LC" && haproxy -c -f /etc/haproxy/haproxy.cfg
+verifyCommand: haproxy -vv | grep -E "USE_OPENSSL_AWSLC|SSL library version|OpenSSL" && haproxy -c -f /etc/haproxy/haproxy.cfg
 versionCommand: haproxy -vv
 identifiers:
   cpe: cpe:2.3:a:haproxy:haproxy:-
   repology: haproxy
   packages:
     - haproxy
+    - haproxy-awslc
 distroRows:
   - target: Debian 13 / RHEL 10
     version: 3.0+ / OpenSSL 3.5
@@ -57,6 +61,7 @@ versionRanges:
   scheme: semver
   packages:
     - haproxy
+    - haproxy-awslc
   aliases:
     - haproxy
   requires:
@@ -64,6 +69,15 @@ versionRanges:
       minVersion: 3.5.0
       note: Requires OpenSSL 3.5+ or AWS-LC build with ssl-default-bind-curves.
   rules:
+    - id: haproxy-awslc-32-capable
+      min: 3.2.0
+      packageMatch:
+        - haproxy-awslc
+      state: capable
+      evidenceState: capable
+      algorithms:
+        - X25519MLKEM768
+      label: Capable (Official haproxy-awslc Bundled AWS-LC; Verify Bind Curve Config)
     - id: haproxy-31-conditional
       min: 3.1.0
       state: conditional
@@ -89,7 +103,7 @@ High-performance L4/L7 load balancer supporting hybrid ML-KEM when linked agains
 
 | Dimension | Support |
 | --- | --- |
-| Minimum PQC version | `3.0+ (OpenSSL 3.5 or AWS-LC)` |
+| Minimum PQC version | `3.1+ (OpenSSL 3.5 or AWS-LC)` |
 | Default enabled | `3.2 LTS (depends on TLS backend)` |
 | ML-KEM (TLS 1.3) | Via OpenSSL 3.5 / AWS-LC |
 | ML-DSA signatures | Via TLS backend |
@@ -102,7 +116,7 @@ Setting `ssl-default-bind-curves X25519MLKEM768` on an OpenSSL 3.0 build fails `
 
 ## Upgrade & migration path
 
-Check `haproxy -vv` TLS backend first, configure curves with classical tail, and validate via `haproxy -c -f /etc/haproxy/haproxy.cfg`.
+Check `haproxy -vv` TLS backend first, configure curves with classical tail, and validate via `haproxy -c -f /etc/haproxy/haproxy.cfg`. On legacy hosts (EL8 / Debian 12 / Ubuntu 24.04), compile HAProxy against `/opt/openssl-3.5` or [[aws-lc]] using `SSL_INC`, `SSL_LIB`, and `ADDLIB="-Wl,-rpath,..."` (see [[legacy-os-custom-openssl]]).
 
 ## Verification command
 
@@ -120,3 +134,4 @@ haproxy -vv | grep -E "OpenSSL|AWS-LC" && haproxy -c -f /etc/haproxy/haproxy.cfg
 ## Related entries
 
 - [[openssl-3-5]] (prerequisite)
+- [[legacy-os-custom-openssl]] (related)

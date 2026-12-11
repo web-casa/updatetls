@@ -19,6 +19,7 @@ func TestParseArtifactFormats(t *testing.T) {
 		{"json,html,cdx", []string{"report.json", "cbom.cyclonedx.json", "report.html"}, false},
 		{"markdown,sarif,cbom", []string{"cbom.cyclonedx.json", "report.sarif.json", "report.md"}, false},
 		{"html,all", artifactFilenames, false},
+		{"all,xml", nil, true},
 		{"html,xml", nil, true},
 		{" , , ", nil, true},
 	}

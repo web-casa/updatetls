@@ -85,7 +85,7 @@ Because glibc is 2.28, tools compiled against newer Linux distros fail to launch
 
 ## Upgrade & migration path
 
-Migrate long-term workloads to Rocky Linux 10 (OpenSSL 3.5), or offload public TLS to Caddy 2.10+ / Envoy built with modern BoringSSL.
+Migrate long-term workloads to Rocky Linux 10 (OpenSSL 3.5), statically compile Nginx against OpenSSL 3.5+ without touching system `libssl.so.1.1` (see [[legacy-os-custom-openssl]]), or offload public TLS to Caddy 2.10+ / OpenLiteSpeed 1.8.4+.
 
 ## Verification command
 
@@ -105,3 +105,4 @@ updatetls probe --target 127.0.0.1:443 --out ./el8-audit
 - [[openssl-3-5]] (related)
 - [[openssh]] (related)
 - [[nginx]] (related)
+- [[legacy-os-custom-openssl]] (related)

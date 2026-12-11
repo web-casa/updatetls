@@ -566,4 +566,68 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     expect(xssTriggered).toBeUndefined();
     await expect(page.locator('#obs-advanced-grid img, #obs-advanced-grid script, #obs-advanced-grid svg')).toHaveCount(0);
   });
+
+  test('legacy OS custom OpenSSL 3.5+ / AWS-LC / BoringSSL / isolated repo playbook & generator tracks work end-to-end', async ({ page, request }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/zh/docs/guides/legacy-os-custom-openssl/', { waitUntil: 'networkidle' });
+    await expect(page.locator('h1')).toContainText('OpenSSL 3.5 / AWS-LC / BoringSSL');
+    await expect(page.locator('main')).toContainText('--with-openssl');
+    await expect(page.locator('main')).toContainText('haproxy-awslc');
+    await expect(page.locator('main')).toContainText('repo.codeit.guru');
+    await expect(page.locator('main')).toContainText('-lstdc++');
+
+    const mdRes = await request.get('/zh/docs/guides/legacy-os-custom-openssl.md');
+    expect(mdRes.status()).toBe(200);
+    const mdTxt = await mdRes.text();
+    expect(mdTxt).toContain('--with-openssl');
+    expect(mdTxt).toContain('haproxy-awslc');
+    expect(mdTxt).toContain('boringssl');
+
+    await page.goto('/zh/generator/?os=almalinux-8&service=nginx&policy=pqc-preferred', { waitUntil: 'networkidle' });
+    await expect(page.locator('#gen-custom-build-card')).toBeVisible();
+    await expect(page.locator('#gen-custom-build-pane')).toBeHidden();
+    await expect(page.locator('#gen-artifact-content')).not.toContainText('X25519MLKEM768');
+
+    await page.locator('#btn-toggle-custom-openssl').click();
+    await expect(page.locator('#gen-custom-build-pane')).toBeVisible();
+    await expect(page.locator('#gen-custom-build-script')).toContainText('--with-openssl=/usr/local/src/pqc-nginx/openssl-3.5.6');
+    await expect(page.locator('#gen-custom-build-script')).toContainText('--prefix=/opt/nginx-pqc');
+    await expect(page.locator('#gen-artifact-content')).toContainText('X25519MLKEM768');
+
+    // Switch Nginx track to Google BoringSSL -> verify CMake+Ninja+-lstdc++ & BoringSSL-safe curve list (no SecP256r1MLKEM768)
+    await page.locator('[data-custom-track="boringssl"]').click();
+    await expect(page.locator('#gen-custom-build-script')).toContainText('google/boringssl.git');
+    await expect(page.locator('#gen-custom-build-script')).toContainText('-lstdc++');
+    await expect(page.locator('#gen-artifact-content')).toContainText('X25519MLKEM768:X25519:prime256v1:secp384r1');
+    await expect(page.locator('#gen-artifact-content')).not.toContainText('SecP256r1MLKEM768');
+
+    // Switch Nginx track to AWS-LC -> verify AWS-LC v5.16.0 CMake build
+    await page.locator('[data-custom-track="awslc"]').click();
+    await expect(page.locator('#gen-custom-build-script')).toContainText('aws-lc-5.16.0');
+    await expect(page.locator('#gen-artifact-content')).toContainText('SecP256r1MLKEM768');
+
+    // Switch Nginx track to CodeIT isolated RPM/DEB repo -> verify setup --print & dnf module stream
+    await page.locator('[data-custom-track="repo-isolated"]').click();
+    await expect(page.locator('#gen-custom-build-script')).toContainText('repo.codeit.guru/setup');
+    await expect(page.locator('#gen-custom-build-script')).toContainText('nginx:codeit-stable');
+
+    // Switch to Apache HTTPD -> verify static OpenSSL SONAME-safe build & isolated /opt/httpd-pqc rollback
+    await page.locator('[data-svc-opt="apache-httpd"]').click();
+    await page.locator('[data-custom-track="openssl35"]').click();
+    await expect(page.locator('#gen-custom-build-script')).toContainText('--enable-mods-static=ssl');
+    await expect(page.locator('#gen-rollback')).toContainText('/opt/httpd-pqc/conf/extra/pqc-ssl.conf');
+
+    // Switch to HAProxy on AlmaLinux 8 -> defaults to static AWS-LC (USE_OPENSSL_AWSLC=1) into /opt/haproxy-pqc
+    await page.locator('[data-svc-opt="haproxy"]').click();
+    await expect(page.locator('#gen-custom-build-script')).toContainText('USE_OPENSSL_AWSLC=1');
+    await expect(page.locator('#gen-custom-build-script')).toContainText('PREFIX=/opt/haproxy-pqc');
+    await expect(page.locator('#gen-verify')).toContainText('/opt/haproxy-pqc/sbin/haproxy');
+
+    // Switch OS to Ubuntu 24.04 on HAProxy -> offers official zero-compile haproxy-awslc performance repo
+    await page.locator('[data-os-opt="ubuntu-2404"]').click();
+    await expect(page.locator('#gen-custom-build-script')).toContainText('apt-get install -y haproxy-awslc');
+    expect(errors).toEqual([]);
+  });
 });

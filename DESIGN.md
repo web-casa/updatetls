@@ -1,7 +1,7 @@
 # UpdateTLS Design System
 
 **World**: Axnix — Framer-grade cryptographic readiness product site & knowledge base.
-**Version**: v2.16.0 (2026-12).
+**Version**: v2.17.0 (2026-12).
 
 ## Brand Identity & Architecture
 - **Brand Mark (`#09 Shackle Lift`)**: `#141414` squircle (`rx=10` with `14%` subtle inner rim) pairing a white padlock body with a `#A5FD02` neon-lime upward shackle arrow (`public/favicon.svg` & `wiki/public/favicon.svg`).

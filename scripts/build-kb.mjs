@@ -33,6 +33,10 @@ const VALID_RELATIONS = new Set(['related', 'prerequisite', 'compares-with', 'su
 const taxonomyDoc = YAML.parse(fs.readFileSync(path.join(WIKI_DIR, 'data/taxonomy.yml'), 'utf8'));
 const sourcesDoc = YAML.parse(fs.readFileSync(path.join(WIKI_DIR, 'data/sources.yml'), 'utf8'));
 const topicsById = new Map(taxonomyDoc.topics.map((t) => [t.id, t]));
+const VALID_KINDS = new Set([
+  'about',
+  ...(taxonomyDoc.topics || []).map((t) => t.category).filter(Boolean),
+]);
 const sourcesById = sourcesDoc.sources || {};
 
 function walkMarkdown(dir) {
@@ -94,11 +98,17 @@ const parseLocale = (files, locale) => {
     }
     const segs = rel.split('/');
     const dirTopic = segs.length > 1 ? segs[0] : null;
+    if (!VALID_KINDS.has(fm.kind)) {
+      errors.push(`[${locale}] ${rel}: invalid kind "${fm.kind}"`);
+    }
     if (fm.kind !== 'about') {
       if (!fm.topic || !topicsById.has(fm.topic)) {
         errors.push(`[${locale}] ${rel}: unknown topic "${fm.topic}"`);
       } else if (dirTopic !== fm.topic) {
         errors.push(`[${locale}] ${rel}: directory "${dirTopic}" does not match frontmatter topic "${fm.topic}"`);
+      }
+      if (!Array.isArray(fm.sources) || fm.sources.length === 0) {
+        errors.push(`[${locale}] ${rel}: non-about entry must cite at least one source in frontmatter sources`);
       }
     }
     if (!VALID_EVIDENCE_GRADES.has(fm.evidence)) {
@@ -138,6 +148,9 @@ for (const [rel, enRec] of en.byRel) {
   }
   if (zhRec.fm.id !== enRec.fm.id) {
     errors.push(`[parity] id mismatch on ${rel}: en=${enRec.fm.id}, zh=${zhRec.fm.id}`);
+  }
+  if (zhRec.fm.kind !== enRec.fm.kind) {
+    errors.push(`[parity] kind mismatch on ${rel}: en=${enRec.fm.kind}, zh=${zhRec.fm.kind}`);
   }
   if (zhRec.fm.topic !== enRec.fm.topic) {
     errors.push(`[parity] topic mismatch on ${rel}: en=${enRec.fm.topic}, zh=${zhRec.fm.topic}`);
@@ -229,7 +242,23 @@ for (const rec of en.byRel.values()) {
     if (minT && maxT && cmpTuple(minT, maxT) >= 0) {
       errors.push(`[versionRanges] ${rec.fm.id}/${rule.id}: min "${rule.min}" >= maxExclusive "${rule.maxExclusive}"`);
     }
-    if (!rule.min && !rule.maxExclusive && !(rule.distroMatch && rule.distroMatch.length)) {
+    if (rule.packageMatch !== undefined) {
+      if (!Array.isArray(rule.packageMatch) || rule.packageMatch.length === 0) {
+        errors.push(`[versionRanges] ${rec.fm.id}/${rule.id}: packageMatch must be a non-empty array when set`);
+      } else {
+        const declared = new Set(
+          [rec.fm.id, vr.productFamily, ...(vr.packages || []), ...(vr.aliases || [])]
+            .filter(Boolean)
+            .map((x) => String(x).toLowerCase())
+        );
+        for (const pm of rule.packageMatch) {
+          if (!declared.has(String(pm).toLowerCase())) {
+            errors.push(`[versionRanges] ${rec.fm.id}/${rule.id}: packageMatch "${pm}" not declared in packages/aliases`);
+          }
+        }
+      }
+    }
+    if (!rule.min && !rule.maxExclusive && !(rule.distroMatch && rule.distroMatch.length) && !(rule.packageMatch && rule.packageMatch.length)) {
       sawUnconditionalCatchAll = true;
     }
   }
@@ -242,12 +271,13 @@ if (errors.length > 0) {
 }
 
 // Compile deterministic, 100%-backward-compatible pqc-matrix.json
-const existing = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/pqc-matrix.json'), 'utf8'));
-const existingOrder = new Map(existing.items.map((it, idx) => [it.slug, idx]));
+const existingPath = path.join(ROOT, 'data/pqc-matrix.json');
+const existing = fs.existsSync(existingPath) ? JSON.parse(fs.readFileSync(existingPath, 'utf8')) : { items: [] };
+const existingOrder = new Map((existing.items || []).map((it, idx) => [it.slug, idx]));
 
 const compiledItems = [];
 for (const enRec of en.byRel.values()) {
-  if (enRec.fm.kind === 'about') continue;
+  if (enRec.fm.kind === 'about' || enRec.fm.kind === 'guide') continue;
   const zhRec = zh.byRel.get(enRec.rel);
   const fm = enRec.fm;
   const zfm = zhRec.fm;

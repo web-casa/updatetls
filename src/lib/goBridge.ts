@@ -4,6 +4,34 @@ import { existsSync } from 'node:fs';
 
 const MAX_SCAN_RESPONSE_BYTES = 512 * 1024;
 const REMOTE_SCAN_TIMEOUT_MS = 13_500;
+const TOTAL_REMOTE_BUDGET_MS = 14_500;
+const IPV6_ASSIST_MAX_TIMEOUT_MS = 6_500;
+const IPV6_ASSIST_MIN_BUDGET_MS = 2_000;
+const IPV6_ASSIST_SERIALIZE_RESERVE_MS = 500;
+
+export interface DualStackEndpointSummary {
+  ip?: string;
+  family?: string;
+  tlsVersion?: string;
+  negotiatedGroup?: string;
+  isHybridMlKem?: boolean;
+  isPureMlKem?: boolean;
+  leafFingerprintSha256?: string;
+  handshakeMs?: number;
+  error?: string;
+}
+
+export interface DualStackSummary {
+  status?: string;
+  ipv4Count?: number;
+  ipv6Count?: number;
+  primary?: DualStackEndpointSummary;
+  secondary?: DualStackEndpointSummary;
+  differences?: string[];
+  summary?: string;
+  ipv6Assisted?: boolean;
+  observationScope?: string;
+}
 
 export class GoScanError extends Error {
   readonly status: number;
@@ -63,9 +91,112 @@ export interface RunGoScanOptions {
   isDefaultProtocol?: boolean;
 }
 
+function isValidEndpointHandshake(ep: unknown, expectedFamily: 'ipv4' | 'ipv6'): ep is DualStackEndpointSummary {
+  if (!ep || typeof ep !== 'object' || Array.isArray(ep)) return false;
+  const obj = ep as DualStackEndpointSummary;
+  if (obj.family !== expectedFamily) return false;
+  if (typeof obj.error === 'string' && obj.error.trim().length > 0) return false;
+  if (typeof obj.ip !== 'string' || obj.ip.trim().length === 0) return false;
+  if (typeof obj.tlsVersion !== 'string' || obj.tlsVersion.trim().length === 0) return false;
+  if (typeof obj.negotiatedGroup !== 'string' || obj.negotiatedGroup.trim().length === 0) return false;
+  return true;
+}
+
+export function shouldAttemptIpv6Assist(
+  primaryResult: Record<string, unknown>,
+  opts?: RunGoScanOptions
+): boolean {
+  if (opts?.protocol && opts.protocol !== 'https') return false;
+  const ds = primaryResult.dualStack as DualStackSummary | undefined;
+  if (!ds || typeof ds !== 'object' || Array.isArray(ds)) return false;
+  if (ds.status !== 'dual_stack_secondary_unreachable') return false;
+  if (typeof ds.ipv6Count !== 'number' || ds.ipv6Count <= 0) return false;
+  if (!isValidEndpointHandshake(ds.primary, 'ipv4')) return false;
+  if (!ds.secondary || ds.secondary.family !== 'ipv6') return false;
+  return true;
+}
+
+/**
+ * Merges a verified IPv6 handshake from an auxiliary IPv6-capable scanner worker into
+ * a primary IPv4-only scanner result, preserving exact Go dual-stack comparison semantics
+ * (`dual_stack_consistent` / `dual_stack_different`) while explicitly marking cross-node provenance.
+ */
+export function mergeIpv6AssistedDualStack(
+  primaryResult: Record<string, unknown>,
+  ipv6Result: Record<string, unknown>
+): Record<string, unknown> {
+  if (!shouldAttemptIpv6Assist(primaryResult)) return primaryResult;
+  const primaryDs = primaryResult.dualStack as DualStackSummary;
+  const auxDs = ipv6Result.dualStack as DualStackSummary | undefined;
+  if (!auxDs || typeof auxDs !== 'object' || Array.isArray(auxDs)) return primaryResult;
+
+  const auxIpv6 = isValidEndpointHandshake(auxDs.secondary, 'ipv6')
+    ? auxDs.secondary
+    : isValidEndpointHandshake(auxDs.primary, 'ipv6')
+      ? auxDs.primary
+      : null;
+
+  if (!auxIpv6 || !primaryDs.primary) return primaryResult;
+
+  const p = primaryDs.primary;
+  const s: DualStackEndpointSummary = {
+    ip: auxIpv6.ip,
+    family: 'ipv6',
+    tlsVersion: auxIpv6.tlsVersion,
+    negotiatedGroup: auxIpv6.negotiatedGroup,
+    isHybridMlKem: Boolean(auxIpv6.isHybridMlKem),
+    isPureMlKem: Boolean(auxIpv6.isPureMlKem),
+    leafFingerprintSha256: typeof auxIpv6.leafFingerprintSha256 === 'string' ? auxIpv6.leafFingerprintSha256 : '',
+    handshakeMs: typeof auxIpv6.handshakeMs === 'number' ? auxIpv6.handshakeMs : undefined,
+  };
+
+  const differences: string[] = [];
+  if (p.tlsVersion !== s.tlsVersion) {
+    differences.push(`tls_version (${p.tlsVersion} vs ${s.tlsVersion})`);
+  }
+  if (p.negotiatedGroup !== s.negotiatedGroup) {
+    differences.push(`negotiated_group (${p.negotiatedGroup} vs ${s.negotiatedGroup})`);
+  }
+  const pHasPqc = Boolean(p.isHybridMlKem || p.isPureMlKem);
+  const sHasPqc = Boolean(s.isHybridMlKem || s.isPureMlKem);
+  if (pHasPqc !== sHasPqc) {
+    differences.push('pqc_key_exchange_support_differs');
+  }
+  if (
+    typeof p.leafFingerprintSha256 === 'string' &&
+    p.leafFingerprintSha256.length > 0 &&
+    typeof s.leafFingerprintSha256 === 'string' &&
+    s.leafFingerprintSha256.length > 0 &&
+    p.leafFingerprintSha256 !== s.leafFingerprintSha256
+  ) {
+    differences.push('leaf_certificate_differs');
+  }
+
+  const status = differences.length === 0 ? 'dual_stack_consistent' : 'dual_stack_different';
+  const summary =
+    differences.length === 0
+      ? `Cross-node dual-stack observation: primary ipv4 (${p.ip}) and IPv6-assisted secondary ipv6 (${s.ip}) negotiated matching ${p.tlsVersion} / ${p.negotiatedGroup} and leaf certificate.`
+      : `Cross-node dual-stack observation: primary ipv4 (${p.ip}) and IPv6-assisted secondary ipv6 (${s.ip}) exhibited observable differences: ${differences.join('; ')}.`;
+
+  return {
+    ...primaryResult,
+    dualStack: {
+      ...primaryDs,
+      status,
+      secondary: s,
+      differences,
+      summary,
+      ipv6Assisted: true,
+      observationScope: 'cross_node_ipv6_assisted',
+    },
+  };
+}
+
 async function runRemoteScannerWorker(
   remoteBaseUrl: string,
+  token: string,
   host: string,
+  timeoutMs: number,
   signal?: AbortSignal,
   opts?: RunGoScanOptions
 ): Promise<Record<string, unknown>> {
@@ -76,18 +207,17 @@ async function runRemoteScannerWorker(
       throw new Error('invalid scheme');
     }
   } catch {
-    console.error('[updatetls] invalid SCANNER_REMOTE_URL configuration');
+    console.error('[updatetls] invalid remote scanner URL configuration');
     throw new GoScanError(503, 'Probe engine is misconfigured.');
   }
 
-  const token = process.env.SCANNER_INTERNAL_TOKEN?.trim() || '';
   if (token.length < 16) {
-    console.error('[updatetls] SCANNER_REMOTE_URL set without valid SCANNER_INTERNAL_TOKEN (>=16 chars)');
+    console.error('[updatetls] remote scanner URL set without valid internal token (>=16 chars)');
     throw new GoScanError(503, 'Probe engine is temporarily unavailable.');
   }
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), REMOTE_SCAN_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   const onParentAbort = () => ctrl.abort();
   if (signal) {
     if (signal.aborted) {
@@ -154,6 +284,58 @@ async function runRemoteScannerWorker(
   }
 }
 
+async function runRemoteWithOptionalIpv6Assist(
+  remoteBaseUrl: string,
+  host: string,
+  signal?: AbortSignal,
+  opts?: RunGoScanOptions
+): Promise<Record<string, unknown>> {
+  const startedAt = Date.now();
+  const primaryToken = process.env.SCANNER_INTERNAL_TOKEN?.trim() || '';
+  const primaryResult = await runRemoteScannerWorker(
+    remoteBaseUrl,
+    primaryToken,
+    host,
+    REMOTE_SCAN_TIMEOUT_MS,
+    signal,
+    opts
+  );
+
+  const ipv6RemoteUrl = process.env.SCANNER_IPV6_REMOTE_URL?.trim();
+  if (!ipv6RemoteUrl || signal?.aborted || !shouldAttemptIpv6Assist(primaryResult, opts)) {
+    return primaryResult;
+  }
+
+  const ipv6TokenRaw = process.env.SCANNER_IPV6_INTERNAL_TOKEN?.trim();
+  const ipv6Token = ipv6TokenRaw !== undefined && ipv6TokenRaw.length > 0 ? ipv6TokenRaw : primaryToken;
+  if (ipv6Token.length < 16) {
+    console.warn('[updatetls] SCANNER_IPV6_REMOTE_URL configured without valid token (>=16 chars); skipping IPv6 assist');
+    return primaryResult;
+  }
+
+  const remainingMs = TOTAL_REMOTE_BUDGET_MS - (Date.now() - startedAt) - IPV6_ASSIST_SERIALIZE_RESERVE_MS;
+  if (remainingMs < IPV6_ASSIST_MIN_BUDGET_MS) {
+    return primaryResult;
+  }
+
+  const assistTimeoutMs = Math.min(IPV6_ASSIST_MAX_TIMEOUT_MS, remainingMs);
+  try {
+    const auxResult = await runRemoteScannerWorker(
+      ipv6RemoteUrl,
+      ipv6Token,
+      host,
+      assistTimeoutMs,
+      signal,
+      { protocol: 'https', isDefaultProtocol: true }
+    );
+    return mergeIpv6AssistedDualStack(primaryResult, auxResult);
+  } catch {
+    // Graceful degradation: auxiliary IPv6 assist failure must never fail the primary scan.
+    console.warn('[updatetls] IPv6-assisted dual-stack lookup failed or timed out; returning primary observation');
+    return primaryResult;
+  }
+}
+
 export function runGoUnifiedScan(
   host: string,
   signal?: AbortSignal,
@@ -161,7 +343,7 @@ export function runGoUnifiedScan(
 ): Promise<Record<string, unknown>> {
   const remoteBaseUrl = process.env.SCANNER_REMOTE_URL?.trim();
   if (remoteBaseUrl) {
-    return runRemoteScannerWorker(remoteBaseUrl, host, signal, opts);
+    return runRemoteWithOptionalIpv6Assist(remoteBaseUrl, host, signal, opts);
   }
 
   const binPath = resolveGoEngineBinary();

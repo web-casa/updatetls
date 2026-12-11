@@ -20,6 +20,8 @@ var (
 	// second captures single-token bare home paths without over-consuming trailing tokens.
 	userHomePathSlashPattern = regexp.MustCompile(`(?i)([a-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\s/\\,;:'"\[\]\)]+(?: [^\s/\\=,;:'"\[\]\)]+)*)([\\/])`)
 	userHomePathBarePattern  = regexp.MustCompile(`(?i)([a-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\s/\\,;:'"\[\]\)]+)`)
+	windowsUNCPattern        = regexp.MustCompile(`\\\\[A-Za-z0-9._-]+\\[^\s,;:'"\[\]\)]+`)
+	windowsSIDPattern        = regexp.MustCompile(`\bS-1-5-21-\d+-\d+-\d+(?:-\d+)?\b`)
 )
 
 func isBenignLoopbackOrAny(raw string) bool {
@@ -341,5 +343,8 @@ func redactCertSubjects(s string) string {
 
 func redactUserHomePaths(s string) string {
 	s = userHomePathSlashPattern.ReplaceAllString(s, "${1}[REDACTED-USER]${3}")
-	return userHomePathBarePattern.ReplaceAllString(s, "${1}[REDACTED-USER]")
+	s = userHomePathBarePattern.ReplaceAllString(s, "${1}[REDACTED-USER]")
+	s = windowsUNCPattern.ReplaceAllString(s, `\\[REDACTED-UNC]`)
+	s = windowsSIDPattern.ReplaceAllString(s, `[REDACTED-SID]`)
+	return s
 }

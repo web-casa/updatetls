@@ -61,3 +61,13 @@ topics:
       en: Major CDN edge networks and desktop/mobile browsers driving real-world X25519MLKEM768 adoption and Chrome 2027 root trust policies.
       zh: 主流 CDN 边缘网络与浏览器客户端的 X25519MLKEM768 默认协商现状及 Chrome 2027 信任策略。
     icon: monitor-smartphone
+
+  - id: guides
+    category: guide
+    label:
+      en: Engineering Guides & Playbooks
+      zh: 实战迁移与构建指南
+    description:
+      en: Production build, ABI-isolation, and packaging playbooks for enabling hybrid ML-KEM on legacy LTS Linux servers without upgrading the host OS.
+      zh: 在不升级存量 LTS Linux 系统的前提下，通过源码静态编译、RPATH 隔离与容器化打包安全启用后量子 TLS 的工程实战手册。
+    icon: wrench

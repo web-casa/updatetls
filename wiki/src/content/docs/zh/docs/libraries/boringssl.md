@@ -9,15 +9,21 @@ summary: Google 维护的 OpenSSL 分支，驱动 Chrome、Envoy 与 OpenLiteSpe
 evidence: official
 aliases:
   - boringssl
-lastReviewed: 2026-12-09
-translatedFrom: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-11
+translatedFrom: 2026-12-11
+upstreamCheckedAt: 2026-12-11
 reviewEvery: 180
-relations: []
+relations:
+  - type: related
+    target: legacy-os-custom-openssl
+  - type: related
+    target: nginx
+  - type: related
+    target: envoy
 sources:
   - src-boringssl
 gotcha: BoringSSL 不发布语义化版本号且通常静态编译进 Envoy/OpenLiteSpeed/gRPC 中，宿主机 OpenSSL 版本与这些应用完全无关。
-upgradePath: 跟随宿主软件版本（如 Envoy 1.33+、OpenLiteSpeed 1.8.4+）升级，并以实时握手结果为准。
+upgradePath: 跟随宿主软件版本（如 Envoy 1.33+、OpenLiteSpeed 1.8.4+）升级，并以实时握手结果为准。若需在 AlmaLinux 8 / Debian 12 / Ubuntu 24.04 等旧版系统上将 BoringSSL 静态编译进 Nginx（`CMake + Ninja + -lstdc++`），请参考 [[legacy-os-custom-openssl]]。
 pqcStatus: default
 verificationTier: upstream_documented
 minPqcVersion: 2024-Q3+ (X25519MLKEM768)
@@ -49,7 +55,7 @@ BoringSSL 不发布语义化版本号且通常静态编译进 Envoy/OpenLiteSpee
 
 ## 升级与迁移建议
 
-跟随宿主软件版本（如 Envoy 1.33+、OpenLiteSpeed 1.8.4+）升级，并以实时握手结果为准。
+跟随宿主软件版本（如 Envoy 1.33+、OpenLiteSpeed 1.8.4+）升级，并以实时握手结果为准。若需在 AlmaLinux 8 / Debian 12 / Ubuntu 24.04 等旧版系统上将 BoringSSL 静态编译进 Nginx（`CMake + Ninja + -lstdc++`），请参考 [[legacy-os-custom-openssl]]。
 
 ## 实测验证命令
 

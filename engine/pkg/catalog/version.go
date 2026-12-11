@@ -22,6 +22,7 @@ type VersionRule struct {
 	Min           string   `json:"min,omitempty"`
 	MaxExclusive  string   `json:"maxExclusive,omitempty"`
 	DistroMatch   []string `json:"distroMatch,omitempty"`
+	PackageMatch  []string `json:"packageMatch,omitempty"`
 	State         string   `json:"state"`         // default_enabled | capable | possible_backport | interim | conditional | unsupported | unknown
 	EvidenceState string   `json:"evidenceState"` // capable | unknown | classical_only
 	ArticleSlug   string   `json:"articleSlug,omitempty"`
@@ -93,7 +94,19 @@ var (
 	reOpenSSLVer        = regexp.MustCompile(`^(\d+)\.(\d+)(?:\.(\d+))?([a-z])?(?:[-~]([a-zA-Z0-9._-]+))?$`)
 	reGoVer             = regexp.MustCompile(`^(\d+)\.(\d+)(?:\.(\d+))?(?:(rc|beta|alpha)(\d+))?(?:[-~]([a-zA-Z0-9._-]+))?$`)
 	reSemverNum         = regexp.MustCompile(`^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?(?:[-~]([a-zA-Z0-9._-]+))?(?:\+([a-zA-Z0-9._-]+))?$`)
+	reCodeITLibsslQuic  = regexp.MustCompile(`^libssl-quic\d+(?:\.\d+)*$`)
+	rePostgresMajorPkg  = regexp.MustCompile(`^postgresql-\d+$`)
 )
+
+func normalizeDynamicPkgKey(low string) string {
+	if reCodeITLibsslQuic.MatchString(low) {
+		return "libssl-quic"
+	}
+	if rePostgresMajorPkg.MatchString(low) {
+		return "postgresql"
+	}
+	return low
+}
 
 const maxVersionComponent = 999_999_999
 
@@ -356,15 +369,21 @@ func IsTrackedPackage(pkgName string) bool {
 	if low == "" {
 		return false
 	}
-	return getVersionIndex().trackedPkgs[low]
+	idx := getVersionIndex()
+	if idx.trackedPkgs[low] {
+		return true
+	}
+	norm := normalizeDynamicPkgKey(low)
+	return norm != low && idx.trackedPkgs[norm]
 }
 
 // EvaluateVersion evaluates a product/package + version against the canonical machine-readable
 // versionRanges in embedded data/pqc-matrix.json.
 func EvaluateVersion(req VersionEvalRequest) VersionVerdict {
-	prodKey := strings.ToLower(strings.TrimSpace(req.Product))
-	rawVer := strings.TrimSpace(req.Version)
+	rawProdKey := strings.ToLower(strings.TrimSpace(req.Product))
+	normProdKey := normalizeDynamicPkgKey(rawProdKey)
 	distroKey := strings.ToLower(strings.TrimSpace(req.Distro))
+	rawVer := strings.TrimSpace(req.Version)
 
 	verdict := VersionVerdict{
 		Schema:           "updatetls.version-verdict.v1",
@@ -379,14 +398,19 @@ func EvaluateVersion(req VersionEvalRequest) VersionVerdict {
 		Label:            "Unmatched Product",
 		Limitations:      "Version-based inference reflects upstream/packaged capability only and cannot prove runtime activation or live TLS negotiation.",
 	}
-	if prodKey == "" {
+	if rawProdKey == "" {
 		return verdict
 	}
 
 	idx := getVersionIndex()
 
-	// 1. Legacy packages (e.g. libssl1.1) match explicitly before version parsing
-	if owner, ok := idx.legacyOwnerByPk[prodKey]; ok && owner.VersionRanges != nil {
+	// 1. Legacy packages (e.g. libssl1.1) match explicitly before version parsing (exact key first, normalized fallback)
+	legacyOwner, ok := idx.legacyOwnerByPk[rawProdKey]
+	if !ok && normProdKey != rawProdKey {
+		legacyOwner, ok = idx.legacyOwnerByPk[normProdKey]
+	}
+	if ok && legacyOwner.VersionRanges != nil {
+		owner := legacyOwner
 		vr := owner.VersionRanges
 		verdict.Matched = true
 		verdict.ProductFamily = vr.ProductFamily
@@ -410,11 +434,18 @@ func EvaluateVersion(req VersionEvalRequest) VersionVerdict {
 		return verdict
 	}
 
-	// 2. Resolve canonical product family owner (handling delegatesTo cleanly)
-	owner := idx.ownerByKey[prodKey]
+	// 2. Resolve canonical product family owner (exact raw key first, then dynamic normalized fallback, then delegatesTo)
+	owner := idx.ownerByKey[rawProdKey]
+	if owner == nil && normProdKey != rawProdKey {
+		owner = idx.ownerByKey[normProdKey]
+	}
 	if owner == nil {
-		if direct, ok := idx.bySlug[prodKey]; ok && direct.VersionRanges != nil && direct.VersionRanges.DelegatesTo != "" {
+		if direct, ok := idx.bySlug[rawProdKey]; ok && direct.VersionRanges != nil && direct.VersionRanges.DelegatesTo != "" {
 			owner = idx.bySlug[strings.ToLower(direct.VersionRanges.DelegatesTo)]
+		} else if normProdKey != rawProdKey {
+			if directNorm, ok2 := idx.bySlug[normProdKey]; ok2 && directNorm.VersionRanges != nil && directNorm.VersionRanges.DelegatesTo != "" {
+				owner = idx.bySlug[strings.ToLower(directNorm.VersionRanges.DelegatesTo)]
+			}
 		}
 	}
 	if owner == nil || owner.VersionRanges == nil {
@@ -451,6 +482,18 @@ func EvaluateVersion(req VersionEvalRequest) VersionVerdict {
 
 	// 4. Evaluate ordered rules top-to-bottom
 	for _, rule := range vr.Rules {
+		if len(rule.PackageMatch) > 0 {
+			matchedPkg := false
+			for _, pm := range rule.PackageMatch {
+				if strings.EqualFold(rawProdKey, pm) || strings.EqualFold(normProdKey, pm) {
+					matchedPkg = true
+					break
+				}
+			}
+			if !matchedPkg {
+				continue
+			}
+		}
 		if len(rule.DistroMatch) > 0 {
 			if distroKey == "" {
 				continue

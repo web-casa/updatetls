@@ -3,7 +3,7 @@
 // - F2 Top Dark CLI CTA Banner (Offline Host Probe)
 // - F3 Bento Three-Card Grid
 // - F6 Crisp Zero-Upload & No-Login Privacy Badges
-const locale = Astro.locals.starlightRoute.locale === 'zh' ? 'zh' : 'en';
+const locale = Astro.locals.starlightRoute?.locale === 'zh' ? 'zh' : 'en';
 const isZh = locale === 'zh';
 
 const copy = isZh
@@ -84,7 +84,7 @@ const copy = isZh
 							<path d="M20.2 13.2L23.5 16.5L26.8 13.2" stroke="#A5FD02" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
 						</svg>
 						<span class="ax-footer__name">UpdateTLS</span>
-						<span class="ax-footer__ver">v2.16.0</span>
+						<span class="ax-footer__ver">v2.17.0</span>
 					</div>
 					<p class="ax-footer__desc">{copy.desc}</p>
 				</div>

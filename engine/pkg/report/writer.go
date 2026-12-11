@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 )
 
 // WriteOptions controls local artifact output security, CBOM spec version, selected formats, and overwrite behavior.
@@ -30,13 +29,14 @@ var artifactFilenames = []string{
 }
 
 // ParseArtifactFormats normalizes a comma-separated --format string (e.g. "all", "html,cdx", "json,html,cdx")
-// into the canonical ordered slice of artifact filenames to write. Unknown tokens fail closed.
+// into the canonical ordered slice of artifact filenames to write. Unknown tokens always fail closed.
 func ParseArtifactFormats(raw string) ([]string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || strings.EqualFold(trimmed, "all") {
 		return append([]string{}, artifactFilenames...), nil
 	}
 	want := make(map[string]bool, len(artifactFilenames))
+	sawAll := false
 	for _, part := range strings.Split(trimmed, ",") {
 		tok := strings.ToLower(strings.TrimSpace(part))
 		if tok == "" {
@@ -44,7 +44,7 @@ func ParseArtifactFormats(raw string) ([]string, error) {
 		}
 		switch tok {
 		case "all":
-			return append([]string{}, artifactFilenames...), nil
+			sawAll = true
 		case "json", "report.json":
 			want["report.json"] = true
 		case "cdx", "cbom", "cyclonedx", "cbom.cyclonedx.json":
@@ -58,6 +58,9 @@ func ParseArtifactFormats(raw string) ([]string, error) {
 		default:
 			return nil, fmt.Errorf("unknown --format token %q (allowed: all, json, html, md, cdx, sarif)", part)
 		}
+	}
+	if sawAll {
+		return append([]string{}, artifactFilenames...), nil
 	}
 	if len(want) == 0 {
 		return nil, errors.New("--format cannot be empty (allowed: all, json, html, md, cdx, sarif)")
@@ -106,11 +109,8 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 		if !info.IsDir() {
 			return fmt.Errorf("output path %s exists and is not a directory", outDir)
 		}
-		if st, ok := info.Sys().(*syscall.Stat_t); ok && int(st.Uid) != os.Geteuid() {
-			return fmt.Errorf("output directory %s is not owned by current user (uid=%d)", outDir, os.Geteuid())
-		}
-		if info.Mode().Perm()&0o002 != 0 {
-			return fmt.Errorf("refusing to write into world-writable directory %s (mode %04o)", outDir, info.Mode().Perm())
+		if err := checkDirOwnership(info, outDir); err != nil {
+			return err
 		}
 	}
 
@@ -126,7 +126,16 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 	}
 	defer root.Close()
 
-	// 3. Enforce no-overwrite-by-default before touching disk.
+	// 2b. Acquire confined directory-level O_EXCL write lock to prevent concurrent runs from clobbering without --overwrite (Pi P2-1).
+	const writeLockName = ".updatetls.write.lock"
+	lockFile, lockErr := root.OpenFile(writeLockName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if lockErr != nil {
+		return fmt.Errorf("another updatetls write is in progress in %s (or stale %s exists): %w", outDir, writeLockName, lockErr)
+	}
+	_ = lockFile.Close()
+	defer func() { _ = root.Remove(writeLockName) }()
+
+	// 3. Enforce no-overwrite-by-default under lock before touching disk.
 	if !opts.Overwrite {
 		for _, name := range selectedNames {
 			if _, statErr := root.Lstat(name); statErr == nil {
@@ -306,7 +315,7 @@ func RenderMarkdown(r *HostAuditReport) string {
 	if len(r.Warnings) > 0 {
 		md.WriteString("\n## Warnings & Incomplete Observations\n\n")
 		for _, w := range r.Warnings {
-			fmt.Fprintf(&md, "- %s\n", w)
+			fmt.Fprintf(&md, "- %s\n", escMD(w))
 		}
 	}
 	return md.String()

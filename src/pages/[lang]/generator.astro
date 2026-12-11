@@ -20,6 +20,8 @@ const reqOs = Astro.url.searchParams.get('os') ?? 'debian-13';
 const reqSvc = Astro.url.searchParams.get('service') ?? 'nginx';
 const reqTopo = Astro.url.searchParams.get('topology') ?? 'cloudflare';
 const reqPol = Astro.url.searchParams.get('policy') ?? 'pqc-preferred';
+const reqCustomBuild = Astro.url.searchParams.get('custom_openssl') === '1';
+const reqCustomTrack = Astro.url.searchParams.get('custom_track') ?? '';
 
 const selOs = GENERATOR_OS_OPTIONS.some((o) => o.id === reqOs) ? reqOs : 'debian-13';
 const selSvc = GENERATOR_SERVICE_OPTIONS.some((s) => s.id === reqSvc) ? reqSvc : 'nginx';
@@ -340,6 +342,64 @@ const copy = isZh
           </div>
         </div>
 
+        <!-- 1b. Legacy OS Custom Isolated OpenSSL 3.5+ Toggle Card (Shown when OS lacks native OpenSSL 3.5 for Nginx / Apache / HAProxy) -->
+        <div id="gen-custom-build-card" class="hidden rounded-[26px] bg-[#141414] text-white p-6 sm:p-7 border border-white/10 shadow-[0_18px_45px_-18px_rgba(0,0,0,0.35)] space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-0.5 rounded-full bg-[#A5FD02]/18 text-[#A5FD02] text-[12.5px] font-extrabold">
+                  {isZh ? '不升级操作系统方案' : 'NO OS UPGRADE NEEDED'}
+                </span>
+                <a
+                  href={`/${lang}/docs/guides/legacy-os-custom-openssl/`}
+                  class="text-[13px] font-bold text-white/75 hover:text-[#A5FD02] underline"
+                >
+                  {isZh ? '阅读完整避坑与封包指南 ↗' : 'Full Build & Packaging Playbook ↗'}
+                </a>
+              </div>
+              <h3 id="gen-custom-build-title" class="text-[18px] sm:text-[20px] font-extrabold text-white tracking-tight"></h3>
+              <p id="gen-custom-build-desc" class="text-[13.5px] text-white/75 leading-relaxed"></p>
+            </div>
+
+            <button
+              type="button"
+              id="btn-toggle-custom-openssl"
+              aria-pressed="false"
+              aria-expanded="false"
+              aria-controls="gen-custom-build-pane"
+              class="px-5 py-2.5 rounded-full bg-[#A5FD02] hover:bg-white text-[#111111] text-[13.5px] font-extrabold transition-colors shrink-0 cursor-pointer"
+            >
+              {isZh ? '切换为隔离源 / 自编译多密码栈配方 →' : 'Switch to Isolated Repo / Custom Build Recipe →'}
+            </button>
+          </div>
+
+          <div id="gen-custom-build-pane" class="hidden pt-4 border-t border-white/10 space-y-4">
+            <div class="space-y-2">
+              <div class="text-[12.5px] font-bold text-white/65">
+                {isZh ? '选择免升级系统的密码栈 / 隔离软件源路线：' : 'Select Isolated Repo or Custom Crypto Stack Track:'}
+              </div>
+              <div id="gen-custom-track-tabs" role="tablist" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span id="gen-custom-step-label" class="text-[13px] font-bold text-[#A5FD02]">
+                {isZh
+                  ? '第一步（一次性构建）：隔离编译现代密码栈（绝不覆盖系统 /usr/lib*）'
+                  : 'Step 0 (One-Time Setup): Isolated Modern Crypto Stack (Never Overwrites System /usr/lib*)'}
+              </span>
+              <button
+                type="button"
+                id="btn-copy-custom-script"
+                data-copy-id="gen-custom-build-script"
+                class="gen-copy-btn px-4 py-1.5 rounded-full bg-white/12 hover:bg-[#A5FD02] hover:text-[#111111] text-[12.5px] font-bold text-white transition-colors cursor-pointer"
+              >
+                {isZh ? '复制脚本 / 命令' : 'Copy Setup Script'}
+              </button>
+            </div>
+            <pre id="gen-custom-build-script" class="p-4 sm:p-5 rounded-2xl bg-black/55 border border-white/10 font-mono text-[13px] text-[#A5FD02] overflow-x-auto leading-[1.68]"></pre>
+            <p id="gen-custom-build-note" class="text-[13px] text-amber-200/90 bg-amber-500/10 border border-amber-400/20 rounded-xl p-3.5 leading-relaxed"></p>
+          </div>
+        </div>
+
         <!-- 2. Primary Deployable Configuration Artifact (Open & Spacious) -->
         <div id="gen-artifact-box" class="ax-terminal rounded-[26px] overflow-hidden shadow-xs">
           <div class="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
@@ -357,7 +417,7 @@ const copy = isZh
           </div>
           <pre id="gen-artifact-content" class="p-6 text-[13.5px] font-mono text-[#A5FD02] overflow-x-auto leading-[1.7]">{initialRecipe.artifact ? initialRecipe.artifact.content : (isZh ? '# 当前策略已阻断，不输出可执行配置。' : '# Policy blocked: no deployable artifact emitted.')}</pre>
           <div class="px-6 py-3.5 border-t border-white/10 bg-black/35 flex flex-wrap items-center justify-between gap-3 text-[13px] font-mono text-white/75">
-            <span id="gen-cli-cmd" class="truncate">updatetls recipe --os {selOs} --service {selSvc} --policy {selPol} --lang {lang}</span>
+            <span id="gen-cli-cmd" class="truncate">updatetls recipe --os {selOs} --service {selSvc} --policy {selPol} --topology {selTopo} --lang {lang}</span>
             <button type="button" data-copy-id="gen-cli-cmd" class="gen-copy-btn px-3.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[12.5px] font-sans font-bold text-white cursor-pointer shrink-0">
               {isZh ? '复制命令' : 'Copy CLI'}
             </button>
@@ -460,7 +520,20 @@ const copy = isZh
     </div>
   </section>
 
-  <script id="gen-init-state" type="application/json" set:html={safeJsonForScript({ initialOs: selOs, initialService: selSvc, initialTopology: selTopo, initialPolicy: selPol, lang })} />
+  <script
+    id="gen-init-state"
+    type="application/json"
+    set:html={safeJsonForScript({
+      initialOs: selOs,
+      initialService: selSvc,
+      initialTopology: selTopo,
+      initialPolicy: selPol,
+      initialCustomBuild: reqCustomBuild,
+      initialCustomTrack: reqCustomTrack,
+      osCaps: Object.fromEntries(GENERATOR_OS_OPTIONS.map((o) => [o.id, { label: shortOsLabel(o.label), openssl: o.capabilities.openssl }])),
+      lang,
+    })}
+  />
 
   <script>
     import { buildConfigRecipe, type VerifiedLabEntry } from '../../data/configRecipes';
@@ -471,8 +544,537 @@ const copy = isZh
     let curSvc: string = init.initialService || 'nginx';
     let curTopo: string = init.initialTopology || 'cloudflare';
     let curPol: string = init.initialPolicy || 'pqc-preferred';
+    let customBuildActive: boolean = Boolean(init.initialCustomBuild);
+    let curCustomTrack: string = String(init.initialCustomTrack || '');
+    const osCapsMap: Record<string, { label: string; openssl: string }> = init.osCaps || {};
     const curLang: 'en' | 'zh' = init.lang === 'zh' ? 'zh' : 'en';
     const isZh = curLang === 'zh';
+
+    const CUSTOM_BUILD_SVCS = new Set(['nginx', 'apache-httpd', 'haproxy']);
+    const CODEIT_SUPPORTED_OS = new Set([
+      'rhel-8',
+      'almalinux-8',
+      'oracle-linux-8',
+      'rhel-9',
+      'oracle-linux-9',
+      'debian-12',
+      'ubuntu-2204',
+      'ubuntu-2404',
+    ]);
+    const HAPROXY_PERF_REPO_OS = new Set(['rhel-9', 'oracle-linux-9', 'debian-12', 'ubuntu-2204', 'ubuntu-2404']);
+
+    type CustomTrackId = 'openssl35' | 'awslc' | 'boringssl' | 'repo-isolated' | 'repo-haproxy-awslc';
+
+    interface CustomTrackOption {
+      id: CustomTrackId;
+      label: string;
+      badge?: string;
+    }
+
+    interface CustomTrackMeta {
+      trackId: CustomTrackId;
+      stackBadge: string;
+      stepLabel: string;
+      title: string;
+      desc: string;
+      script: string;
+      note: string;
+      isRepoTrack: boolean;
+      configPath: string;
+      preflightCmd: string;
+      verifyCmd: string;
+      rollbackCmd: string;
+    }
+
+    function isDebFamily(osId: string): boolean {
+      return osId.startsWith('debian-') || osId.startsWith('ubuntu-') || osId.startsWith('uos-');
+    }
+
+    function getAvailableCustomTracks(osId: string, svcId: string): CustomTrackOption[] {
+      const hasCodeIt = CODEIT_SUPPORTED_OS.has(osId);
+      const hasHaproxyPerf = HAPROXY_PERF_REPO_OS.has(osId);
+      if (svcId === 'nginx') {
+        const list: CustomTrackOption[] = [
+          { id: 'openssl35', label: isZh ? '自编译 OpenSSL 3.5.6' : 'Static OpenSSL 3.5.6' },
+          { id: 'awslc', label: isZh ? '自编译 AWS-LC v5.16' : 'Static AWS-LC v5.16' },
+          { id: 'boringssl', label: isZh ? '自编译 Google BoringSSL' : 'Static Google BoringSSL' },
+        ];
+        if (hasCodeIt) {
+          list.push({
+            id: 'repo-isolated',
+            label: isZh ? '隔离 RPM/DEB 源 (CodeIT / GetPageSpeed)' : 'Isolated RPM/DEB Repo (CodeIT)',
+            badge: isZh ? '免编译' : 'No-Build',
+          });
+        }
+        return list;
+      }
+      if (svcId === 'haproxy') {
+        const list: CustomTrackOption[] = [];
+        if (hasHaproxyPerf) {
+          list.push({
+            id: 'repo-haproxy-awslc',
+            label: isZh ? '官方 haproxy-awslc 性能源' : 'Official haproxy-awslc Repo',
+            badge: isZh ? '免编译推荐' : 'Recommended',
+          });
+        }
+        list.push(
+          { id: 'awslc', label: isZh ? '自编译 AWS-LC v5.16' : 'Static AWS-LC v5.16 Build' },
+          { id: 'openssl35', label: isZh ? '自编译 OpenSSL 3.5.6' : 'Isolated OpenSSL 3.5.6 Build' }
+        );
+        return list;
+      }
+      // apache-httpd
+      const list: CustomTrackOption[] = [
+        { id: 'openssl35', label: isZh ? '静态内嵌 OpenSSL 3.5.6' : 'Static OpenSSL 3.5.6 + mod_ssl' },
+      ];
+      if (hasCodeIt) {
+        list.push({
+          id: 'repo-isolated',
+          label: isZh ? 'CodeIT 隔离 RPM/DEB 源' : 'CodeIT Isolated RPM/DEB Repo',
+          badge: isZh ? '免编译' : 'No-Build',
+        });
+      }
+      return list;
+    }
+
+    function buildCustomTrackMeta(osId: string, svcId: string, trackId: CustomTrackId, stockConfigPath: string): CustomTrackMeta {
+      const osName = osCapsMap[osId]?.label || osId;
+      const deb = isDebFamily(osId);
+      const baseDepsCmd = deb
+        ? 'sudo apt-get update && sudo apt-get install -y build-essential perl libpcre2-dev zlib1g-dev curl ca-certificates'
+        : 'sudo dnf groupinstall -y "Development Tools" && sudo dnf install -y perl-IPC-Cmd perl-Pod-Html perl-FindBin pcre2-devel zlib-devel curl tar';
+
+      // --- Track: Official HAProxy Community Performance Repo (haproxy-awslc) ---
+      if (svcId === 'haproxy' && trackId === 'repo-haproxy-awslc') {
+        const cfgPath = '/etc/haproxy/haproxy.cfg';
+        const repoScript = deb
+          ? `sudo install -d -m 0755 /usr/share/keyrings
+curl -fsSL https://www.haproxy.com/download/haproxy/HAPROXY-key-community.asc \\
+  | sudo tee /usr/share/keyrings/HAPROXY-key-community.asc >/dev/null
+. /etc/os-release
+DISTRO_PATH=$([ "$ID" = "debian" ] && echo "debian" || echo "ubuntu")
+echo "deb [signed-by=/usr/share/keyrings/HAPROXY-key-community.asc] https://www.haproxy.com/download/haproxy/performance/\${DISTRO_PATH}/ha32 \${VERSION_CODENAME} main" \\
+  | sudo tee /etc/apt/sources.list.d/haproxy-performance.list
+sudo apt-get update && sudo apt-get install -y haproxy-awslc
+haproxy -vv | grep -E "USE_OPENSSL_AWSLC|SSL library version"`
+          : `sudo dnf install -y dnf-plugins-core
+sudo rpm --import https://www.haproxy.com/download/haproxy/HAPROXY-key-community.asc
+sudo dnf config-manager --add-repo "https://www.haproxy.com/download/haproxy/performance/rhel/ha32/el9/$(uname -m)"
+sudo dnf install -y haproxy-awslc
+haproxy -vv | grep -E "USE_OPENSSL_AWSLC|SSL library version"`;
+        const pkgRollback = deb
+          ? '# 如需连同软件包回退系统原版 HAProxy：sudo rm -f /etc/apt/sources.list.d/haproxy-performance.list && sudo apt-get update && sudo apt-get install -y haproxy'
+          : '# 如需连同软件包回退系统原版 HAProxy：sudo dnf remove -y haproxy-awslc && sudo dnf install -y haproxy';
+        return {
+          trackId,
+          stackBadge: 'REPO-HAPROXY-AWSLC',
+          stepLabel: isZh
+            ? '第一步（免编译安装）：导入 HAProxy 官方 Performance 软件源安装 haproxy-awslc'
+            : 'Step 0 (Zero-Compile Repo): Install Official HAProxy Performance Package (haproxy-awslc)',
+          title: isZh
+            ? `在 ${osName} 上通过官方源免编译安装 haproxy-awslc（绑定隔离 AWS-LC）`
+            : `Zero-Compile Official haproxy-awslc Package on ${osName} (Isolated AWS-LC Runtime)`,
+          desc: isZh
+            ? 'HAProxy 官方社区源提供的性能版二进制，绑定独立打包的并行隔离 AWS-LC 运行时（awslc-libs / libssl-awslc），原生支持 X25519MLKEM768 且消除多核锁竞争。'
+            : 'Official HAProxy Technologies community package linked against an isolated AWS-LC runtime (awslc-libs / libssl-awslc), unlocking X25519MLKEM768 cleanly.',
+          script: repoScript,
+          note: isZh
+            ? '避坑对比：常规 haproxy.debian.net / ppa:vbernat 源仅动态链接宿主机 OpenSSL 3.0（不支持 ML-KEM）；此处官方 performance 源自带独立隔离的 AWS-LC 运行时包，不修改系统原有 libssl3。'
+            : 'Repo Guard: Standard haproxy.debian.net / ppa:vbernat packages link stock system OpenSSL 3.0 (no ML-KEM); haproxy-awslc pulls a side-by-side isolated AWS-LC runtime without altering system libssl3.',
+          isRepoTrack: true,
+          configPath: cfgPath,
+          preflightCmd: `if [ -e ${cfgPath} ]; then sudo cp -a ${cfgPath} ${cfgPath}.ut-orig; else sudo rm -f ${cfgPath}.ut-orig; fi\nhaproxy -vv | grep -E "USE_OPENSSL_AWSLC|SSL library version"`,
+          verifyCmd: `sudo haproxy -c -f ${cfgPath} && sudo systemctl reload haproxy\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-haproxy-after`,
+          rollbackCmd: `if [ -e ${cfgPath}.ut-orig ]; then sudo cp -a ${cfgPath}.ut-orig ${cfgPath}; fi && sudo haproxy -c -f ${cfgPath} && sudo systemctl reload haproxy\n${pkgRollback}`,
+        };
+      }
+
+      // --- Track: CodeIT / GetPageSpeed ABI-Isolated RPM/DEB Repo (Nginx or Apache) ---
+      if (trackId === 'repo-isolated' && (svcId === 'nginx' || svcId === 'apache-httpd')) {
+        const cfgPath = stockConfigPath;
+        if (svcId === 'nginx') {
+          const repoCmd = deb
+            ? `# 1. 下载 setup 脚本至本地，先通过 --print 预审并人工审阅脚本（避免直接 curl | sudo sh）
+curl -fsSLO https://repo.codeit.guru/setup
+sh ./setup --print && less ./setup
+sudo sh ./setup
+sudo apt-get update && sudo apt-get install -y nginx
+nginx -V 2>&1 | grep -i "OpenSSL"`
+            : `# 1. 下载 setup 脚本至本地，先通过 --print 预审并人工审阅脚本（避免直接 curl | sudo sh）
+curl -fsSLO https://repo.codeit.guru/setup
+sh ./setup --print && less ./setup
+sudo sh ./setup
+sudo dnf module reset -y nginx && sudo dnf module enable -y nginx:codeit-stable
+sudo dnf install -y nginx
+nginx -V 2>&1 | grep -i "OpenSSL"`;
+          const nginxPkgRollback = deb
+            ? '# 如需连同软件包回退发行版原版 Nginx：sudo rm -f /etc/apt/sources.list.d/codeit* && sudo apt-get update && sudo apt-get install -y --allow-downgrades nginx'
+            : '# 如需连同软件包回退发行版原版 Nginx：sudo dnf module reset -y nginx && sudo dnf distro-sync -y --disablerepo="CodeIT*" nginx';
+          return {
+            trackId,
+            stackBadge: 'REPO-ISOLATED-OPENSSL',
+            stepLabel: isZh
+              ? '第一步（免编译隔离源）：通过 CodeIT 签名源并行安装高版本 OpenSSL 隔离库与 Nginx'
+              : 'Step 0 (ABI-Isolated Repo): Install Nginx Linked Against Side-by-Side OpenSSL 4.0+/3.5+',
+            title: isZh
+              ? `在 ${osName} 上使用 ABI 隔离软件源（CodeIT / GetPageSpeed）启用后量子 Nginx`
+              : `ABI-Isolated RPM/DEB Repo (CodeIT / GetPageSpeed) for Nginx on ${osName}`,
+            desc: isZh
+              ? '将现代 OpenSSL（openssl-quic-libs / libssl-quic*，或商业源 GetPageSpeed 的 openssl35）并行安装在系统库旁，绝不覆盖 sshd/dnf/apt 依赖的系统 OpenSSL。'
+              : 'Installs modern OpenSSL side-by-side (openssl-quic-libs / libssl-quic*, or commercial GetPageSpeed openssl35) without overwriting host OpenSSL.',
+            script: repoCmd,
+            note: isZh
+              ? '避雷与合规：1) 切勿误用 nginx.org 或 packages.sury.org 标准源（二者仍动态链接宿主机旧版 libssl）；2) 请先人工审阅下载的 ./setup 脚本并核对企业软件供应链白名单。'
+              : 'Supply-Chain & Pitfall Note: 1) Stock nginx.org and packages.sury.org packages still link host libssl; 2) Inspect ./setup locally and vet third-party repos against org trust policy first.',
+            isRepoTrack: true,
+            configPath: cfgPath,
+            preflightCmd: `if [ -e ${cfgPath} ]; then sudo cp -a ${cfgPath} ${cfgPath}.ut-orig; else sudo rm -f ${cfgPath}.ut-orig; fi\nnginx -V 2>&1 | grep -E "OpenSSL 3\\.[5-9]|OpenSSL [4-9]"\nreadelf -d "$(command -v nginx)" | grep -E "NEEDED.*lib(ssl|crypto)"`,
+            verifyCmd: `sudo nginx -t && sudo systemctl reload nginx\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-nginx-after`,
+            rollbackCmd: `if [ -e ${cfgPath}.ut-orig ]; then sudo cp -a ${cfgPath}.ut-orig ${cfgPath}; fi && sudo nginx -t && sudo systemctl reload nginx\n${nginxPkgRollback}`,
+          };
+        }
+
+        const apacheCtl = deb ? 'apache2ctl' : 'apachectl';
+        const apacheSvc = deb ? 'apache2' : 'httpd';
+        const apacheRepoCmd = deb
+          ? `curl -fsSLO https://repo.codeit.guru/setup
+sh ./setup --print && less ./setup
+sudo sh ./setup
+sudo apt-get update && sudo apt-get install -y apache2 libapache2-mod-http3
+apache2ctl -V`
+          : `curl -fsSLO https://repo.codeit.guru/setup
+sh ./setup --print && less ./setup
+sudo sh ./setup
+sudo dnf module reset -y httpd && sudo dnf module enable -y httpd:codeit
+sudo dnf install -y httpd mod_ssl mod_http2 mod_http3
+apachectl -V`;
+        const apachePkgRollback = deb
+          ? '# 如需连同软件包回退发行版原版 Apache：sudo rm -f /etc/apt/sources.list.d/codeit* && sudo apt-get update && sudo apt-get install -y --allow-downgrades apache2'
+          : '# 如需连同软件包回退发行版原版 Apache：sudo dnf module reset -y httpd && sudo dnf distro-sync -y --disablerepo="CodeIT*" httpd mod_ssl';
+        return {
+          trackId,
+          stackBadge: 'REPO-CODEIT-HTTPD',
+          stepLabel: isZh
+            ? '第一步（免编译隔离源）：通过 CodeIT 签名源安装链接隔离 OpenSSL 的 Apache HTTPD'
+            : 'Step 0 (ABI-Isolated Repo): Install CodeIT Apache HTTPD Linked Against Side-by-Side OpenSSL',
+          title: isZh
+            ? `在 ${osName} 上通过 CodeIT 隔离软件源安装后量子 Apache HTTPD`
+            : `CodeIT ABI-Isolated RPM/DEB Repo for Apache HTTPD on ${osName}`,
+          desc: isZh
+            ? '通过并行安装的隔离 OpenSSL 库（openssl-quic-libs / libssl-quic*）为 Apache 2.4 提供原生 ML-KEM 与 HTTP/3，不修改系统原有 OpenSSL。'
+            : 'Provides Apache HTTPD 2.4 linked against parallel side-by-side OpenSSL 4.0+ without modifying host system OpenSSL.',
+          script: apacheRepoCmd,
+          note: isZh
+            ? '兼容性提示：1) Apache mod_ssl 不支持 BoringSSL/AWS-LC；2) 请先审阅本地 ./setup 脚本；PHP 业务请通过 php-fpm (FastCGI) 运行。'
+            : 'Compatibility Note: 1) Apache mod_ssl does not support BoringSSL/AWS-LC; 2) Inspect ./setup first and run PHP via php-fpm rather than in-process mod_php.',
+          isRepoTrack: true,
+          configPath: cfgPath,
+          preflightCmd: `if [ -e ${cfgPath} ]; then sudo cp -a ${cfgPath} ${cfgPath}.ut-orig; else sudo rm -f ${cfgPath}.ut-orig; fi\n${apacheCtl} -V`,
+          verifyCmd: `sudo ${apacheCtl} configtest && sudo systemctl reload ${apacheSvc}\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-httpd-after`,
+          rollbackCmd: `if [ -e ${cfgPath}.ut-orig ]; then sudo cp -a ${cfgPath}.ut-orig ${cfgPath}; fi && sudo ${apacheCtl} configtest && sudo systemctl reload ${apacheSvc}\n${apachePkgRollback}`,
+        };
+      }
+
+      // --- Track: Nginx + Static AWS-LC v5.16.0 ---
+      const nginxIsoCfg = '/opt/nginx-pqc/conf/conf.d/pqc-tls.conf';
+      if (svcId === 'nginx' && trackId === 'awslc') {
+        const cmakeDeps = deb
+          ? 'sudo apt-get update && sudo apt-get install -y build-essential cmake perl libpcre2-dev zlib1g-dev curl ca-certificates'
+          : 'sudo dnf groupinstall -y "Development Tools" && sudo dnf install -y cmake perl pcre2-devel zlib-devel curl tar';
+        return {
+          trackId,
+          stackBadge: 'CUSTOM-STATIC-AWSLC',
+          stepLabel: isZh
+            ? '第一步（一次性构建）：CMake 静态编译 AWS-LC v5.16.0 并链入 /opt/nginx-pqc（无需 Go）'
+            : 'Step 0 (One-Time Build): Statically Link AWS-LC v5.16.0 into /opt/nginx-pqc (Zero System libssl Impact)',
+          title: isZh
+            ? `在 ${osName} 上静态编译 Nginx 1.30.9 + AWS-LC v5.16.0（高性能无锁密码栈）`
+            : `Static Nginx 1.30.9 + AWS-LC v5.16.0 Build on ${osName}`,
+          desc: isZh
+            ? 'AWS-LC 兼容 EL8 原生 GCC 8.5 与 CMake 3.5+，兼具 BoringSSL 级多核吞吐量、正式语义化版本号以及全部三组 NIST ML-KEM 混合曲线。'
+            : 'AWS-LC compiles on stock EL8 GCC 8.5 & CMake 3.5+, combining BoringSSL multi-core speed, SemVer tags, and all 3 NIST ML-KEM hybrid groups.',
+          script: `${cmakeDeps}
+
+mkdir -p /usr/local/src/pqc-nginx-awslc && cd /usr/local/src/pqc-nginx-awslc
+curl -fsSL -o aws-lc-5.16.0.tar.gz https://github.com/aws/aws-lc/archive/refs/tags/v5.16.0.tar.gz
+tar -xzf aws-lc-5.16.0.tar.gz
+cmake -B aws-lc-5.16.0/build -S aws-lc-5.16.0 -DCMAKE_BUILD_TYPE=Release \\
+  -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DDISABLE_GO=ON -DCMAKE_INSTALL_PREFIX=/opt/aws-lc-static
+cmake --build aws-lc-5.16.0/build --parallel "$(nproc)" && sudo cmake --install aws-lc-5.16.0/build
+AWSLC_LIB="/opt/aws-lc-static/lib64"; [ -d "$AWSLC_LIB" ] || AWSLC_LIB="/opt/aws-lc-static/lib"
+
+curl -fsSLO https://nginx.org/download/nginx-1.30.9.tar.gz
+tar -xzf nginx-1.30.9.tar.gz && cd nginx-1.30.9
+./configure --prefix=/opt/nginx-pqc --sbin-path=/opt/nginx-pqc/sbin/nginx --modules-path=/opt/nginx-pqc/modules \\
+  --conf-path=/opt/nginx-pqc/conf/nginx.conf --pid-path=/run/nginx-pqc.pid --with-threads --with-compat \\
+  --with-http_ssl_module --with-http_v2_module --with-http_v3_module --with-stream --with-stream_ssl_module \\
+  --with-cc-opt="-I/opt/aws-lc-static/include" \\
+  --with-ld-opt="-L$AWSLC_LIB $AWSLC_LIB/libssl.a $AWSLC_LIB/libcrypto.a -lstdc++ -lpthread -ldl"
+make -j"$(nproc)" && sudo make install && sudo mkdir -p /opt/nginx-pqc/conf/conf.d
+/opt/nginx-pqc/sbin/nginx -V 2>&1 | grep -i "AWS-LC"`,
+          note: isZh
+            ? '链接关键点：AWS-LC 的 libssl 内部包含 C++ 实现，不能用 --with-openssl=，必须在 --with-ld-opt 末尾显式加上 -lstdc++ -lpthread -ldl，否则会报 operator new 未定义符号错误。'
+            : 'Linker Guard: AWS-LC libssl uses C++ internally; do not use --with-openssl= — pass static .a paths followed by -lstdc++ -lpthread -ldl in --with-ld-opt.',
+          isRepoTrack: false,
+          configPath: nginxIsoCfg,
+          preflightCmd: `if [ -e ${nginxIsoCfg} ]; then sudo cp -a ${nginxIsoCfg} ${nginxIsoCfg}.ut-orig; else sudo rm -f ${nginxIsoCfg}.ut-orig; fi\n/opt/nginx-pqc/sbin/nginx -V 2>&1 | grep -i "AWS-LC"\nreadelf -d /opt/nginx-pqc/sbin/nginx | grep -E "NEEDED.*lib(ssl|crypto)" && exit 1 || echo "OK: Static AWS-LC embedded"`,
+          verifyCmd: `sudo /opt/nginx-pqc/sbin/nginx -t && sudo /opt/nginx-pqc/sbin/nginx -s reload\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-nginx-after`,
+          rollbackCmd: `if [ -e ${nginxIsoCfg}.ut-orig ]; then sudo cp -a ${nginxIsoCfg}.ut-orig ${nginxIsoCfg}; fi && sudo /opt/nginx-pqc/sbin/nginx -t && sudo /opt/nginx-pqc/sbin/nginx -s reload`,
+        };
+      }
+
+      // --- Track: Nginx + Static Google BoringSSL ---
+      if (svcId === 'nginx' && trackId === 'boringssl') {
+        const bsslDeps = deb
+          ? 'sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build git perl libpcre2-dev zlib1g-dev curl ca-certificates'
+          : 'sudo dnf install -y epel-release && sudo dnf install -y gcc-toolset-12 gcc gcc-c++ cmake ninja-build git perl pcre2-devel zlib-devel curl tar\n[ -f /opt/rh/gcc-toolset-12/enable ] && . /opt/rh/gcc-toolset-12/enable';
+        const cmakeWarn =
+          osId === 'debian-11'
+            ? (isZh
+                ? '（注意：Debian 11 默认 CMake 为 3.18 < 3.22，建议在构建容器中编译或改选隔壁的 AWS-LC / OpenSSL 3.5.6 路线）'
+                : ' (Note: Debian 11 stock CMake is 3.18 < 3.22; build inside a container or prefer the AWS-LC / OpenSSL 3.5.6 tab)')
+            : '';
+        return {
+          trackId,
+          stackBadge: 'CUSTOM-STATIC-BORINGSSL',
+          stepLabel: isZh
+            ? '第一步（一次性构建）：CMake + Ninja 静态编译 Google BoringSSL 并链入 /opt/nginx-pqc'
+            : 'Step 0 (One-Time Build): CMake + Ninja Static Google BoringSSL Build into /opt/nginx-pqc',
+          title: isZh
+            ? `在 ${osName} 上静态编译 Nginx 1.30.9 + Google BoringSSL（Chrome / Cloudflare 同源栈）`
+            : `Static Nginx 1.30.9 + Google BoringSSL Build on ${osName}`,
+          desc: isZh
+            ? `采用固定 Commit 的 BoringSSL 静态归档（libssl.a + libcrypto.a）与 -lstdc++ 构建，TLS 1.3 默认优先协商 X25519MLKEM768 且原生适配 HTTP/3 QUIC。${cmakeWarn}`
+            : `Links a pinned BoringSSL commit statically into /opt/nginx-pqc/sbin/nginx with native HTTP/3 QUIC and default TLS 1.3 X25519MLKEM768.${cmakeWarn}`,
+          script: `${bsslDeps}
+
+mkdir -p /usr/local/src/pqc-nginx-bssl && cd /usr/local/src/pqc-nginx-bssl
+git init boringssl && cd boringssl
+git remote add origin https://github.com/google/boringssl.git
+git fetch --depth 1 origin d6467d0883ec51ec0a1f91736b0fb45c7ae8268f && git checkout FETCH_HEAD
+cmake -GNinja -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF \\
+  -DCMAKE_INSTALL_PREFIX=/opt/boringssl-static
+ninja -C build && sudo cmake --install build
+BSSL_LIB="/opt/boringssl-static/lib64"; [ -d "$BSSL_LIB" ] || BSSL_LIB="/opt/boringssl-static/lib"
+
+cd /usr/local/src/pqc-nginx-bssl
+curl -fsSLO https://nginx.org/download/nginx-1.30.9.tar.gz
+tar -xzf nginx-1.30.9.tar.gz && cd nginx-1.30.9
+./configure --prefix=/opt/nginx-pqc --sbin-path=/opt/nginx-pqc/sbin/nginx --modules-path=/opt/nginx-pqc/modules \\
+  --conf-path=/opt/nginx-pqc/conf/nginx.conf --pid-path=/run/nginx-pqc.pid --with-threads --with-compat \\
+  --with-http_ssl_module --with-http_v2_module --with-http_v3_module --with-stream --with-stream_ssl_module \\
+  --with-cc-opt="-I/opt/boringssl-static/include" \\
+  --with-ld-opt="-L$BSSL_LIB $BSSL_LIB/libssl.a $BSSL_LIB/libcrypto.a -lstdc++ -lpthread -ldl"
+make -j"$(nproc)" && sudo make install && sudo mkdir -p /opt/nginx-pqc/conf/conf.d
+/opt/nginx-pqc/sbin/nginx -V 2>&1 | grep -i "BoringSSL"`,
+          note: isZh
+            ? '曲线语法与维护边界：1) BoringSSL 仅识别 X25519MLKEM768、MLKEM1024 与 prime256v1（不识别 SecP256r1MLKEM768），下方生成的配置已自动为您适配；2) BoringSSL 无语义化版本号，需定期跟进上游主干在 CI 重编。'
+            : 'Curve & Maintenance Guard: 1) BoringSSL supports X25519MLKEM768, MLKEM1024, and prime256v1 (not SecP256r1MLKEM768) — the config below is automatically adapted; 2) Rebuild periodically from upstream main.',
+          isRepoTrack: false,
+          configPath: nginxIsoCfg,
+          preflightCmd: `if [ -e ${nginxIsoCfg} ]; then sudo cp -a ${nginxIsoCfg} ${nginxIsoCfg}.ut-orig; else sudo rm -f ${nginxIsoCfg}.ut-orig; fi\n/opt/nginx-pqc/sbin/nginx -V 2>&1 | grep -i "BoringSSL"\nreadelf -d /opt/nginx-pqc/sbin/nginx | grep -E "NEEDED.*lib(ssl|crypto)" && exit 1 || echo "OK: Static BoringSSL embedded"`,
+          verifyCmd: `sudo /opt/nginx-pqc/sbin/nginx -t && sudo /opt/nginx-pqc/sbin/nginx -s reload\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-nginx-after`,
+          rollbackCmd: `if [ -e ${nginxIsoCfg}.ut-orig ]; then sudo cp -a ${nginxIsoCfg}.ut-orig ${nginxIsoCfg}; fi && sudo /opt/nginx-pqc/sbin/nginx -t && sudo /opt/nginx-pqc/sbin/nginx -s reload`,
+        };
+      }
+
+      // --- Track: HAProxy + Static AWS-LC v5.16.0 (USE_OPENSSL_AWSLC=1) ---
+      if (svcId === 'haproxy' && trackId === 'awslc') {
+        const cfgPath = '/etc/haproxy/haproxy.cfg';
+        const cmakeDeps = deb
+          ? 'sudo apt-get update && sudo apt-get install -y build-essential cmake perl libpcre2-dev zlib1g-dev curl ca-certificates'
+          : 'sudo dnf groupinstall -y "Development Tools" && sudo dnf install -y cmake perl pcre2-devel zlib-devel curl tar';
+        return {
+          trackId,
+          stackBadge: 'CUSTOM-HAPROXY-AWSLC',
+          stepLabel: isZh
+            ? '第一步（一次性构建）：使用 USE_OPENSSL_AWSLC=1 将静态 AWS-LC v5.16.0 编译进 /opt/haproxy-pqc'
+            : 'Step 0 (One-Time Build): Statically Build HAProxy 3.2.28 with AWS-LC v5.16.0 (USE_OPENSSL_AWSLC=1)',
+          title: isZh
+            ? `在 ${osName} 上静态编译 HAProxy 3.2.28 + AWS-LC v5.16.0（USE_OPENSSL_AWSLC=1）`
+            : `Static HAProxy 3.2.28 + AWS-LC v5.16.0 Build on ${osName} (USE_OPENSSL_AWSLC=1)`,
+          desc: isZh
+            ? '适用于 EL8 / Debian 11 等未覆盖官方性能源的旧系统：静态绑定 AWS-LC 至 /opt/haproxy-pqc，兼具 ML-KEM 支持与极速多核 TLS 吞吐。'
+            : 'First-class HAProxy USE_OPENSSL_AWSLC=1 static build into /opt/haproxy-pqc — works on EL8, Debian 11, and all legacy LTS systems.',
+          script: `${cmakeDeps}
+
+mkdir -p /usr/local/src/pqc-haproxy-awslc && cd /usr/local/src/pqc-haproxy-awslc
+curl -fsSL -o aws-lc-5.16.0.tar.gz https://github.com/aws/aws-lc/archive/refs/tags/v5.16.0.tar.gz
+tar -xzf aws-lc-5.16.0.tar.gz
+cmake -B aws-lc-5.16.0/build -S aws-lc-5.16.0 -DCMAKE_BUILD_TYPE=Release \\
+  -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DDISABLE_GO=ON -DCMAKE_INSTALL_PREFIX=/opt/aws-lc-static
+cmake --build aws-lc-5.16.0/build --parallel "$(nproc)" && sudo cmake --install aws-lc-5.16.0/build
+AWSLC_LIB="/opt/aws-lc-static/lib64"; [ -d "$AWSLC_LIB" ] || AWSLC_LIB="/opt/aws-lc-static/lib"
+
+curl -fsSLO https://www.haproxy.org/download/3.2/src/haproxy-3.2.28.tar.gz
+curl -fsSLO https://www.haproxy.org/download/3.2/src/haproxy-3.2.28.tar.gz.sha256
+echo "$(awk '{print $1}' haproxy-3.2.28.tar.gz.sha256)  haproxy-3.2.28.tar.gz" | sha256sum -c -
+tar -xzf haproxy-3.2.28.tar.gz && cd haproxy-3.2.28
+make -j"$(nproc)" TARGET=linux-glibc USE_OPENSSL_AWSLC=1 USE_QUIC=1 USE_PCRE2=1 USE_PCRE2_JIT=1 USE_ZLIB=1 \\
+  SSL_INC=/opt/aws-lc-static/include SSL_LIB="$AWSLC_LIB" ADDLIB="-lstdc++"
+sudo make install PREFIX=/opt/haproxy-pqc
+/opt/haproxy-pqc/sbin/haproxy -vv | grep -E "USE_OPENSSL_AWSLC|SSL library version"`,
+          note: isZh
+            ? '静态链接提示：HAProxy Makefile 在 USE_OPENSSL_AWSLC=1 下默认不带 C++ 标准库，链接静态 libssl.a 时须传入 ADDLIB="-lstdc++" 以解析 AWS-LC 内部符号。'
+            : 'Linker Guard: Pass ADDLIB="-lstdc++" when linking static AWS-LC libssl.a into HAProxy so C++ symbols resolve cleanly.',
+          isRepoTrack: false,
+          configPath: cfgPath,
+          preflightCmd: `if [ -e ${cfgPath} ]; then sudo cp -a ${cfgPath} ${cfgPath}.ut-orig; else sudo rm -f ${cfgPath}.ut-orig; fi\n/opt/haproxy-pqc/sbin/haproxy -vv | grep -E "USE_OPENSSL_AWSLC|SSL library version"\nreadelf -d /opt/haproxy-pqc/sbin/haproxy | grep -E "NEEDED.*lib(ssl|crypto)" && exit 1 || echo "OK: Static AWS-LC embedded"`,
+          verifyCmd: `sudo /opt/haproxy-pqc/sbin/haproxy -c -f ${cfgPath}\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-haproxy-after`,
+          rollbackCmd: `if [ -e ${cfgPath}.ut-orig ]; then sudo cp -a ${cfgPath}.ut-orig ${cfgPath}; fi && sudo /opt/haproxy-pqc/sbin/haproxy -c -f ${cfgPath}`,
+        };
+      }
+
+      // --- Default OpenSSL 3.5.6 Static / Isolated Tracks (Nginx, Apache, HAProxy) ---
+      if (svcId === 'nginx') {
+        return {
+          trackId: 'openssl35',
+          stackBadge: 'CUSTOM-OPENSSL-3.5+',
+          stepLabel: isZh
+            ? '第一步（一次性构建）：静态内嵌编译 OpenSSL 3.5.6 至 /opt/nginx-pqc（绝不覆盖系统 /usr/lib*）'
+            : 'Step 0 (One-Time Build): Statically Embed OpenSSL 3.5.6 into /opt/nginx-pqc (Zero System libssl Impact)',
+          title: isZh
+            ? `在 ${osName} 上静态编译 Nginx 1.30.9 + OpenSSL 3.5.6（--with-openssl）`
+            : `Static Nginx 1.30.9 + OpenSSL 3.5.6 Build on ${osName} (--with-openssl)`,
+          desc: isZh
+            ? '将 OpenSSL 3.5.6 静态打包进 /opt/nginx-pqc/sbin/nginx 单文件，配置与 PID 完全隔离于 /opt/nginx-pqc，零系统依赖且不被包管理器回滚。'
+            : 'Links OpenSSL 3.5.6 statically into /opt/nginx-pqc/sbin/nginx with isolated config/PID paths (0 runtime libssl.so deps, immune to dnf/apt rollback).',
+          script: `${baseDepsCmd}
+
+mkdir -p /usr/local/src/pqc-nginx && cd /usr/local/src/pqc-nginx
+curl -fsSLO https://github.com/openssl/openssl/releases/download/openssl-3.5.6/openssl-3.5.6.tar.gz
+curl -fsSLO https://github.com/openssl/openssl/releases/download/openssl-3.5.6/openssl-3.5.6.tar.gz.sha256
+echo "$(awk '{print $1}' openssl-3.5.6.tar.gz.sha256)  openssl-3.5.6.tar.gz" | sha256sum -c -
+
+curl -fsSLO https://nginx.org/download/nginx-1.30.9.tar.gz
+tar -xzf openssl-3.5.6.tar.gz && tar -xzf nginx-1.30.9.tar.gz && cd nginx-1.30.9
+./configure --prefix=/opt/nginx-pqc --sbin-path=/opt/nginx-pqc/sbin/nginx --modules-path=/opt/nginx-pqc/modules \\
+  --conf-path=/opt/nginx-pqc/conf/nginx.conf --pid-path=/run/nginx-pqc.pid --with-threads --with-compat \\
+  --with-http_ssl_module --with-http_v2_module --with-http_v3_module --with-stream --with-stream_ssl_module \\
+  --with-openssl=/usr/local/src/pqc-nginx/openssl-3.5.6 --with-openssl-opt="no-tests"
+make -j"$(nproc)" && sudo make install && sudo mkdir -p /opt/nginx-pqc/conf/conf.d
+/opt/nginx-pqc/sbin/nginx -V 2>&1 | grep -i "OpenSSL 3.5"`,
+          note: isZh
+            ? '运维提示：1) 切勿通过 load_module 加载发行版仓库中链接了系统 libssl.so 的 .so 模块；2) 系统 dnf/apt update 不会更新静态内嵌的 OpenSSL，建议在容器中编译并用 nfpm 封包分发。'
+            : 'Ops Note: 1) Do not load_module distro .so modules linked against system libssl.so; 2) OS dnf/apt updates do not patch statically embedded OpenSSL — rebuild via CI + nFPM on OpenSSL CVEs.',
+          isRepoTrack: false,
+          configPath: nginxIsoCfg,
+          preflightCmd: `if [ -e ${nginxIsoCfg} ]; then sudo cp -a ${nginxIsoCfg} ${nginxIsoCfg}.ut-orig; else sudo rm -f ${nginxIsoCfg}.ut-orig; fi\n/opt/nginx-pqc/sbin/nginx -V 2>&1 | grep -E "OpenSSL 3\\.[5-9]|OpenSSL [4-9]"\nreadelf -d /opt/nginx-pqc/sbin/nginx | grep -E "NEEDED.*lib(ssl|crypto)" && exit 1 || echo "OK: Static OpenSSL embedded"`,
+          verifyCmd: `sudo /opt/nginx-pqc/sbin/nginx -t && sudo /opt/nginx-pqc/sbin/nginx -s reload\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-nginx-after`,
+          rollbackCmd: `if [ -e ${nginxIsoCfg}.ut-orig ]; then sudo cp -a ${nginxIsoCfg}.ut-orig ${nginxIsoCfg}; fi && sudo /opt/nginx-pqc/sbin/nginx -t && sudo /opt/nginx-pqc/sbin/nginx -s reload`,
+        };
+      }
+
+      if (svcId === 'apache-httpd') {
+        const httpdPath = '/opt/httpd-pqc/conf/extra/pqc-ssl.conf';
+        const httpdDeps = deb
+          ? 'sudo apt-get update && sudo apt-get install -y build-essential perl libapr1-dev libaprutil1-dev libexpat1-dev libpcre2-dev libnghttp2-dev zlib1g-dev curl ca-certificates'
+          : 'sudo dnf groupinstall -y "Development Tools" && sudo dnf install -y perl-IPC-Cmd perl-Pod-Html perl-FindBin apr-devel apr-util-devel expat-devel pcre2-devel nghttp2-devel zlib-devel curl tar';
+        return {
+          trackId: 'openssl35',
+          stackBadge: 'CUSTOM-OPENSSL-3.5+',
+          stepLabel: isZh
+            ? '第一步（一次性构建）：静态内嵌 OpenSSL 3.5.6 + mod_ssl 编译至 /opt/httpd-pqc（注：mod_ssl 不兼容 BoringSSL/AWS-LC）'
+            : 'Step 0 (One-Time Build): Static OpenSSL 3.5.6 + mod_ssl into /opt/httpd-pqc (Note: mod_ssl is OpenSSL-only)',
+          title: isZh
+            ? `在 ${osName} 上静态内嵌 OpenSSL 3.5.6 编译 Apache HTTPD 2.4.67`
+            : `Static OpenSSL 3.5.6 + mod_ssl Build for Apache HTTPD 2.4.67 on ${osName}`,
+          desc: isZh
+            ? '采用 no-shared -fPIC 静态库 + --enable-mods-static=ssl 安装至 /opt/httpd-pqc，彻底规避 Ubuntu 24.04/EL9 同 SONAME libcrypto.so.3 劫持。'
+            : 'Uses no-shared -fPIC OpenSSL + --enable-mods-static=ssl under /opt/httpd-pqc, preventing Ubuntu 24.04/EL9 libcrypto.so.3 SONAME hijacking.',
+          script: `${httpdDeps}
+
+mkdir -p /usr/local/src/pqc-httpd && cd /usr/local/src/pqc-httpd
+curl -fsSLO https://github.com/openssl/openssl/releases/download/openssl-3.5.6/openssl-3.5.6.tar.gz
+curl -fsSLO https://github.com/openssl/openssl/releases/download/openssl-3.5.6/openssl-3.5.6.tar.gz.sha256
+echo "$(awk '{print $1}' openssl-3.5.6.tar.gz.sha256)  openssl-3.5.6.tar.gz" | sha256sum -c -
+tar -xzf openssl-3.5.6.tar.gz && cd openssl-3.5.6
+./Configure --prefix=/opt/openssl-3.5-static --openssldir=/opt/openssl-3.5-static no-shared -fPIC zlib no-tests
+make -j"$(nproc)" && sudo make install_sw
+
+cd /usr/local/src/pqc-httpd
+curl -fsSLO https://archive.apache.org/dist/httpd/httpd-2.4.67.tar.gz
+curl -fsSLO https://archive.apache.org/dist/httpd/httpd-2.4.67.tar.gz.sha256
+echo "$(awk '{print $1}' httpd-2.4.67.tar.gz.sha256)  httpd-2.4.67.tar.gz" | sha256sum -c -
+tar -xzf httpd-2.4.67.tar.gz && cd httpd-2.4.67
+./configure --prefix=/opt/httpd-pqc --enable-so --enable-ssl --with-ssl=/opt/openssl-3.5-static \\
+  --enable-ssl-staticlib-deps --enable-mods-static=ssl --enable-http2 --enable-rewrite \\
+  --enable-proxy --enable-proxy-fcgi --with-mpm=event
+make -j"$(nproc)" && sudo make install
+grep -q 'conf/extra/pqc-ssl.conf' /opt/httpd-pqc/conf/httpd.conf || echo 'Include conf/extra/pqc-ssl.conf' | sudo tee -a /opt/httpd-pqc/conf/httpd.conf >/dev/null
+readelf -d /opt/httpd-pqc/bin/httpd | grep -E "NEEDED.*lib(ssl|crypto)\\.so" || echo "OK: static OpenSSL 3.5+"`,
+          note: isZh
+            ? '致命避坑：1) Apache mod_ssl 不支持 BoringSSL 或 AWS-LC；2) 严禁在同一 httpd 进程内加载链接了系统旧版 libcrypto.so.1.1/3 的 mod_php，PHP 必须走 php-fpm！'
+            : 'Critical Guard: 1) Apache mod_ssl does not support BoringSSL/AWS-LC; 2) Never load in-process mod_php linked against system libcrypto — use php-fpm!',
+          isRepoTrack: false,
+          configPath: httpdPath,
+          preflightCmd: `if [ -e ${httpdPath} ]; then sudo cp -a ${httpdPath} ${httpdPath}.ut-orig; else sudo rm -f ${httpdPath}.ut-orig; fi\ngrep -q 'conf/extra/pqc-ssl.conf' /opt/httpd-pqc/conf/httpd.conf\nreadelf -d /opt/httpd-pqc/bin/httpd | grep -E "NEEDED.*lib(ssl|crypto)\\.so" && exit 1 || echo "OK: Static OpenSSL embedded"\n/opt/httpd-pqc/bin/apachectl -V`,
+          verifyCmd: `sudo /opt/httpd-pqc/bin/apachectl configtest && sudo /opt/httpd-pqc/bin/apachectl graceful\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-httpd-after`,
+          rollbackCmd: `if [ -e ${httpdPath}.ut-orig ]; then sudo cp -a ${httpdPath}.ut-orig ${httpdPath}; fi && sudo /opt/httpd-pqc/bin/apachectl configtest && sudo /opt/httpd-pqc/bin/apachectl graceful`,
+        };
+      }
+
+      const hapPath = '/etc/haproxy/haproxy.cfg';
+      return {
+        trackId: 'openssl35',
+        stackBadge: 'CUSTOM-OPENSSL-3.5+',
+        stepLabel: isZh
+          ? '第一步（一次性构建）：隔离编译 /opt/openssl-3.5 并通过 RPATH 绑定至 /opt/haproxy-pqc'
+          : 'Step 0 (One-Time Build): RPATH-Isolated /opt/openssl-3.5 Build into /opt/haproxy-pqc',
+        title: isZh
+          ? `在 ${osName} 上隔离绑定 /opt/openssl-3.5 编译 HAProxy 3.2.28`
+          : `RPATH-Isolated /opt/openssl-3.5 Build for HAProxy 3.2.28 on ${osName}`,
+        desc: isZh
+          ? '将 HAProxy 3.2.28（含上游 OpenSSL 3.5 QUIC 修复）通过 RPATH 绑定至 /opt/openssl-3.5 并安装到 /opt/haproxy-pqc。'
+          : 'Compiles HAProxy 3.2.28 (>= 3.2.3 OpenSSL 3.5 QUIC fixes) pinned via RPATH to /opt/openssl-3.5 under /opt/haproxy-pqc.',
+        script: `${baseDepsCmd}
+
+mkdir -p /usr/local/src/pqc-haproxy && cd /usr/local/src/pqc-haproxy
+curl -fsSLO https://github.com/openssl/openssl/releases/download/openssl-3.5.6/openssl-3.5.6.tar.gz
+curl -fsSLO https://github.com/openssl/openssl/releases/download/openssl-3.5.6/openssl-3.5.6.tar.gz.sha256
+echo "$(awk '{print $1}' openssl-3.5.6.tar.gz.sha256)  openssl-3.5.6.tar.gz" | sha256sum -c -
+tar -xzf openssl-3.5.6.tar.gz && cd openssl-3.5.6
+./Configure --prefix=/opt/openssl-3.5 --openssldir=/opt/openssl-3.5 shared zlib no-tests -Wl,-rpath,/opt/openssl-3.5/lib64
+make -j"$(nproc)" && sudo make install_sw
+
+SSL_LIB="/opt/openssl-3.5/lib64"; [ -d "$SSL_LIB" ] || SSL_LIB="/opt/openssl-3.5/lib"
+cd /usr/local/src/pqc-haproxy
+curl -fsSLO https://www.haproxy.org/download/3.2/src/haproxy-3.2.28.tar.gz
+curl -fsSLO https://www.haproxy.org/download/3.2/src/haproxy-3.2.28.tar.gz.sha256
+echo "$(awk '{print $1}' haproxy-3.2.28.tar.gz.sha256)  haproxy-3.2.28.tar.gz" | sha256sum -c -
+tar -xzf haproxy-3.2.28.tar.gz && cd haproxy-3.2.28
+make -j"$(nproc)" TARGET=linux-glibc USE_OPENSSL=1 USE_QUIC=1 USE_PCRE2=1 USE_ZLIB=1 \\
+  SSL_INC=/opt/openssl-3.5/include SSL_LIB="$SSL_LIB" ADDLIB="-Wl,-rpath,$SSL_LIB"
+sudo make install PREFIX=/opt/haproxy-pqc
+/opt/haproxy-pqc/sbin/haproxy -vv | grep -E "SSL library version|OpenSSL version"`,
+        note: isZh
+          ? '运维提示：切勿把 /opt/openssl-3.5/lib64 写入全局 /etc/ld.so.conf；仅靠 /opt/haproxy-pqc/sbin/haproxy 自身的 ELF RPATH 即可干净加载。'
+          : 'Ops Note: Never add /opt/openssl-3.5/lib64 to /etc/ld.so.conf; ELF RPATH isolates OpenSSL 3.5 strictly to /opt/haproxy-pqc/sbin/haproxy.',
+        isRepoTrack: false,
+        configPath: hapPath,
+        preflightCmd: `if [ -e ${hapPath} ]; then sudo cp -a ${hapPath} ${hapPath}.ut-orig; else sudo rm -f ${hapPath}.ut-orig; fi\n/opt/haproxy-pqc/sbin/haproxy -vv | grep -E "3\\.[5-9]"\nreadelf -d /opt/haproxy-pqc/sbin/haproxy | grep -E "RPATH|RUNPATH"`,
+        verifyCmd: `sudo /opt/haproxy-pqc/sbin/haproxy -c -f ${hapPath}\nupdatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-haproxy-after`,
+        rollbackCmd: `if [ -e ${hapPath}.ut-orig ]; then sudo cp -a ${hapPath}.ut-orig ${hapPath}; fi && sudo /opt/haproxy-pqc/sbin/haproxy -c -f ${hapPath}`,
+      };
+    }
+
+    function adaptRecipeCurvesForTrack(base: ReturnType<typeof buildConfigRecipe>, trackId: CustomTrackId, policyId: string) {
+      if (trackId !== 'boringssl' || !base.artifact) return { artifact: base.artifact, configDiff: base.configDiff };
+      // BoringSSL ssl_key_share.cc kNamedGroups implements X25519MLKEM768, MLKEM1024, X25519, prime256v1 (P-256), secp384r1, secp521r1
+      // and rejects OpenSSL/AWS-LC's SecP256r1MLKEM768 / SecP384r1MLKEM1024 in SSL_CTX_set1_curves_list.
+      const targetGroups =
+        policyId === 'pqc-required'
+          ? 'X25519MLKEM768:MLKEM1024'
+          : policyId === 'modern'
+            ? 'X25519MLKEM768:X25519:secp384r1'
+            : 'X25519MLKEM768:X25519:prime256v1:secp384r1';
+      const rewriteLine = (s: string) =>
+        s.replace(/ssl_ecdh_curve\s+[^;]+;/g, `ssl_ecdh_curve ${targetGroups};`);
+      return {
+        artifact: { ...base.artifact, content: rewriteLine(base.artifact.content) },
+        configDiff: (base.configDiff || []).map((d) => (d.type === 'add' ? { ...d, text: rewriteLine(d.text) } : d)),
+      };
+    }
 
     const CHECK_LABELS: Record<string, { en: string; zh: string }> = {
       syntaxCheck: { en: 'Syntax Check', zh: '语法校验' },
@@ -601,8 +1203,134 @@ const copy = isZh
         .replace(/\(TLS 1\.3\)/g, '');
     }
 
-    function render() {
-      const r = buildConfigRecipe(curOs, curSvc, curTopo, curPol, curLang);
+    function render(syncUrl = true) {
+      const rStock = buildConfigRecipe(curOs, curSvc, curTopo, curPol, curLang);
+      const osCap = osCapsMap[curOs]?.openssl || 'supported';
+      const eligibleCustomBuild = !curPol.startsWith('gm-') && CUSTOM_BUILD_SVCS.has(curSvc) && osCap !== 'supported';
+      if (!eligibleCustomBuild) {
+        customBuildActive = false;
+      }
+      const useCustom = eligibleCustomBuild && customBuildActive;
+      const availTracks = eligibleCustomBuild ? getAvailableCustomTracks(curOs, curSvc) : [];
+      if (availTracks.length > 0 && !availTracks.some((t) => t.id === curCustomTrack)) {
+        curCustomTrack = availTracks[0].id;
+      }
+      const activeTrackId: CustomTrackId = (availTracks.find((t) => t.id === curCustomTrack)?.id || 'openssl35') as CustomTrackId;
+      const customMeta = eligibleCustomBuild ? buildCustomTrackMeta(curOs, curSvc, activeTrackId, rStock.configPath) : null;
+
+      // Sync URL search params only on user interactions while preserving hash fragments (Pi Shard A P2-6)
+      if (syncUrl && typeof window !== 'undefined' && window.history?.replaceState) {
+        const params = new URLSearchParams(window.location.search);
+        params.set('os', curOs);
+        params.set('service', curSvc);
+        params.set('topology', curTopo);
+        params.set('policy', curPol);
+        if (useCustom) {
+          params.set('custom_openssl', '1');
+          params.set('custom_track', activeTrackId);
+        } else {
+          params.delete('custom_openssl');
+          params.delete('custom_track');
+        }
+        window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}${window.location.hash || ''}`);
+      }
+
+      // Update Custom Isolated Repo / Multi-Crypto-Stack Toggle Card
+      const customCard = document.getElementById('gen-custom-build-card');
+      const customPane = document.getElementById('gen-custom-build-pane');
+      const customBtn = document.getElementById('btn-toggle-custom-openssl');
+      const trackTabs = document.getElementById('gen-custom-track-tabs');
+      if (customCard && customPane && customBtn) {
+        customCard.classList.toggle('hidden', !eligibleCustomBuild);
+        if (eligibleCustomBuild && customMeta) {
+          if (trackTabs) {
+            trackTabs.textContent = '';
+            availTracks.forEach((tr) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.setAttribute('role', 'tab');
+              btn.setAttribute('data-custom-track', tr.id);
+              const sel = tr.id === activeTrackId;
+              btn.setAttribute('aria-selected', sel ? 'true' : 'false');
+              btn.className = `px-3.5 py-1.5 rounded-full text-[12.5px] font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                sel
+                  ? 'bg-[#A5FD02] text-[#111111]'
+                  : 'bg-white/10 text-white/80 hover:bg-white/18 hover:text-white'
+              }`;
+              const lbl = document.createElement('span');
+              lbl.textContent = tr.label;
+              btn.appendChild(lbl);
+              if (tr.badge) {
+                const bg = document.createElement('span');
+                bg.className = `px-1.5 py-0.2 rounded-full text-[11px] font-extrabold ${
+                  sel ? 'bg-black/15 text-[#111111]' : 'bg-[#A5FD02]/20 text-[#A5FD02]'
+                }`;
+                bg.textContent = tr.badge;
+                btn.appendChild(bg);
+              }
+              btn.addEventListener('click', () => {
+                curCustomTrack = tr.id;
+                render();
+              });
+              trackTabs.appendChild(btn);
+            });
+          }
+
+          const setC = (id: string, v: string) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = v;
+          };
+          setC('gen-custom-build-title', customMeta.title);
+          setC('gen-custom-build-desc', customMeta.desc);
+          setC('gen-custom-step-label', customMeta.stepLabel);
+          setC('gen-custom-build-script', customMeta.script);
+          setC('gen-custom-build-note', customMeta.note);
+          customPane.classList.toggle('hidden', !useCustom);
+          customBtn.setAttribute('aria-pressed', useCustom ? 'true' : 'false');
+          customBtn.setAttribute('aria-expanded', useCustom ? 'true' : 'false');
+          customBtn.textContent = useCustom
+            ? (isZh ? '✓ 已启用免升系统配方（切回系统默认包）' : '✓ Custom Track Active (Use Stock OS)')
+            : (isZh ? '切换为隔离源 / 自编译多密码栈配方 →' : 'Switch to Isolated Repo / Custom Build Recipe →');
+          customBtn.className = useCustom
+            ? 'px-5 py-2.5 rounded-full bg-white text-[#111111] text-[13.5px] font-extrabold transition-colors shrink-0 cursor-pointer'
+            : 'px-5 py-2.5 rounded-full bg-[#A5FD02] hover:bg-white text-[#111111] text-[13.5px] font-extrabold transition-colors shrink-0 cursor-pointer';
+        }
+      }
+
+      // Project selected custom track (OpenSSL 3.5.6 / AWS-LC / BoringSSL / CodeIT / haproxy-awslc) onto recipe output
+      const r35 = useCustom ? buildConfigRecipe('debian-13', curSvc, curTopo, curPol, curLang) : null;
+      const adapted = useCustom && r35 ? adaptRecipeCurvesForTrack(r35, activeTrackId, curPol) : null;
+      const osLabel = osCapsMap[curOs]?.label || curOs;
+      const guideHref = `/${curLang}/docs/guides/legacy-os-custom-openssl/`;
+      const trackShortLabel = availTracks.find((t) => t.id === activeTrackId)?.label || activeTrackId;
+      const r = useCustom && r35 && customMeta && adapted
+        ? {
+            ...r35,
+            artifactHash: '',
+            artifact: adapted.artifact ? { ...adapted.artifact, placement: customMeta.configPath } : null,
+            configDiff: adapted.configDiff,
+            osWikiSlug: rStock.osWikiSlug,
+            evidenceUrl: guideHref,
+            verdict: 'safe-config-only' as const,
+            verdictTitle: isZh
+              ? `${osLabel} · ${curSvc === 'nginx' ? 'Nginx' : curSvc === 'apache-httpd' ? 'Apache HTTPD' : 'HAProxy'}（${trackShortLabel}）后量子配置`
+              : `${curSvc === 'nginx' ? 'Nginx' : curSvc === 'apache-httpd' ? 'Apache HTTPD' : 'HAProxy'} (${trackShortLabel}) Config on ${osLabel}`,
+            verdictSummary: isZh
+              ? customMeta.isRepoTrack
+                ? `按上方命令启用并行隔离软件源后，您的 ${curSvc} 已直接绑定独立现代密码栈（零覆盖 ${osLabel} 系统原有 OpenSSL），可安全启用下方后量子配置。`
+                : `按上方脚本完成隔离编译安装后，您的 ${curSvc} 已静态/隔离内嵌现代密码栈（零污染 ${osLabel} 系统原有密码库），可安全部署下方后量子配置。`
+              : customMeta.isRepoTrack
+                ? `Once installed from the side-by-side isolated repository above, your ${curSvc} uses a modern PQC stack without altering ${osLabel}'s system OpenSSL.`
+                : `Once compiled into its isolated /opt prefix above, your ${curSvc} binary supports native X25519MLKEM768 without touching ${osLabel}'s system OpenSSL.`,
+            crashWarning: '',
+            labVerified: [],
+            configPath: customMeta.configPath,
+            preflightCmd: customMeta.preflightCmd,
+            verifyCmd: customMeta.verifyCmd,
+            rollbackCmd: customMeta.rollbackCmd,
+          }
+        : rStock;
+
       const set = (id: string, v: string) => {
         const el = document.getElementById(id);
         if (el) el.textContent = v;
@@ -629,7 +1357,16 @@ const copy = isZh
       set('gen-verdict-summary', fmtZhText(r.verdictSummary));
 
       const evLink = document.getElementById('gen-evidence-link');
-      if (evLink) evLink.setAttribute('href', r.evidenceUrl);
+      if (evLink) {
+        evLink.setAttribute('href', r.evidenceUrl);
+        if (useCustom) {
+          evLink.removeAttribute('target');
+          evLink.textContent = isZh ? '构建指南 →' : 'Build Playbook →';
+        } else {
+          evLink.setAttribute('target', '_blank');
+          evLink.textContent = isZh ? '验证脚本 ↗' : 'Lab Harness ↗';
+        }
+      }
       const wikiLink = document.getElementById('gen-wiki-link');
       if (wikiLink) wikiLink.setAttribute('href', `/${curLang}/docs/distros/${r.osWikiSlug}/`);
 
@@ -680,9 +1417,21 @@ const copy = isZh
         cw.classList.toggle('hidden', !r.crashWarning);
       }
 
-      set('gen-artifact-hash', r.artifactHash ? `${r.artifactHash.slice(0, 23)}…` : (isZh ? '策略已阻断' : 'BLOCKED'));
+      set(
+        'gen-artifact-hash',
+        useCustom && customMeta
+          ? customMeta.stackBadge
+          : r.artifactHash
+            ? `${r.artifactHash.slice(0, 23)}…`
+            : (isZh ? '策略已阻断' : 'BLOCKED')
+      );
       set('gen-artifact-content', r.artifact ? r.artifact.content : (isZh ? '# 当前策略已阻断：不输出可执行配置片段。' : '# Policy blocked: no deployable artifact emitted.'));
-      set('gen-cli-cmd', `updatetls recipe --os ${curOs} --service ${curSvc} --policy ${curPol} --topology ${curTopo} --lang ${curLang}`);
+      set(
+        'gen-cli-cmd',
+        useCustom && customMeta
+          ? `updatetls probe --target "https://127.0.0.1:443?sni=example.com" --out /tmp/ut-${curSvc}-verify`
+          : `updatetls recipe --os ${curOs} --service ${curSvc} --policy ${curPol} --topology ${curTopo} --lang ${curLang}`
+      );
       set('gen-preflight', r.preflightCmd);
       set('gen-path', r.configPath);
       renderDiffSafe(r.configDiff);
@@ -755,14 +1504,22 @@ const copy = isZh
     );
     document.querySelectorAll<HTMLButtonElement>('.os-opt-btn').forEach((b) =>
       b.addEventListener('click', () => {
-        curOs = b.getAttribute('data-os-opt') || curOs;
+        const nextOs = b.getAttribute('data-os-opt') || curOs;
+        if (nextOs !== curOs) {
+          curOs = nextOs;
+          curCustomTrack = '';
+        }
         refreshBtns();
         render();
       })
     );
     document.querySelectorAll<HTMLButtonElement>('.svc-opt-btn').forEach((b) =>
       b.addEventListener('click', () => {
-        curSvc = b.getAttribute('data-svc-opt') || curSvc;
+        const nextSvc = b.getAttribute('data-svc-opt') || curSvc;
+        if (nextSvc !== curSvc) {
+          curSvc = nextSvc;
+          curCustomTrack = '';
+        }
         refreshBtns();
         render();
       })
@@ -775,14 +1532,38 @@ const copy = isZh
       })
     );
 
+    async function copyWithFallback(text: string): Promise<boolean> {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const legacyExec = (document as unknown as { execCommand?: (cmd: string) => boolean }).execCommand;
+        const ok = legacyExec ? legacyExec.call(document, 'copy') : false;
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
     document.querySelectorAll<HTMLButtonElement>('.gen-copy-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-copy-id') || '';
         const text = document.getElementById(id)?.textContent || '';
         const orig = btn.textContent || '';
-        await navigator.clipboard.writeText(text);
-        btn.textContent = isZh ? '已复制' : 'Copied!';
-        setTimeout(() => (btn.textContent = orig), 1200);
+        const ok = await copyWithFallback(text);
+        btn.textContent = ok ? (isZh ? '已复制 ✓' : 'Copied ✓') : (isZh ? '请手动复制' : 'Select manually');
+        setTimeout(() => (btn.textContent = orig), 1300);
       });
     });
 
@@ -790,16 +1571,31 @@ const copy = isZh
       const btn = e.currentTarget as HTMLButtonElement | null;
       if (!btn) return;
       const orig = btn.textContent || '';
-      const r = buildConfigRecipe(curOs, curSvc, curTopo, curPol, curLang);
-      const added = r.configDiff
+      const isCustomNow =
+        !curPol.startsWith('gm-') &&
+        CUSTOM_BUILD_SVCS.has(curSvc) &&
+        (osCapsMap[curOs]?.openssl || 'supported') !== 'supported' &&
+        customBuildActive;
+      const baseR = isCustomNow
+        ? buildConfigRecipe('debian-13', curSvc, curTopo, curPol, curLang)
+        : buildConfigRecipe(curOs, curSvc, curTopo, curPol, curLang);
+      const diffLines = isCustomNow
+        ? adaptRecipeCurvesForTrack(baseR, (curCustomTrack || 'openssl35') as CustomTrackId, curPol).configDiff
+        : baseR.configDiff;
+      const added = diffLines
         .filter((l) => l.type === 'add')
         .map((l) => l.text)
         .join('\n');
-      await navigator.clipboard.writeText(added);
-      btn.textContent = isZh ? '已复制' : 'Copied!';
-      setTimeout(() => (btn.textContent = orig), 1200);
+      const ok = await copyWithFallback(added);
+      btn.textContent = ok ? (isZh ? '已复制 ✓' : 'Copied ✓') : (isZh ? '请手动复制' : 'Select manually');
+      setTimeout(() => (btn.textContent = orig), 1300);
     });
 
-    render();
+    document.getElementById('btn-toggle-custom-openssl')?.addEventListener('click', () => {
+      customBuildActive = !customBuildActive;
+      render();
+    });
+
+    render(false);
   </script>
 </AxnixLayout>

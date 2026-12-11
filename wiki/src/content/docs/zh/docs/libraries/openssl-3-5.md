@@ -16,9 +16,15 @@ aliases:
   - libssl3
   - libssl3t64
   - libcrypto3
-lastReviewed: 2026-12-10
-translatedFrom: 2026-12-10
-upstreamCheckedAt: 2026-12-10
+  - openssl35
+  - openssl35-libs
+  - libssl35
+  - openssl-quic
+  - openssl-quic-libs
+  - libssl-quic
+lastReviewed: 2026-12-11
+translatedFrom: 2026-12-11
+upstreamCheckedAt: 2026-12-11
 reviewEvery: 180
 relations:
   - type: related
@@ -27,6 +33,8 @@ relations:
     target: nginx
   - type: related
     target: postgresql
+  - type: related
+    target: legacy-os-custom-openssl
 sources:
   - src-openssl-3-5
 gotcha: 系统装了 OpenSSL 3.5 不等于业务已生效：OpenLiteSpeed 自带 BoringSSL、Go 用标准库、且显式曲线配置会覆盖默认组。
