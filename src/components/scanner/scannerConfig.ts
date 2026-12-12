@@ -80,14 +80,6 @@ export const QUICK_EXAMPLE_SITES: readonly QuickExampleSite[] = [
     hintZh: '未启用后量子加密（X25519）· 且 Chrome 2027 证书链受影响',
     hintEn: 'No PQC encryption (X25519) · Chrome 2027 P-256 CA chain at risk',
   },
-  {
-    host: 'cambridge.org',
-    tone: 'danger',
-    badgeZh: '双重风险',
-    badgeEn: 'High Risk',
-    hintZh: '未启用后量子加密（X25519）· 且 Chrome 2027 证书链受影响',
-    hintEn: 'No PQC encryption (X25519) · Chrome 2027 P-256 CA chain at risk',
-  },
 ] as const;
 
 export const PROTOCOL_EXAMPLE_SITES: Record<string, readonly QuickExampleSite[]> = {

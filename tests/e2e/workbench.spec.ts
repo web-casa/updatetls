@@ -673,7 +673,7 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     }
   });
 
-  test('Homepage 8 example badges (green/orange/red), default cloudflare.com, multi-protocol badged examples, two-line verdict & Hero bloom sync', async ({ page }) => {
+  test('Homepage 7 example badges (green/orange/red), default cloudflare.com, multi-protocol badged examples, two-line verdict & Hero bloom sync', async ({ page }) => {
     await page.goto('/zh/', { waitUntil: 'networkidle' });
 
     // Default input is cloudflare.com and initial Hero bloom reflects warn tone (PQC active + Chrome 2027 CA risk)
@@ -682,16 +682,16 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'warn');
     await expect(page.locator('[data-sc-quick-list] [data-example-tone="safe"]')).toHaveCount(3);
     await expect(page.locator('[data-sc-quick-list] [data-example-tone="warn"]')).toHaveCount(3);
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(2);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(1);
 
-    // Switching to SMTP renders unified badged SMTP examples, and switching back to HTTPS restores all 8 badged sites
+    // Switching to SMTP renders unified badged SMTP examples, and switching back to HTTPS restores all 7 badged sites
     await page.locator('[data-scan-protocol="smtp-starttls"]').click();
     await expect(page.locator('[data-sc-quick-list] [data-example-tone]')).toHaveCount(4);
     await expect(page.locator('[data-sc-quick-list]')).toContainText('STARTTLS 587');
     await page.locator('[data-scan-protocol="https"]').click();
     await expect(page.locator('[data-sc-quick-list] [data-example-tone="safe"]')).toHaveCount(3);
     await expect(page.locator('[data-sc-quick-list] [data-example-tone="warn"]')).toHaveCount(3);
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(2);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(1);
 
     // Intercept /api/scan to verify safe (green) -> warn (orange) -> danger (red) Hero bloom & two-line verdict sync
     let nextPayload: Record<string, unknown> = {};

@@ -11,9 +11,9 @@ import {
   computeOverallScanTone,
 } from '../src/components/scanner/scannerConfig.ts';
 
-test('QUICK_EXAMPLE_SITES exposes 8 canonical green/orange/red domains, defaults to cloudflare.com, and covers all protocols', () => {
+test('QUICK_EXAMPLE_SITES exposes 7 canonical green/orange/red domains, defaults to cloudflare.com, and covers all protocols', () => {
   assert.equal(DEFAULT_SCAN_HOST, 'cloudflare.com');
-  assert.equal(QUICK_EXAMPLE_SITES.length, 8);
+  assert.equal(QUICK_EXAMPLE_SITES.length, 7);
   assert.deepEqual(
     QUICK_EXAMPLE_SITES.map((s) => `${s.host}:${s.tone}`),
     [
@@ -24,7 +24,6 @@ test('QUICK_EXAMPLE_SITES exposes 8 canonical green/orange/red domains, defaults
       'amazon.com:warn',
       'netflix.com:warn',
       'github.com:danger',
-      'cambridge.org:danger',
     ]
   );
   assert.deepEqual(QUICK_DOMAINS, [
@@ -35,7 +34,6 @@ test('QUICK_EXAMPLE_SITES exposes 8 canonical green/orange/red domains, defaults
     'amazon.com',
     'netflix.com',
     'github.com',
-    'cambridge.org',
   ]);
   for (const proto of ['https', 'dot', 'doq', 'smtp-starttls', 'smtps', 'imap-starttls', 'imaps', 'pop3s']) {
     assert.ok((PROTOCOL_EXAMPLE_SITES[proto]?.length || 0) >= 2, `missing badged examples for ${proto}`);
