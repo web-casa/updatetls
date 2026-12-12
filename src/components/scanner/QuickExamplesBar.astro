@@ -1,0 +1,84 @@
+---
+import type { Lang } from '../../i18n/config';
+import { QUICK_EXAMPLE_SITES, type ScanTone } from './scannerConfig';
+
+interface Props {
+  lang: Lang;
+  attrName?: 'data-sc-quick' | 'data-c27-domain' | 'data-m27-quick' | 'data-ai-quick' | 'data-cl-sample';
+  extraBtnClass?: string;
+  theme?: 'light' | 'dark';
+  label?: string;
+  isWorkbenchList?: boolean;
+}
+
+const {
+  lang,
+  attrName = 'data-sc-quick',
+  extraBtnClass = '',
+  theme = 'light',
+  label,
+  isWorkbenchList = false,
+} = Astro.props;
+
+const isZh = lang === 'zh';
+const labelText = label ?? (isZh ? '示例站点：' : 'Examples:');
+const isDark = theme === 'dark';
+
+const dotClass: Record<ScanTone, string> = {
+  safe: 'bg-[#16A34A]',
+  warn: 'bg-[#EA580C]',
+  danger: 'bg-[#DC2626]',
+};
+
+const badgeClassLight: Record<ScanTone, string> = {
+  safe: 'bg-[#E8FDE0] text-[#146B00] border-[#146B00]/18',
+  warn: 'bg-[#FFEDD5] text-[#9A3412] border-[#EA580C]/25',
+  danger: 'bg-[#FEE2E2] text-[#991B1B] border-[#DC2626]/25',
+};
+
+const badgeClassDark: Record<ScanTone, string> = {
+  safe: 'bg-[#14532D]/70 text-[#BBF7D0] border-[#4ADE80]/30',
+  warn: 'bg-[#7C2D12]/70 text-[#FED7AA] border-[#FB923C]/35',
+  danger: 'bg-[#7F1D1D]/75 text-[#FECACA] border-[#F87171]/35',
+};
+
+const btnBaseClass = isDark
+  ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 text-white/95 transition-colors cursor-pointer'
+  : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F7F8F6] hover:bg-white border border-black/10 hover:border-black/25 text-[#1F1F1F] shadow-2xs transition-all cursor-pointer';
+---
+
+<div
+  data-sc-quick-list={isWorkbenchList ? '' : undefined}
+  class:list={[
+    'flex flex-wrap items-center justify-center gap-2 text-[12.5px]',
+    isDark ? 'text-white/70' : 'text-[#5E5E5E]',
+  ]}
+>
+  <span class="font-medium shrink-0">{labelText}</span>
+  {QUICK_EXAMPLE_SITES.map((site) => {
+    const badge = isZh ? site.badgeZh : site.badgeEn;
+    const hint = isZh ? site.hintZh : site.hintEn;
+    const dynamicAttr = { [attrName]: site.host };
+    return (
+      <button
+        type="button"
+        {...dynamicAttr}
+        data-example-tone={site.tone}
+        title={hint}
+        aria-label={`${site.host} — ${hint}`}
+        class:list={[btnBaseClass, extraBtnClass]}
+      >
+        <span class:list={['w-2 h-2 rounded-full shrink-0', dotClass[site.tone]]} aria-hidden="true" />
+        <span class="font-mono font-bold text-[12.5px]">{site.host}</span>
+        <span
+          class:list={[
+            'px-1.5 py-0.25 rounded-full border text-[11px] font-bold leading-tight',
+            isDark ? badgeClassDark[site.tone] : badgeClassLight[site.tone],
+          ]}
+        >
+          {badge}
+        </span>
+      </button>
+    );
+  })}
+</div>

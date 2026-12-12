@@ -3,7 +3,8 @@ import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
 import { safeJsonForScript } from '../../lib/safeJson';
 import { getTurnstileSiteKey } from '../../lib/scanGate';
-import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
+import QuickExamplesBar from '../../components/scanner/QuickExamplesBar.astro';
+import { DEFAULT_SCAN_HOST } from '../../components/scanner/scannerConfig';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
@@ -90,7 +91,7 @@ const jsonLd = {
   <!-- =================================================================== -->
   <!-- Hero + Instant Plain-Language March 2027 Checker                    -->
   <!-- =================================================================== -->
-  <section class="ax-hero-bloom pt-12 pb-16 border-b border-black/6">
+  <section id="m27-hero" data-scan-tone="warn" class="ax-hero-bloom pt-12 pb-16 border-b border-black/6">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5">
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#141414] text-white text-[13px] font-bold shadow-xs">
         <span class="w-2 h-2 rounded-full bg-[#A5FD02]"></span>
@@ -125,7 +126,7 @@ const jsonLd = {
                 <input
                   id="m27-input"
                   type="text"
-                  value="cloudflare.com"
+                  value={DEFAULT_SCAN_HOST}
                   placeholder={isZh ? '输入你的网站域名，如 example.com' : 'yourdomain.com'}
                   autocomplete="off"
                   spellcheck="false"
@@ -141,18 +142,7 @@ const jsonLd = {
               </button>
             </form>
 
-            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
-              <span>{isZh ? '点选实测示例：' : 'Try live examples:'}</span>
-              {QUICK_DOMAINS.map((h) => (
-                <button
-                  type="button"
-                  data-m27-quick={h}
-                  class="font-mono font-semibold text-[#3E3E3E] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 cursor-pointer"
-                >
-                  {h}
-                </button>
-              ))}
-            </div>
+            <QuickExamplesBar lang={lang} attrName="data-m27-quick" label={isZh ? '点选实测示例：' : 'Try live examples:'} />
 
             {turnstileSiteKey && (
               <div class="flex justify-center">
@@ -169,7 +159,7 @@ const jsonLd = {
                   <span id="m27-badge" class="px-3 py-1 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[13px] font-extrabold">
                     {isZh ? '示例诊断 · 需关注续期切换' : 'DEMO · Watch Renewal Chain'}
                   </span>
-                  <span id="m27-meta" class="font-mono text-[13.5px] text-[#5E5E5E]">cloudflare.com · Chrome 根库 v45</span>
+                  <span id="m27-meta" class="font-mono text-[13.5px] text-[#5E5E5E]">github.com · Chrome 根库 v45</span>
                 </div>
                 <a
                   id="m27-deep-link"
@@ -188,8 +178,8 @@ const jsonLd = {
 
               <p id="m27-advice" class="text-[15px] text-[#3E3E3E] leading-relaxed">
                 {isZh
-                  ? '实测发现该站点当前使用的中间证书（WE1）采用 ECDSA P-256 密钥。由于当前证书在 2027-03-15 前到期且由边缘自动托管续期，无需手动停机抢修；只需确认没有在脚本中硬编码锁死旧中间链即可。'
-                  : 'Your current intermediate CA (WE1) uses an ECDSA P-256 key. Because this certificate expires before March 15, 2027 under automated renewal, simply ensure no ACME script pins a legacy preferred-chain.'}
+                  ? '实测发现该站点当前使用的中间证书（Sectigo E36）采用 ECDSA P-256 密钥。由于当前证书在 2027-03-15 前到期，请确认续期时自动切换至 P-384 / RSA 3072+ 中间 CA，避免硬编码锁死旧中间链。'
+                  : 'Your current intermediate CA (Sectigo E36) uses an ECDSA P-256 key. Because this certificate expires before March 15, 2027, ensure renewal migrates to a P-384 or RSA 3072+ intermediate CA without pinning a legacy chain.'}
               </p>
             </div>
 
@@ -197,13 +187,13 @@ const jsonLd = {
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div class="p-5 rounded-2xl bg-[#F8F9F7] border border-black/7 space-y-1.5">
                 <div class="text-[13.5px] font-bold text-[#666666]">{isZh ? '上级签发机构（决定性因素）' : 'Issuing Intermediate CA'}</div>
-                <div id="m27-ca-val" class="text-[17px] font-extrabold text-[#C81E1E] truncate">WE1 · ECDSA P-256</div>
+                <div id="m27-ca-val" class="text-[17px] font-extrabold text-[#C81E1E] truncate">Sectigo E36 · ECDSA P-256</div>
                 <div id="m27-ca-sub" class="text-[13px] text-[#5E5E5E]">{isZh ? '命中 2027-03-15 停信范围' : 'Subject to March 2027 distrust'}</div>
               </div>
 
               <div class="p-5 rounded-2xl bg-[#F8F9F7] border border-black/7 space-y-1.5">
                 <div class="text-[13.5px] font-bold text-[#666666]">{isZh ? '你自己的网站证书到期日' : 'Your Leaf Certificate Expiry'}</div>
-                <div id="m27-leaf-val" class="font-mono text-[17px] font-extrabold text-[#141414] truncate">2027-02-25</div>
+                <div id="m27-leaf-val" class="font-mono text-[17px] font-extrabold text-[#141414] truncate">2027-01-27</div>
                 <div id="m27-leaf-sub" class="text-[13px] text-[#1D8C00] font-semibold">{isZh ? '早于大限到期，续期可自动换链' : 'Expires before deadline (auto-rotates)'}</div>
               </div>
 
@@ -387,6 +377,8 @@ const jsonLd = {
 
   <script type="application/json" id="m27-page-config" set:html={safeJsonForScript({ isZh })}></script>
   <script>
+    import { computeChrome2027Tone } from '../../components/scanner/scannerConfig';
+
     const { isZh } = JSON.parse(
       document.getElementById('m27-page-config')?.textContent || '{}'
     ) as { isZh: boolean };
@@ -442,6 +434,7 @@ const jsonLd = {
       const affCount = Number(c27.affectedPathCount ?? 0);
       const verCount = Number(c27.verifiedPathCount ?? 0);
       const expiresBefore = Boolean(c27.leafExpiresBeforeEnforcement);
+      document.getElementById('m27-hero')?.setAttribute('data-scan-tone', computeChrome2027Tone(st, expiresBefore, 'march'));
 
       const served = Array.isArray(c27.servedChain) ? c27.servedChain : [];
       const leaf = served.find((c: any) => c.role === 'leaf') || served[0];

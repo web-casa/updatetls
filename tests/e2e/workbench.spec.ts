@@ -672,4 +672,75 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
       expect(res.headers()['cache-control']).toContain('no-store');
     }
   });
+
+  test('Homepage 5 example badges (green/orange/red), default github.com, HTTPS protocol round-trip & Hero bloom three-tone sync', async ({ page }) => {
+    await page.goto('/zh/', { waitUntil: 'networkidle' });
+
+    // Default input is github.com and initial Hero bloom reflects danger tone
+    await expect(page.locator('#scan-host-input')).toHaveValue('github.com');
+    await expect(page.locator('#hero-command-stage')).toHaveAttribute('data-scan-tone', 'danger');
+    await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'danger');
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="safe"]')).toHaveCount(2);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="warn"]')).toHaveCount(2);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(1);
+
+    // Switching to SMTP and back to HTTPS preserves all 5 badged example buttons
+    await page.locator('[data-scan-protocol="smtp-starttls"]').click();
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone]')).toHaveCount(0);
+    await page.locator('[data-scan-protocol="https"]').click();
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="safe"]')).toHaveCount(2);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="warn"]')).toHaveCount(2);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(1);
+
+    // Intercept /api/scan to verify safe (green) -> warn (orange) -> danger (red) Hero bloom & verdict sync
+    let nextPayload: Record<string, unknown> = {};
+    await page.route('**/api/scan', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(nextPayload),
+      });
+    });
+
+    // 1) Green (safe): PQC active + Chrome 2027 clear
+    nextPayload = {
+      schema: 'updatetls.scan.v1',
+      host: 'google.com',
+      port: 443,
+      protocolKind: 'https',
+      tls: { version: 'TLSv1.3', negotiatedGroup: 'X25519MLKEM768', isHybridMlKem: true, isPureMlKem: false, handshakeMs: 42 },
+      chrome2027: { status: 'not_affected_verified' },
+    };
+    await page.locator('[data-sc-quick="google.com"]').click();
+    await expect(page.locator('#hero-command-stage')).toHaveAttribute('data-scan-tone', 'safe');
+    await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'safe');
+
+    // 2) Orange (warn): No PQC + Chrome 2027 clear
+    nextPayload = {
+      schema: 'updatetls.scan.v1',
+      host: 'amazon.com',
+      port: 443,
+      protocolKind: 'https',
+      tls: { version: 'TLSv1.3', negotiatedGroup: 'X25519', isHybridMlKem: false, isPureMlKem: false, handshakeMs: 55 },
+      chrome2027: { status: 'not_affected_verified' },
+    };
+    await page.locator('[data-sc-quick="amazon.com"]').click();
+    await expect(page.locator('#hero-command-stage')).toHaveAttribute('data-scan-tone', 'warn');
+    await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'warn');
+    await expect(page.locator('[data-sc-verdict-title]')).toContainText('存在截获解密风险');
+
+    // 3) Red (danger): No PQC + Chrome 2027 affected
+    nextPayload = {
+      schema: 'updatetls.scan.v1',
+      host: 'github.com',
+      port: 443,
+      protocolKind: 'https',
+      tls: { version: 'TLSv1.3', negotiatedGroup: 'X25519', isHybridMlKem: false, isPureMlKem: false, handshakeMs: 63 },
+      chrome2027: { status: 'affected_all_paths' },
+    };
+    await page.locator('[data-sc-quick="github.com"]').click();
+    await expect(page.locator('#hero-command-stage')).toHaveAttribute('data-scan-tone', 'danger');
+    await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'danger');
+    await expect(page.locator('[data-sc-verdict-title]')).toContainText('双重高危');
+  });
 });

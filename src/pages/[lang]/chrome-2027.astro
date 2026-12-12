@@ -3,6 +3,8 @@ import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
 import { safeJsonForScript } from '../../lib/safeJson';
 import { getTurnstileSiteKey } from '../../lib/scanGate';
+import QuickExamplesBar from '../../components/scanner/QuickExamplesBar.astro';
+import { DEFAULT_SCAN_HOST } from '../../components/scanner/scannerConfig';
 import rawCqrp from '../../../data/cqrp-cosigners.json';
 
 interface CqrpOperator { name: string; email?: string[] }
@@ -24,7 +26,6 @@ if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 
 const turnstileSiteKey = getTurnstileSiteKey();
-const quickDomains = ['cloudflare.com', 'letsencrypt.org', 'google.com', 'github.com'];
 
 const copy =
   isZh
@@ -34,7 +35,7 @@ const copy =
         pill: 'Chrome 164+ · 2027-03-15 证书停信专项检测',
         h1: 'Chrome 2027 证书链兼容检测',
         sub: 'Google 计划自 2027 年 3 月 15 日起停止信任链上包含 ECDSA P-256 密钥的中间 CA 与根 CA。本工具使用内置 Chrome 根证书库还原真实浏览器信任路径，补全服务端省略的根证书与交叉签名链。',
-        placeholder: 'cloudflare.com',
+        placeholder: DEFAULT_SCAN_HOST,
         btn: '立即检测',
         probing: '检测中…',
         quickLabel: '示例站点：',
@@ -89,7 +90,7 @@ const copy =
         pill: 'Chrome 164+ · March 15, 2027 Policy Checker',
         h1: 'Chrome 2027 Certificate Checker',
         sub: 'Starting March 15, 2027 (Chrome 164+), Chrome plans to distrust TLS chains where any root or intermediate CA uses an ECDSA P-256 key. This tool verifies full paths against the embedded Chrome Root Store.',
-        placeholder: 'cloudflare.com',
+        placeholder: DEFAULT_SCAN_HOST,
         btn: 'Scan Now',
         probing: 'Scanning…',
         quickLabel: 'Examples:',
@@ -160,7 +161,7 @@ const jsonLd = {
   jsonLd={jsonLd}
   includeTurnstileScript={Boolean(turnstileSiteKey)}
 >
-  <section class="ax-hero-bloom pt-12 pb-20 border-b border-black/6">
+  <section id="c27-hero" data-scan-tone="danger" class="ax-hero-bloom pt-12 pb-20 border-b border-black/6">
     <div class="max-w-[1060px] mx-auto px-4 sm:px-6">
       <div class="text-center max-w-3xl mx-auto">
         <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 border border-black/8 text-[13px] font-bold text-[#141414] shadow-2xs">
@@ -206,7 +207,7 @@ const jsonLd = {
                 <input
                   id="c27-host"
                   type="text"
-                  value="cloudflare.com"
+                  value={DEFAULT_SCAN_HOST}
                   placeholder={copy.placeholder}
                   autocomplete="off"
                   spellcheck="false"
@@ -223,18 +224,7 @@ const jsonLd = {
               </button>
             </form>
 
-            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
-              <span>{copy.quickLabel}</span>
-              {quickDomains.map((h) => (
-                <button
-                  type="button"
-                  data-c27-domain={h}
-                  class="c27-quick-btn font-mono text-[#4A4A4A] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 transition-colors cursor-pointer"
-                >
-                  {h}
-                </button>
-              ))}
-            </div>
+            <QuickExamplesBar lang={lang} attrName="data-c27-domain" extraBtnClass="c27-quick-btn" label={copy.quickLabel} />
 
             {turnstileSiteKey && (
               <div class="flex justify-center">
@@ -258,7 +248,7 @@ const jsonLd = {
                     {isZh ? '示例数据' : 'DEMO'}
                   </span>
                   <span id="c27-target-meta" class="font-mono text-[13.5px] text-[#5E5E5E]">
-                    {isZh ? 'cloudflare.com:443 · 节点 104.16.132.229' : 'cloudflare.com:443 · IP 104.16.132.229'}
+                    {isZh ? 'github.com:443 · 节点 20.6.7.17' : 'github.com:443 · IP 20.6.7.17'}
                   </span>
                 </div>
                 <span id="c27-status-pill" class="px-3.5 py-1 rounded-full bg-[#C81E1E] text-white text-[13px] font-bold shrink-0">
@@ -565,19 +555,21 @@ const jsonLd = {
     set:html={safeJsonForScript({ btnText: copy.btn, probingText: copy.probing, isZh })}
   ></script>
   <script>
+    import { computeChrome2027Tone } from '../../components/scanner/scannerConfig';
+
     const { btnText, probingText, isZh } = JSON.parse(
       document.getElementById('c27-page-config')?.textContent || '{}'
     ) as { btnText: string; probingText: string; isZh: boolean };
     const DEMO_C27 = {
       isDemo: true,
-      host: 'cloudflare.com',
+      host: 'github.com',
       port: 443,
-      pinnedIp: '104.16.132.229',
-      edgeVsOrigin: { hsts: 'enabled', httpProbeStatus: 'ok', cdnDetected: 'Cloudflare Edge', originVisibilityWarning: true },
+      pinnedIp: '20.6.7.17',
+      edgeVsOrigin: { hsts: 'enabled', httpProbeStatus: 'ok', cdnDetected: '', originVisibilityWarning: false },
       certificateLifecycle: {
         status: 'ready_100d',
         issuedValidityDays: 90,
-        daysRemaining: 58,
+        daysRemaining: 46,
         applicableCapDays: 200,
         compliantWithApplicableCap: true,
       },
@@ -595,7 +587,7 @@ const jsonLd = {
         verifiedPaths: [
           {
             chainIndex: 1,
-            rootSubject: 'CN=GTS Root R4, O=Google Trust Services LLC',
+            rootSubject: 'CN=Sectigo Public Server Authentication Root E46, O=Sectigo Limited',
             rootKeyDetail: 'ECDSA P-384',
             hasAffectedP256CA: true,
             hasChromeConstraints: false,
@@ -603,19 +595,19 @@ const jsonLd = {
               totalObserved: 2,
               verifiedCount: 2,
               constraintEligibleCount: 2,
-              distinctOperators: ['Google', 'Cloudflare'],
-              snapshotVersion: '45',
+              distinctOperators: ['DigiCert', "Let's Encrypt"],
+              snapshotVersion: '99.6',
             },
             certs: [
-              { depth: 0, role: 'leaf', subject: 'CN=cloudflare.com', keyDetail: 'ECDSA P-256', notAfter: '2027-02-25T23:59:59Z', isAffectedP256CAKey: false },
-              { depth: 1, role: 'intermediate_ca', subject: 'CN=WE1, O=Google Trust Services', keyDetail: 'ECDSA P-256', notAfter: '2029-02-20T14:00:00Z', isAffectedP256CAKey: true },
-              { depth: 2, role: 'root_ca', subject: 'CN=GTS Root R4, O=Google Trust Services LLC', keyDetail: 'ECDSA P-384', notAfter: '2036-06-22T00:00:00Z', isAffectedP256CAKey: false },
+              { depth: 0, role: 'leaf', subject: 'CN=github.com', keyDetail: 'ECDSA P-256', notAfter: '2027-01-27T23:59:59Z', isAffectedP256CAKey: false },
+              { depth: 1, role: 'intermediate_ca', subject: 'CN=Sectigo Public Server Authentication CA DV E36, O=Sectigo Limited', keyDetail: 'ECDSA P-256', notAfter: '2036-03-21T23:59:59Z', isAffectedP256CAKey: true },
+              { depth: 2, role: 'root_ca', subject: 'CN=Sectigo Public Server Authentication Root E46, O=Sectigo Limited', keyDetail: 'ECDSA P-384', notAfter: '2046-03-21T23:59:59Z', isAffectedP256CAKey: false },
             ],
           },
         ],
         servedChain: [
-          { depth: 0, role: 'leaf', subject: 'CN=cloudflare.com', keyDetail: 'ECDSA P-256', notAfter: '2027-02-25T23:59:59Z', isAffectedP256CAKey: false },
-          { depth: 1, role: 'intermediate_ca', subject: 'CN=WE1, O=Google Trust Services', keyDetail: 'ECDSA P-256', notAfter: '2029-02-20T14:00:00Z', isAffectedP256CAKey: true },
+          { depth: 0, role: 'leaf', subject: 'CN=github.com', keyDetail: 'ECDSA P-256', notAfter: '2027-01-27T23:59:59Z', isAffectedP256CAKey: false },
+          { depth: 1, role: 'intermediate_ca', subject: 'CN=Sectigo Public Server Authentication CA DV E36, O=Sectigo Limited', keyDetail: 'ECDSA P-256', notAfter: '2036-03-21T23:59:59Z', isAffectedP256CAKey: true },
         ],
       },
     };
@@ -756,6 +748,10 @@ const jsonLd = {
           ? `${d.host}:${d.port || 443}${d.pinnedIp ? ` · 节点 ${d.pinnedIp}` : ''}`
           : `${d.host}:${d.port || 443}${d.pinnedIp ? ` · IP ${d.pinnedIp}` : ''}`
       );
+
+      // Sync Hero bloom color with Chrome 2027 policy verdict
+      const heroTone = computeChrome2027Tone(st, false, 'policy');
+      document.getElementById('c27-hero')?.setAttribute('data-scan-tone', heroTone);
 
       // Verdict Banner styling, 2-4 char pill, headline & summary
       const box = document.getElementById('c27-verdict-box');

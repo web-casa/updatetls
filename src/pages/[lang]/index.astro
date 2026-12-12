@@ -4,7 +4,8 @@ import { buildCanonicalPath, parseLang } from '../../i18n/config';
 import { getTurnstileSiteKey, isTurnstileEnforced } from '../../lib/scanGate';
 import { MATRIX_ITEMS, docHrefForItem, statusLabel } from '../../data/pqcMatrixBilingual';
 import ScannerWorkbench from '../../components/scanner/ScannerWorkbench.astro';
-import { QUICK_DOMAINS, getScanProtocols } from '../../components/scanner/scannerConfig';
+import QuickExamplesBar from '../../components/scanner/QuickExamplesBar.astro';
+import { DEFAULT_SCAN_HOST, getScanProtocols } from '../../components/scanner/scannerConfig';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
@@ -158,7 +159,7 @@ const jsonLd = {
   <!-- =================================================================== -->
   <!-- H6 Dual-Engine Switcher Hero + Live V3-A Verdict Workbench          -->
   <!-- =================================================================== -->
-  <section id="hero-command-stage" class="ax-hero-bloom pt-12 pb-16 border-b border-black/6">
+  <section id="hero-command-stage" data-scan-tone="danger" class="ax-hero-bloom pt-12 pb-16 border-b border-black/6">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6">
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/95 border border-black/8 text-[13px] font-bold text-[#141414] shadow-2xs">
         <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
@@ -238,8 +239,8 @@ const jsonLd = {
                 id="scan-host-input"
                 data-sc-input
                 type="text"
-                value="cloudflare.com"
-                placeholder="cloudflare.com"
+                value={DEFAULT_SCAN_HOST}
+                placeholder={DEFAULT_SCAN_HOST}
                 autocomplete="off"
                 spellcheck="false"
                 class="w-full py-2.5 pl-1.5 pr-2 bg-transparent font-mono text-[16.5px] font-bold text-[#141414] focus:outline-none"
@@ -255,18 +256,7 @@ const jsonLd = {
             </button>
           </form>
 
-          <div data-sc-quick-list class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
-            <span>{isZh ? '示例站点：' : 'Examples:'}</span>
-            {QUICK_DOMAINS.map((h) => (
-              <button
-                type="button"
-                data-sc-quick={h}
-                class="font-mono font-semibold text-[#3E3E3E] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 transition-colors cursor-pointer"
-              >
-                {h}
-              </button>
-            ))}
-          </div>
+          <QuickExamplesBar lang={lang} attrName="data-sc-quick" isWorkbenchList={true} />
 
           {turnstileSiteKey && (
             <div class="flex justify-center">
@@ -699,6 +689,17 @@ const jsonLd = {
           pane.classList.toggle('hidden', pane.getAttribute('data-hero-mode-pane') !== mode);
         });
       });
+    });
+
+    // Sync Hero bloom color with live scan verdict tone (safe | warn | danger)
+    const applyHeroTone = (tone?: string | null) => {
+      if (tone === 'safe' || tone === 'warn' || tone === 'danger') {
+        document.getElementById('hero-command-stage')?.setAttribute('data-scan-tone', tone);
+      }
+    };
+    applyHeroTone(document.querySelector('[data-sc-verdict-banner]')?.getAttribute('data-tone'));
+    window.addEventListener('updatetls:scan-tone', (ev) => {
+      applyHeroTone((ev as CustomEvent<{ tone?: string }>).detail?.tone);
     });
 
     // CLI Command Copy Button

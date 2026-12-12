@@ -3,7 +3,8 @@ import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
 import { safeJsonForScript } from '../../lib/safeJson';
 import { getTurnstileSiteKey } from '../../lib/scanGate';
-import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
+import QuickExamplesBar from '../../components/scanner/QuickExamplesBar.astro';
+import { DEFAULT_SCAN_HOST } from '../../components/scanner/scannerConfig';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
@@ -90,7 +91,7 @@ const jsonLd = {
   <!-- =================================================================== -->
   <!-- Dark Obsidian Contrast Hero + Instant AI-Era Traffic Scorecard      -->
   <!-- =================================================================== -->
-  <section class="relative overflow-hidden bg-[#111214] text-white pt-14 pb-24">
+  <section id="ai-hero" data-scan-tone="danger" class="ax-hero-dark-bloom relative overflow-hidden bg-[#111214] text-white pt-14 pb-24">
     <div
       class="pointer-events-none absolute inset-0 opacity-20"
       style="background-image: linear-gradient(to right, rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.07) 1px, transparent 1px); background-size: 56px 56px;"
@@ -135,7 +136,7 @@ const jsonLd = {
               <input
                 id="ai-input"
                 type="text"
-                value="github.com"
+                value={DEFAULT_SCAN_HOST}
                 placeholder={isZh ? '输入你的网站或 API 域名，如 api.example.com' : 'yourdomain.com'}
                 autocomplete="off"
                 spellcheck="false"
@@ -151,18 +152,7 @@ const jsonLd = {
             </button>
           </form>
 
-          <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
-            <span>{isZh ? '对比知名站点实测：' : 'Compare live sites:'}</span>
-            {QUICK_DOMAINS.map((h) => (
-              <button
-                type="button"
-                data-ai-quick={h}
-                class="font-mono font-semibold text-[#3E3E3E] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 cursor-pointer"
-              >
-                {h}
-              </button>
-            ))}
-          </div>
+          <QuickExamplesBar lang={lang} attrName="data-ai-quick" label={isZh ? '对比知名站点实测：' : 'Compare live sites:'} />
 
           {turnstileSiteKey && (
             <div class="flex justify-center">
@@ -399,6 +389,8 @@ const jsonLd = {
 
   <script type="application/json" id="ai-page-config" set:html={safeJsonForScript({ isZh })}></script>
   <script>
+    import { computeOverallScanTone } from '../../components/scanner/scannerConfig';
+
     const { isZh } = JSON.parse(
       document.getElementById('ai-page-config')?.textContent || '{}'
     ) as { isZh: boolean };
@@ -450,6 +442,12 @@ const jsonLd = {
       const rawCdn = String(d.edgeVsOrigin?.cdnDetected || '');
       const hasCdn = Boolean(rawCdn && !/^no cdn/i.test(rawCdn));
       const hostName = String(d.host || '').slice(0, 80);
+      const aiTone = computeOverallScanTone({
+        hasPqc,
+        chrome2027Status: d.chrome2027?.status,
+        pqcMiddleboxIntolerance: Boolean(d.tls?.pqcMiddleboxIntolerance),
+      });
+      document.getElementById('ai-hero')?.setAttribute('data-scan-tone', aiTone);
 
       if (metaEl) {
         metaEl.textContent = `${hostName} · ${tlsVer} · ${d.tls?.handshakeMs ?? '—'} ms`;

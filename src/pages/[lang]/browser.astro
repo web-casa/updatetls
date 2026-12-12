@@ -116,7 +116,7 @@ proxy_set_header X-CF-TLS-Curve            "";`,
 ---
 
 <AxnixLayout lang={lang} title={copy.title} description={copy.desc} subPath="browser" activeNav="browser">
-  <section class="ax-hero-bloom pt-12 pb-20 border-b border-black/6">
+  <section id="br-hero" data-scan-tone="warn" class="ax-hero-bloom pt-12 pb-20 border-b border-black/6">
     <div class="max-w-[1060px] mx-auto px-4 sm:px-6">
       <!-- Centered Hero Header -->
       <div class="text-center max-w-3xl mx-auto">
@@ -313,6 +313,8 @@ proxy_set_header X-CF-TLS-Curve            "";`,
     set:html={safeJsonForScript({ isZh, recheckText: copy.recheckBtn, checkingText: copy.checkingBtn })}
   ></script>
   <script>
+    import { computeBrowserTlsTone } from '../../components/scanner/scannerConfig';
+
     const { isZh, recheckText, checkingText } = JSON.parse(
       document.getElementById('br-page-config')?.textContent || '{}'
     ) as { isZh: boolean; recheckText: string; checkingText: string };
@@ -390,6 +392,7 @@ proxy_set_header X-CF-TLS-Curve            "";`,
       try {
         const res = await fetch('/api/v1/browser-tls', { cache: 'no-store' });
         const d = await res.json();
+        document.getElementById('br-hero')?.setAttribute('data-scan-tone', computeBrowserTlsTone(d.evidenceState, d.pqcNegotiated));
 
         const banner = document.getElementById('br-banner');
         const pill = document.getElementById('br-state-pill');
@@ -529,6 +532,7 @@ proxy_set_header X-CF-TLS-Curve            "";`,
           }
         }
       } catch {
+        document.getElementById('br-hero')?.setAttribute('data-scan-tone', 'warn');
         setText('br-headline', isZh ? '暂时无法连接本地浏览器检测接口，请点击重试' : 'Failed to query /api/v1/browser-tls');
       } finally {
         if (beam) beam.classList.remove('ut-scan-beam');

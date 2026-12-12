@@ -1,7 +1,8 @@
 ---
 import { buildCanonicalPath, type Lang } from '../../i18n/config';
 import { safeJsonForScript } from '../../lib/safeJson';
-import { QUICK_DOMAINS, getScanProtocols } from './scannerConfig';
+import QuickExamplesBar from './QuickExamplesBar.astro';
+import { DEFAULT_SCAN_HOST, getScanProtocols } from './scannerConfig';
 
 interface Props {
   lang: Lang;
@@ -67,8 +68,8 @@ const scanProtocols = getScanProtocols(lang);
               id="scan-host-input"
               data-sc-input
               type="text"
-              value="cloudflare.com"
-              placeholder="cloudflare.com"
+              value={DEFAULT_SCAN_HOST}
+              placeholder={DEFAULT_SCAN_HOST}
               autocomplete="off"
               spellcheck="false"
               class="w-full py-2.5 pl-1.5 pr-2 bg-transparent font-mono text-[16px] font-semibold text-[#141414] focus:outline-none"
@@ -84,18 +85,7 @@ const scanProtocols = getScanProtocols(lang);
           </button>
         </form>
 
-        <div data-sc-quick-list class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#787878]">
-          <span>{isZh ? '示例站点：' : 'Examples:'}</span>
-          {QUICK_DOMAINS.map((h) => (
-            <button
-              type="button"
-              data-sc-quick={h}
-              class="font-mono text-[#4A4A4A] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 transition-colors cursor-pointer"
-            >
-              {h}
-            </button>
-          ))}
-        </div>
+        <QuickExamplesBar lang={lang} attrName="data-sc-quick" isWorkbenchList={true} />
 
         {turnstileSiteKey && (
           <div class="flex justify-center">
@@ -113,22 +103,23 @@ const scanProtocols = getScanProtocols(lang);
       </div>
       )}
 
-      <!-- Soft-Lime Executive Verdict Banner -->
+      <!-- Three-Tone Executive Verdict Banner -->
       <div
         data-sc-verdict-banner
-        class="rounded-2xl bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border border-[#1D8C00]/18 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors"
+        data-tone="danger"
+        class="rounded-2xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5"
       >
         <div class="space-y-2 min-w-0">
           <div class="flex flex-wrap items-center gap-2.5">
-            <span data-sc-mode class="px-3 py-0.5 rounded-full bg-white text-[#1D8C00] border border-[#1D8C00]/20 text-[12.5px] font-bold">
+            <span data-sc-mode class="px-3 py-0.5 rounded-full bg-white text-[#991B1B] border border-[#DC2626]/25 text-[12.5px] font-bold">
               {isZh ? '示例数据' : 'DEMO'}
             </span>
             <span data-sc-meta class="font-mono text-[13.5px] text-[#4A5548] truncate">
-              {isZh ? 'cloudflare.com:443 · 节点 104.16.132.229 · 耗时 148 ms' : 'cloudflare.com:443 · IP 104.16.132.229 · 148 ms'}
+              {isZh ? 'github.com:443 · 节点 20.6.7.17 · 耗时 170 ms' : 'github.com:443 · IP 20.6.7.17 · 170 ms'}
             </span>
           </div>
           <h2 data-sc-verdict-title class="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#141414] leading-snug break-words">
-            {isZh ? '已启用混合后量子密钥交换 · X25519MLKEM768' : 'Hybrid post-quantum key exchange active · X25519MLKEM768'}
+            {isZh ? '双重高危：未启用后量子加密（X25519）且受 Chrome 2027 停信影响' : 'High risk: No PQC encryption (X25519) & Chrome 2027 CA distrust'}
           </h2>
         </div>
 
@@ -351,6 +342,13 @@ const scanProtocols = getScanProtocols(lang);
   })}
 ></script>
 <script>
+  import {
+    computeOverallScanTone,
+    DEFAULT_SCAN_HOST,
+    QUICK_EXAMPLE_SITES,
+    type ScanTone,
+  } from './scannerConfig';
+
   type ProtocolDef = {
     id: string;
     label: string;
@@ -373,27 +371,27 @@ const scanProtocols = getScanProtocols(lang);
   };
   const DEMO_BASELINE = {
     isDemo: true,
-    host: 'cloudflare.com',
+    host: DEFAULT_SCAN_HOST,
     port: 443,
     protocolKind: 'https',
-    pinnedIp: '104.16.132.229',
+    pinnedIp: '20.6.7.17',
     probeEngine: 'Go 1.27.5',
     tls: {
       version: 'TLSv1.3',
       cipherSuite: 'TLS_AES_128_GCM_SHA256',
-      negotiatedGroup: 'X25519MLKEM768',
-      isHybridMlKem: true,
+      negotiatedGroup: 'X25519',
+      isHybridMlKem: false,
       isPureMlKem: false,
       alpn: 'h2',
       chainVerifiedSystem: true,
-      handshakeMs: 148,
+      handshakeMs: 170,
     },
     dimensions: {
-      defaultKex: { group: 'X25519MLKEM768', tier: 'hybrid_pqc' },
-      hybridPqc: { supported: true, group: 'X25519MLKEM768' },
+      defaultKex: { group: 'X25519', tier: 'classical' },
+      hybridPqc: { supported: false, group: '' },
       purePqc: { status: 'not_supported' },
       classicalFallback: { supported: true, group: 'X25519' },
-      authentication: { type: 'classical_x509', leafKeyDetail: 'ECDSA P-256', chrome2027Status: 'observed_p256_ca' },
+      authentication: { type: 'classical_x509', leafKeyDetail: 'ECDSA P-256', chrome2027Status: 'affected_all_paths' },
     },
     handshakeWire: {
       pqc: { clientHelloRecordBytes: 1532, helloRetryObserved: false },
@@ -402,40 +400,38 @@ const scanProtocols = getScanProtocols(lang);
     },
     edgeVsOrigin: {
       httpProbeStatus: 'ok',
-      cdnDetected: 'Cloudflare Edge',
+      cdnDetected: '',
       hsts: 'enabled',
-      http3Advertised: 'advertised',
-      originVisibilityWarning: true,
+      http3Advertised: 'not_detected',
+      originVisibilityWarning: false,
     },
     certificateLifecycle: {
       status: 'ready_100d',
       issuedValiditySeconds: 7775999,
       issuedValidityDays: 90,
-      expiresInSeconds: 5011200,
-      daysRemaining: 58,
+      expiresInSeconds: 3993784,
+      daysRemaining: 46,
       applicableCapDays: 200,
       compliantWithApplicableCap: true,
       nextTighterDeadline: '2029-03-15',
       nextTighterMaxDays: 47,
     },
     http3Quic: {
-      status: 'negotiated',
-      quicVersion: 'v1',
-      alpn: 'h3',
-      negotiatedGroup: 'X25519MLKEM768',
-      isHybridMlKem: true,
-      certVerified: true,
-      handshakeMs: 121,
+      status: 'unreachable_or_disabled',
+      isHybridMlKem: false,
+      isPureMlKem: false,
+      certVerified: false,
+      handshakeMs: 2503,
     },
     chrome2027: {
-      status: 'observed_p256_ca',
-      statusLabel: 'P-256 CA Observed',
+      status: 'affected_all_paths',
+      statusLabel: 'Affected — All Chrome Trust Paths Use ECDSA P-256 CA',
       chromeRootStoreVersion: 'chrome-root-store-v45',
-      verifiedPathCount: 1,
+      verifiedPathCount: 2,
       servedChain: [
-        { depth: 0, role: 'leaf', subject: 'CN=cloudflare.com', keyDetail: 'ECDSA P-256', isAffectedP256CAKey: false },
-        { depth: 1, role: 'intermediate_ca', subject: 'CN=WE1, O=Google Trust Services', keyDetail: 'ECDSA P-256', isAffectedP256CAKey: true },
-        { depth: 2, role: 'root_ca', subject: 'CN=GTS Root R4, O=Google Trust Services LLC', keyDetail: 'ECDSA P-384', isAffectedP256CAKey: false },
+        { depth: 0, role: 'leaf', subject: 'CN=github.com', keyDetail: 'ECDSA P-256', isAffectedP256CAKey: false },
+        { depth: 1, role: 'intermediate_ca', subject: 'CN=Sectigo Public Server Authentication CA DV E36, O=Sectigo Limited', keyDetail: 'ECDSA P-256', isAffectedP256CAKey: true },
+        { depth: 2, role: 'root_ca', subject: 'CN=Sectigo Public Server Authentication Root E46, O=Sectigo Limited', keyDetail: 'ECDSA P-384', isAffectedP256CAKey: false },
       ],
     },
     legacyTls: {
@@ -444,23 +440,22 @@ const scanProtocols = getScanProtocols(lang);
       tls11: { status: 'rejected' },
     },
     dualStack: {
-      status: 'dual_stack_consistent',
-      primary: { family: 'ipv4', ip: '104.16.132.229', tlsVersion: 'TLSv1.3', negotiatedGroup: 'X25519MLKEM768' },
-      secondary: { family: 'ipv6', ip: '2606:4700::6810:84e5', tlsVersion: 'TLSv1.3', negotiatedGroup: 'X25519MLKEM768' },
+      status: 'single_stack_v4',
+      primary: { family: 'ipv4', ip: '20.6.7.17', tlsVersion: 'TLSv1.3', negotiatedGroup: 'X25519' },
       differences: [],
     },
     dnsSecurity: {
       status: 'ok',
-      queriesUsed: 5,
-      dnssec: { status: 'observed_ad_from_configured_resolver', dsAlgorithms: [{ name: 'ECDSAP256SHA256' }], weakAlgorithms: [] },
-      httpsSvcb: { recordType: 'HTTPS', status: 'present', echPublished: false, alpns: ['h3', 'h2'] },
-      caa: { status: 'present', recordsCount: 4, matchedDomain: 'cloudflare.com', issue: ['letsencrypt.org', 'pki.goog'] },
-      daneTlsa: { status: 'not_found', queryName: '_443._tcp.cloudflare.com', records: [] },
+      queriesUsed: 4,
+      dnssec: { status: 'unsigned', dsAlgorithms: [], weakAlgorithms: [] },
+      httpsSvcb: { recordType: 'HTTPS', status: 'not_found', echPublished: false, alpns: [] },
+      caa: { status: 'present', recordsCount: 2, matchedDomain: 'github.com', issue: ['sectigo.com', 'digicert.com'] },
+      daneTlsa: { status: 'not_found', queryName: '_443._tcp.github.com', records: [] },
     },
   };
 
   let selectedProtocol = 'https';
-  let currentHost = 'cloudflare.com';
+  let currentHost = DEFAULT_SCAN_HOST;
   let isScanning = false;
   let requestSeq = 0;
 
@@ -468,18 +463,65 @@ const scanProtocols = getScanProtocols(lang);
     protocols.flatMap((p) => [p.placeholder, ...(p.examples || [])]).map((h) => String(h).toLowerCase())
   );
 
+  const DOT_CLASS: Record<ScanTone, string> = {
+    safe: 'w-2 h-2 rounded-full shrink-0 bg-[#16A34A]',
+    warn: 'w-2 h-2 rounded-full shrink-0 bg-[#EA580C]',
+    danger: 'w-2 h-2 rounded-full shrink-0 bg-[#DC2626]',
+  };
+  const BADGE_CLASS: Record<ScanTone, string> = {
+    safe: 'px-1.5 py-0.25 rounded-full border text-[11px] font-bold leading-tight bg-[#E8FDE0] text-[#146B00] border-[#146B00]/18',
+    warn: 'px-1.5 py-0.25 rounded-full border text-[11px] font-bold leading-tight bg-[#FFEDD5] text-[#9A3412] border-[#EA580C]/25',
+    danger: 'px-1.5 py-0.25 rounded-full border text-[11px] font-bold leading-tight bg-[#FEE2E2] text-[#991B1B] border-[#DC2626]/25',
+  };
+
   function renderQuickExamples(def: ProtocolDef) {
-    const list = def.examples && def.examples.length ? def.examples : [def.placeholder];
     document.querySelectorAll('[data-sc-quick-list]').forEach((wrap) => {
       wrap.textContent = '';
       const lbl = document.createElement('span');
-      lbl.textContent = isZh ? '示例目标：' : 'Examples:';
+      lbl.className = 'font-medium shrink-0';
+      lbl.textContent = isZh ? '示例站点：' : 'Examples:';
       wrap.appendChild(lbl);
+
+      if (def.id === 'https') {
+        QUICK_EXAMPLE_SITES.forEach((site) => {
+          const badge = isZh ? site.badgeZh : site.badgeEn;
+          const hint = isZh ? site.hintZh : site.hintEn;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.setAttribute('data-sc-quick', site.host);
+          b.setAttribute('data-example-tone', site.tone);
+          b.title = hint;
+          b.setAttribute('aria-label', `${site.host} — ${hint}`);
+          b.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F7F8F6] hover:bg-white border border-black/10 hover:border-black/25 text-[#1F1F1F] shadow-2xs transition-all cursor-pointer';
+
+          const dot = document.createElement('span');
+          dot.className = DOT_CLASS[site.tone];
+          dot.setAttribute('aria-hidden', 'true');
+
+          const hostSpan = document.createElement('span');
+          hostSpan.className = 'font-mono font-bold text-[12.5px]';
+          hostSpan.textContent = site.host;
+
+          const badgeSpan = document.createElement('span');
+          badgeSpan.className = BADGE_CLASS[site.tone];
+          badgeSpan.textContent = badge;
+
+          b.append(dot, hostSpan, badgeSpan);
+          b.addEventListener('click', () => {
+            if (isScanning) return;
+            executeScan(site.host);
+          });
+          wrap.appendChild(b);
+        });
+        return;
+      }
+
+      const list = def.examples && def.examples.length ? def.examples : [def.placeholder];
       list.forEach((h: string) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('data-sc-quick', h);
-        b.className = 'font-mono text-[#4A4A4A] hover:text-[#1D8C00] underline decoration-black/15 underline-offset-4 transition-colors cursor-pointer';
+        b.className = 'px-2.5 py-1 rounded-full bg-[#F7F8F6] hover:bg-white border border-black/10 font-mono text-[12.5px] font-semibold text-[#3E3E3E] hover:text-[#146B00] transition-all cursor-pointer';
         b.textContent = h;
         b.addEventListener('click', () => {
           if (isScanning) return;
@@ -676,24 +718,41 @@ const scanProtocols = getScanProtocols(lang);
       : `${d.host}:${d.port}${d.pinnedIp ? ` · IP ${d.pinnedIp}` : ''} · ${ms} ms`;
     setAllText('[data-sc-meta]', metaLine);
 
+    const tone = computeOverallScanTone({
+      hasPqc,
+      chrome2027Status: c27St,
+      pqcMiddleboxIntolerance: Boolean(d.tls?.pqcMiddleboxIntolerance),
+    });
+
+    window.dispatchEvent(new CustomEvent('updatetls:scan-tone', { detail: { tone } }));
+
+    const modeBadgeClass: Record<ScanTone, string> = {
+      safe: 'px-3 py-0.5 rounded-full bg-white text-[#146B00] border border-[#146B00]/22 text-[12.5px] font-bold',
+      warn: 'px-3 py-0.5 rounded-full bg-white text-[#9A3412] border border-[#EA580C]/28 text-[12.5px] font-bold',
+      danger: 'px-3 py-0.5 rounded-full bg-white text-[#991B1B] border border-[#DC2626]/28 text-[12.5px] font-bold',
+    };
+    document.querySelectorAll('[data-sc-mode]').forEach((el) => {
+      el.className = modeBadgeClass[tone];
+    });
+
     const banner = document.querySelector('[data-sc-verdict-banner]');
     if (banner) {
-      banner.className = d.tls?.pqcMiddleboxIntolerance
-        ? 'rounded-2xl bg-gradient-to-r from-[#FEF2F2] to-[#FFFBFB] border border-[#C81E1E]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors'
-        : hasPqc
-          ? 'rounded-2xl bg-gradient-to-r from-[#EFFCEB] to-[#F7FCF5] border border-[#1D8C00]/18 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors'
-          : 'rounded-2xl bg-gradient-to-r from-[#FFFBEB] to-[#FEFDF8] border border-[#B45309]/22 p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 transition-colors';
+      banner.setAttribute('data-tone', tone);
     }
 
     // 2. Verdict headline & primary action button
     const group = d.tls?.negotiatedGroup || (isZh ? '未知算法' : 'Unknown');
     const verdictText = d.tls?.pqcMiddleboxIntolerance
-      ? (isZh ? `后量子握手受链路阻断，已回退至 ${group}` : `Hybrid PQC dropped on wire · fallback to ${group}`)
-      : d.tls?.isPureMlKem
-        ? (isZh ? `已启用纯后量子密钥交换 · ${group}` : `Pure post-quantum key exchange active · ${group}`)
-        : d.tls?.isHybridMlKem
-          ? (isZh ? `已启用混合后量子密钥交换 · ${group}` : `Hybrid post-quantum key exchange active · ${group}`)
-          : (isZh ? `当前仅使用传统密钥交换 · ${group}` : `Classical key exchange only · ${group}`);
+      ? (isZh ? `高危：后量子握手受链路阻断，已降级至 ${group}` : `High risk: Hybrid PQC blocked on wire · fell back to ${group}`)
+      : hasPqc && c27Bad
+        ? (isZh ? `已启用后量子加密（${group}）· 但存在 Chrome 2027 证书停信风险` : `Post-quantum active (${group}) · Chrome 2027 CA distrust risk`)
+        : d.tls?.isPureMlKem
+          ? (isZh ? `已启用纯后量子密钥交换 · ${group}` : `Pure post-quantum key exchange active · ${group}`)
+          : d.tls?.isHybridMlKem
+            ? (isZh ? `已启用混合后量子密钥交换 · ${group}` : `Hybrid post-quantum key exchange active · ${group}`)
+            : c27Bad
+              ? (isZh ? `双重高危：未启用后量子加密（${group}）且受 Chrome 2027 停信影响` : `High risk: No PQC encryption (${group}) & Chrome 2027 CA distrust`)
+              : (isZh ? `未启用后量子加密 · 存在截获解密风险（${group}）` : `No post-quantum TLS · Vulnerable to HNDL (${group})`);
     setAllText('[data-sc-verdict-title]', verdictText);
 
     const nextHref = c27Bad

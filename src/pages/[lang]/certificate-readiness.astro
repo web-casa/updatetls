@@ -3,7 +3,8 @@ import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
 import { safeJsonForScript } from '../../lib/safeJson';
 import { getTurnstileSiteKey } from '../../lib/scanGate';
-import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
+import QuickExamplesBar from '../../components/scanner/QuickExamplesBar.astro';
+import { DEFAULT_SCAN_HOST } from '../../components/scanner/scannerConfig';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
@@ -106,7 +107,7 @@ const jsonLd = {
   jsonLd={jsonLd}
   includeTurnstileScript={Boolean(turnstileSiteKey)}
 >
-  <section class="ax-hero-bloom pt-12 pb-14 border-b border-black/6">
+  <section id="cl-hero" data-scan-tone="danger" class="ax-hero-bloom pt-12 pb-14 border-b border-black/6">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5">
       <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/95 border border-black/8 text-[13px] font-bold text-[#141414] shadow-2xs">
         <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
@@ -128,7 +129,7 @@ const jsonLd = {
           <input
             id="cl-host"
             type="text"
-            value="cloudflare.com"
+            value={DEFAULT_SCAN_HOST}
             placeholder={isZh ? '输入域名，例如 example.com' : 'Enter domain, e.g. example.com'}
             class="flex-1 px-4 py-3 text-[15.5px] font-mono font-semibold text-[#141414] bg-transparent outline-none"
             required
@@ -146,13 +147,8 @@ const jsonLd = {
             <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" data-appearance="interaction-only" data-size="normal"></div>
           </div>
         )}
-        <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-[13px] text-[#6E6E6E]">
-          <span>{isZh ? '快速示例：' : 'Examples:'}</span>
-          {QUICK_DOMAINS.slice(0, 4).map((domain) => (
-            <button type="button" data-cl-sample={domain} class="px-3 py-1 rounded-full bg-white border border-black/8 hover:border-black/25 font-mono text-[12.5px] text-[#141414] cursor-pointer">
-              {domain}
-            </button>
-          ))}
+        <div class="mt-3">
+          <QuickExamplesBar lang={lang} attrName="data-cl-sample" label={isZh ? '快速示例：' : 'Examples:'} />
         </div>
         <p id="cl-err" class="hidden mt-3 text-[13.5px] font-semibold text-[#C81E1E]"></p>
       </div>
@@ -165,7 +161,7 @@ const jsonLd = {
       <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/7">
         <div class="flex items-center gap-3">
           <span id="cl-mode" class="px-3 py-1 rounded-full bg-[#141414] text-[#A5FD02] text-[12px] font-bold">{isZh ? '示例基线' : 'DEMO'}</span>
-          <span id="cl-target" class="font-mono text-[15px] font-bold text-[#141414]">cloudflare.com:443</span>
+          <span id="cl-target" class="font-mono text-[15px] font-bold text-[#141414]">github.com:443</span>
         </div>
         <span id="cl-status-pill" class="px-3.5 py-1 rounded-full bg-[#E8FDE0] text-[#1D8C00] text-[13px] font-bold">
           {isZh ? '符合 2027 100 天上限' : 'Meets 2027 100d Cap'}
@@ -180,7 +176,7 @@ const jsonLd = {
         </div>
         <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-5 space-y-1">
           <div class="text-[13px] font-bold text-[#6E6E6E]">{isZh ? '距离到期剩余' : 'Remaining Until Expiry'}</div>
-          <div id="cl-remaining" class="font-mono text-[26px] font-extrabold text-[#1D8C00]">58 {isZh ? '天' : 'days'}</div>
+          <div id="cl-remaining" class="font-mono text-[26px] font-extrabold text-[#1D8C00]">46 {isZh ? '天' : 'days'}</div>
           <div id="cl-next-cap" class="text-[13px] text-[#5E5E5E]">{isZh ? '下一收紧节点：2029-03-15（≤ 47 天）' : 'Next tighter cap: 2029-03-15 (≤ 47d)'}</div>
         </div>
         <div class="rounded-2xl bg-[#FAFBF9] border border-black/7 p-5 space-y-1">
@@ -269,6 +265,8 @@ const jsonLd = {
     set:html={safeJsonForScript({ isZh, c27Base: buildCanonicalPath(lang, 'chrome-2027') })}
   ></script>
   <script>
+    import { computeLifecycleTone } from '../../components/scanner/scannerConfig';
+
     const { isZh, c27Base } = JSON.parse(
       document.getElementById('cl-page-config')?.textContent || '{}'
     ) as { isZh: boolean; c27Base: string };
@@ -297,6 +295,7 @@ const jsonLd = {
       setText('cl-target', `${d.host}:${d.port}${d.pinnedIp ? ` (${d.pinnedIp})` : ''}`);
 
       const lc = d.certificateLifecycle;
+      document.getElementById('cl-hero')?.setAttribute('data-scan-tone', computeLifecycleTone(lc?.status, d.chrome2027?.status));
       const pill = document.getElementById('cl-status-pill');
       const remEl = document.getElementById('cl-remaining');
       if (lc && lc.status) {

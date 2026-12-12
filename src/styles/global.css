@@ -52,9 +52,99 @@
 }
 
 .ax-hero-bloom {
+  position: relative;
+  isolation: isolate;
   background:
     radial-gradient(62% 110% at 96% 42%, #3CD600 0%, #86F716 32%, rgba(165, 253, 2, 0.24) 56%, rgba(246, 246, 246, 0) 76%),
     #F6F6F6;
+}
+
+.ax-hero-bloom::before,
+.ax-hero-bloom::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ax-hero-bloom::before {
+  background:
+    radial-gradient(62% 110% at 96% 42%, #F97316 0%, #FB923C 32%, rgba(251, 146, 60, 0.26) 56%, rgba(246, 246, 246, 0) 76%),
+    #F6F6F6;
+}
+
+.ax-hero-bloom::after {
+  background:
+    radial-gradient(62% 110% at 96% 42%, #DC2626 0%, #F87171 32%, rgba(248, 113, 113, 0.28) 56%, rgba(246, 246, 246, 0) 76%),
+    #F6F6F6;
+}
+
+.ax-hero-bloom[data-scan-tone="warn"]::before {
+  opacity: 1;
+}
+
+.ax-hero-bloom[data-scan-tone="danger"]::after {
+  opacity: 1;
+}
+
+/* Dark Hero dynamic glow (for obsidian-themed scanner pages like /ai-era-security/) */
+.ax-hero-dark-bloom {
+  position: relative;
+  isolation: isolate;
+}
+
+.ax-hero-dark-bloom::before,
+.ax-hero-dark-bloom::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ax-hero-dark-bloom::before {
+  background: radial-gradient(62% 110% at 94% 38%, rgba(249, 115, 22, 0.34) 0%, rgba(251, 146, 60, 0.14) 38%, rgba(17, 18, 20, 0) 74%);
+}
+
+.ax-hero-dark-bloom::after {
+  background: radial-gradient(62% 110% at 94% 38%, rgba(220, 38, 38, 0.38) 0%, rgba(248, 113, 113, 0.15) 38%, rgba(17, 18, 20, 0) 74%);
+}
+
+.ax-hero-dark-bloom[data-scan-tone="warn"]::before {
+  opacity: 1;
+}
+
+.ax-hero-dark-bloom[data-scan-tone="danger"]::after {
+  opacity: 1;
+}
+
+/* Scanner Verdict Banner three-tone visual hierarchy */
+[data-sc-verdict-banner] {
+  border-width: 1px;
+  border-style: solid;
+  transition: border-color 260ms ease, background-color 260ms ease, box-shadow 260ms ease;
+}
+
+[data-sc-verdict-banner][data-tone="safe"] {
+  background: linear-gradient(90deg, #EAFDE4 0%, #F7FCF5 100%);
+  border-color: rgba(20, 107, 0, 0.24);
+}
+
+[data-sc-verdict-banner][data-tone="warn"] {
+  background: linear-gradient(90deg, #FFF3E0 0%, #FFFBF5 100%);
+  border-color: rgba(234, 88, 12, 0.34);
+  box-shadow: 0 10px 30px -18px rgba(234, 88, 12, 0.35);
+}
+
+[data-sc-verdict-banner][data-tone="danger"] {
+  background: linear-gradient(90deg, #FEE2E2 0%, #FFF5F5 100%);
+  border-color: rgba(220, 38, 38, 0.38);
+  box-shadow: 0 10px 30px -18px rgba(220, 38, 38, 0.38);
 }
 
 .ax-sub-bloom {
@@ -118,6 +208,16 @@ details > summary::-webkit-details-marker {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .ax-hero-bloom::before,
+  .ax-hero-bloom::after,
+  .ax-hero-dark-bloom::before,
+  .ax-hero-dark-bloom::after,
+  [data-sc-verdict-banner] {
+    transition: none;
+  }
   .ut-scan-beam::after,
   .ut-card-reveal {
     animation: none;
