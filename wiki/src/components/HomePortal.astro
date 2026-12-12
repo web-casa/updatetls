@@ -291,7 +291,7 @@ const domains = index.taxonomy.map((tp: any) => {
 	.portal__tasks { display: grid; gap: 1rem; }
 	.portal__section-head h2 { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--sl-color-white); letter-spacing: -0.02em; }
 	.portal__section-head p { margin: 0.35rem 0 0; font-size: 0.92rem; color: var(--sl-color-gray-2); }
-	.task-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+	.task-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
 	.task-card {
 		padding: 1.3rem 1.4rem;
 		border: 1px solid var(--wiki-border);
@@ -317,7 +317,7 @@ const domains = index.taxonomy.map((tp: any) => {
 	.task-card h3 { margin: 0; font-size: 1.02rem; font-weight: 800; color: var(--sl-color-white); line-height: 1.35; }
 	.task-card p { margin: 0; font-size: 0.87rem; color: var(--sl-color-gray-2); line-height: 1.6; }
 
-	.portal__domains { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1.35rem; }
+	.portal__domains { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.35rem; }
 	.domain-card {
 		padding: 1.55rem;
 		border: 1px solid var(--wiki-border);

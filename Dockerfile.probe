@@ -11,7 +11,7 @@ WORKDIR /src/engine
 COPY engine/go.mod engine/go.sum ./
 RUN go mod download
 COPY engine/ ./
-ARG VERSION=v2.10.0
+ARG VERSION=v2.19.0
 RUN CGO_ENABLED=0 go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION} -X github.com/updatetls/updatetls/engine/pkg/probe.EngineVersion=${VERSION}" \
     -o /out/updatetls ./cmd/updatetls
@@ -22,5 +22,7 @@ LABEL org.opencontainers.image.title="updatetls-probe" \
       org.opencontainers.image.source="https://github.com/web-casa/updatetls" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=builder /out/updatetls /updatetls
+# Default to non-root UID/GID; pass `--user 0` only when inspecting root-only host paths under `--host-root`.
+USER 65532:65532
 ENTRYPOINT ["/updatetls"]
 CMD ["probe", "--help"]

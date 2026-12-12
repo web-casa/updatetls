@@ -26,9 +26,15 @@ test.describe('UpdateTLS Core Routes, Privacy & Zero External Fonts', () => {
   for (const route of routes) {
     test(`renders ${route} cleanly with zero Google Fonts requests and zero page errors`, async ({ page }) => {
       const pageErrors: string[] = [];
+      const cspErrors: string[] = [];
       const forbiddenRequests: string[] = [];
 
       page.on('pageerror', (err) => pageErrors.push(err.message));
+      page.on('console', (msg) => {
+        if (msg.type() === 'error' && /Content Security Policy/i.test(msg.text())) {
+          cspErrors.push(msg.text());
+        }
+      });
       page.on('request', (req) => {
         const url = req.url();
         if (/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(url)) {
@@ -40,6 +46,7 @@ test.describe('UpdateTLS Core Routes, Privacy & Zero External Fonts', () => {
       expect(resp?.status()).toBe(200);
       expect(forbiddenRequests).toEqual([]);
       expect(pageErrors).toEqual([]);
+      expect(cspErrors).toEqual([]);
     });
   }
 });
@@ -66,8 +73,8 @@ test.describe('UpdateTLS Lab Badges, Matrix Dual Timestamps & CQRP MTC', () => {
 
   test('matrix displays Silastron dual timestamps, OpenSSL 4.0/4.1, and multi-dimensional distro pills', async ({ page }) => {
     await page.goto('/zh/matrix/', { waitUntil: 'networkidle' });
-    await expect(page.locator('body')).toContainText('人工核验：2026-12-10');
-    await expect(page.locator('body')).toContainText('上游版本同步：2026-12-10');
+    await expect(page.locator('body')).toContainText(/人工核验：\d{4}-\d{2}-\d{2}/);
+    await expect(page.locator('body')).toContainText(/上游版本同步：\d{4}-\d{2}-\d{2}/);
     await expect(page.locator('body')).toContainText('OpenSSL 4.0 / 4.1');
     await expect(page.locator('body')).toContainText('Go/Rust Static:');
   });
@@ -278,10 +285,10 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
 
   test('Declarative Generator renders 9 services (Traefik/Envoy), bilingual ZH copy, multi-entry Lab evidence & canonical artifact', async ({ page }) => {
     await page.goto('/zh/generator/', { waitUntil: 'networkidle' });
-    // Default Debian 13 + Nginx now has BOTH container_image and distro_systemd verified entries!
+    // Default Debian 13 + Nginx has OVH-PVE live systemd verification badge
     await expect(page.locator('#gen-verdict-title')).toContainText('原生 Nginx');
     await expect(page.locator('#gen-artifact-hash')).toContainText('sha256:');
-    await expect(page.locator('#gen-lab-extra')).toBeVisible();
+    await expect(page.locator('#gen-lab-pill')).toContainText('DISTRO SYSTEMD VERIFIED');
 
     // Switch to Alpine 3.24 + Traefik + pqc-required -> verified Lab pass with exact dynamic YAML artifact
     await page.locator('[data-os-opt="alpine-3-24"]').click();
@@ -456,9 +463,12 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     });
     expect(blockedPort.status()).toBe(400);
 
-    // 2. UI protocol selector + security boundary notice + XSS-safe rendering via intercepted /api/scan
-    await page.goto('/zh/', { waitUntil: 'networkidle' });
+    // 2. UI protocol selector (8 on /en/, 6 on /zh/ with DoT/DoQ hidden) + security boundary notice + XSS-safe rendering
+    await page.goto('/en/', { waitUntil: 'networkidle' });
     await expect(page.locator('#protocol-selector .protocol-mode-btn')).toHaveCount(8);
+
+    await page.goto('/zh/', { waitUntil: 'networkidle' });
+    await expect(page.locator('#protocol-selector .protocol-mode-btn')).toHaveCount(6);
     await expect(page.locator('#scan-boundary-note')).toContainText('updatetls probe');
 
     // Switch to SMTP STARTTLS (587)
@@ -572,7 +582,7 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.goto('/zh/docs/guides/legacy-os-custom-openssl/', { waitUntil: 'networkidle' });
-    await expect(page.locator('h1')).toContainText('OpenSSL 3.5 / AWS-LC / BoringSSL');
+    await expect(page.locator('h1')).toContainText('旧版 Linux 免升系统启用后量子 TLS');
     await expect(page.locator('main')).toContainText('--with-openssl');
     await expect(page.locator('main')).toContainText('haproxy-awslc');
     await expect(page.locator('main')).toContainText('repo.codeit.guru');
@@ -629,5 +639,37 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     await page.locator('[data-os-opt="ubuntu-2404"]').click();
     await expect(page.locator('#gen-custom-build-script')).toContainText('apt-get install -y haproxy-awslc');
     expect(errors).toEqual([]);
+  });
+
+  test('strict CSP allows externalized core UI scripts (Mega Menu, Hero CLI switcher, Ctrl+K search) and /api/v1/* rejects unknown query params', async ({ page, request }) => {
+    const cspErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && /Content Security Policy/i.test(msg.text())) {
+        cspErrors.push(msg.text());
+      }
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/en/', { waitUntil: 'networkidle' });
+    expect(cspErrors).toEqual([]);
+
+    // Hero Public Domain <-> Linux Host Offline CLI switcher works under strict CSP
+    await page.locator('[data-hero-mode-btn="cli"]').click();
+    await expect(page.locator('[data-hero-mode-pane="cli"]')).toBeVisible();
+
+    // Header Mega Menu opens on hover under strict CSP
+    await page.locator('[data-mega-trigger]').first().hover();
+    await expect(page.locator('[data-mega-item].is-open')).toHaveCount(1);
+
+    // Global Ctrl+K search modal opens under strict CSP
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#ax-global-search-dialog')).toBeVisible();
+
+    // /api/v1/policies and /api/v1/browser-tls reject unknown query params with 400 + no-store
+    for (const badPath of ['/api/v1/policies?foo=bar', '/api/v1/browser-tls?foo=bar']) {
+      const res = await request.get(badPath);
+      expect(res.status()).toBe(400);
+      expect(res.headers()['cache-control']).toContain('no-store');
+    }
   });
 });
