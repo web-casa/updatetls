@@ -13,7 +13,7 @@ import {
 } from '../../lib/scanGate';
 import { GoScanError, runGoUnifiedScan } from '../../lib/goBridge';
 
-const MAX_REQUEST_BODY_BYTES = 2048;
+const MAX_REQUEST_BODY_BYTES = 8192;
 const BODY_READ_TIMEOUT_MS = 5000;
 
 const NO_STORE_HEADERS = {

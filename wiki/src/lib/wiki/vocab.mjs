@@ -56,6 +56,8 @@ export const LABELS = {
 		},
 		pqcStatus: {
 			default: 'PQC Default',
+			capable: 'PQC Capable (Config / Linked Lib)',
+			partial: 'Partial / Interim',
 			supported: 'PQC Supported',
 			conditional: 'Conditional / Build-Dependent',
 			interim: 'Interim (Pre-FIPS)',
@@ -124,6 +126,8 @@ export const LABELS = {
 		},
 		pqcStatus: {
 			default: '默认启用 PQC',
+			capable: '具备能力（需配置/链接支持库）',
+			partial: '部分支持 / 过渡态',
 			supported: '支持 PQC',
 			conditional: '条件支持 / 依赖构建',
 			interim: '过渡态（预标准）',

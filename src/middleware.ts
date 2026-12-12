@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
+import { normalizeSiteBase } from './i18n/config';
 
-export const onRequest = defineMiddleware(async ({ url }, next) => {
+export const onRequest = defineMiddleware(async ({ url, site }, next) => {
   const response = await next();
 
   response.headers.set('X-Content-Type-Options', 'nosniff');
@@ -28,8 +29,14 @@ export const onRequest = defineMiddleware(async ({ url }, next) => {
   }
 
   // Prevent duplicate search indexing of plain-Markdown AI twins while keeping them open for AI agents
-  if ((url.pathname.startsWith('/en/docs/') || url.pathname.startsWith('/zh/docs/')) && url.pathname.endsWith('.md')) {
-    const htmlCanonical = `${url.origin}${url.pathname.slice(0, -3)}/`;
+  if (
+    response.status >= 200 &&
+    response.status < 300 &&
+    (url.pathname.startsWith('/en/docs/') || url.pathname.startsWith('/zh/docs/')) &&
+    url.pathname.endsWith('.md')
+  ) {
+    const canonicalBase = normalizeSiteBase(site, url.origin);
+    const htmlCanonical = `${canonicalBase}${url.pathname.slice(0, -3)}/`;
     response.headers.set('X-Robots-Tag', 'noindex, follow');
     response.headers.set('Link', `<${htmlCanonical}>; rel="canonical"`);
   }

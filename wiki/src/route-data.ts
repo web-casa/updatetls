@@ -61,7 +61,7 @@ export const onRequest = defineRouteMiddleware((context) => {
 				const loc = HREFLANG_TO_LOCALE[String(tag.attrs.hreflang)];
 				return !loc || hasTranslation(data.id, loc, index);
 			}
-			const pathname = new URL(String(tag.attrs.href)).pathname;
+			const pathname = tag.attrs.href ? new URL(String(tag.attrs.href), site).pathname : '';
 			return generatedHrefs.has(pathname) || pathname === '/en/docs/' || pathname === '/zh/docs/';
 		});
 
@@ -108,6 +108,11 @@ export const onRequest = defineRouteMiddleware((context) => {
 
 	if (!data.id || data.template === 'splash') {
 		const isDocsHome = context.url.pathname === hrefFor(locale, '');
+		if (isDocsHome && data.title) {
+			route.head = route.head.map((tag) =>
+				tag.tag === 'title' ? { ...tag, content: data.title } : tag
+			);
+		}
 		const crumbs: { name: string; item: string }[] = [
 			{ name: locale === 'zh' ? 'UpdateTLS 首页' : 'UpdateTLS Home', item: siteHomeUrl },
 			{ name: docsTitle, item: docsRootUrl },
@@ -146,20 +151,29 @@ export const onRequest = defineRouteMiddleware((context) => {
 	// Upgrade SERP <title>, og:title, twitter:title, and TechArticle headline with
 	// PQC / TLS upgrade intent while preserving concise sidebar labels.
 	const seo = buildWikiSeoTitle({
+		id: data.id,
 		title: data.title,
 		topic: data.topic,
 		kind: data.kind,
 		locale,
 	});
+	let hasTwitterTitle = false;
 	route.head = route.head.map((tag) => {
 		if (tag.tag === 'title') {
 			return { ...tag, content: seo.fullTitle };
 		}
-		if (tag.tag === 'meta' && (tag.attrs?.property === 'og:title' || tag.attrs?.name === 'twitter:title')) {
+		if (tag.tag === 'meta' && tag.attrs?.property === 'og:title') {
+			return { ...tag, attrs: { ...tag.attrs, content: seo.headline } };
+		}
+		if (tag.tag === 'meta' && tag.attrs?.name === 'twitter:title') {
+			hasTwitterTitle = true;
 			return { ...tag, attrs: { ...tag.attrs, content: seo.headline } };
 		}
 		return tag;
 	});
+	if (!hasTwitterTitle) {
+		route.head.push({ tag: 'meta', attrs: { name: 'twitter:title', content: seo.headline } });
+	}
 
 	// Structured JSON-LD (TechArticle + BreadcrumbList).
 	const topic = index.taxonomy.find((t: any) => t.id === data.topic);

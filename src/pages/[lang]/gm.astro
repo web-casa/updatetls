@@ -4,7 +4,7 @@ import { MATRIX_ITEMS, categoryLabel, docHrefForItem } from '../../data/pqcMatri
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
-if (!lang) return Astro.redirect('/en/gm/', 301);
+if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 
 function shortStatusPill(status: (typeof MATRIX_ITEMS)[number]['status']): string {

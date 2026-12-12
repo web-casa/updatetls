@@ -38,11 +38,13 @@ type recordStreamParser struct {
 	chCount        int
 	shCount        int
 	hrrObserved    bool
+	nonHRRSHFound  bool
+	encrypted      bool
 	isClientWrite  bool
 }
 
 func (p *recordStreamParser) feed(chunk []byte) {
-	if p.overflowed || len(chunk) == 0 {
+	if p.overflowed || p.encrypted || len(chunk) == 0 {
 		return
 	}
 	if len(p.rawRecBuf)+len(chunk) > maxTapBufferBytes {
@@ -66,10 +68,37 @@ func (p *recordStreamParser) feed(chunk []byte) {
 		}
 		payload := p.rawRecBuf[5:total]
 
+		// ContentType 20 = ChangeCipherSpec. In TLS 1.2, subsequent ContentType 22 records
+		// (Finished) are encrypted and must not be parsed as plaintext handshake headers.
+		// In TLS 1.3 middlebox-compat mode, CCS may appear after ClientHello/ServerHello;
+		// once non-HRR ServerHello (read) or ClientHello + CCS (write, post-SH) is seen,
+		// stop plaintext handshake parsing cleanly.
+		if recType == 20 {
+			if (!p.isClientWrite && p.nonHRRSHFound) || (p.isClientWrite && p.chFound) {
+				// On client write, TLS 1.3 middlebox compat can emit CCS before 2nd ClientHello (after HRR),
+				// so only mark encrypted on read side after non-HRR ServerHello, or on write side when
+				// a CCS arrives and hsBuf is already clean (TLS 1.2 Finished follows immediately).
+				if !p.isClientWrite && p.nonHRRSHFound {
+					p.encrypted = true
+					p.rawRecBuf = nil
+					p.hsBuf = nil
+					return
+				}
+			}
+			p.rawRecBuf = p.rawRecBuf[total:]
+			continue
+		}
+
 		// ContentType 22 = TLS Handshake (may span multiple records or hold multiple handshake messages)
 		if recType == 22 {
 			if p.isClientWrite && !p.chFound {
 				p.chRecordBytes += total
+			}
+			// Once non-HRR ServerHello is parsed on the read side, ignore subsequent large TLS 1.2
+			// Certificate chains or encrypted Finished records rather than overflowing the tap buffer.
+			if !p.isClientWrite && p.nonHRRSHFound {
+				p.rawRecBuf = p.rawRecBuf[total:]
+				continue
 			}
 			if len(p.hsBuf)+len(payload) > maxTapBufferBytes {
 				p.overflowed = true
@@ -109,6 +138,8 @@ func (p *recordStreamParser) parseHandshakeMessages() {
 			// Handshake header(4) + legacy_version(2) + random(32) = 38 bytes minimum
 			if len(msg) >= 38 && bytes.Equal(msg[6:38], hrrMagicRandom) {
 				p.hrrObserved = true
+			} else {
+				p.nonHRRSHFound = true
 			}
 		}
 
@@ -165,7 +196,15 @@ func (t *tlsTapConn) Write(p []byte) (int, error) {
 		t.mu.Lock()
 		if t.active {
 			t.totalWrite += n
-			t.writeParser.feed(p[:n])
+			// Once the server has already sent a non-HRR ServerHello, no further ClientHello
+			// can occur; stop feeding client write records (avoids TLS 1.2 encrypted Finished).
+			if t.readParser.nonHRRSHFound {
+				t.writeParser.encrypted = true
+				t.writeParser.rawRecBuf = nil
+				t.writeParser.hsBuf = nil
+			} else {
+				t.writeParser.feed(p[:n])
+			}
 		}
 		t.mu.Unlock()
 	}

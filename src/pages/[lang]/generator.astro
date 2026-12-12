@@ -21,7 +21,12 @@ const reqSvc = Astro.url.searchParams.get('service') ?? 'nginx';
 const reqTopo = Astro.url.searchParams.get('topology') ?? 'cloudflare';
 const reqPol = Astro.url.searchParams.get('policy') ?? 'pqc-preferred';
 const reqCustomBuild = Astro.url.searchParams.get('custom_openssl') === '1';
-const reqCustomTrack = Astro.url.searchParams.get('custom_track') ?? '';
+const rawCustomTrack = Astro.url.searchParams.get('custom_track') ?? '';
+const ALLOWED_CUSTOM_TRACKS = new Set(['openssl-35', 'aws-lc', 'boringssl']);
+const reqCustomTrack = ALLOWED_CUSTOM_TRACKS.has(rawCustomTrack) ? rawCustomTrack : '';
+if (Astro.url.search.length > 0) {
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
 
 const selOs = GENERATOR_OS_OPTIONS.some((o) => o.id === reqOs) ? reqOs : 'debian-13';
 const selSvc = GENERATOR_SERVICE_OPTIONS.some((s) => s.id === reqSvc) ? reqSvc : 'nginx';

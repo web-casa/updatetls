@@ -26,8 +26,9 @@ const (
 	maxTarInputBytes     = 2 * 1024 * 1024 * 1024 // 2 GB archive size limit
 	maxLayers            = 64
 	maxEntriesPerLayer   = 50000
-	maxTotalScannedBytes = 256 * 1024 * 1024 // 256 MB total extracted inspection cap
-	maxConfigFileBytes   = 128 * 1024
+	maxTotalScannedBytes    = 256 * 1024 * 1024 // 256 MB total extracted inspection cap
+	maxDecompressLayerBytes = 512 * 1024 * 1024 // 512 MB hard cap on gzip-decompressed bytes per layer (anti-zip-bomb)
+	maxConfigFileBytes      = 128 * 1024
 	maxBinaryFileBytes   = 16 * 1024 * 1024
 )
 
@@ -239,14 +240,14 @@ func normalizeTarPath(p string) string {
 
 func inspectLayerTarBytes(blob []byte, fsState map[string]*layerArtifact, budget *int64) {
 	var r io.Reader = bytes.NewReader(blob)
-	// Auto-detect gzip-compressed OCI/Docker layer (0x1f 0x8b)
+	// Auto-detect gzip-compressed OCI/Docker layer (0x1f 0x8b) with hard decompression cap
 	if len(blob) >= 2 && blob[0] == 0x1f && blob[1] == 0x8b {
 		gz, err := gzip.NewReader(bytes.NewReader(blob))
 		if err != nil {
 			return
 		}
 		defer gz.Close()
-		r = gz
+		r = io.LimitReader(gz, maxDecompressLayerBytes)
 	}
 	inspectLayerTarReader(r, fsState, budget)
 }

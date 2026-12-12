@@ -139,4 +139,11 @@ test('wiki SEO title builder injects PQC/TLS upgrade intent without redundant su
 
   const guideEn = buildWikiSeoTitle({ title: 'Nginx Post-Quantum TLS Troubleshooting: ML-KEM Errors & Fixes', topic: 'guides', kind: 'guide', locale: 'en' });
   assert.equal(guideEn.fullTitle, 'Nginx Post-Quantum TLS Troubleshooting: ML-KEM Errors & Fixes | UpdateTLS');
+
+  const sshEn = buildWikiSeoTitle({ id: 'openssh', title: 'OpenSSH', topic: 'ssh-proxies', kind: 'ssh-proxy', locale: 'en' });
+  assert.ok(!/\bTLS\b/.test(sshEn.fullTitle), 'OpenSSH title must not claim TLS');
+  assert.match(sshEn.fullTitle, /KEX/);
+
+  const ipsecZh = buildWikiSeoTitle({ id: 'strongswan', title: 'strongSwan (IPsec IKEv2)', topic: 'ssh-proxies', kind: 'ssh-proxy', locale: 'zh' });
+  assert.ok(!/\bTLS\b/.test(ipsecZh.fullTitle), 'strongSwan title must not claim TLS');
 });

@@ -8,10 +8,11 @@
 //   node scripts/build-kb.mjs --check   # CI fail-closed regenerate-and-diff gate
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import matter from 'gray-matter';
 import YAML from 'yaml';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIKI_DIR = path.join(ROOT, 'wiki');
 const DOCS_DIR = path.join(WIKI_DIR, 'src/content/docs');
 const CHECK_ONLY = process.argv.includes('--check');
@@ -330,7 +331,16 @@ for (const enRec of en.byRel.values()) {
     }
   }
 
-  const fmtDate = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
+  const fmtDate = (d, fieldName) => {
+    if (d == null || d === '') {
+      throw new Error(`[build-kb] ${fm.id}: missing required date field ${fieldName}`);
+    }
+    const out = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(out)) {
+      throw new Error(`[build-kb] ${fm.id}: invalid ISO date for ${fieldName}: "${out}"`);
+    }
+    return out;
+  };
 
   const entry = {
     slug: fm.id,

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 
 export interface GateCheckResult {
   ok: boolean;
@@ -146,6 +147,10 @@ export function normalizeScanTarget(raw: string, rawProtocol?: string): Normaliz
   if (!host || host.length > 253) return null;
   if (IPV4_LITERAL_REGEX.test(host)) return null;
   if (!DOMAIN_REGEX.test(host)) return null;
+  // Reject non-standard IPv4 encodings (127.1, 0177.0.0.1, 0x7f.0.0.1, 169.254.43518):
+  // valid public DNS TLDs are never purely numeric or hex literals.
+  const tld = host.slice(host.lastIndexOf('.') + 1);
+  if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(tld)) return null;
   if (BLOCKED_INTERNAL_SUFFIXES.some((s) => host.endsWith(s))) return null;
 
   const hostPort = `${host}:${port}`;
@@ -173,8 +178,8 @@ export function extractTrustedClientIp(request: Request, fallbackAddress?: strin
   if (trustCf) {
     const cfRay = request.headers.get('cf-ray')?.trim() ?? '';
     const cfIp = request.headers.get('cf-connecting-ip')?.trim();
-    // Require valid Cloudflare Ray ID header alongside CF-Connecting-IP (Pi P1-1)
-    if (cfIp && cfIp.length <= 64 && CF_RAY_REGEX.test(cfRay)) {
+    // Require valid Cloudflare Ray ID header AND syntactically valid IP literal (ZCode P1-1)
+    if (cfIp && cfIp.length <= 64 && isIP(cfIp) !== 0 && CF_RAY_REGEX.test(cfRay)) {
       return cfIp;
     }
   }

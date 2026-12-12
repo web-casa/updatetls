@@ -3,7 +3,7 @@ import AxnixLayout from '../../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
-if (!lang) return Astro.redirect('/en/chrome-2027/leaf-vs-ca/', 301);
+if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 
 const copy = isZh

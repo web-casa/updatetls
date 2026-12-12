@@ -48,6 +48,18 @@ func isSSHPseudoKex(alg string) bool {
 	}
 }
 
+// ProbeSSHKexInitSpec resolves spec.Host, enforces loopback pinning via dialPinnedTarget,
+// exchanges RFC 4253 version banners, parses SSH_MSG_KEXINIT, and disconnects cleanly.
+func ProbeSSHKexInitSpec(ctx context.Context, spec TargetSpec) (*SSHKexObservation, error) {
+	start := time.Now()
+	conn, err := dialPinnedTarget(ctx, spec)
+	if err != nil {
+		return nil, fmt.Errorf("ssh dial failed: %w", err)
+	}
+	defer conn.Close()
+	return probeSSHKexInitConn(ctx, conn, spec.Addr, start)
+}
+
 // ProbeSSHKexInit connects to an SSH server, exchanges version banners per RFC 4253 §4.2,
 // parses the server's unauthenticated SSH_MSG_KEXINIT (msg 20) binary packet, and disconnects
 // cleanly without attempting authentication.
@@ -59,6 +71,10 @@ func ProbeSSHKexInit(ctx context.Context, addr string) (*SSHKexObservation, erro
 		return nil, fmt.Errorf("ssh dial failed: %w", err)
 	}
 	defer conn.Close()
+	return probeSSHKexInitConn(ctx, conn, addr, start)
+}
+
+func probeSSHKexInitConn(ctx context.Context, conn net.Conn, addr string, start time.Time) (*SSHKexObservation, error) {
 
 	deadline, ok := ctx.Deadline()
 	if !ok {

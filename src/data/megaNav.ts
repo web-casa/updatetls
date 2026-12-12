@@ -227,7 +227,7 @@ export function getMegaNavGroups(lang: Lang): MegaNavGroup[] {
           },
           {
             id: 'rec-caddy',
-            href: `${buildCanonicalPath(lang, 'generator')}?os=ubuntu-24.04&service=caddy&policy=pqc-preferred`,
+            href: `${buildCanonicalPath(lang, 'generator')}?os=ubuntu-2404&service=caddy&policy=pqc-preferred`,
             title: 'Caddy 零编译升级配方',
             desc: '利用 Go 原生协议栈快速启用 HTTPS 与 HTTP/3 混合后量子握手',
             icon: 'bolt',
@@ -248,7 +248,7 @@ export function getMegaNavGroups(lang: Lang): MegaNavGroup[] {
           },
           {
             id: 'rec-gm',
-            href: `${buildCanonicalPath(lang, 'generator')}?os=openeuler-24.03&service=tongsuo-gateway&policy=gm-tlcp`,
+            href: `${buildCanonicalPath(lang, 'generator')}?os=openeuler-2403-lts&service=tongsuo-gateway&policy=gm-tlcp`,
             title: '国密 Tongsuo 双证书网关',
             desc: '面向信创与密评场景的 TLCP 双证书及商密混合后量子配置模板',
             icon: 'lock',
@@ -507,7 +507,7 @@ export function getMegaNavGroups(lang: Lang): MegaNavGroup[] {
         },
         {
           id: 'rec-caddy',
-          href: `${buildCanonicalPath(lang, 'generator')}?os=ubuntu-24.04&service=caddy&policy=pqc-preferred`,
+          href: `${buildCanonicalPath(lang, 'generator')}?os=ubuntu-2404&service=caddy&policy=pqc-preferred`,
           title: 'Caddy Zero-Compile PQC',
           desc: 'Native Go 1.24+ hybrid ML-KEM over both HTTPS and HTTP/3 QUIC',
           icon: 'bolt',
@@ -528,7 +528,7 @@ export function getMegaNavGroups(lang: Lang): MegaNavGroup[] {
         },
         {
           id: 'rec-gm',
-          href: `${buildCanonicalPath(lang, 'generator')}?os=openeuler-24.03&service=tongsuo-gateway&policy=gm-tlcp`,
+          href: `${buildCanonicalPath(lang, 'generator')}?os=openeuler-2403-lts&service=tongsuo-gateway&policy=gm-tlcp`,
           title: 'Tongsuo GM/TLCP Gateway',
           desc: 'Dual-certificate TLCP 1.1 and hybrid SM2+ML-KEM policy templates',
           icon: 'lock',

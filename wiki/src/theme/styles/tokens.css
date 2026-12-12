@@ -80,6 +80,7 @@
 		--wiki-topic-ssh-proxies: #6d28d9;
 		--wiki-topic-runtimes-dbs: #b45309;
 		--wiki-topic-edge-clients: #c81e1e;
+		--wiki-topic-guides: #15803d;
 	}
 
 	/* Optional Dark Mode — matches UpdateTLS .ax-terminal (#111111 / #141414 + #A5FD02 neon lime) */
@@ -126,5 +127,6 @@
 		--wiki-topic-ssh-proxies: #a78bfa;
 		--wiki-topic-runtimes-dbs: #fbbf24;
 		--wiki-topic-edge-clients: #f87171;
+		--wiki-topic-guides: #4ade80;
 	}
 }

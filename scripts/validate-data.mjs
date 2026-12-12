@@ -187,7 +187,10 @@ const verified = JSON.parse(fs.readFileSync(path.join(root, 'data/verified-recip
 if (verified.schema !== 'updatetls.lab-verified.v1' || !Array.isArray(verified.entries)) {
   throw new Error('Invalid data/verified-recipes.json schema');
 }
+const seenVerifiedKeys = new Set();
 for (const e of verified.entries) {
+  if (seenVerifiedKeys.has(e.key)) throw new Error(`verified-recipes duplicate key: ${e.key}`);
+  seenVerifiedKeys.add(e.key);
   if (!validOsIds.has(e.os)) throw new Error(`verified-recipes entry ${e.key} references unknown OS profile: ${e.os}`);
   if (!validServices.has(e.service)) throw new Error(`verified-recipes entry ${e.key} references unknown service: ${e.service}`);
   if (!validPolicyIds.has(e.policy)) throw new Error(`verified-recipes entry ${e.key} references unknown policy: ${e.policy}`);
@@ -206,8 +209,21 @@ for (const e of verified.entries) {
 
 // Validate snapshot datasets (time-series measurements, intentionally not embedded in Go catalog)
 const benchmarks = JSON.parse(fs.readFileSync(path.join(root, 'data/benchmarks-latest.json'), 'utf8'));
-if (benchmarks.schema !== 'updatetls.benchmarks.v1' || !Array.isArray(benchmarks.results) || benchmarks.results.length === 0) {
+if (
+  benchmarks.schema !== 'updatetls.benchmarks.v1' ||
+  !benchmarks.metadata ||
+  !Array.isArray(benchmarks.results) ||
+  benchmarks.results.length === 0
+) {
   throw new Error('Invalid data/benchmarks-latest.json schema');
+}
+const vendorsDoc = JSON.parse(fs.readFileSync(path.join(root, 'data/vendors.json'), 'utf8'));
+if (!Array.isArray(vendorsDoc.vendors) || vendorsDoc.vendors.length === 0) {
+  throw new Error('Invalid data/vendors.json schema: missing vendors array');
+}
+const observatoryDoc = JSON.parse(fs.readFileSync(path.join(root, 'data/observatory-latest.json'), 'utf8'));
+if (!observatoryDoc.metadata || !Array.isArray(observatoryDoc.samples) || observatoryDoc.samples.length === 0) {
+  throw new Error('Invalid data/observatory-latest.json schema: missing metadata/samples');
 }
 const allowedBenchGroups = new Set(['X25519', 'X25519MLKEM768', 'SecP256r1MLKEM768', 'SecP384r1MLKEM1024', 'MLKEM1024_PURE']);
 for (const r of benchmarks.results) {

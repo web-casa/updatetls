@@ -5,7 +5,7 @@ import { getTurnstileSiteKey } from '../../lib/scanGate';
 import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
 
 const lang = parseLang(Astro.params.lang);
-if (!lang) return Astro.redirect('/en/certificate-readiness/', 301);
+if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 const turnstileSiteKey = getTurnstileSiteKey();
 

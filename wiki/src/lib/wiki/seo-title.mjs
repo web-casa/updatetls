@@ -16,13 +16,27 @@ function normalizeBaseTitle(rawTitle, locale) {
 	return t || String(rawTitle || '').trim();
 }
 
-export function buildWikiSeoTitle({ title, topic, kind, locale }) {
+export function buildWikiSeoTitle({ id = '', title, topic, kind, locale }) {
 	const raw = String(title || '').trim();
 	const isZh = locale === 'zh';
 	const brand = 'UpdateTLS';
 
 	if (!raw) {
 		return { headline: brand, fullTitle: brand };
+	}
+
+	// Non-TLS protocols in ssh-proxies must never be mislabeled as "TLS" (ZCode P1-4)
+	if (id === 'openssh') {
+		const headline = isZh
+			? 'OpenSSH 后量子密钥交换（ML-KEM）与安全升级指南'
+			: 'OpenSSH Post-Quantum KEX (ML-KEM) Upgrade Guide';
+		return { headline, fullTitle: `${headline} | ${brand}` };
+	}
+	if (id === 'strongswan') {
+		const headline = isZh
+			? 'strongSwan (IPsec IKEv2) 后量子密钥交换升级指南'
+			: 'strongSwan IPsec IKEv2 Post-Quantum KEX Guide';
+		return { headline, fullTitle: `${headline} | ${brand}` };
 	}
 
 	// Guides, methodology/about pages, or titles that already carry PQC/upgrade intent

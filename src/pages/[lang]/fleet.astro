@@ -3,7 +3,7 @@ import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { parseLang } from '../../i18n/config';
 
 const lang = parseLang(Astro.params.lang);
-if (!lang) return Astro.redirect('/en/fleet/', 301);
+if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 
 const copy = isZh
@@ -567,7 +567,34 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
             skipped.push(isZh ? `${file.name}（非 UpdateTLS 报告格式）` : `${file.name} (not updatetls report.json)`);
             continue;
           }
-          parsed.push(raw as MiniReport);
+          const safeNum = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0);
+          const safeStr = (v: unknown, fb = 'unknown') => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 200) : fb);
+          const normFindings = Array.isArray(raw.findings)
+            ? raw.findings.slice(0, 500).map((f: Record<string, unknown>) => ({
+                category: safeStr(f?.category, 'Unknown'),
+                name: safeStr(f?.name, 'Unknown'),
+                version: safeStr(f?.version, ''),
+                evidenceState: safeStr(f?.evidenceState, 'unknown'),
+                remediation: typeof f?.remediation === 'string' ? f.remediation.slice(0, 400) : undefined,
+              }))
+            : [];
+          const cov = raw.coverage && typeof raw.coverage === 'object' ? raw.coverage : {};
+          parsed.push({
+            schema: raw.schema,
+            scannedAt: safeStr(raw.scannedAt, ''),
+            hostname: safeStr(raw.hostname, file.name.replace(/\.json$/i, '')),
+            os: safeStr(raw.os, 'unknown'),
+            arch: safeStr(raw.arch, 'unknown'),
+            coverage: {
+              observedLive: safeNum(cov.observedLive),
+              configured: safeNum(cov.configured),
+              capable: safeNum(cov.capable),
+              classicalOnly: safeNum(cov.classicalOnly),
+              unknown: safeNum(cov.unknown),
+              totalItems: safeNum(cov.totalItems) || normFindings.length,
+            },
+            findings: normFindings,
+          });
         } catch {
           skipped.push(isZh ? `${file.name}（JSON 解析失败）` : `${file.name} (invalid JSON)`);
         }
@@ -633,11 +660,11 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
           safeCsvCell(r.os),
           safeCsvCell(r.arch),
           safeCsvCell(r.status),
-          r.cov.observedLive,
-          r.cov.configured,
-          r.cov.capable,
-          r.cov.classicalOnly,
-          r.cov.unknown,
+          String(Number.isFinite(r.cov.observedLive) ? Math.trunc(r.cov.observedLive) : 0),
+          String(Number.isFinite(r.cov.configured) ? Math.trunc(r.cov.configured) : 0),
+          String(Number.isFinite(r.cov.capable) ? Math.trunc(r.cov.capable) : 0),
+          String(Number.isFinite(r.cov.classicalOnly) ? Math.trunc(r.cov.classicalOnly) : 0),
+          String(Number.isFinite(r.cov.unknown) ? Math.trunc(r.cov.unknown) : 0),
           safeCsvCell(r.scannedAt),
         ].join(',')
       );

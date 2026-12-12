@@ -174,20 +174,7 @@ func probePGDirectALPN(ctx context.Context, spec TargetSpec, reqMode string) (*P
 }
 
 func completeLocalTLSHandshake(ctx context.Context, rawConn net.Conn, spec TargetSpec, nextProtos []string, obs *PostgresTLSObservation) error {
-	cfg := &tls.Config{
-		MinVersion:         tls.VersionTLS12,
-		MaxVersion:         tls.VersionTLS13,
-		ServerName:         spec.SNI,
-		NextProtos:         nextProtos,
-		InsecureSkipVerify: spec.VerifyMode != "strict",
-		CurvePreferences: []tls.CurveID{
-			tls.X25519MLKEM768,
-			tls.SecP256r1MLKEM768,
-			tls.SecP384r1MLKEM1024,
-			tls.X25519,
-			tls.CurveP256,
-		},
-	}
+	cfg, verifyName := buildTargetTLSConfig(spec, nextProtos)
 
 	tlsConn := tls.Client(rawConn, cfg)
 	if err := tlsConn.HandshakeContext(ctx); err != nil {
@@ -200,7 +187,7 @@ func completeLocalTLSHandshake(ctx context.Context, rawConn net.Conn, spec Targe
 	obs.CipherSuite = tls.CipherSuiteName(cs.CipherSuite)
 	obs.NegotiatedGroup, obs.IsHybridMLKEM = CurveName(cs.CurveID)
 	obs.ALPN = cs.NegotiatedProtocol
-	obs.CertVerifyStatus, obs.CertVerifyError, obs.LeafSubject = verifyPeerChain(cs.PeerCertificates, spec.SNI)
+	obs.CertVerifyStatus, obs.CertVerifyError, obs.LeafSubject = verifyPeerChain(cs.PeerCertificates, verifyName)
 	return nil
 }
 

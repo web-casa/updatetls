@@ -63,11 +63,12 @@ var hrrMagic = [32]byte{
 }
 
 func (c *wireTapConn) Write(p []byte) (int, error) {
-	if !c.capturedW && len(c.writeBuf) < 65536 {
-		c.writeBuf = append(c.writeBuf, p...)
+	n, err := c.Conn.Write(p)
+	if n > 0 && !c.capturedW && len(c.writeBuf) < 65536 {
+		c.writeBuf = append(c.writeBuf, p[:n]...)
 		c.parseClientRecords()
 	}
-	return c.Conn.Write(p)
+	return n, err
 }
 
 func (c *wireTapConn) Read(p []byte) (int, error) {
@@ -85,6 +86,7 @@ func (c *wireTapConn) parseClientRecords() {
 		recType := b[0]
 		recLen := int(binary.BigEndian.Uint16(b[3:5]))
 		if len(b) < 5+recLen {
+			c.writeBuf = append(c.writeBuf[:0], b...)
 			return
 		}
 		if recType == 0x16 && recLen >= 4 && b[5] == 0x01 { // Handshake -> ClientHello
@@ -95,7 +97,7 @@ func (c *wireTapConn) parseClientRecords() {
 		}
 		b = b[5+recLen:]
 	}
-	c.writeBuf = b
+	c.writeBuf = append(c.writeBuf[:0], b...)
 	if c.chCount >= 2 {
 		c.capturedW = true
 	}
@@ -107,6 +109,7 @@ func (c *wireTapConn) parseServerRecords() {
 		recType := b[0]
 		recLen := int(binary.BigEndian.Uint16(b[3:5]))
 		if len(b) < 5+recLen {
+			c.readBuf = append(c.readBuf[:0], b...)
 			return
 		}
 		if recType == 0x16 && recLen >= 38 && b[5] == 0x02 { // Handshake -> ServerHello
@@ -122,7 +125,7 @@ func (c *wireTapConn) parseServerRecords() {
 		}
 		b = b[5+recLen:]
 	}
-	c.readBuf = b
+	c.readBuf = append(c.readBuf[:0], b...)
 }
 
 type BenchRow struct {
@@ -265,10 +268,14 @@ func benchmarkTarget(stack, stackVer, addr string, warmup, samples int, durSec i
 		row.P50Ms = percentile(latMs, 50)
 		row.P95Ms = percentile(latMs, 95)
 		row.P99Ms = percentile(latMs, 99)
-		if len(latMs) > 0 {
-			row.MeanMs = round2(sumMs / float64(len(latMs)))
-			row.HandshakesPerSec1 = round2(float64(len(latMs)) / elapsed1)
+		if len(latMs) == 0 {
+			row.Status = "error"
+			row.Error = "zero successful latency samples"
+			rows = append(rows, row)
+			continue
 		}
+		row.MeanMs = round2(sumMs / float64(len(latMs)))
+		row.HandshakesPerSec1 = round2(float64(len(latMs)) / elapsed1)
 
 		// 4. 4-worker concurrent throughput test
 		var count4 atomic.Int64
@@ -321,8 +328,12 @@ func generateSelfSignedECDSA(certPath, keyPath string) (tls.Certificate, error) 
 	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
 	if certPath != "" && keyPath != "" {
-		_ = os.WriteFile(certPath, certPEM, 0644)
-		_ = os.WriteFile(keyPath, keyPEM, 0600)
+		if err := os.WriteFile(certPath, certPEM, 0644); err != nil {
+			return tls.Certificate{}, err
+		}
+		if err := os.WriteFile(keyPath, keyPEM, 0600); err != nil {
+			return tls.Certificate{}, err
+		}
 	}
 	return tls.X509KeyPair(certPEM, keyPEM)
 }
@@ -403,5 +414,8 @@ func main() {
 
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
-	_ = enc.Encode(rows)
+	if err := enc.Encode(rows); err != nil {
+		fmt.Fprintf(os.Stderr, "json encode error: %v\n", err)
+		os.Exit(1)
+	}
 }

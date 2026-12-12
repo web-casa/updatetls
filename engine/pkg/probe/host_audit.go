@@ -1880,7 +1880,7 @@ func executeTLSTarget(ctx context.Context, idx int, sp wire.TargetSpec) AuditFin
 
 func executeSSHTarget(ctx context.Context, idx int, sp wire.TargetSpec) AuditFinding {
 	id := sanitizeID(fmt.Sprintf("live-ssh-%d-%s", idx+1, sp.Addr))
-	obs, err := wire.ProbeSSHKexInit(ctx, sp.Addr)
+	obs, err := wire.ProbeSSHKexInitSpec(ctx, sp)
 	if err != nil {
 		return AuditFinding{
 			ID:              id,

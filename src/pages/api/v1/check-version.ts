@@ -10,6 +10,7 @@ function jsonResponse(body: unknown, status: number): Response {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
       // Codex P1-8: prevent CDN cache-key mismatch & unbounded cardinality caching
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',

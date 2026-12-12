@@ -261,7 +261,12 @@ func ResolveAndPinDualStack(ctx context.Context, host string) (primary netip.Add
 	defer cancel()
 
 	resolver := &net.Resolver{PreferGo: true}
-	ips, lookupErr := resolver.LookupNetIP(dnsCtx, "ip", host)
+	// Trailing dot enforces absolute FQDN lookup, bypassing /etc/resolv.conf search domains & ndots expansion.
+	fqdn := host
+	if !strings.HasSuffix(fqdn, ".") {
+		fqdn += "."
+	}
+	ips, lookupErr := resolver.LookupNetIP(dnsCtx, "ip", fqdn)
 	if lookupErr != nil {
 		return netip.Addr{}, nil, 0, 0, nil, fmt.Errorf("DNS resolution failed for %s", host)
 	}

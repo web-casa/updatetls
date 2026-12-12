@@ -1072,8 +1072,8 @@ const jsonLd = {
 
     const urlHost = new URLSearchParams(window.location.search).get('host');
     if (urlHost && hostInput) {
-      hostInput.value = urlHost;
-      runCheck(urlHost);
+      // Prefill only — require explicit user submit so GET navigation cannot trigger /api/scan (ZCode P1-4)
+      hostInput.value = urlHost.trim().slice(0, 253);
     }
   </script>
 </AxnixLayout>

@@ -5,7 +5,7 @@ import { getTurnstileSiteKey } from '../../lib/scanGate';
 import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
 
 const lang = parseLang(Astro.params.lang);
-if (!lang) return Astro.redirect('/en/ai-era-security/', 301);
+if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 const turnstileSiteKey = getTurnstileSiteKey();
 
@@ -342,7 +342,7 @@ const jsonLd = {
       </a>
 
       <a
-        href={`${buildCanonicalPath(lang, 'generator')}?os=ubuntu-24.04&service=caddy&policy=pqc-preferred`}
+        href={`${buildCanonicalPath(lang, 'generator')}?os=ubuntu-2404&service=caddy&policy=pqc-preferred`}
         class="group rounded-[26px] bg-white border border-black/8 hover:border-[#141414] p-7 flex flex-col justify-between gap-5 transition-all"
       >
         <div class="space-y-2.5">
@@ -439,7 +439,9 @@ const jsonLd = {
       const hasPqc = Boolean(d.tls?.isHybridMlKem || d.tls?.isPureMlKem);
       const group = String(d.tls?.negotiatedGroup || 'Classical');
       const tlsVer = String(d.tls?.version || 'TLS').replace('TLSv', 'TLS ');
-      const legacyAccepted = d.legacyTls?.overallStatus === 'legacy_accepted';
+      const legacyStatus = String(d.legacyTls?.overallStatus || '');
+      const legacyAccepted = legacyStatus === 'legacy_protocol_accepted';
+      const legacyRejected = legacyStatus === 'peer_rejected_version';
       const rawCdn = String(d.edgeVsOrigin?.cdnDetected || '');
       const hasCdn = Boolean(rawCdn && !/^no cdn/i.test(rawCdn));
       const hostName = String(d.host || '').slice(0, 80);
@@ -491,12 +493,16 @@ const jsonLd = {
           protoVal.textContent = isZh ? `${tlsVer} · 旧协议未关` : `${tlsVer} · Legacy Open`;
           protoVal.className = 'text-[17px] font-extrabold text-[#C81E1E] truncate';
           protoSub.textContent = isZh ? '仍接受不安全的 TLS 1.0/1.1 降级' : 'Still accepts legacy TLS 1.0/1.1';
-        } else {
+        } else if (legacyRejected) {
           protoVal.textContent = isZh ? `${tlsVer} · 已拒旧协议` : `${tlsVer} · Legacy Rejected`;
           protoVal.className = 'text-[17px] font-extrabold text-[#1D8C00] truncate';
           protoSub.textContent = d.http3Quic?.isHybridMlKem
             ? (isZh ? 'HTTP/3 极速通道同样支持后量子' : 'HTTP/3 QUIC also PQC-enabled')
             : (isZh ? '已安全拒绝 TLS 1.0 / 1.1 降级' : 'TLS 1.0 / 1.1 safely rejected');
+        } else {
+          protoVal.textContent = isZh ? `${tlsVer} · 旧协议未测` : `${tlsVer} · Legacy Unverified`;
+          protoVal.className = 'text-[17px] font-extrabold text-[#B45309] truncate';
+          protoSub.textContent = isZh ? '本次未完成 TLS 1.0/1.1 降级探针，请稍后复测' : 'Legacy TLS 1.0/1.1 probe skipped or inconclusive';
         }
       }
 

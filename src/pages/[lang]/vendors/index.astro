@@ -4,7 +4,7 @@ import { buildCanonicalPath, parseLang } from '../../../i18n/config';
 import vendorsData from '../../../../data/vendors.json';
 
 const lang = parseLang(Astro.params.lang);
-if (!lang) return Astro.redirect('/en/vendors/', 301);
+if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 
 const title = isZh

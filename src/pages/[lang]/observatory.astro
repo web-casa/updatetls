@@ -4,7 +4,7 @@ import { buildCanonicalPath, parseLang } from '../../i18n/config';
 import observatoryData from '../../../data/observatory-latest.json';
 
 const lang = parseLang(Astro.params.lang);
-if (!lang) return Astro.redirect('/en/observatory/', 301);
+if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 
 const { metadata, summary, breakdowns, samples } = observatoryData;
