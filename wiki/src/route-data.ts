@@ -1,6 +1,7 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
 import { buildIndex, getEntry, hasTranslation, hrefFor, DEFAULT_LOCALE, GENERATED_PAGES, LOCALES } from './lib/wiki/content-index.mjs';
 import { markdownHref } from './lib/wiki/markdown-export.mjs';
+import { buildWikiSeoTitle } from './lib/wiki/seo-title.mjs';
 
 const HREFLANG_TO_LOCALE: Record<string, string> = { en: 'en', 'zh-Hans': 'zh', 'zh-CN': 'zh', zh: 'zh' };
 
@@ -142,6 +143,24 @@ export const onRequest = defineRouteMiddleware((context) => {
 		attrs: { rel: 'alternate', type: 'text/markdown', href: new URL(markdownHref(context.url.pathname), site).href },
 	});
 
+	// Upgrade SERP <title>, og:title, twitter:title, and TechArticle headline with
+	// PQC / TLS upgrade intent while preserving concise sidebar labels.
+	const seo = buildWikiSeoTitle({
+		title: data.title,
+		topic: data.topic,
+		kind: data.kind,
+		locale,
+	});
+	route.head = route.head.map((tag) => {
+		if (tag.tag === 'title') {
+			return { ...tag, content: seo.fullTitle };
+		}
+		if (tag.tag === 'meta' && (tag.attrs?.property === 'og:title' || tag.attrs?.name === 'twitter:title')) {
+			return { ...tag, attrs: { ...tag.attrs, content: seo.headline } };
+		}
+		return tag;
+	});
+
 	// Structured JSON-LD (TechArticle + BreadcrumbList).
 	const topic = index.taxonomy.find((t: any) => t.id === data.topic);
 	const crumbs: { name: string; item: string }[] = [
@@ -155,7 +174,7 @@ export const onRequest = defineRouteMiddleware((context) => {
 	const graph: object[] = [
 		{
 			'@type': 'TechArticle',
-			headline: data.title,
+			headline: seo.headline,
 			description: data.description,
 			inLanguage: locale === 'zh' ? 'zh-Hans' : 'en',
 			url: pageUrl,

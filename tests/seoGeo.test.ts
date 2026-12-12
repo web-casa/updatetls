@@ -120,3 +120,23 @@ test('version parity across package.json, Go engine, README, layout, index JSON-
   assert.ok(!c27.includes('到期自动续签'), 'chrome-2027.astro must not claim automatic renewal from public scan');
   assert.ok(!c27.includes('可能会自动切换'), 'chrome-2027.astro must not speculate CA auto-switching');
 });
+
+test('wiki SEO title builder injects PQC/TLS upgrade intent without redundant suffixes', async () => {
+  const { buildWikiSeoTitle } = await import('../wiki/src/lib/wiki/seo-title.mjs');
+
+  const nginxEn = buildWikiSeoTitle({ title: 'Nginx', topic: 'webservers', kind: 'webserver', locale: 'en' });
+  assert.equal(nginxEn.fullTitle, 'Nginx Post-Quantum TLS (ML-KEM) Config & Upgrade | UpdateTLS');
+
+  const nginxZh = buildWikiSeoTitle({ title: 'Nginx', topic: 'webservers', kind: 'webserver', locale: 'zh' });
+  assert.equal(nginxZh.fullTitle, 'Nginx 后量子 TLS / SSL 配置与升级指南 | UpdateTLS');
+
+  const pgEn = buildWikiSeoTitle({ title: 'PostgreSQL (TLS)', topic: 'runtimes-dbs', kind: 'runtime-db', locale: 'en' });
+  assert.ok(!pgEn.fullTitle.includes('(TLS)'), 'should strip redundant (TLS) before appending Post-Quantum TLS 1.3');
+  assert.match(pgEn.fullTitle, /PostgreSQL Post-Quantum TLS 1\.3/);
+
+  const kylinEn = buildWikiSeoTitle({ title: 'Kylin Linux Advanced Server V11', topic: 'distros', kind: 'distro', locale: 'en' });
+  assert.ok(kylinEn.fullTitle.length <= 72, `compact title for long distro name: ${kylinEn.fullTitle}`);
+
+  const guideEn = buildWikiSeoTitle({ title: 'Nginx Post-Quantum TLS Troubleshooting: ML-KEM Errors & Fixes', topic: 'guides', kind: 'guide', locale: 'en' });
+  assert.equal(guideEn.fullTitle, 'Nginx Post-Quantum TLS Troubleshooting: ML-KEM Errors & Fixes | UpdateTLS');
+});
