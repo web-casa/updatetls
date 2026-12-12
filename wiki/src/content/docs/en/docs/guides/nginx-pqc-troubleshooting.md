@@ -6,7 +6,7 @@ topic: guides
 title: "Nginx Post-Quantum TLS Troubleshooting: ML-KEM Errors & Fixes"
 description: "Fix Nginx X25519MLKEM768 not negotiating, ssl_ecdh_curve unknown group errors, OpenSSL 3.5 dynamic-link mismatches, CDN edge traps, and safe rollback steps."
 summary: "Symptom-driven troubleshooting playbook for Nginx post-quantum TLS 1.3: diagnose why X25519MLKEM768 falls back to X25519, fix nginx -t unknown curve errors, verify the OpenSSL library actually linked by the running worker, and safely roll back."
-evidence: official
+evidence: live_tested
 aliases:
   - nginx-pqc-troubleshooting
   - nginx-x25519mlkem768-not-working
@@ -108,3 +108,15 @@ nginx -t && systemctl reload nginx
 - **Audit the origin host offline (zero upload):** Run `updatetls probe` via the [Offline Audit Workbench](/en/audit/) to confirm capability, config, and loopback handshake together.
 - **Check public reachability & middlebox tolerance:** Test your public domain on the [Live TLS Scanner](/en/).
 - **Running Ubuntu 22.04 or EL8/EL9?** See [[ubuntu-22-04]] and [[legacy-os-custom-openssl]] for zero-OS-upgrade migration paths.
+- **Want real handshake latency numbers?** See our bare-metal [Post-Quantum TLS Benchmarks](/en/benchmarks/).
+
+## 5. Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+
+1. **Debian 12 (`nginx/1.22.1`, stock `OpenSSL 3.0.22`) — exact syntax failure when pasting `X25519MLKEM768`:**
+   ```text
+   [emerg] SSL_CTX_set1_curves_list("X25519MLKEM768:X25519") failed (SSL: error:0A080106:SSL routines::passed invalid argument:group 'X25519MLKEM768' cannot be set)
+   nginx: configuration file /tmp/ut-repro/nginx-err.conf test failed
+   ```
+2. **Debian 13 (`nginx/1.26.3`, `OpenSSL 3.5.10`) — legacy override vs PQC active:**
+   - With `ssl_ecdh_curve X25519:secp384r1;`, `nginx -t` succeeded yet live handshake silently dropped ML-KEM.
+   - With `ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:X25519:prime256v1;`, `openssl s_client` negotiated `Negotiated TLS1.3 group: X25519MLKEM768` (P50 handshake latency **0.73 ms**, 1,229 handshakes/s single-worker).

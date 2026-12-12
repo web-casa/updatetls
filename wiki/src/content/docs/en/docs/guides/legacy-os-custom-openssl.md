@@ -6,7 +6,7 @@ topic: guides
 title: "Post-Quantum TLS on Legacy Linux: Isolated Repos & Builds"
 description: Playbook for AlmaLinux/Rocky/RHEL 8–9, Debian 11–12 & Ubuntu 20.04–24.04 using ABI-isolated repos and static OpenSSL 3.5, AWS-LC, or BoringSSL builds.
 summary: Enable hybrid X25519MLKEM768 on legacy LTS Linux distributions without upgrading the host OS or overwriting system OpenSSL 1.1.1 / 3.0 libraries—either via ABI-isolated RPM/DEB repositories or by statically embedding OpenSSL 3.5.6+, AWS-LC, or Google BoringSSL under isolated prefixes (/opt/nginx-pqc, /opt/httpd-pqc, /opt/haproxy-pqc).
-evidence: official
+evidence: live_tested
 aliases:
   - legacy-os-custom-openssl
   - custom-openssl-nginx
@@ -62,6 +62,10 @@ sources:
 | **AlmaLinux / Rocky / RHEL 8–9 + HAProxy** | Install HAProxy's official `haproxy-awslc` package (bundled AWS-LC, zero system `libssl` conflict) | See *ABI-Isolated Repos* below |
 | **AlmaLinux / Rocky / RHEL 8–9 + Nginx / Apache** | Use CodeIT / GetPageSpeed isolated repo or static `/opt/nginx-pqc` OpenSSL 3.5.6 build | [Audit Host First](/en/audit/) |
 | **Any Legacy OS behind Cloudflare / CDN** | Remember: CDN edge PQC does not upgrade your origin; audit origin separately with `updatetls probe` | [Offline CLI Workbench](/en/audit/) |
+
+:::claim{level=live_tested source=src-nginx-custom-openssl}
+**Verified live on `ovh-pve` (2026-12-12, Debian 12 stock OpenSSL `3.0.22`):** Compiling `nginx/1.28.0` under `/opt/nginx-pqc` with `--with-openssl=/usr/local/src/pqc-nginx/openssl-3.5.5` passed all four isolation checks: (1) `nginx -V` reports `built with OpenSSL 3.5.5`, (2) `ldd /opt/nginx-pqc/sbin/nginx` shows **zero** `libssl`/`libcrypto` dynamic dependencies, (3) `/proc/<worker-pid>/maps` confirms **zero** system `libssl.so.3` mapped in worker memory, and (4) live TLS 1.3 handshake negotiated `X25519MLKEM768` at **0.67 ms P50** (matching native Debian 13; see [Benchmarks](/en/benchmarks/)).
+:::
 
 ---
 

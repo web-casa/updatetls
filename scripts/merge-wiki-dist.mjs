@@ -134,6 +134,8 @@ const MAIN_SITE_ROUTES = new Set([
 	'/zh/certificate-readiness/',
 	'/en/observatory/',
 	'/zh/observatory/',
+	'/en/benchmarks/',
+	'/zh/benchmarks/',
 	'/en/vendors/',
 	'/zh/vendors/',
 	'/en/roadmap/',
@@ -158,6 +160,7 @@ const MAIN_SITE_ROUTES = new Set([
 	'/api/v1/policies',
 	'/api/v1/browser-tls',
 	'/api/v1/observatory',
+	'/api/v1/benchmarks',
 	'/api/v1/vendors',
 	'/api/v1/badge',
 ]);

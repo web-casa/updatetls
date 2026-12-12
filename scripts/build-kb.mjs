@@ -377,10 +377,10 @@ compiledItems.sort((a, b) => {
 
 const outDoc = {
   schema: 'updatetls.pqc-data.v2',
-  dataVersion: '2026.12.10',
-  updatedAt: '2026-12-10',
-  humanVerifiedAt: '2026-12-10',
-  upstreamCheckedAt: '2026-12-10',
+  dataVersion: '2026.12.12',
+  updatedAt: '2026-12-12',
+  humanVerifiedAt: '2026-12-12',
+  upstreamCheckedAt: '2026-12-12',
   versioningNote:
     'Compiled deterministically from wiki/src/content/docs/{en,zh}/docs/ Markdown sources + wiki/data/{taxonomy,sources}.yml. Single source of truth for Go CLI/probe, MCP server, REST API, and Starlight Wiki.',
   items: compiledItems,

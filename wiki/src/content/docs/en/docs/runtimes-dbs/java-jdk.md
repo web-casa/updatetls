@@ -6,13 +6,13 @@ topic: runtimes-dbs
 title: OpenJDK / Java (JSSE)
 description: "OpenJDK and Java JSSE post-quantum TLS guide: pure-Java ML-KEM/ML-DSA in JDK 24 and default SunJSSE X25519MLKEM768 in JDK 25 LTS+ independent of OpenSSL."
 summary: OpenJDK 24 delivered pure-Java FIPS 203 ML-KEM (JEP 496) and FIPS 204 ML-DSA (JEP 497), and JDK 25 LTS+ enables hybrid `X25519MLKEM768` in SunJSSE TLS 1.3 independent of host OpenSSL.
-evidence: official
+evidence: live_tested
 aliases:
   - java-jdk
   - java
   - jdk
   - openjdk
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -23,7 +23,7 @@ sources:
 gotcha: Applications on JDK 17 / JDK 21 LTS have zero native ML-KEM in SunJSSE unless upgraded to JDK 25 LTS or fronted by a PQC reverse proxy; custom `-Djdk.tls.namedGroups` flags can also disable ML-KEM.
 upgradePath: Migrate Java services to JDK 25 LTS+, audit `-Djdk.tls.namedGroups`, or terminate PQC TLS at Nginx/Envoy/Caddy.
 pqcStatus: default
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 runtimeTestRequired: true
 minPqcVersion: JDK 24 (JEP 496/497 ML-KEM & ML-DSA) / JDK 25+ TLS
 defaultEnabledVersion: JDK 25 LTS / 26 (X25519MLKEM768 in SunJSSE)
@@ -90,7 +90,7 @@ versionRanges:
 
 ## PQC readiness assessment
 
-:::claim{level=official source=src-java-jdk}
+:::claim{level=live_tested source=src-java-jdk}
 OpenJDK 24 delivered pure-Java FIPS 203 ML-KEM (JEP 496) and FIPS 204 ML-DSA (JEP 497), and JDK 25 LTS+ enables hybrid `X25519MLKEM768` in SunJSSE TLS 1.3 independent of host OpenSSL.
 :::
 
@@ -129,3 +129,7 @@ java -version && updatetls probe --target "https://127.0.0.1:8443?sni=example.co
 ## Related entries
 
 - [[debian-13]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+
+Verified on Ubuntu 26.04 LTS (`CT 257`, `OpenJDK 25.0.5.1` pure-Java SunJSSE, independent of host OpenSSL): `SSLContext.getInstance("TLSv1.3")` negotiated **`X25519MLKEM768`** at **1.44 ms P50** (1,061 handshakes/s @ 4 workers; see [Benchmarks](/en/benchmarks/)).

@@ -6,7 +6,7 @@ topic: guides
 title: "Nginx 后量子 TLS 排错指南：ML-KEM 未生效与报错修复"
 description: "排查 Nginx 配置 X25519MLKEM768 不生效、nginx -t 报 ssl_ecdh_curve unknown group、OpenSSL 3.5 动态链接错位与 CDN 边缘误判，附安全回滚命令。"
 summary: "面向运维与开发者的 Nginx 后量子 TLS 1.3 症状驱动排错手册：快速区分底层密码库未链接、旧配置覆盖、系统 crypto-policies 限制与 CDN 边缘假象，提供可复现验证与一键回滚。"
-evidence: official
+evidence: live_tested
 aliases:
   - nginx-pqc-troubleshooting
   - nginx-x25519mlkem768-not-working
@@ -107,3 +107,15 @@ nginx -t && systemctl reload nginx
 - **零上传离线核验源站**：使用 [离线审计工作台](/zh/audit/) 运行 `updatetls probe`，一次性核验底层库能力、Nginx 配置与本机回环握手。
 - **公网复核与中间盒检测**：在 [首页实时检测](/zh/) 输入域名，核查公网握手首包体积与 Chrome 2027 证书链状态。
 - **旧系统用户延伸阅读**：查看 [[ubuntu-22-04]] 与 [[legacy-os-custom-openssl]] 选择免升级操作系统的迁移路径。
+- **查看实测握手性能开销**：参考裸金属 [后量子 TLS 性能基准测试](/zh/benchmarks/)。
+
+## 5. OVH-PVE 真机复现记录（2026-12-12）
+
+1. **Debian 12（`nginx/1.22.1` + 默认 `OpenSSL 3.0.22`）写入 `X25519MLKEM768` 的真实报错原文：**
+   ```text
+   [emerg] SSL_CTX_set1_curves_list("X25519MLKEM768:X25519") failed (SSL: error:0A080106:SSL routines::passed invalid argument:group 'X25519MLKEM768' cannot be set)
+   nginx: configuration file /tmp/ut-repro/nginx-err.conf test failed
+   ```
+2. **Debian 13（`nginx/1.26.3` + `OpenSSL 3.5.10`）旧配置屏蔽 vs 混合后量子生效对照：**
+   - 保留旧 `ssl_ecdh_curve X25519:secp384r1;` 时，`nginx -t` 通过但握手静默屏蔽 ML-KEM；
+   - 改为 `ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:X25519:prime256v1;` 后，实测返回 `Negotiated TLS1.3 group: X25519MLKEM768`（Xeon E-2288G 裸金属 P50 延迟 **0.73 ms**，单核 **1,229 次握手/秒**）。

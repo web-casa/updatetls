@@ -6,11 +6,11 @@ topic: ssh-proxies
 title: curl / libcurl
 description: 最常用的 HTTP 客户端与基础库，PQC 能力完全取决于底层链接的 TLS 后端（通过 `curl -V` 确认），支持 `--curves X25519MLKEM768` 显式测试。
 summary: 最常用的 HTTP 客户端与基础库，PQC 能力完全取决于底层链接的 TLS 后端（通过 `curl -V` 确认），支持 `--curves X25519MLKEM768` 显式测试。
-evidence: official
+evidence: live_tested
 aliases:
   - curl
   - libcurl
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 translatedFrom: 2026-12-09
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
@@ -22,7 +22,7 @@ sources:
 gotcha: 老发行版自带的 `curl` 链接 OpenSSL 3.0 或旧 GnuTLS，执行 `--curves X25519MLKEM768` 会直接报错，不代表远端不支持 PQC。
 upgradePath: 通过 `curl -V` 核对底层 TLS 库；在老系统上直接用自带 Go 1.27 协议栈的 `updatetls` 验证。
 pqcStatus: capable
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 minPqcVersion: Depends on TLS backend (OpenSSL 3.5 / AWS-LC / BoringSSL / NSS 3.105+)
 defaultEnabledVersion: Default when linked to OpenSSL 3.5+ / AWS-LC
 verifyCommand: curl -V && curl -sS --curves X25519MLKEM768 -I https://cloudflare.com | head -n 5
@@ -31,7 +31,7 @@ productFamily: curl
 
 ## 后量子就绪度评估
 
-:::claim{level=official source=src-curl}
+:::claim{level=live_tested source=src-curl}
 最常用的 HTTP 客户端与基础库，PQC 能力完全取决于底层链接的 TLS 后端（通过 `curl -V` 确认），支持 `--curves X25519MLKEM768` 显式测试。
 :::
 
@@ -70,3 +70,7 @@ curl -V && curl -sS --curves X25519MLKEM768 -I https://cloudflare.com | head -n 
 ## 关联条目
 
 - [[openssl-3-5]]（prerequisite）
+
+## OVH-PVE 真机实测记录（2026-12-12）
+
+在 Debian 13（`CT 252`）实测：系统仓库 `curl 8.14.1`（`libcurl/8.14.1 OpenSSL/3.5.10 nghttp3/1.8.0`）直接动态链接 `OpenSSL 3.5.10`，原生继承 TLS 1.3 `X25519MLKEM768`。

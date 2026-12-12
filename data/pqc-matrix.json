@@ -1,9 +1,9 @@
 {
   "schema": "updatetls.pqc-data.v2",
-  "dataVersion": "2026.12.10",
-  "updatedAt": "2026-12-10",
-  "humanVerifiedAt": "2026-12-10",
-  "upstreamCheckedAt": "2026-12-10",
+  "dataVersion": "2026.12.12",
+  "updatedAt": "2026-12-12",
+  "humanVerifiedAt": "2026-12-12",
+  "upstreamCheckedAt": "2026-12-12",
   "versioningNote": "Compiled deterministically from wiki/src/content/docs/{en,zh}/docs/ Markdown sources + wiki/data/{taxonomy,sources}.yml. Single source of truth for Go CLI/probe, MCP server, REST API, and Starlight Wiki.",
   "items": [
     {
@@ -4355,7 +4355,7 @@
       "topic": "ssh-proxies",
       "docPath": "/docs/ssh-proxies/curl/",
       "status": "capable",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
       "minPqcVersion": "Depends on TLS backend (OpenSSL 3.5 / AWS-LC / BoringSSL / NSS 3.105+)",
       "defaultEnabledVersion": "Default when linked to OpenSSL 3.5+ / AWS-LC",
@@ -4402,7 +4402,7 @@
         "source": "curl TLS Backends",
         "url": "https://curl.se/docs/ssl-compared.html",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-12",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {
@@ -4685,7 +4685,7 @@
       "topic": "runtimes-dbs",
       "docPath": "/docs/runtimes-dbs/mariadb/",
       "status": "capable",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
       "minPqcVersion": "11.x linked to OpenSSL 3.5+",
       "defaultEnabledVersion": "Default on OpenSSL 3.5+ distros (Debian 13 / RHEL 10)",
@@ -4723,7 +4723,7 @@
         "source": "MariaDB TLS Docs",
         "url": "https://mariadb.com/kb/en/securing-connections-for-client-and-server/",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-12",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {
@@ -4789,7 +4789,7 @@
       "topic": "runtimes-dbs",
       "docPath": "/docs/runtimes-dbs/redis-valkey/",
       "status": "capable",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
       "minPqcVersion": "Redis 7.2+ / Valkey 8.x (linked to OpenSSL 3.5+)",
       "defaultEnabledVersion": "Opt-in (`tls-port` + OpenSSL 3.5)",
@@ -4827,7 +4827,7 @@
         "source": "Valkey / Redis TLS Docs",
         "url": "https://valkey.io/topics/encryption/",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-12",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {
@@ -4897,7 +4897,7 @@
       "topic": "runtimes-dbs",
       "docPath": "/docs/runtimes-dbs/nodejs/",
       "status": "default",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
       "minPqcVersion": "Node.js 24+ (OpenSSL 3.5 bundled)",
       "defaultEnabledVersion": "Node.js 24 LTS / 26 (X25519MLKEM768 default)",
@@ -4944,7 +4944,7 @@
         "source": "Node.js Release Changelog",
         "url": "https://nodejs.org/en/about/previous-releases",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-12",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {
@@ -5006,7 +5006,7 @@
       "topic": "runtimes-dbs",
       "docPath": "/docs/runtimes-dbs/python/",
       "status": "capable",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
       "minPqcVersion": "Python linked to OpenSSL 3.5+ (or cryptography 45+)",
       "defaultEnabledVersion": "Inherits linked OpenSSL 3.5+",
@@ -5053,7 +5053,7 @@
         "source": "Python ssl Documentation",
         "url": "https://docs.python.org/3/library/ssl.html",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-12",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {
@@ -5121,7 +5121,7 @@
       "topic": "runtimes-dbs",
       "docPath": "/docs/runtimes-dbs/java-jdk/",
       "status": "default",
-      "verificationTier": "upstream_documented",
+      "verificationTier": "live_tested_ovh_pve",
       "runtimeTestRequired": true,
       "minPqcVersion": "JDK 24 (JEP 496/497 ML-KEM & ML-DSA) / JDK 25+ TLS",
       "defaultEnabledVersion": "JDK 25 LTS / 26 (X25519MLKEM768 in SunJSSE)",
@@ -5168,7 +5168,7 @@
         "source": "OpenJDK JEP 496 & 497",
         "url": "https://openjdk.org/jeps/496",
         "verifiedAt": "2026-12-09",
-        "humanVerifiedAt": "2026-12-09",
+        "humanVerifiedAt": "2026-12-12",
         "upstreamCheckedAt": "2026-12-10"
       },
       "identifiers": {

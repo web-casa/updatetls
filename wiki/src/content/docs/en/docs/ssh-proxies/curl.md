@@ -6,11 +6,11 @@ topic: ssh-proxies
 title: curl / libcurl
 description: Ubiquitous CLI & HTTP client library; PQC TLS 1.3 support depends strictly on the linked TLS backend (`curl -V`). Supports explicit `--curves X25519MLKEM768`.
 summary: Ubiquitous CLI & HTTP client library; PQC TLS 1.3 support depends strictly on the linked TLS backend (`curl -V`). Supports explicit `--curves X25519MLKEM768`.
-evidence: official
+evidence: live_tested
 aliases:
   - curl
   - libcurl
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -21,7 +21,7 @@ sources:
 gotcha: Many Linux distros ship `curl` linked to OpenSSL 3.0 or GnuTLS 3.7, causing `--curves X25519MLKEM768` to fail even when the remote server supports PQC.
 upgradePath: Check `curl -V` TLS backend; on older hosts use `updatetls scan` / `updatetls probe` for independent Go 1.27 PQC verification.
 pqcStatus: capable
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 runtimeTestRequired: true
 minPqcVersion: Depends on TLS backend (OpenSSL 3.5 / AWS-LC / BoringSSL / NSS 3.105+)
 defaultEnabledVersion: Default when linked to OpenSSL 3.5+ / AWS-LC
@@ -80,7 +80,7 @@ versionRanges:
 
 ## PQC readiness assessment
 
-:::claim{level=official source=src-curl}
+:::claim{level=live_tested source=src-curl}
 Ubiquitous CLI & HTTP client library; PQC TLS 1.3 support depends strictly on the linked TLS backend (`curl -V`). Supports explicit `--curves X25519MLKEM768`.
 :::
 
@@ -119,3 +119,7 @@ curl -V && curl -sS --curves X25519MLKEM768 -I https://cloudflare.com | head -n 
 ## Related entries
 
 - [[openssl-3-5]] (prerequisite)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+
+Verified on Debian 13 (`CT 252`): stock `curl 8.14.1` (`libcurl/8.14.1 OpenSSL/3.5.10 nghttp3/1.8.0`) dynamically links `libssl.so.3` (OpenSSL 3.5.10), inheriting native `X25519MLKEM768` over TLS 1.3.

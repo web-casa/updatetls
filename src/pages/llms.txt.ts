@@ -3,14 +3,15 @@ import { MATRIX_ITEMS, docHrefForItem } from '../data/pqcMatrixBilingual';
 import { normalizeSiteBase } from '../i18n/config';
 import vendorsData from '../../data/vendors.json';
 import observatoryData from '../../data/observatory-latest.json';
+import benchmarksData from '../../data/benchmarks-latest.json';
 
 export const GET: APIRoute = async ({ site, url }) => {
   const base = normalizeSiteBase(site, url.origin);
-  const vendorCount = Array.isArray((vendorsData as { vendors?: unknown[] }).vendors)
-    ? (vendorsData as { vendors: unknown[] }).vendors.length
-    : 10;
-  const obsSample = (observatoryData as { dataset?: { sampleSize?: number } }).dataset?.sampleSize ?? 1000;
-  const obsEvaluated = (observatoryData as { summary?: { evaluatedHttps?: number } }).summary?.evaluatedHttps ?? 716;
+  const vendorCount = vendorsData.vendors.length;
+  const obsSample = observatoryData.metadata.targetCount;
+  const obsEvaluated = observatoryData.metadata.evaluatedCount;
+  const benchStacks = benchmarksData.metadata.stacksTested;
+  const benchCases = benchmarksData.metadata.totalMeasuredCases;
   const lines = [
     '# UpdateTLS',
     '',
@@ -44,6 +45,8 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [全球 TLS 与后量子观测站 (ZH)](${base}/zh/observatory/): 基于可复现 Tranco Top ${obsSample.toLocaleString()}（实测有效 HTTPS 站点 ${obsEvaluated} 个）的独立观测站，开放 JSON/CSV 研究数据集下载。`,
     `- [Global PQC Vendor Readiness Tracker (EN)](${base}/en/vendors/): Neutral tracker of ${vendorCount} major cloud, CDN, and platform vendors pairing official roadmaps with live endpoint observations.`,
     `- [全球云与基础设施厂商 PQC 就绪度追踪 (ZH)](${base}/zh/vendors/): 独立追踪 ${vendorCount} 家全球主流云与 CDN 厂商的官方 PQC 路线图与真实公网端点握手实测。`,
+    `- [Post-Quantum TLS Handshake Benchmarks (EN)](${base}/en/benchmarks/): Bare-metal Intel Xeon E-2288G TLS 1.3 latency (P50/P95/P99), throughput, and exact wire-size benchmarks across ${benchStacks} stacks (${benchCases} verified cases) with open JSON/CSV dataset.`,
+    `- [后量子 TLS 握手性能基准测试 (ZH)](${base}/zh/benchmarks/): 裸金属 Xeon E-2288G 实测 ${benchStacks} 套主流密码栈（${benchCases} 组有效样本）在 X25519 与 ML-KEM 下的延迟、吞吐与字节开销，开放 JSON/CSV 下载。`,
     `- [Safe Upgrade Config Recipes](${base}/en/generator/): Tested config diffs, syntax pre-flight checks, and rollback commands.`,
     `- [Offline Go 1.27.5 CLI & CBOM 1.7 Workbench](${base}/en/audit/): Zero-telemetry offline host probe (CycloneDX 1.7 default + 1.6 compat) with browser-local Before/After Diff and external CBOM import (Trivy / CBOMkit / cdxgen).`,
     `- [Verified One-Line Offline Probe Runner](${base}/probe.sh): Auditable POSIX shell runner (\`curl -fsSL ${base}/probe.sh | sh\`) with mandatory SHA-256 verification and automatic loopback encrypted port discovery.`,
@@ -59,7 +62,8 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [TLS Policies JSON API](${base}/api/v1/policies): TLSRef-style declarative security policies & 10-distro empirical evidence metadata.`,
     `- [Browser TLS Header Evidence API](${base}/api/v1/browser-tls): Reports edge-terminated TLS curve/protocol when behind a trusted proxy, or explicitly returns unverified_proxy_missing.`,
     `- [Global Observatory Open Dataset API](${base}/api/v1/observatory): Reproducible Tranco Top 1,000 TLS/PQC dataset (\`?format=json\` or \`?format=csv\`).`,
-    `- [Global Vendor Readiness JSON API](${base}/api/v1/vendors): Filterable 10-vendor PQC roadmap & live observation dataset (\`?vendor=&category=&capability=\`).`,
+    `- [Global Vendor Readiness JSON API](${base}/api/v1/vendors): Filterable ${vendorCount}-vendor PQC roadmap & live observation dataset (\`?vendor=&category=&capability=\`).`,
+    `- [PQC Performance Benchmarks API](${base}/api/v1/benchmarks): Bare-metal TLS 1.3 handshake latency, throughput & wire-size dataset (\`?format=json\` or \`?format=csv\`, filterable by \`stack\` / \`group\`).`,
     `- [Read-Only SVG Status Badge API](${base}/api/v1/badge?host=cloudflare.com&metric=pqc): Sandboxed embeddable SVG badges (\`metric=pqc|chrome2027|lifecycle\`) backed strictly by public static observation snapshots.`,
     `- [Standards Feeds](${base}/feeds/standards.json): Subscribable Standards Tracker in JSON Feed 1.1 (\`/feeds/standards.json\`), Atom 1.0 (\`/feeds/standards.xml\`), and RSS 2.0 (\`/feeds/standards.rss\`).`,
     '',

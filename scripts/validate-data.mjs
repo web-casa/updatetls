@@ -204,15 +204,40 @@ for (const e of verified.entries) {
   }
 }
 
+// Validate snapshot datasets (time-series measurements, intentionally not embedded in Go catalog)
+const benchmarks = JSON.parse(fs.readFileSync(path.join(root, 'data/benchmarks-latest.json'), 'utf8'));
+if (benchmarks.schema !== 'updatetls.benchmarks.v1' || !Array.isArray(benchmarks.results) || benchmarks.results.length === 0) {
+  throw new Error('Invalid data/benchmarks-latest.json schema');
+}
+const allowedBenchGroups = new Set(['X25519', 'X25519MLKEM768', 'SecP256r1MLKEM768', 'SecP384r1MLKEM1024', 'MLKEM1024_PURE']);
+for (const r of benchmarks.results) {
+  if (!allowedBenchGroups.has(r.groupName)) {
+    throw new Error(`benchmarks-latest.json has non-canonical groupName: ${r.groupName}`);
+  }
+  if (!['ok', 'not_supported', 'error'].includes(r.status)) {
+    throw new Error(`benchmarks-latest.json has invalid status: ${r.status}`);
+  }
+  if (r.status === 'ok' && (!(r.p50Ms > 0) || !(r.samples > 0))) {
+    throw new Error(`benchmarks-latest.json ok row missing valid latency/samples: ${r.stack} ${r.groupName}`);
+  }
+}
+
 // Enforce byte-identical parity between root data/*.json and shared Go catalog embedded copies
-for (const file of ['pqc-matrix.json', 'tls-policies.json', 'recipe-templates.json', 'standards.json', 'verified-recipes.json', 'vendors.json']) {
+const CATALOG_PARITY_FILES = ['pqc-matrix.json', 'tls-policies.json', 'recipe-templates.json', 'standards.json', 'verified-recipes.json', 'vendors.json'];
+const SNAPSHOT_FILES = new Set(['cqrp-cosigners.json', 'observatory-latest.json', 'benchmarks-latest.json']);
+for (const file of CATALOG_PARITY_FILES) {
   const srcBytes = fs.readFileSync(path.join(root, 'data', file));
   const embBytes = fs.readFileSync(path.join(root, 'engine/pkg/catalog/data', file));
   if (!srcBytes.equals(embBytes)) {
     throw new Error(`Embedded Go catalog copy engine/pkg/catalog/data/${file} is out of sync with data/${file}!`);
   }
 }
+for (const fname of fs.readdirSync(path.join(root, 'data')).filter((f) => f.endsWith('.json'))) {
+  if (!CATALOG_PARITY_FILES.includes(fname) && !SNAPSHOT_FILES.has(fname)) {
+    throw new Error(`Unregistered data JSON file data/${fname} — register it in CATALOG_PARITY_FILES or SNAPSHOT_FILES in validate-data.mjs.`);
+  }
+}
 
 console.log(
-  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve' || i.verificationTier === 'live_tested_ci').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${recipeTemplates.services.length} declarative services, ${standards.standards.length} standards, ${verified.entries.length} Lab-verified recipes, CQRP v${cqrp.version} (${cqrp.operators.length} operators) — Go catalog embed parity verified.`
+  `[OK] data/ validated: ${matrix.items.length} matrix entries (${matrix.items.filter((i) => i.verificationTier === 'live_tested_ovh_pve' || i.verificationTier === 'live_tested_ci').length} live-tested), ${policies.policies.length} TLS policies, ${policies.osProfiles.length} OS profiles, ${recipeTemplates.services.length} declarative services, ${standards.standards.length} standards, ${verified.entries.length} Lab-verified recipes, ${benchmarks.metadata.totalMeasuredCases} benchmark cases, CQRP v${cqrp.version} (${cqrp.operators.length} operators) — Go catalog embed parity verified.`
 );

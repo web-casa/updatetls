@@ -6,10 +6,10 @@ topic: runtimes-dbs
 title: MariaDB 11.x
 description: 发行版打包的 MariaDB 动态链接系统 OpenSSL，在 OpenSSL 3.5+ 宿主机上启用 TLS 1.3 后即可继承 X25519MLKEM768 能力。
 summary: 发行版打包的 MariaDB 动态链接系统 OpenSSL，在 OpenSSL 3.5+ 宿主机上启用 TLS 1.3 后即可继承 X25519MLKEM768 能力。
-evidence: official
+evidence: live_tested
 aliases:
   - mariadb
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 translatedFrom: 2026-12-09
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
@@ -23,7 +23,7 @@ sources:
 gotcha: 需确认 `tls_version` 包含 TLSv1.3，并核实客户端 `libmariadb` 驱动同样链接 OpenSSL 3.5+。
 upgradePath: 部署在 Debian 13 / Ubuntu 26.04 / RHEL 10 并启用 TLS 1.3，实测数据库连接握手。
 pqcStatus: capable
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 minPqcVersion: 11.x linked to OpenSSL 3.5+
 defaultEnabledVersion: Default on OpenSSL 3.5+ distros (Debian 13 / RHEL 10)
 verifyCommand: ldd "$(which mariadbd)" | grep -E "ssl|crypto"
@@ -32,7 +32,7 @@ productFamily: mariadb
 
 ## 后量子就绪度评估
 
-:::claim{level=official source=src-mariadb}
+:::claim{level=live_tested source=src-mariadb}
 发行版打包的 MariaDB 动态链接系统 OpenSSL，在 OpenSSL 3.5+ 宿主机上启用 TLS 1.3 后即可继承 X25519MLKEM768 能力。
 :::
 
@@ -71,3 +71,7 @@ ldd "$(which mariadbd)" | grep -E "ssl|crypto"
 
 - [[openssl-3-5]]（prerequisite）
 - [[debian-13]]（related）
+
+## OVH-PVE 真机实测记录（2026-12-12）
+
+在 Debian 13（`CT 252`，`mariadbd 11.8.9-MariaDB-0+deb13u1` 动态链接 `OpenSSL 3.5.10`）实测：通过 `openssl s_client -starttls mysql -tls1_3` 成功协商 **`X25519MLKEM768`**（`TLS_AES_256_GCM_SHA384`）。

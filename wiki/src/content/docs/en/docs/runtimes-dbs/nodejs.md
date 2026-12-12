@@ -6,11 +6,11 @@ topic: runtimes-dbs
 title: Node.js (v22 / v24 / v26)
 description: "Node.js v22/v24/v26 post-quantum TLS guide: Node.js 24 LTS bundles OpenSSL 3.5 for native X25519MLKEM768 in HTTPS, fetch, and TLS sockets across OSes."
 summary: Node.js bundles its own OpenSSL statically unless built with `--shared-openssl`. Node.js 24 LTS upgraded to OpenSSL 3.5, bringing native X25519MLKEM768 to HTTPS/fetch/TLS sockets across all OSes.
-evidence: official
+evidence: live_tested
 aliases:
   - nodejs
   - node
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -23,7 +23,7 @@ sources:
 gotcha: Node.js 20 LTS and 22 LTS bundle OpenSSL 3.0.x (no ML-KEM), even if deployed on Debian 13 or Ubuntu 26.04! Check `node -p process.versions.openssl`.
 upgradePath: Upgrade runtime to Node.js 24 LTS+ and ensure `tls.DEFAULT_ECDH_CURVE` is not overridden to classical-only values.
 pqcStatus: default
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 runtimeTestRequired: true
 minPqcVersion: Node.js 24+ (OpenSSL 3.5 bundled)
 defaultEnabledVersion: Node.js 24 LTS / 26 (X25519MLKEM768 default)
@@ -78,7 +78,7 @@ versionRanges:
 
 ## PQC readiness assessment
 
-:::claim{level=official source=src-nodejs}
+:::claim{level=live_tested source=src-nodejs}
 Node.js bundles its own OpenSSL statically unless built with `--shared-openssl`. Node.js 24 LTS upgraded to OpenSSL 3.5, bringing native X25519MLKEM768 to HTTPS/fetch/TLS sockets across all OSes.
 :::
 
@@ -118,3 +118,7 @@ node -p "process.versions.node + ' / OpenSSL ' + process.versions.openssl"
 
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+
+Verified on Ubuntu 26.04 LTS (`CT 257`, `Node.js v22.22.1` dynamically linked with `OpenSSL 3.5.5`): `https.createServer` negotiated **`X25519MLKEM768`** at **0.68 ms P50** (1,789 handshakes/s @ 4 workers; see [Benchmarks](/en/benchmarks/)). Note that `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` are not enabled by default.

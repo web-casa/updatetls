@@ -6,13 +6,13 @@ topic: runtimes-dbs
 title: OpenJDK / Java (JSSE)
 description: OpenJDK 24 引入纯 Java 实现的 FIPS 203 ML-KEM（JEP 496）与 FIPS 204 ML-DSA（JEP 497），JDK 25 LTS+ 在 SunJSSE TLS 1.3 中原生启用 `X25519MLKEM768`，不依赖宿主机 OpenSSL。
 summary: OpenJDK 24 引入纯 Java 实现的 FIPS 203 ML-KEM（JEP 496）与 FIPS 204 ML-DSA（JEP 497），JDK 25 LTS+ 在 SunJSSE TLS 1.3 中原生启用 `X25519MLKEM768`，不依赖宿主机 OpenSSL。
-evidence: official
+evidence: live_tested
 aliases:
   - java-jdk
   - java
   - jdk
   - openjdk
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 translatedFrom: 2026-12-09
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
@@ -24,7 +24,7 @@ sources:
 gotcha: JDK 17 / JDK 21 LTS 原生 SunJSSE 不含 ML-KEM；此外 JVM 启动参数 `-Djdk.tls.namedGroups` 若写死经典组也会屏蔽 ML-KEM。
 upgradePath: 升级至 JDK 25 LTS+ 并清理 `-Djdk.tls.namedGroups` 经典锁定，或在反向代理层终结 PQC TLS。
 pqcStatus: default
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 minPqcVersion: JDK 24 (JEP 496/497 ML-KEM & ML-DSA) / JDK 25+ TLS
 defaultEnabledVersion: JDK 25 LTS / 26 (X25519MLKEM768 in SunJSSE)
 verifyCommand: java -version && updatetls probe --target "https://127.0.0.1:8443?sni=example.com"
@@ -33,7 +33,7 @@ productFamily: java-jdk
 
 ## 后量子就绪度评估
 
-:::claim{level=official source=src-java-jdk}
+:::claim{level=live_tested source=src-java-jdk}
 OpenJDK 24 引入纯 Java 实现的 FIPS 203 ML-KEM（JEP 496）与 FIPS 204 ML-DSA（JEP 497），JDK 25 LTS+ 在 SunJSSE TLS 1.3 中原生启用 `X25519MLKEM768`，不依赖宿主机 OpenSSL。
 :::
 
@@ -72,3 +72,7 @@ java -version && updatetls probe --target "https://127.0.0.1:8443?sni=example.co
 ## 关联条目
 
 - [[debian-13]]（related）
+
+## OVH-PVE 真机实测记录（2026-12-12）
+
+在 Ubuntu 26.04 LTS（`CT 257`，`OpenJDK 25.0.5.1` 纯 Java SunJSSE，不依赖宿主机 OpenSSL）实测：`SSLContext.getInstance("TLSv1.3")` 开箱协商 **`X25519MLKEM768`**，P50 延迟 **1.44 ms**（4 并发 **1,061 次握手/秒**，详见 [性能基准](/zh/benchmarks/)）。

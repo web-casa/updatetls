@@ -6,12 +6,12 @@ topic: runtimes-dbs
 title: Redis / Valkey (TLS)
 description: Both Redis and Valkey use OpenSSL for optional `tls-port` encryption; linking OpenSSL 3.5+ enables X25519MLKEM768 on TLS 1.3 connections.
 summary: Both Redis and Valkey use OpenSSL for optional `tls-port` encryption; linking OpenSSL 3.5+ enables X25519MLKEM768 on TLS 1.3 connections.
-evidence: official
+evidence: live_tested
 aliases:
   - redis-valkey
   - redis
   - valkey
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -24,7 +24,7 @@ sources:
 gotcha: Default Redis/Valkey runs plaintext on port 6379, and official Docker images based on Debian Bookworm still ship OpenSSL 3.0.
 upgradePath: Enable `tls-port 6379` + `tls-protocols "TLSv1.3"`, migrate container base to Alpine 3.24 / Debian 13, and verify via `updatetls probe --target tls://127.0.0.1:6379`.
 pqcStatus: capable
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 runtimeTestRequired: true
 minPqcVersion: Redis 7.2+ / Valkey 8.x (linked to OpenSSL 3.5+)
 defaultEnabledVersion: Opt-in (`tls-port` + OpenSSL 3.5)
@@ -78,7 +78,7 @@ versionRanges:
 
 ## PQC readiness assessment
 
-:::claim{level=official source=src-redis-valkey}
+:::claim{level=live_tested source=src-redis-valkey}
 Both Redis and Valkey use OpenSSL for optional `tls-port` encryption; linking OpenSSL 3.5+ enables X25519MLKEM768 on TLS 1.3 connections.
 :::
 
@@ -117,3 +117,7 @@ updatetls probe --target "tls://127.0.0.1:6379"
 
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+
+Verified on Debian 13 (`CT 252`, `Redis server v=8.0.2` dynamically linked to `OpenSSL 3.5.10`): `--tls-port 16379 --tls-protocols "TLSv1.3"` negotiated **`X25519MLKEM768`** (`TLS_AES_256_GCM_SHA384`).

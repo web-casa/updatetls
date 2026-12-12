@@ -6,7 +6,7 @@ topic: guides
 title: 旧版 Linux 免升系统启用后量子 TLS：隔离源与多密码栈编译
 description: 面向 AlmaLinux/Rocky/RHEL 8–9、Debian 11–12 与 Ubuntu 20.04–24.04 的后量子升级攻略：隔离 RPM/DEB 源避坑与 OpenSSL 3.5/AWS-LC/BoringSSL 编译。
 summary: 在不重装操作系统、绝不覆盖系统默认 OpenSSL 1.1.1 / 3.0 库的前提下，通过选用 ABI 隔离的 RPM/DEB 软件源，或将 OpenSSL 3.5.6+、AWS-LC、Google BoringSSL 静态编译至独立前缀（/opt/nginx-pqc、/opt/httpd-pqc、/opt/haproxy-pqc），为存量老系统安全启用 X25519MLKEM768 后量子混合密钥交换。
-evidence: official
+evidence: live_tested
 aliases:
   - legacy-os-custom-openssl
   - custom-openssl-nginx
@@ -62,6 +62,10 @@ sources:
 | **AlmaLinux / Rocky / RHEL 8–9 + HAProxy** | 直接采用官方 `haproxy-awslc` 隔离包（内置 AWS-LC，不碰系统 `libssl`） | 见下文「隔离软件源」 |
 | **AlmaLinux / Rocky / RHEL 8–9 + Nginx / Apache** | 选用 CodeIT / GetPageSpeed 隔离源，或按 `/opt/<service>-pqc` 独立前缀静态编译 | [先运行离线探针摸底](/zh/audit/) |
 | **旧系统前方已接 Cloudflare / CDN** | 注意：CDN 边缘 PQC 不代表源站已加密升级，源站需用 `updatetls probe` 单独核验 | [离线审计工作台](/zh/audit/) |
+
+:::claim{level=live_tested source=src-nginx-custom-openssl}
+**OVH-PVE 真机四重验证通过（2026-12-12，Debian 12 宿主机默认 OpenSSL `3.0.22`）：** 按本指南将 `nginx/1.28.0` 与 `OpenSSL 3.5.5` 静态编入 `/opt/nginx-pqc` 后实测确认：（1）`nginx -V` 显示 `built with OpenSSL 3.5.5`；（2）`ldd /opt/nginx-pqc/sbin/nginx` 确认**零** `libssl`/`libcrypto` 动态链接；（3）`/proc/<worker-pid>/maps` 确认运行中 worker 进程内存**零**映射系统 `libssl.so.3`；（4）实测成功协商 `X25519MLKEM768`，裸金属 P50 延迟 **0.67 ms**（与 Debian 13 原生零性能差距，详见 [性能基准](/zh/benchmarks/)）。
+:::
 
 ---
 

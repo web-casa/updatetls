@@ -1,0 +1,273 @@
+---
+import AxnixLayout from '../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import benchmarksData from '../../../data/benchmarks-latest.json';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+const isZh = lang === 'zh';
+
+const title = isZh
+  ? '后量子 TLS 性能基准测试（OpenSSL 3.5 · Go 1.27 · OpenJDK 25）'
+  : 'Post-Quantum TLS Handshake Benchmarks (OpenSSL 3.5, Go 1.27, JDK 25)';
+
+const desc = isZh
+  ? '基于 Intel Xeon E-2288G 裸金属实测 5 套密码栈在 X25519、X25519MLKEM768 与 SecP384r1MLKEM1024 下的握手延迟、吞吐与报文字节开销，开放 JSON/CSV 数据下载。'
+  : 'Reproducible bare-metal Xeon E-2288G TLS 1.3 handshake benchmarks comparing OpenSSL 3.5, Go 1.27, Node.js, and OpenJDK 25 across X25519 and ML-KEM groups.';
+
+const okRows = benchmarksData.results.filter((r) => r.status === 'ok');
+const mlkemRows = okRows.filter((r) => r.groupName === 'X25519MLKEM768');
+const goMlkem = mlkemRows.find((r) => r.stack === 'Go crypto/tls');
+const nginxMlkem = mlkemRows.find((r) => r.stack === 'Nginx + OpenSSL 3.5');
+const staticMlkem = mlkemRows.find((r) => r.stack.startsWith('Static /opt/nginx-pqc'));
+
+const maxChBytes = Math.max(...benchmarksData.wireSizes.map((w) => w.clientHelloRecordBytes), 1900);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: title,
+  description: desc,
+  url: `https://updatetls.com/${lang}/benchmarks/`,
+  dateModified: benchmarksData.metadata.generatedAt,
+  license: 'https://opensource.org/licenses/MIT',
+  creator: { '@id': 'https://updatetls.com/#organization' },
+  distribution: [
+    {
+      '@type': 'DataDownload',
+      encodingFormat: 'application/json',
+      contentUrl: 'https://updatetls.com/api/v1/benchmarks?format=json',
+    },
+    {
+      '@type': 'DataDownload',
+      encodingFormat: 'text/csv',
+      contentUrl: 'https://updatetls.com/api/v1/benchmarks?format=csv',
+    },
+  ],
+};
+---
+
+<AxnixLayout
+  lang={lang}
+  title={title}
+  description={desc}
+  subPath="benchmarks"
+  activeNav="matrix"
+  jsonLd={jsonLd}
+>
+  <section class="ax-hero-bloom pt-12 pb-14 border-b border-black/6">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-5">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/95 border border-black/8 text-[13px] font-bold text-[#141414]">
+        <span class="w-2 h-2 rounded-full bg-[#3CD600]"></span>
+        <span>{isZh ? 'UpdateTLS Labs · 裸金属可复现基准测试' : 'UpdateTLS Labs · Reproducible Bare-Metal Benchmarks'}</span>
+      </div>
+      <h1 class="text-[36px] sm:text-[52px] font-extrabold tracking-[-0.036em] leading-[1.1] text-[#141414]">
+        {isZh ? '后量子 TLS 1.3 握手性能实测' : 'Post-Quantum TLS 1.3 Handshake Benchmarks'}
+      </h1>
+      <p class="max-w-3xl mx-auto text-[15.5px] sm:text-[17px] text-[#525252] leading-relaxed">
+        {isZh
+          ? `在同一台 ${benchmarksData.hardware.cpu} 裸金属主机、禁用会话复用与强制协商组断言条件下，实测 5 套主流密码栈在 X25519 与 ML-KEM 混合组下的真实延迟、吞吐与首包体积。`
+          : `Measured on ${benchmarksData.hardware.cpu} bare metal with session resumption disabled and fail-closed CurveID assertions across 5 production TLS 1.3 stacks.`}
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <a
+          href="/api/v1/benchmarks?format=json"
+          class="px-5 py-2.5 rounded-full bg-[#141414] hover:bg-[#3CD600] hover:text-[#111111] text-white text-[14px] font-extrabold transition-colors"
+        >
+          {isZh ? '下载 JSON 原始数据' : 'Download JSON Dataset'}
+        </a>
+        <a
+          href="/api/v1/benchmarks?format=csv"
+          class="px-5 py-2.5 rounded-full bg-white hover:border-[#141414] border border-black/12 text-[#141414] text-[14px] font-bold transition-colors"
+        >
+          {isZh ? '导出 CSV 表格' : 'Export CSV'}
+        </a>
+        <a
+          href={buildCanonicalPath(lang, 'docs/guides/legacy-os-custom-openssl')}
+          class="px-5 py-2.5 rounded-full bg-[#EFFCEB] text-[#1D8C00] border border-[#1D8C00]/20 text-[14px] font-bold hover:bg-[#3CD600] hover:text-[#111111] transition-colors"
+        >
+          {isZh ? '查看旧系统静态编译指南 →' : 'Legacy OS Static Build Guide →'}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 Key Headline Findings -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-12 pb-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 space-y-2 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.08)]">
+        <div class="text-[13px] font-bold text-[#666666]">{isZh ? 'Go 1.27 混合 ML-KEM 额外耗时' : 'Go 1.27 X25519MLKEM768 Delta'}</div>
+        <div class="font-mono text-[32px] font-extrabold text-[#1D8C00]">+{goMlkem?.p50DeltaMs ?? 0.19} ms</div>
+        <p class="text-[14px] text-[#555555] leading-relaxed">
+          {isZh
+            ? `P50 仅从 0.44 ms 升至 ${goMlkem?.p50Ms ?? 0.63} ms，单核仍达 ${goMlkem?.handshakesPerSec1 ?? 1451} 次完整握手/秒。`
+            : `P50 moves from 0.44 ms to ${goMlkem?.p50Ms ?? 0.63} ms, sustaining ${goMlkem?.handshakesPerSec1 ?? 1451} full handshakes/s single-worker.`}
+        </p>
+      </div>
+
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 space-y-2 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.08)]">
+        <div class="text-[13px] font-bold text-[#666666]">{isZh ? 'Debian 12 静态编译 vs Debian 13 原生' : 'Debian 12 Static vs Debian 13 Native'}</div>
+        <div class="font-mono text-[32px] font-extrabold text-[#141414]">{staticMlkem?.p50Ms ?? 0.67} ms <span class="text-[16px] text-[#666666]">vs {nginxMlkem?.p50Ms ?? 0.73} ms</span></div>
+        <p class="text-[14px] text-[#555555] leading-relaxed">
+          {isZh
+            ? '旧系统独立编译 /opt/nginx-pqc（静态 OpenSSL 3.5.5）实测零性能损耗，完全媲美新系统原生包。'
+            : 'Static /opt/nginx-pqc on Debian 12 matches native Debian 13 OpenSSL 3.5.10 speed with zero penalty.'}
+        </p>
+      </div>
+
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 space-y-2 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.08)]">
+        <div class="text-[13px] font-bold text-[#666666]">{isZh ? 'X25519MLKEM768 首包体积' : 'X25519MLKEM768 ClientHello'}</div>
+        <div class="font-mono text-[32px] font-extrabold text-[#141414]">1,443 B</div>
+        <p class="text-[14px] text-[#555555] leading-relaxed">
+          {isZh
+            ? '仍处于 1,460 B 单包 MSS 边界内（0 次 HelloRetryRequest）；而 SecP384r1MLKEM1024 达 1,892 B。'
+            : 'Fits within standard 1,460 B TCP MSS (zero HelloRetryRequest), while SecP384r1MLKEM1024 reaches 1,892 B.'}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Wire Size Bar Comparison -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 py-8">
+    <div class="rounded-[28px] bg-white border border-black/8 p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-[22px] sm:text-[26px] font-extrabold text-[#141414]">
+            {isZh ? '握手报文字节开销（精确 TLS Record 长度）' : 'TLS 1.3 Wire Overhead (Exact Record Bytes)'}
+          </h2>
+          <p class="text-[14.5px] text-[#5E5E5E] mt-1">
+            {isZh ? '基于 Go 1.27 原始 TCP 记录拦截，1,460 B 为常规以太网 1,500 B MTU 单包阈值。' : 'Captured directly at the TLS record boundary; 1,460 B marks the typical single-segment TCP MSS.'}
+          </p>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-[#F3F5F2] font-mono text-[12.5px] font-bold text-[#333333]">HRR = false</span>
+      </div>
+
+      <div class="space-y-4">
+        {benchmarksData.wireSizes.map((w) => {
+          const pct = Math.round((w.clientHelloRecordBytes / maxChBytes) * 100);
+          return (
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[14px]">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-extrabold text-[#141414]">{w.groupName}</span>
+                  <span class="font-mono text-[12.5px] text-[#787878]">{w.groupId}</span>
+                  <span class:list={[
+                    'px-2.5 py-0.5 rounded-full text-[12px] font-bold',
+                    w.fitsSingleMss1460 ? 'bg-[#E8FDE0] text-[#1D8C00]' : 'bg-[#FFFBEB] text-[#B45309]'
+                  ]}>
+                    {w.fitsSingleMss1460 ? (isZh ? '≤ 1,460 B 单包' : '≤ 1,460 B Single MSS') : (isZh ? '> 1,460 B 跨分段' : '> 1,460 B Multi-Segment')}
+                  </span>
+                </div>
+                <div class="font-mono text-[13.5px] font-bold text-[#333333]">
+                  ClientHello {w.clientHelloRecordBytes.toLocaleString()} B · ServerHello {w.serverHelloRecordBytes.toLocaleString()} B
+                </div>
+              </div>
+              <div class="h-3 rounded-full bg-[#F0F2EF] overflow-hidden">
+                <div
+                  class:list={['h-full rounded-full', w.isPqc ? (w.fitsSingleMss1460 ? 'bg-[#3CD600]' : 'bg-[#F59E0B]') : 'bg-[#141414]']}
+                  style={`width: ${pct}%`}
+                ></div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+
+  <!-- Full Benchmark Matrix Table -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 py-6">
+    <div class="rounded-[28px] bg-white border border-black/8 overflow-hidden">
+      <div class="p-6 sm:p-8 border-b border-black/7 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-[22px] sm:text-[26px] font-extrabold text-[#141414]">
+            {isZh ? '全栈实测数据明细（500 次延迟采样 + 4 并发吞吐）' : 'Full Multi-Stack Results (500 Latency Samples + 4-Worker Throughput)'}
+          </h2>
+          <p class="text-[14px] text-[#5E5E5E] mt-1">
+            {isZh ? '若某密码栈未协商到目标 CurveID，严格标记为「默认不支持」，绝不将回退结果混入 PQC 指标。' : 'Any stack that fails to negotiate the exact requested CurveID is strictly recorded as Not Supported.'}
+          </p>
+        </div>
+        <span class="font-mono text-[12.5px] text-[#666666]">{benchmarksData.metadata.generatedAt}</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[14px]">
+          <thead>
+            <tr class="bg-[#FAFBF9] border-b border-black/8 text-[#525252] text-[12.5px] uppercase tracking-wider">
+              <th class="py-3.5 px-5 font-bold">{isZh ? '密码栈与版本' : 'Stack & Version'}</th>
+              <th class="py-3.5 px-4 font-bold">{isZh ? '密钥交换组' : 'Group'}</th>
+              <th class="py-3.5 px-4 font-bold text-right">P50 (ms)</th>
+              <th class="py-3.5 px-4 font-bold text-right">P95 / P99 (ms)</th>
+              <th class="py-3.5 px-4 font-bold text-right">{isZh ? '相对 X25519' : 'vs X25519'}</th>
+              <th class="py-3.5 px-4 font-bold text-right">{isZh ? '吞吐 1c / 4c (/s)' : '1c / 4c (hs/s)'}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-black/6">
+            {benchmarksData.results
+              .filter((r) => !r.isPurePqc)
+              .map((r) => (
+                <tr class="hover:bg-[#FAFBF9]">
+                  <td class="py-3.5 px-5">
+                    <div class="font-bold text-[#141414]">{r.stack}</div>
+                    <div class="font-mono text-[12px] text-[#6E6E6E]">{r.stackVersion}</div>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span class="font-mono font-bold text-[#141414]">{r.groupName}</span>
+                    <span class="ml-1.5 font-mono text-[12px] text-[#787878]">{r.groupId}</span>
+                  </td>
+                  {r.status === 'ok' ? (
+                    <>
+                      <td class="py-3.5 px-4 text-right font-mono font-extrabold text-[#141414]">{r.p50Ms.toFixed(2)}</td>
+                      <td class="py-3.5 px-4 text-right font-mono text-[#525252]">{r.p95Ms.toFixed(2)} / {r.p99Ms.toFixed(2)}</td>
+                      <td class="py-3.5 px-4 text-right font-mono font-bold">
+                        {r.groupName === 'X25519' ? (
+                          <span class="text-[#787878]">{isZh ? '基线' : 'Baseline'}</span>
+                        ) : (
+                          <span class={r.p50DeltaMs <= 0.25 ? 'text-[#1D8C00]' : 'text-[#B45309]'}>
+                            {r.p50DeltaMs >= 0 ? `+${r.p50DeltaMs.toFixed(2)}` : r.p50DeltaMs.toFixed(2)} ms
+                          </span>
+                        )}
+                      </td>
+                      <td class="py-3.5 px-4 text-right font-mono text-[#141414]">
+                        {Math.round(r.handshakesPerSec1).toLocaleString()} / {Math.round(r.handshakesPerSec4).toLocaleString()}
+                      </td>
+                    </>
+                  ) : (
+                    <td colspan="4" class="py-3.5 px-4 text-right">
+                      <span class="px-2.5 py-1 rounded-full bg-[#F3F5F2] text-[#666666] text-[12.5px] font-bold">
+                        {isZh ? '默认不支持' : 'Not Supported by Default'}
+                      </span>
+                    </td>
+                  )}
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Methodology & Honest Caveats -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-8 pt-6 pb-20">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-3">
+        <h2 class="text-[20px] font-extrabold text-[#141414]">{isZh ? '测试环境与可复现方法论' : 'Hardware & Reproducible Methodology'}</h2>
+        <ul class="space-y-2 text-[14px] text-[#4A4A4A] leading-relaxed list-disc pl-5">
+          <li><strong>CPU：</strong>{benchmarksData.hardware.cpu} ({benchmarksData.hardware.arch})</li>
+          <li><strong>{isZh ? '协议与证书：' : 'Protocol & Cert:'}</strong> {benchmarksData.methodology.protocol}; {benchmarksData.methodology.certificate}</li>
+          <li><strong>{isZh ? '会话复用：' : 'Session Resumption:'}</strong> {benchmarksData.methodology.sessionResumption}</li>
+          <li><strong>{isZh ? '驱动源码：' : 'Benchmark Harness:'}</strong> <code class="font-mono text-[13px]">scripts/pqc-benchmark/main.go</code></li>
+        </ul>
+      </div>
+
+      <div class="rounded-[24px] bg-[#FAFBF9] border border-black/8 p-6 sm:p-7 space-y-3">
+        <h2 class="text-[20px] font-extrabold text-[#141414]">{isZh ? '边界与局限性声明' : 'Boundaries & Caveats'}</h2>
+        <ul class="space-y-2 text-[14px] text-[#4A4A4A] leading-relaxed list-disc pl-5">
+          {benchmarksData.caveats.map((c) => (
+            <li>{c}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+</AxnixLayout>

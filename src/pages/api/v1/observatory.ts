@@ -1,12 +1,6 @@
 import type { APIRoute } from 'astro';
 import observatoryData from '../../../../data/observatory-latest.json';
-
-function csvCell(v: unknown): string {
-  const raw = String(v ?? '').replace(/[\r\n]+/g, ' ');
-  // Neutralize spreadsheet formula injection even after leading whitespace/tabs
-  const safe = /^[\s\t]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
+import { csvBoolean, csvNumber, csvText, safeFilenameToken } from '../../../lib/csv';
 
 export const GET: APIRoute = async ({ url }) => {
   const format = (url.searchParams.get('format') ?? 'json').trim().toLowerCase();
@@ -31,31 +25,31 @@ export const GET: APIRoute = async ({ url }) => {
     ].join(',');
     const rows = observatoryData.samples.map((s) =>
       [
-        s.rank,
-        s.host,
-        s.status,
-        s.attempts,
-        s.tlsVersion ?? '',
-        s.negotiatedGroup ?? '',
-        Boolean(s.isHybridMlKem),
-        Boolean((s as Record<string, unknown>).isPureMlKem),
-        s.http3Status ?? '',
-        s.cdnDetected ?? '',
-        s.chrome2027Status ?? '',
-        s.lifecycleStatus ?? '',
-        s.issuedValidityDays ?? '',
-        s.scannedAt ?? '',
-        s.error ?? '',
-      ]
-        .map(csvCell)
-        .join(',')
+        csvNumber(s.rank),
+        csvText(s.host),
+        csvText(s.status),
+        csvNumber(s.attempts),
+        csvText(s.tlsVersion ?? ''),
+        csvText(s.negotiatedGroup ?? ''),
+        csvBoolean(Boolean(s.isHybridMlKem)),
+        csvBoolean(Boolean((s as { isPureMlKem?: boolean }).isPureMlKem)),
+        csvText(s.http3Status ?? ''),
+        csvText(s.cdnDetected ?? ''),
+        csvText(s.chrome2027Status ?? ''),
+        csvText(s.lifecycleStatus ?? ''),
+        csvNumber(s.issuedValidityDays),
+        csvText(s.scannedAt ?? ''),
+        csvText(s.error ?? ''),
+      ].join(',')
     );
     const body = `${header}\n${rows.join('\n')}\n`;
+    const listToken = safeFilenameToken(observatoryData.metadata.trancoListId, 'latest');
     return new Response(body, {
       status: 200,
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="updatetls-observatory-tranco-${observatoryData.metadata.trancoListId || 'latest'}.csv"`,
+        'Content-Disposition': `attachment; filename="updatetls-observatory-tranco-${listToken}.csv"`,
+        'Access-Control-Allow-Origin': '*',
         'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
       },
     });
@@ -65,6 +59,7 @@ export const GET: APIRoute = async ({ url }) => {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
       'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
     },
   });

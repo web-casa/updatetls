@@ -7,6 +7,7 @@ export const STATIC_SITEMAP_PATHS = [
   'chrome-2027/check-chain',
   'certificate-readiness',
   'observatory',
+  'benchmarks',
   'vendors',
   'vendors/cloudflare',
   'vendors/google-cloud',
@@ -73,6 +74,7 @@ export interface SitemapEntry {
 }
 
 const KNOWN_STATIC_LASTMOD: Partial<Record<(typeof STATIC_SITEMAP_PATHS)[number], string>> = {
+  'benchmarks': '2026-12-12',
   'docs/guides/legacy-os-custom-openssl': '2026-12-12',
   'docs/guides/nginx-pqc-troubleshooting': '2026-12-12',
   'docs/guides/acme-short-lived-cert-automation': '2026-12-12',

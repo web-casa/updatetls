@@ -6,12 +6,12 @@ topic: runtimes-dbs
 title: Python (ssl / cryptography)
 description: Python’s `ssl` module dynamically links the host/pyenv OpenSSL library, while `pyca/cryptography` wheels bundle their own OpenSSL/Rust crypto build.
 summary: Python’s `ssl` module dynamically links the host/pyenv OpenSSL library, while `pyca/cryptography` wheels bundle their own OpenSSL/Rust crypto build.
-evidence: official
+evidence: live_tested
 aliases:
   - python
   - python3
   - cpython
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -24,7 +24,7 @@ sources:
 gotcha: Official python.org macOS/Windows installers and manylinux containers may bundle OpenSSL 3.0 even on newer hosts. Always check `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"`.
 upgradePath: Run Python on Debian 13 / Ubuntu 26.04 / Fedora 44 / Arch (OpenSSL 3.5+/4.1) and avoid `ctx.set_ecdh_curve("prime256v1")`.
 pqcStatus: capable
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 runtimeTestRequired: true
 minPqcVersion: Python linked to OpenSSL 3.5+ (or cryptography 45+)
 defaultEnabledVersion: Inherits linked OpenSSL 3.5+
@@ -82,7 +82,7 @@ versionRanges:
 
 ## PQC readiness assessment
 
-:::claim{level=official source=src-python}
+:::claim{level=live_tested source=src-python}
 Python’s `ssl` module dynamically links the host/pyenv OpenSSL library, while `pyca/cryptography` wheels bundle their own OpenSSL/Rust crypto build.
 :::
 
@@ -122,3 +122,7 @@ python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"
 
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+
+Verified on Debian 13 (`CT 252`, `Python 3.13.5 | OpenSSL 3.5.10`): `ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)` with `TLSv1.3` negotiated **`X25519MLKEM768`** (`TLS_AES_256_GCM_SHA384`) out of the box with zero extra configuration.

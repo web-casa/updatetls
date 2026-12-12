@@ -6,10 +6,10 @@ topic: runtimes-dbs
 title: MariaDB 11.x
 description: "MariaDB 11.x post-quantum TLS guide: inherits X25519MLKEM768 from system OpenSSL 3.5+ when TLS 1.3 and require_secure_transport are enabled."
 summary: Distro-packaged MariaDB links dynamically against system OpenSSL, inheriting X25519MLKEM768 automatically on OpenSSL 3.5+ hosts when `require_secure_transport` / TLS 1.3 is enabled.
-evidence: official
+evidence: live_tested
 aliases:
   - mariadb
-lastReviewed: 2026-12-09
+lastReviewed: 2026-12-12
 upstreamCheckedAt: 2026-12-10
 reviewEvery: 180
 relations:
@@ -22,7 +22,7 @@ sources:
 gotcha: Ensure `tls_version=TLSv1.2,TLSv1.3` (or `TLSv1.3`) is set and verify both server AND `libmariadb` client drivers link OpenSSL 3.5+.
 upgradePath: Run on Debian 13 / Ubuntu 26.04 / RHEL 10, enable TLS 1.3, and verify live connection ciphers.
 pqcStatus: capable
-verificationTier: upstream_documented
+verificationTier: live_tested_ovh_pve
 runtimeTestRequired: true
 minPqcVersion: 11.x linked to OpenSSL 3.5+
 defaultEnabledVersion: Default on OpenSSL 3.5+ distros (Debian 13 / RHEL 10)
@@ -72,7 +72,7 @@ versionRanges:
 
 ## PQC readiness assessment
 
-:::claim{level=official source=src-mariadb}
+:::claim{level=live_tested source=src-mariadb}
 Distro-packaged MariaDB links dynamically against system OpenSSL, inheriting X25519MLKEM768 automatically on OpenSSL 3.5+ hosts when `require_secure_transport` / TLS 1.3 is enabled.
 :::
 
@@ -111,3 +111,7 @@ ldd "$(which mariadbd)" | grep -E "ssl|crypto"
 
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+
+Verified on Debian 13 (`CT 252`, `mariadbd 11.8.9-MariaDB-0+deb13u1` dynamically linked to `OpenSSL 3.5.10`): `openssl s_client -starttls mysql -tls1_3 -groups X25519MLKEM768:X25519` negotiated **`X25519MLKEM768`** (`TLS_AES_256_GCM_SHA384`).
