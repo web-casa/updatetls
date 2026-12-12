@@ -4,7 +4,7 @@ kind: runtime-db
 status: published
 topic: runtimes-dbs
 title: PostgreSQL (TLS)
-description: PostgreSQL 18 introduced multi-value `ssl_groups` enabling native X25519MLKEM768 over both SSLRequest and Direct TLS ALPN (`postgresql`) on OpenSSL 3.5+, while PostgreSQL 17 and ea
+description: "PostgreSQL post-quantum TLS guide: PostgreSQL 18 adds multi-value ssl_groups for X25519MLKEM768 on OpenSSL 3.5+, while PG 17 and earlier stay classical."
 summary: PostgreSQL 18 introduced multi-value `ssl_groups` enabling native X25519MLKEM768 over both SSLRequest and Direct TLS ALPN (`postgresql`) on OpenSSL 3.5+, while PostgreSQL 17 and earlier lock TLS 1.3 to classical curves via `ssl_ecdh_curve`.
 evidence: live_tested
 aliases:

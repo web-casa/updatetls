@@ -4,7 +4,7 @@ kind: distro
 status: published
 topic: distros
 title: openEuler 25.03
-description: "Live-tested on OVH-PVE: openEuler 25.03 ships OpenSSL 3.0.12, OpenSSH 9.6p1 (interim `sntrup761x25519-sha512`), and Nginx 1.26.3. Supports Chinese enterprise GM/T ecosystems via op"
+description: "Live-tested openEuler 25.03 PQC status: ships OpenSSL 3.0.12, OpenSSH 9.6p1, and Nginx 1.26.3, plus GM/T migration paths via openHiTLS and Tongsuo."
 summary: "Live-tested on OVH-PVE: openEuler 25.03 ships OpenSSL 3.0.12, OpenSSH 9.6p1 (interim `sntrup761x25519-sha512`), and Nginx 1.26.3. Supports Chinese enterprise GM/T ecosystems via openHiTLS / Tongsuo."
 evidence: live_tested
 aliases:

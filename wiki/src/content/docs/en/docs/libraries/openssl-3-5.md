@@ -4,7 +4,7 @@ kind: library
 status: published
 topic: libraries
 title: OpenSSL 3.5 LTS
-description: "Long-Term Support (LTS) branch introducing native FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA) in the default provider. Note: OpenSSL 3.6 reached EOL on 2026-11-01;"
+description: "OpenSSL 3.5 LTS post-quantum TLS reference: native FIPS 203 ML-KEM, FIPS 204 ML-DSA, and FIPS 205 SLH-DSA in the default provider with verification commands."
 summary: "Long-Term Support (LTS) branch introducing native FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA) in the default provider. Note: OpenSSL 3.6 reached EOL on 2026-11-01; stay on 3.5 LTS or track 4.0/4.1."
 evidence: live_tested
 aliases:

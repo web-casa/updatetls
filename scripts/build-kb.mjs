@@ -92,6 +92,12 @@ const parseLocale = (files, locale) => {
       errors.push(`[${locale}] ${rel}: missing frontmatter id`);
       continue;
     }
+    const descStr = typeof fm.description === 'string' ? fm.description.trim() : '';
+    if (!descStr) {
+      errors.push(`[${locale}] ${rel}: missing or empty frontmatter description`);
+    } else if (descStr.length >= 175 && !/[.。!！)）`]$/.test(descStr)) {
+      errors.push(`[${locale}] ${rel}: description appears mid-word truncated (${descStr.length} chars, ends with "${descStr.slice(-16)}")`);
+    }
     if (byId.has(fm.id)) {
       errors.push(`[${locale}] duplicate id "${fm.id}" in ${rel} and ${byId.get(fm.id).rel}`);
       continue;

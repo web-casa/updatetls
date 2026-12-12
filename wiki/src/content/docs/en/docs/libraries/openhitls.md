@@ -4,7 +4,7 @@ kind: library
 status: published
 topic: libraries
 title: openHiTLS (国产开源密码库)
-description: Modular open-source crypto & TLS library backed by Chinese open-source communities (openEuler ecosystem), implementing both GM/T (SM2/SM3/SM4/TLCP) and NIST PQC (ML-KEM, ML-DSA, SL
+description: "openHiTLS post-quantum and GM/T library reference: modular open-source TLS stack supporting SM2/SM3/SM4/TLCP alongside NIST ML-KEM, ML-DSA, and SLH-DSA."
 summary: Modular open-source crypto & TLS library backed by Chinese open-source communities (openEuler ecosystem), implementing both GM/T (SM2/SM3/SM4/TLCP) and NIST PQC (ML-KEM, ML-DSA, SLH-DSA).
 evidence: official
 aliases:

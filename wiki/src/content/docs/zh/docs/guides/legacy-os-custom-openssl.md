@@ -54,6 +54,17 @@ sources:
   - src-angie-webserver
 ---
 
+## 10 秒快速决策表：按操作系统与服务选型
+
+| 你的系统与服务组合 | 风险最低的生产落地路径 | 快速直达 |
+|---|---|---|
+| **Ubuntu 22.04 / 24.04 或 Debian 12 + Nginx** | 短期用 Caddy 2.10+（静态 Go）前置终结，或将 OpenSSL 3.5.6 静态编入 `/opt/nginx-pqc` | [生成升级配置](/zh/generator/) · [[nginx-pqc-troubleshooting]] |
+| **AlmaLinux / Rocky / RHEL 8–9 + HAProxy** | 直接采用官方 `haproxy-awslc` 隔离包（内置 AWS-LC，不碰系统 `libssl`） | 见下文「隔离软件源」 |
+| **AlmaLinux / Rocky / RHEL 8–9 + Nginx / Apache** | 选用 CodeIT / GetPageSpeed 隔离源，或按 `/opt/<service>-pqc` 独立前缀静态编译 | [先运行离线探针摸底](/zh/audit/) |
+| **旧系统前方已接 Cloudflare / CDN** | 注意：CDN 边缘 PQC 不代表源站已加密升级，源站需用 `updatetls probe` 单独核验 | [离线审计工作台](/zh/audit/) |
+
+---
+
 ## 为什么存量老系统必须采用「ABI 隔离源」或「独立前缀静态编译」？
 
 在企业生产环境中，大量核心业务仍运行在维护期内的存量 LTS 发行版上——例如 [[almalinux-8]]、[[rocky-linux-8]]、[[rhel-8]]、[[debian-11]]、[[ubuntu-20-04]]（系统默认 OpenSSL `1.1.1` 系列，其中 EL8 安全支持至 2029 年 5 月），以及 [[debian-12]]、[[ubuntu-22-04]]、[[ubuntu-24-04]] 与 RHEL/Rocky/Alma 9.0–9.6（系统默认 OpenSSL `3.0.x`，EL 9.5–9.6 为 `3.2.x`，均无上游默认原生 ML-KEM）。

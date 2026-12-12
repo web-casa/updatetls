@@ -4,7 +4,7 @@ kind: distro
 status: published
 topic: distros
 title: Rocky Linux 9 (EL9)
-description: "Live-tested on OVH-PVE: Rocky 9 late-2026 updates backported OpenSSL 3.5.9 and OpenSSH 9.9p1, yet the system `DEFAULT` crypto-policy still keeps live `sshd` on classical KEX unless"
+description: "Live-tested Rocky Linux 9 (EL9) PQC guide: backported OpenSSL 3.5.9 and OpenSSH 9.9p1 require explicit crypto-policy tuning to enable ML-KEM."
 summary: "Live-tested on OVH-PVE: Rocky 9 late-2026 updates backported OpenSSL 3.5.9 and OpenSSH 9.9p1, yet the system `DEFAULT` crypto-policy still keeps live `sshd` on classical KEX unless policy/config is adjusted."
 evidence: live_tested
 aliases:

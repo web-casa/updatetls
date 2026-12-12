@@ -4,7 +4,7 @@ kind: distro
 status: published
 topic: distros
 title: Alpine Linux 3.24 (musl)
-description: "Live-tested on OVH-PVE (including true `link_down=1` air-gapped offline execution and non-root `utuser`): Alpine 3.24 pairs OpenSSL 3.5+ with lightweight musl libc for modern conta"
+description: "Live-tested Alpine 3.24 PQC guide: OpenSSL 3.5+ with musl libc for containers, including air-gapped offline execution and non-root probe checks."
 summary: "Live-tested on OVH-PVE (including true `link_down=1` air-gapped offline execution and non-root `utuser`): Alpine 3.24 pairs OpenSSL 3.5+ with lightweight musl libc for modern container base images."
 evidence: live_tested
 aliases:

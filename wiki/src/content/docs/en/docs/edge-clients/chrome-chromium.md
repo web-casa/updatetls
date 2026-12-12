@@ -4,7 +4,7 @@ kind: edge-client
 status: published
 topic: edge-clients
 title: Google Chrome / Edge (Chromium)
-description: Chrome 131+ enables `X25519MLKEM768` globally by default. On Dec 3, 2026, Google announced Chrome 164+ will distrust ECDSA P-256 CA keys starting March 15, 2027, and published Quan
+description: "Chrome and Edge PQC & 2027 CA policy guide: default X25519MLKEM768 since Chrome 131 and March 15, 2027 ECDSA P-256 CA distrust timeline."
 summary: Chrome 131+ enables `X25519MLKEM768` globally by default. On Dec 3, 2026, Google announced Chrome 164+ will distrust ECDSA P-256 CA keys starting March 15, 2027, and published Quantum-resistant Root Program Policy 1.0.0.
 evidence: official
 aliases:

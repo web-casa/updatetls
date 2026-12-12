@@ -4,7 +4,7 @@ kind: library
 status: published
 topic: libraries
 title: OpenSSL 4.0 / 4.1 (DTLS 1.3 & SM2-MLKEM)
-description: OpenSSL 4.0 (2026-04-14) added native TLS 1.3 hybrid SM2+ML-KEM (curveSM2MLKEM768), and OpenSSL 4.1 (2026-10-23, latest 4.1.1) added DTLS 1.3 ML-KEM hybrid key exchange. Ships ABI-
+description: "OpenSSL 4.0 and 4.1 PQC reference: native hybrid curveSM2MLKEM768, DTLS 1.3 ML-KEM key exchange, and ABI-breaking libcrypto.so.4 migration notes."
 summary: OpenSSL 4.0 (2026-04-14) added native TLS 1.3 hybrid SM2+ML-KEM (curveSM2MLKEM768), and OpenSSL 4.1 (2026-10-23, latest 4.1.1) added DTLS 1.3 ML-KEM hybrid key exchange. Ships ABI-breaking libcrypto.so.4.
 evidence: live_tested
 aliases:

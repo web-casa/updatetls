@@ -376,3 +376,18 @@ sources:
     publisher: Amazon Web Services
     url: https://github.com/aws/aws-lc/releases
     verifiedAt: 2026-12-11
+  src-cabf-sc-081v3:
+    title: "CA/Browser Forum Ballot SC-081v3: Schedule of Reducing Validity and Data Reuse Periods"
+    publisher: CA/Browser Forum
+    url: https://cabforum.org/2025/04/11/ballot-sc-081v3-Introduce-Schedule-of-Reducing-Validity-and-Data-Reuse-Periods/
+    verifiedAt: 2026-12-12
+  src-certbot-docs:
+    title: "EFF Certbot User Guide (Automated Renewal & Deploy Hooks)"
+    publisher: Electronic Frontier Foundation
+    url: https://eff-certbot.readthedocs.io/en/latest/using.html
+    verifiedAt: 2026-12-12
+  src-acme-sh:
+    title: "acme.sh Pure Unix Shell ACME Client (DNS-01 & Reload Commands)"
+    publisher: acmesh-official
+    url: https://github.com/acmesh-official/acme.sh
+    verifiedAt: 2026-12-12

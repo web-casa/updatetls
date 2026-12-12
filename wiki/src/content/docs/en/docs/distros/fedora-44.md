@@ -4,7 +4,7 @@ kind: distro
 status: published
 topic: distros
 title: Fedora Linux 44
-description: "Live-tested on OVH-PVE: Fedora 44 ships OpenSSL 3.5.9, OpenSSH 10.2p1, and Caddy 2.10.2 (built with Go 1.26.10). Verified live `DEFAULT → LEGACY → FUTURE` crypto-policy drift detec"
+description: "Live-tested Fedora 44 PQC status: ships OpenSSL 3.5.9, OpenSSH 10.2p1, and Caddy 2.10.2 with verified DEFAULT/LEGACY/FUTURE crypto-policy drift checks."
 summary: "Live-tested on OVH-PVE: Fedora 44 ships OpenSSL 3.5.9, OpenSSH 10.2p1, and Caddy 2.10.2 (built with Go 1.26.10). Verified live `DEFAULT → LEGACY → FUTURE` crypto-policy drift detection via `updatetls diff`."
 evidence: live_tested
 aliases:

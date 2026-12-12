@@ -4,7 +4,7 @@ kind: runtime-db
 status: published
 topic: runtimes-dbs
 title: MariaDB 11.x
-description: Distro-packaged MariaDB links dynamically against system OpenSSL, inheriting X25519MLKEM768 automatically on OpenSSL 3.5+ hosts when `require_secure_transport` / TLS 1.3 is enabled
+description: "MariaDB 11.x post-quantum TLS guide: inherits X25519MLKEM768 from system OpenSSL 3.5+ when TLS 1.3 and require_secure_transport are enabled."
 summary: Distro-packaged MariaDB links dynamically against system OpenSSL, inheriting X25519MLKEM768 automatically on OpenSSL 3.5+ hosts when `require_secure_transport` / TLS 1.3 is enabled.
 evidence: official
 aliases:

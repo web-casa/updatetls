@@ -4,7 +4,7 @@ kind: runtime-db
 status: published
 topic: runtimes-dbs
 title: OpenJDK / Java (JSSE)
-description: OpenJDK 24 delivered pure-Java FIPS 203 ML-KEM (JEP 496) and FIPS 204 ML-DSA (JEP 497), and JDK 25 LTS+ enables hybrid `X25519MLKEM768` in SunJSSE TLS 1.3 independent of host OpenS
+description: "OpenJDK and Java JSSE post-quantum TLS guide: pure-Java ML-KEM/ML-DSA in JDK 24 and default SunJSSE X25519MLKEM768 in JDK 25 LTS+ independent of OpenSSL."
 summary: OpenJDK 24 delivered pure-Java FIPS 203 ML-KEM (JEP 496) and FIPS 204 ML-DSA (JEP 497), and JDK 25 LTS+ enables hybrid `X25519MLKEM768` in SunJSSE TLS 1.3 independent of host OpenSSL.
 evidence: official
 aliases:

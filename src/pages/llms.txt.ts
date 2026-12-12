@@ -1,9 +1,16 @@
 import type { APIRoute } from 'astro';
 import { MATRIX_ITEMS, docHrefForItem } from '../data/pqcMatrixBilingual';
 import { normalizeSiteBase } from '../i18n/config';
+import vendorsData from '../../data/vendors.json';
+import observatoryData from '../../data/observatory-latest.json';
 
 export const GET: APIRoute = async ({ site, url }) => {
   const base = normalizeSiteBase(site, url.origin);
+  const vendorCount = Array.isArray((vendorsData as { vendors?: unknown[] }).vendors)
+    ? (vendorsData as { vendors: unknown[] }).vendors.length
+    : 10;
+  const obsSample = (observatoryData as { dataset?: { sampleSize?: number } }).dataset?.sampleSize ?? 1000;
+  const obsEvaluated = (observatoryData as { summary?: { evaluatedHttps?: number } }).summary?.evaluatedHttps ?? 716;
   const lines = [
     '# UpdateTLS',
     '',
@@ -25,14 +32,18 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [Guide: Audit Your Chain via CLI (EN)](${base}/en/chrome-2027/check-chain/): Hands-on OpenSSL, UpdateTLS CLI & ZLint commands for verifying Chrome 2027 chains.`,
     `- [Guide: NIST IR 8547 Migration Playbook (EN)](${base}/en/guides/nist-ir-8547/): Oct 2026 NIST IR 8547 deadlines (2030/2035), ML-KEM-768 deployment, RHEL/Rocky 9 crypto-policies pitfalls & CLI policy verification.`,
     `- [Guide: NIST IR 8547 后量子迁移实战指南 (ZH)](${base}/zh/guides/nist-ir-8547/): 详解 NIST IR 8547 终稿时间表、ML-KEM-768 升级、Linux crypto-policies 实测避坑与离线合规审计。`,
-    `- [Playbook: Post-Quantum TLS on Legacy Linux Without OS Upgrades (EN)](${base}/en/docs/guides/legacy-os-custom-openssl/) ([Markdown](${base}/en/docs/guides/legacy-os-custom-openssl.md)): ABI-isolated RPM/DEB repos (haproxy-awslc, CodeIT, GetPageSpeed) plus static OpenSSL 3.5.6, AWS-LC v5.16 & Google BoringSSL builds for RHEL/Alma/Rocky 8–9, Debian 11–12 & Ubuntu 20.04–24.04.`,
-    `- [实战指南：旧版 Linux 免升系统隔离源与多密码栈编译 (ZH)](${base}/zh/docs/guides/legacy-os-custom-openssl/) ([Markdown](${base}/zh/docs/guides/legacy-os-custom-openssl.md)): 覆盖 haproxy-awslc / CodeIT / GetPageSpeed 隔离 RPM/DEB 源、常见伪升级源避雷，以及 OpenSSL 3.5.6 / AWS-LC / BoringSSL 静态隔离编译手册。`,
+    `- [Playbook: Post-Quantum TLS on Legacy Linux Without OS Upgrades (EN)](${base}/en/docs/guides/legacy-os-custom-openssl/) ([Markdown](${base}/en/docs/guides/legacy-os-custom-openssl.md)): OS × service decision matrix, ABI-isolated RPM/DEB repos (haproxy-awslc, CodeIT, GetPageSpeed), and static OpenSSL 3.5.6, AWS-LC & BoringSSL builds.`,
+    `- [实战指南：旧版 Linux 免升系统隔离源与多密码栈编译 (ZH)](${base}/zh/docs/guides/legacy-os-custom-openssl/) ([Markdown](${base}/zh/docs/guides/legacy-os-custom-openssl.md)): OS × 服务快速决策表、haproxy-awslc / CodeIT / GetPageSpeed 隔离源与 OpenSSL 3.5.6 / AWS-LC / BoringSSL 编译手册。`,
+    `- [Guide: Nginx Post-Quantum TLS & ML-KEM Troubleshooting (EN)](${base}/en/docs/guides/nginx-pqc-troubleshooting/) ([Markdown](${base}/en/docs/guides/nginx-pqc-troubleshooting.md)): Symptom-driven playbook for X25519MLKEM768 not negotiating, ssl_ecdh_curve unknown group errors, OpenSSL dynamic-link mismatches, CDN vs origin boundaries, and safe rollback.`,
+    `- [实战指南：Nginx 后量子 TLS 与 ML-KEM 报错排查 (ZH)](${base}/zh/docs/guides/nginx-pqc-troubleshooting/) ([Markdown](${base}/zh/docs/guides/nginx-pqc-troubleshooting.md)): 面向 X25519MLKEM768 未生效、ssl_ecdh_curve 报错、OpenSSL 动态链接错位与 CDN 边缘误判的排错与回滚手册。`,
+    `- [Guide: 100-Day & 47-Day Certificate Renewal Automation (EN)](${base}/en/docs/guides/acme-short-lived-cert-automation/) ([Markdown](${base}/en/docs/guides/acme-short-lived-cert-automation.md)): SC-081v3 Certbot and acme.sh automation playbook covering HTTP-01/DNS-01, systemd timers, zero-downtime reloads, monitoring, and failure drills.`,
+    `- [实战指南：100 天 / 47 天短周期证书自动续签实战 (ZH)](${base}/zh/docs/guides/acme-short-lived-cert-automation/) ([Markdown](${base}/zh/docs/guides/acme-short-lived-cert-automation.md)): 面向 SC-081v3 的 Certbot 与 acme.sh 自动续签、DNS-01 验证、无缝 reload、监控告警与故障演练指南。`,
     `- [Chrome 2027 证书兼容检测 (ZH)](${base}/zh/chrome-2027/): 基于内置 Chrome Root Store v45 真实构建 VerifiedChains，排查 2027-03-15 ECDSA P-256 CA 停信影响。`,
     `- [PQC Compatibility Matrix (EN)](${base}/en/matrix/): Filterable comparison table for ${MATRIX_ITEMS.length} tracked Linux distros, cryptographic libraries, web servers, SSH, runtimes & GM/T stacks.`,
-    `- [Global TLS & PQC Observatory (EN)](${base}/en/observatory/): Independent empirical study of reproducible Tranco Top 1,000 domains (ML-KEM, HTTP/3, Chrome 2027, SC-081v3) with open JSON/CSV dataset.`,
-    `- [全球 TLS 与后量子观测站 (ZH)](${base}/zh/observatory/): 基于可复现 Tranco Top 1,000 的独立实测观测站，开放 JSON/CSV 研究数据集下载。`,
-    `- [Global PQC Vendor Readiness Tracker (EN)](${base}/en/vendors/): Neutral tracker of 10 major cloud, CDN, and platform vendors (Cloudflare, Google Cloud, AWS, Microsoft, Tencent Cloud, Alibaba Cloud, Huawei Cloud, Akamai, Fastly, Apple) pairing official roadmaps with live endpoint observations.`,
-    `- [全球云与基础设施厂商 PQC 就绪度追踪 (ZH)](${base}/zh/vendors/): 独立追踪 10 家全球主流云与 CDN 厂商的官方 PQC 路线图与真实公网端点握手实测。`,
+    `- [Global TLS & PQC Observatory (EN)](${base}/en/observatory/): Independent empirical study of reproducible Tranco Top ${obsSample.toLocaleString()} domains (${obsEvaluated} evaluated HTTPS hosts; ML-KEM, HTTP/3, Chrome 2027, SC-081v3) with open JSON/CSV dataset.`,
+    `- [全球 TLS 与后量子观测站 (ZH)](${base}/zh/observatory/): 基于可复现 Tranco Top ${obsSample.toLocaleString()}（实测有效 HTTPS 站点 ${obsEvaluated} 个）的独立观测站，开放 JSON/CSV 研究数据集下载。`,
+    `- [Global PQC Vendor Readiness Tracker (EN)](${base}/en/vendors/): Neutral tracker of ${vendorCount} major cloud, CDN, and platform vendors pairing official roadmaps with live endpoint observations.`,
+    `- [全球云与基础设施厂商 PQC 就绪度追踪 (ZH)](${base}/zh/vendors/): 独立追踪 ${vendorCount} 家全球主流云与 CDN 厂商的官方 PQC 路线图与真实公网端点握手实测。`,
     `- [Safe Upgrade Config Recipes](${base}/en/generator/): Tested config diffs, syntax pre-flight checks, and rollback commands.`,
     `- [Offline Go 1.27.5 CLI & CBOM 1.7 Workbench](${base}/en/audit/): Zero-telemetry offline host probe (CycloneDX 1.7 default + 1.6 compat) with browser-local Before/After Diff and external CBOM import (Trivy / CBOMkit / cdxgen).`,
     `- [Verified One-Line Offline Probe Runner](${base}/probe.sh): Auditable POSIX shell runner (\`curl -fsSL ${base}/probe.sh | sh\`) with mandatory SHA-256 verification and automatic loopback encrypted port discovery.`,
@@ -40,7 +51,7 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [Browser PQC Check (EN)](${base}/en/browser/): Honest reverse-proxy TLS header verifier (never infers live negotiated curves from User-Agent).`,
     `- [GM/T & TLCP 1.1 Commercial Crypto Hub (EN)](${base}/en/gm/): GB/T 38636 TLCP dual-cert wire probe, verified Tongsuo 8.5.0 CGO adapter (TLCP 1.1 + RFC 8998 + curveSM2MLKEM768), China NGCC & Xinchuang tracking.`,
     `- [Zero-Upload Multi-Host & Container Fleet Workbench (EN)](${base}/en/fleet/): 100% browser-local fleet PQC aggregator for host probes and \`updatetls image-scan\` container reports with Markdown/CSV/JSON export.`,
-    `- [Standards Tracker & Read-Only MCP (EN)](${base}/en/roadmap/): Structured NIST IR 8547, Chrome March 15 2027 P-256 CA, Let’s Encrypt MTC, UK NCSC, GB/T 38636 & China NGCC milestones plus built-in \`updatetls mcp\` server (9 read-only tools including \`evaluate_software_version\`).`,
+    `- [Standards Tracker & Read-Only MCP (EN)](${base}/en/roadmap/): Structured NIST IR 8547, Chrome March 15 2027 P-256 CA, Let’s Encrypt MTC, UK NCSC, GB/T 38636 & China NGCC milestones plus built-in \`updatetls mcp\` server (12 read-only tools including \`evaluate_software_version\` and \`get_vendor_readiness\`).`,
     '',
     '## Public JSON API & Feeds',
     `- [Matrix JSON API](${base}/api/v1/matrix): Machine-readable compatibility dataset (${MATRIX_ITEMS.length} tracked products & distros, filterable by category/product/status/verified).`,
@@ -52,11 +63,18 @@ export const GET: APIRoute = async ({ site, url }) => {
     `- [Read-Only SVG Status Badge API](${base}/api/v1/badge?host=cloudflare.com&metric=pqc): Sandboxed embeddable SVG badges (\`metric=pqc|chrome2027|lifecycle\`) backed strictly by public static observation snapshots.`,
     `- [Standards Feeds](${base}/feeds/standards.json): Subscribable Standards Tracker in JSON Feed 1.1 (\`/feeds/standards.json\`), Atom 1.0 (\`/feeds/standards.xml\`), and RSS 2.0 (\`/feeds/standards.rss\`).`,
     '',
-    '## Knowledge Base Articles & Plain-Markdown Twins',
+    '## Knowledge Base Articles & Plain-Markdown Twins (EN)',
     ...MATRIX_ITEMS.map((item) => {
       const href = docHrefForItem(item, 'en');
       const mdHref = `${href.replace(/\/$/, '')}.md`;
       return `- [${item.name}](${base}${href}) ([Markdown](${base}${mdHref})): ${item.summary.en}`;
+    }),
+    '',
+    '## 中文知识库条目与纯 Markdown 副本 (ZH)',
+    ...MATRIX_ITEMS.map((item) => {
+      const href = docHrefForItem(item, 'zh');
+      const mdHref = `${href.replace(/\/$/, '')}.md`;
+      return `- [${item.name}](${base}${href}) ([Markdown](${base}${mdHref})): ${item.summary.zh}`;
     }),
   ];
 

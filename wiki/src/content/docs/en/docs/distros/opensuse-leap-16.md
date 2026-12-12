@@ -4,7 +4,7 @@ kind: distro
 status: published
 topic: distros
 title: openSUSE Leap 16.0
-description: "Live-tested on OVH-PVE: openSUSE Leap 16.0 ships OpenSSL 3.5.0 (ML-KEM capable), yet under its default `crypto-policies=DEFAULT`, stock Nginx 1.27.2 and `sshd` still negotiated cla"
+description: "Live-tested openSUSE Leap 16.0 PQC audit: ships OpenSSL 3.5.0, but default crypto-policies still keep stock Nginx and sshd on classical X25519."
 summary: "Live-tested on OVH-PVE: openSUSE Leap 16.0 ships OpenSSL 3.5.0 (ML-KEM capable), yet under its default `crypto-policies=DEFAULT`, stock Nginx 1.27.2 and `sshd` still negotiated classical X25519/KEX out of the box!"
 evidence: live_tested
 aliases:

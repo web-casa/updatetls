@@ -54,6 +54,17 @@ sources:
   - src-angie-webserver
 ---
 
+## Quick Decision Matrix: Pick Your Path in 10 Seconds
+
+| Your OS & Service | Lowest-Risk Production Path | Jump to Action |
+|---|---|---|
+| **Ubuntu 22.04 / 24.04 or Debian 12 + Nginx** | Front public HTTPS with Caddy 2.10+ (Go 1.24+) or compile `/opt/nginx-pqc` statically against OpenSSL 3.5.6 | [Generate Caddy/Nginx Config](/en/generator/) · [[nginx-pqc-troubleshooting]] |
+| **AlmaLinux / Rocky / RHEL 8–9 + HAProxy** | Install HAProxy's official `haproxy-awslc` package (bundled AWS-LC, zero system `libssl` conflict) | See *ABI-Isolated Repos* below |
+| **AlmaLinux / Rocky / RHEL 8–9 + Nginx / Apache** | Use CodeIT / GetPageSpeed isolated repo or static `/opt/nginx-pqc` OpenSSL 3.5.6 build | [Audit Host First](/en/audit/) |
+| **Any Legacy OS behind Cloudflare / CDN** | Remember: CDN edge PQC does not upgrade your origin; audit origin separately with `updatetls probe` | [Offline CLI Workbench](/en/audit/) |
+
+---
+
 ## Why Legacy LTS Linux Servers Require ABI-Isolated Repos or Static Prefix Builds
 
 Large production fleets continue to run supported LTS distributions whose base system libraries predate NIST FIPS 203 (`ML-KEM`), including [[almalinux-8]], [[rocky-linux-8]], [[rhel-8]], [[debian-11]], and [[ubuntu-20-04]] (shipping OpenSSL `1.1.1`, with EL8 supported until May 2029), as well as [[debian-12]], [[ubuntu-22-04]], [[ubuntu-24-04]], and RHEL/Rocky/Alma 9.0–9.6 (shipping OpenSSL `3.0.x`, or `3.2.x` in EL 9.5–9.6, without default upstream ML-KEM).

@@ -4,7 +4,7 @@ kind: distro
 status: published
 topic: distros
 title: Arch Linux (Rolling)
-description: "Live-tested on OVH-PVE: Arch Linux rolling already ships OpenSSL 4.1.1 (`libcrypto.so.4`), OpenSSH 10.6p2 (`mlkem768x25519-sha256` default), and PostgreSQL 18.7 (`/var/lib/postgres"
+description: "Live-tested Arch Linux PQC matrix: OpenSSL 4.1.1 (libcrypto.so.4), OpenSSH 10.6p2 with default mlkem768x25519-sha256, and PostgreSQL 18.7."
 summary: "Live-tested on OVH-PVE: Arch Linux rolling already ships OpenSSL 4.1.1 (`libcrypto.so.4`), OpenSSH 10.6p2 (`mlkem768x25519-sha256` default), and PostgreSQL 18.7 (`/var/lib/postgres/data`)."
 evidence: live_tested
 aliases:

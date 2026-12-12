@@ -21,6 +21,8 @@ export const STATIC_SITEMAP_PATHS = [
   'guides/nist-ir-8547',
   'docs',
   'docs/guides/legacy-os-custom-openssl',
+  'docs/guides/nginx-pqc-troubleshooting',
+  'docs/guides/acme-short-lived-cert-automation',
   'docs/glossary',
   'docs/graph',
   'docs/methodology',
@@ -72,6 +74,8 @@ export interface SitemapEntry {
 
 const KNOWN_STATIC_LASTMOD: Partial<Record<(typeof STATIC_SITEMAP_PATHS)[number], string>> = {
   'docs/guides/legacy-os-custom-openssl': '2026-12-12',
+  'docs/guides/nginx-pqc-troubleshooting': '2026-12-12',
+  'docs/guides/acme-short-lived-cert-automation': '2026-12-12',
   'guides/nist-ir-8547': '2026-12-12',
 };
 
@@ -110,15 +114,11 @@ export function buildLocaleSitemapEntries<T extends SitemapMatrixLike>(
     };
   });
 
-  const itemEntries: SitemapEntry[] = items.map((item) => {
-    const verifiedAt = item.evidence?.verifiedAt;
-    return {
-      loc: `${base}${docHrefForItem(item, lang)}`,
-      ...(typeof verifiedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(verifiedAt)
-        ? { lastmod: verifiedAt }
-        : {}),
-    };
-  });
+  // Do not equate upstream source verification date (`verifiedAt`) with page content `<lastmod>`.
+  // Only emit `<lastmod>` when a true content modification date is tracked.
+  const itemEntries: SitemapEntry[] = items.map((item) => ({
+    loc: `${base}${docHrefForItem(item, lang)}`,
+  }));
 
   return [...staticEntries, ...itemEntries];
 }

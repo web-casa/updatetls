@@ -4,7 +4,7 @@ kind: edge-client
 status: published
 topic: edge-clients
 title: Cloudflare Edge & Origin Pull
-description: "Live-verified via UpdateTLS: Cloudflare Edge negotiates `X25519MLKEM768` by default for public browsers, hiding non-PQC origins unless audited locally. Many Universal SSL chains cu"
+description: "Cloudflare Edge post-quantum TLS guide: default X25519MLKEM768 edge termination, origin connection boundary, and Chrome 2027 Universal SSL chain checks."
 summary: "Live-verified via UpdateTLS: Cloudflare Edge negotiates `X25519MLKEM768` by default for public browsers, hiding non-PQC origins unless audited locally. Many Universal SSL chains currently traverse GTS WE1 (P-256 CA)."
 evidence: live_tested
 aliases:

@@ -4,7 +4,7 @@ kind: distro
 status: published
 topic: distros
 title: Devuan 5 (Daedalus · SysVinit)
-description: "Live-tested on OVH-PVE (PID 1 = `init`, zero systemd): Devuan 5 tracks Debian 12 security updates (OpenSSL 3.0.22, OpenSSH 9.2p1, Nginx 1.22.1) and proves UpdateTLS has zero depend"
+description: "Live-tested Devuan 5 (SysVinit) PQC status: tracks Debian 12 OpenSSL 3.0.22 and Nginx 1.22.1, verifying zero-systemd UpdateTLS offline audits."
 summary: "Live-tested on OVH-PVE (PID 1 = `init`, zero systemd): Devuan 5 tracks Debian 12 security updates (OpenSSL 3.0.22, OpenSSH 9.2p1, Nginx 1.22.1) and proves UpdateTLS has zero dependency on systemd."
 evidence: live_tested
 aliases:

@@ -4,7 +4,7 @@ kind: webserver
 status: published
 topic: webservers
 title: Apache HTTP Server (mod_ssl)
-description: "Live-tested on OVH-PVE (Ubuntu 24.04 Apache 2.4.58): `mod_ssl` delegates TLS 1.3 groups directly to system OpenSSL. Works natively with ML-KEM on Debian 13 / Ubuntu 26.04 / RHEL 10"
+description: "Live-tested Apache HTTP Server (mod_ssl) PQC guide: inherits OpenSSL 3.5+ ML-KEM on Debian 13, Ubuntu 26.04, and RHEL 10 unless Curves directives block it."
 summary: "Live-tested on OVH-PVE (Ubuntu 24.04 Apache 2.4.58): `mod_ssl` delegates TLS 1.3 groups directly to system OpenSSL. Works natively with ML-KEM on Debian 13 / Ubuntu 26.04 / RHEL 10 unless `SSLProtocol` or `SSLOpenSSLConfCmd Curves` restricts it."
 evidence: live_tested
 aliases:

@@ -4,7 +4,7 @@ kind: distro
 status: published
 topic: distros
 title: Ubuntu 22.04 LTS (Jammy)
-description: Standard support LTS shipping OpenSSL 3.0.2 and OpenSSH 8.9p1. System-linked services lack FIPS 203 ML-KEM; requires OS upgrade to 26.04 LTS or a Go 1.24+/1.27 static TLS terminato
+description: "Ubuntu 22.04 LTS post-quantum TLS guide: stock OpenSSL 3.0.2 lacks ML-KEM; compare upgrading to 26.04 LTS vs isolated OpenSSL 3.5 or Go TLS proxies."
 summary: Standard support LTS shipping OpenSSL 3.0.2 and OpenSSH 8.9p1. System-linked services lack FIPS 203 ML-KEM; requires OS upgrade to 26.04 LTS or a Go 1.24+/1.27 static TLS terminator.
 evidence: official
 aliases:
@@ -19,6 +19,10 @@ relations:
     target: openssh
   - type: related
     target: nginx
+  - type: related
+    target: legacy-os-custom-openssl
+  - type: related
+    target: nginx-pqc-troubleshooting
 sources:
   - src-ubuntu-22-04
 gotcha: OpenSSH 8.9p1 predates even interim `sntrup761x25519-sha512` default enablement (added in 9.0). Do not copy OpenSSH 10 `mlkem768x25519-sha256` snippets onto Jammy.
@@ -91,7 +95,12 @@ OpenSSH 8.9p1 predates even interim `sntrup761x25519-sha512` default enablement 
 
 ## Upgrade & migration path
 
-Front public HTTPS with Caddy 2.10+ (static Go binary) today and schedule LTS upgrade to Ubuntu 26.04 LTS.
+Front public HTTPS with Caddy 2.10+ (static Go binary) today and schedule LTS upgrade to Ubuntu 26.04 LTS. If you must keep Nginx on Jammy without upgrading the OS, build `/opt/nginx-pqc` statically against OpenSSL 3.5.6+ per [[legacy-os-custom-openssl]].
+
+**Actionable next steps:**
+- Generate a tested Caddy/Nginx config for Ubuntu 22.04: [Production Config Generator](/en/generator/?os=ubuntu-2404&stack=caddy)
+- Run a zero-upload host audit (TLS + SSH + linked libraries): [Offline CLI Workbench](/en/audit/)
+- Diagnosing Nginx `ssl_ecdh_curve` errors on Ubuntu 22.04? See [[nginx-pqc-troubleshooting]]
 
 ## Verification command
 

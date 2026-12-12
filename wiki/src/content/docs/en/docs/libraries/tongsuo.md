@@ -4,7 +4,7 @@ kind: library
 status: published
 topic: libraries
 title: Tongsuo (铜锁 · GM/T + PQC)
-description: Open-source cryptography library (formerly BabaSSL). Tongsuo 8.5.0 migrates to OpenSSL 3.5.4 and delivers live-verified GB/T 38636 TLCP 1.1 dual-cert NTLS, IETF RFC 8998 TLS 1.3 Sh
+description: "Tongsuo 8.5.0 GM/T and PQC reference: OpenSSL 3.5.4 base with verified TLCP 1.1 dual-cert NTLS, RFC 8998 ShangMi TLS 1.3, and curveSM2MLKEM768."
 summary: Open-source cryptography library (formerly BabaSSL). Tongsuo 8.5.0 migrates to OpenSSL 3.5.4 and delivers live-verified GB/T 38636 TLCP 1.1 dual-cert NTLS, IETF RFC 8998 TLS 1.3 ShangMi (TLS_SM4_GCM_SM3 + curveSM2), and native hybrid curveSM2MLKEM768 / X25519MLKEM768 PQC.
 evidence: live_tested
 aliases:

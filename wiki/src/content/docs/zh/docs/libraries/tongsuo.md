@@ -4,7 +4,7 @@ kind: library
 status: published
 topic: libraries
 title: Tongsuo (铜锁 · GM/T + PQC)
-description: 开源密码学基础库（原 BabaSSL）。Tongsuo 8.5.0 底层已迁移至 OpenSSL 3.5.4，经 UpdateTLS 实编实测验证支持 GB/T 38636 TLCP 1.1 双证书、IETF RFC 8998（TLS_SM4_GCM_SM3 + curveSM2）以及原生混合后量子 curveSM2MLKEM768 / X25519MLKE
+description: "Tongsuo 8.5.0 国密与后量子参考：基于 OpenSSL 3.5.4，实编实测支持 TLCP 1.1 双证书、RFC 8998 国密 TLS 1.3 及 curveSM2MLKEM768 / X25519MLKEM768。"
 summary: 开源密码学基础库（原 BabaSSL）。Tongsuo 8.5.0 底层已迁移至 OpenSSL 3.5.4，经 UpdateTLS 实编实测验证支持 GB/T 38636 TLCP 1.1 双证书、IETF RFC 8998（TLS_SM4_GCM_SM3 + curveSM2）以及原生混合后量子 curveSM2MLKEM768 / X25519MLKEM768。
 evidence: live_tested
 aliases:

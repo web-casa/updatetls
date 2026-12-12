@@ -4,7 +4,7 @@ kind: runtime-db
 status: published
 topic: runtimes-dbs
 title: Node.js (v22 / v24 / v26)
-description: Node.js bundles its own OpenSSL statically unless built with `--shared-openssl`. Node.js 24 LTS upgraded to OpenSSL 3.5, bringing native X25519MLKEM768 to HTTPS/fetch/TLS sockets a
+description: "Node.js v22/v24/v26 post-quantum TLS guide: Node.js 24 LTS bundles OpenSSL 3.5 for native X25519MLKEM768 in HTTPS, fetch, and TLS sockets across OSes."
 summary: Node.js bundles its own OpenSSL statically unless built with `--shared-openssl`. Node.js 24 LTS upgraded to OpenSSL 3.5, bringing native X25519MLKEM768 to HTTPS/fetch/TLS sockets across all OSes.
 evidence: official
 aliases:

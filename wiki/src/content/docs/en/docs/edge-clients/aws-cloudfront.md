@@ -4,7 +4,7 @@ kind: edge-client
 status: published
 topic: edge-clients
 title: AWS CloudFront & ALB
-description: Powered by AWS-LC (FIPS-validated BoringSSL derivative), AWS CloudFront and ALB support hybrid `X25519MLKEM768` and `SecP256r1MLKEM768` when configured with post-quantum TLS polici
+description: "AWS CloudFront and ALB post-quantum TLS readiness: powered by AWS-LC with hybrid X25519MLKEM768 and SecP256r1MLKEM768 security policies."
 summary: Powered by AWS-LC (FIPS-validated BoringSSL derivative), AWS CloudFront and ALB support hybrid `X25519MLKEM768` and `SecP256r1MLKEM768` when configured with post-quantum TLS policies.
 evidence: official
 aliases:

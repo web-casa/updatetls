@@ -1483,6 +1483,10 @@
         {
           "type": "related",
           "target": "legacy-os-custom-openssl"
+        },
+        {
+          "type": "related",
+          "target": "nginx-pqc-troubleshooting"
         }
       ],
       "sources": [
@@ -2242,6 +2246,14 @@
         {
           "type": "related",
           "target": "nginx"
+        },
+        {
+          "type": "related",
+          "target": "legacy-os-custom-openssl"
+        },
+        {
+          "type": "related",
+          "target": "nginx-pqc-troubleshooting"
         }
       ],
       "sources": [
