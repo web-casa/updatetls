@@ -1,6 +1,7 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
-import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { buildCanonicalPath, normalizeSiteBase, parseLang } from '../../i18n/config';
+import ResearchCitationCard from '../../components/ResearchCitationCard.astro';
 import observatoryData from '../../../data/observatory-latest.json';
 
 const lang = parseLang(Astro.params.lang);
@@ -18,8 +19,9 @@ const desc = isZh
   ? `基于 Tranco 可复现列表 ${metadata.trancoListId}（实测 ${metadata.evaluatedCount}/${metadata.targetCount} 可达 HTTPS 站点）：混合 ML-KEM ${summary.pqcHybrid.pct}%、Chrome 2027 风险 ${summary.chrome2027Affected.pct}%、HTTP/3 ${summary.http3Negotiated.pct}%，开放 JSON/CSV 数据集。`
   : `Independent empirical TLS study of Tranco list ${metadata.trancoListId} (${metadata.evaluatedCount}/${metadata.targetCount} reachable HTTPS sites): ${summary.pqcHybrid.pct}% hybrid ML-KEM, ${summary.chrome2027Affected.pct}% Chrome 2027 P-256 CA risk, open JSON/CSV dataset.`;
 
-const pageUrl = `https://updatetls.com/${lang}/observatory/`;
-const homeUrl = `https://updatetls.com/${lang}/`;
+const siteBase = normalizeSiteBase(Astro.site, Astro.url.origin);
+const pageUrl = `${siteBase}/${lang}/observatory/`;
+const homeUrl = `${siteBase}/${lang}/`;
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -241,6 +243,22 @@ function fmtPct(v: number | null | undefined): string {
         </table>
       </div>
     </div>
+
+    <!-- Reproducible Research Citation -->
+    <ResearchCitationCard
+      lang={lang}
+      title={title}
+      bibtexKey={`updatetls_observatory_${metadata.trancoListId.toLowerCase()}`}
+      datasetId={metadata.schema}
+      version={metadata.rulesVersion || `v${metadata.engineVersion}`}
+      snapshotDate={metadata.generatedAt.slice(0, 10)}
+      canonicalUrl={pageUrl}
+      jsonUrl={`${siteBase}/api/v1/observatory`}
+      csvUrl={`${siteBase}/api/v1/observatory?format=csv`}
+      note={isZh
+        ? `基于可复现 Tranco 列表 ${metadata.trancoListId}（实测 ${metadata.evaluatedCount}/${metadata.targetCount} 可达站点），支持直接下载原始 JSON/CSV 重算。`
+        : `Based on reproducible Tranco list ${metadata.trancoListId} (${metadata.evaluatedCount}/${metadata.targetCount} reachable hosts); verify independently via JSON/CSV.`}
+    />
 
     <!-- Embeddable SVG Badge Snippet -->
     <div class="rounded-[24px] bg-[#141414] text-white p-6 sm:p-7 space-y-3">

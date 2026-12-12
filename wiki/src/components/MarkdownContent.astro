@@ -4,6 +4,9 @@ import { wikiRoute } from './wiki-route';
 import { buildIndex, relationsOf } from '../lib/wiki/content-index.mjs';
 import LinkPreview from './LinkPreview.astro';
 import VersionChecker from './VersionChecker.astro';
+import FamilyCompareCard from './FamilyCompareCard.astro';
+import ActionBar from './ActionBar.astro';
+import { findFamilyForEntry } from '../lib/wiki/families.mjs';
 
 const { data, t, isWiki, locale } = wikiRoute(Astro.locals);
 const index = buildIndex();
@@ -30,6 +33,13 @@ const sampleVersion =
 	extractCleanVersion(data.defaultEnabledVersion) ||
 	extractCleanVersion(data.minPqcVersion) ||
 	'';
+const entryForActions = isWiki
+	? {
+			...data,
+			generatorPreset: data.generatorPreset ?? enEntry?.generatorPreset,
+		}
+	: null;
+const hasFamilyCard = Boolean(isWiki && data.id && data.topic && findFamilyForEntry(data.topic, data.id));
 ---
 
 {isWiki && productFamily && data.template !== 'splash' && (
@@ -39,6 +49,14 @@ const sampleVersion =
 <Default>
 	<slot />
 </Default>
+
+{isWiki && data.id && data.topic && data.template !== 'splash' && (
+	<FamilyCompareCard entryId={data.id} topic={data.topic} locale={locale} index={index} />
+)}
+
+{isWiki && entryForActions && data.template !== 'splash' && (
+	<ActionBar entry={entryForActions} locale={locale} hasFamilyCard={hasFamilyCard} />
+)}
 
 {sources.length > 0 && (
 	<section class="source-list" aria-labelledby="sources" data-pagefind-ignore>

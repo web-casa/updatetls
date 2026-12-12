@@ -16,6 +16,50 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIKI_DIR = path.join(ROOT, 'wiki');
 const DOCS_DIR = path.join(WIKI_DIR, 'src/content/docs');
 const CHECK_ONLY = process.argv.includes('--check');
+const STRICT_FRESHNESS = process.argv.includes('--strict-freshness');
+
+const KNOWN_MAIN_ROUTES = new Set([
+  '',
+  'matrix',
+  'generator',
+  'audit',
+  'project',
+  'browser',
+  'chrome-2027',
+  'chrome-2027/leaf-vs-ca',
+  'chrome-2027/check-chain',
+  'certificate-readiness',
+  'march-2027',
+  'ai-era-security',
+  'observatory',
+  'benchmarks',
+  'vendors',
+  'gm',
+  'fleet',
+  'roadmap',
+  'guides/nist-ir-8547',
+  'docs',
+  'docs/glossary',
+  'docs/graph',
+  'docs/methodology',
+]);
+
+const PKGS_WORK_VALID_PREFIXES = [
+  'https://pkgs.work/packages/',
+  'https://pkgs.work/distros/',
+  'https://pkgs.work/compare/',
+  'https://pkgs.work/install/',
+  'https://pkgs.work/upgrade/',
+  'https://pkgs.work/troubleshoot/',
+  'https://pkgs.work/containers/',
+];
+
+function stripFences(md) {
+  return String(md || '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/`[^`\n]*`/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+}
 
 const VALID_SCHEMES = new Set(['semver', 'openssl', 'openssh', 'go', 'numeric']);
 const VALID_RULE_STATES = new Set([
@@ -169,19 +213,86 @@ for (const [rel] of zh.byRel) {
   }
 }
 
+const warnings = [];
+const nowMs = Date.now();
+const staleSourceUsage = new Map();
+
 for (const [locale, set] of [['en', en], ['zh', zh]]) {
+  const validDocPaths = new Set();
+  for (const rel of set.byRel.keys()) {
+    const clean = rel.replace(/\.md$/, '');
+    validDocPaths.add(`docs/${clean}`);
+    validDocPaths.add(`docs/${clean}.md`);
+  }
+
   for (const rec of set.byRel.values()) {
     for (const r of rec.fm.relations || []) {
       if (!VALID_RELATIONS.has(r.type)) errors.push(`[${locale}] ${rec.rel}: invalid relation type "${r.type}"`);
       if (!set.byId.has(r.target)) errors.push(`[${locale}] ${rec.rel}: relation target "${r.target}" not found`);
     }
-    for (const m of rec.body.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g)) {
+
+    const prose = stripFences(rec.body);
+    for (const m of prose.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g)) {
       const target = m[1].trim();
       if (!set.byId.has(target)) {
         errors.push(`[${locale}] ${rec.rel}: unresolved WikiLink [[${target}]]`);
       }
     }
+
+    // Fence-aware Markdown link validation (internal paths, legacy ?stack= guard, pkgs.work prefix guard)
+    for (const m of prose.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+      const href = m[1].trim();
+      if (href.startsWith('https://pkgs.work/')) {
+        if (!PKGS_WORK_VALID_PREFIXES.some((p) => href.startsWith(p))) {
+          errors.push(`[${locale}] ${rec.rel}: non-canonical pkgs.work link "${href}"`);
+        }
+        continue;
+      }
+      if (!href.startsWith('/en/') && !href.startsWith('/zh/')) continue;
+      if (href.includes('/generator/') && /[?&]stack=/.test(href)) {
+        errors.push(`[${locale}] ${rec.rel}: deprecated generator query param "?stack=" in "${href}" (use "?service=")`);
+      }
+      const noHashQuery = href.split('#')[0].split('?')[0];
+      const sub = noHashQuery.replace(/^\/(?:en|zh)\//, '').replace(/\/+$/, '');
+      if (!KNOWN_MAIN_ROUTES.has(sub) && !validDocPaths.has(sub) && !sub.startsWith('vendors/') && !sub.startsWith('matrix/')) {
+        errors.push(`[${locale}] ${rec.rel}: broken internal link "${href}"`);
+      }
+    }
+
+    // Freshness check (lastReviewed + reviewEvery; strict only when --strict-freshness is passed)
+    if (locale === 'en' && rec.fm.lastReviewed) {
+      const revDate = rec.fm.lastReviewed instanceof Date
+        ? rec.fm.lastReviewed
+        : new Date(String(rec.fm.lastReviewed));
+      const reviewEveryDays = Number(rec.fm.reviewEvery || 180);
+      if (!Number.isNaN(revDate.getTime())) {
+        const ageDays = Math.floor((nowMs - revDate.getTime()) / 86400000);
+        if (ageDays > reviewEveryDays) {
+          const msg = `[freshness] ${rec.rel}: lastReviewed is ${ageDays}d old (threshold ${reviewEveryDays}d)`;
+          if (STRICT_FRESHNESS) errors.push(msg);
+          else warnings.push(msg);
+        }
+      }
+    }
+    if (locale === 'en') {
+      for (const sid of rec.fm.sources || []) {
+        const src = sourcesById[sid];
+        if (!src?.verifiedAt) continue;
+        const vd = src.verifiedAt instanceof Date ? src.verifiedAt : new Date(String(src.verifiedAt));
+        if (!Number.isNaN(vd.getTime()) && Math.floor((nowMs - vd.getTime()) / 86400000) > 180) {
+          staleSourceUsage.set(sid, (staleSourceUsage.get(sid) || 0) + 1);
+        }
+      }
+    }
   }
+}
+
+for (const [sid, count] of staleSourceUsage.entries()) {
+  warnings.push(`[freshness] source "${sid}" verifiedAt > 180d old (referenced by ${count} entries)`);
+}
+if (warnings.length > 0) {
+  console.warn(`[WARN] KB freshness report (${warnings.length} item(s)):`);
+  for (const w of warnings.slice(0, 10)) console.warn(`  - ${w}`);
 }
 
 // Validate versionRanges single-owner family uniqueness & rule sanity (Codex P1-3 & P2-11)

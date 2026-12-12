@@ -24,6 +24,8 @@ export const STATIC_SITEMAP_PATHS = [
   'docs/guides/legacy-os-custom-openssl',
   'docs/guides/nginx-pqc-troubleshooting',
   'docs/guides/acme-short-lived-cert-automation',
+  'docs/guides/cloud-cdn-pqc-edge-to-origin',
+  'docs/guides/gm-tlcp-dual-cert-troubleshooting',
   'docs/glossary',
   'docs/graph',
   'docs/methodology',
@@ -78,6 +80,8 @@ const KNOWN_STATIC_LASTMOD: Partial<Record<(typeof STATIC_SITEMAP_PATHS)[number]
   'docs/guides/legacy-os-custom-openssl': '2026-12-12',
   'docs/guides/nginx-pqc-troubleshooting': '2026-12-12',
   'docs/guides/acme-short-lived-cert-automation': '2026-12-12',
+  'docs/guides/cloud-cdn-pqc-edge-to-origin': '2026-12-12',
+  'docs/guides/gm-tlcp-dual-cert-troubleshooting': '2026-12-12',
   'guides/nist-ir-8547': '2026-12-12',
 };
 

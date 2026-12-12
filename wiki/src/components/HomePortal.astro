@@ -46,10 +46,16 @@ const taskTracks = isZh
 				href: '/zh/chrome-2027/',
 			},
 			{
-				tag: '厂商与国密',
-				title: '云厂商 PQC 实测追踪与国密 TLCP 中心',
-				desc: '对比 10 家主流云/CDN 厂商真实公网支持，以及 Tongsuo / openHiTLS 国密双证书方案。',
-				href: '/zh/vendors/',
+				tag: '云边缘与回源',
+				title: '云厂商 CDN 边缘→源站后量子实战',
+				desc: 'Cloudflare、AWS CloudFront/ALB 与阿里云 ESA 两段连接配置与源站独立验证。',
+				href: hrefFor(locale, 'guides/cloud-cdn-pqc-edge-to-origin'),
+			},
+			{
+				tag: '国密排错',
+				title: 'TLCP 1.1 双证书与 RFC 8998 排错指南',
+				desc: '对比国密双证书与 TLS 1.3 国密套件，排查 Nginx-Tongsuo 常见握手与证书错配。',
+				href: hrefFor(locale, 'guides/gm-tlcp-dual-cert-troubleshooting'),
 			},
 		]
 	: [
@@ -84,10 +90,16 @@ const taskTracks = isZh
 				href: '/en/chrome-2027/',
 			},
 			{
-				tag: 'Vendors & Data',
-				title: 'Global Cloud Vendor Tracker & Observatory',
-				desc: 'Compare 10 major cloud and CDN providers against live handshakes and reproducible Tranco Top 1,000 data.',
-				href: '/en/vendors/',
+				tag: 'Cloud Edge & Origin',
+				title: 'Cloud CDN Edge-to-Origin PQC Playbook',
+				desc: 'Configure and independently verify edge and origin TLS hops on Cloudflare, AWS CloudFront/ALB, and Alibaba Cloud ESA.',
+				href: hrefFor(locale, 'guides/cloud-cdn-pqc-edge-to-origin'),
+			},
+			{
+				tag: 'GM / TLCP',
+				title: 'TLCP 1.1 Dual-Cert vs. RFC 8998 Troubleshooting',
+				desc: 'Compare dual-cert TLCP 1.1 against RFC 8998 TLS 1.3 ShangMi suites and troubleshoot Tongsuo gateways.',
+				href: hrefFor(locale, 'guides/gm-tlcp-dual-cert-troubleshooting'),
 			},
 		];
 

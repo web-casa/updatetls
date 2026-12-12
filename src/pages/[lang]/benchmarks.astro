@@ -1,6 +1,7 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
-import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { buildCanonicalPath, normalizeSiteBase, parseLang } from '../../i18n/config';
+import ResearchCitationCard from '../../components/ResearchCitationCard.astro';
 import benchmarksData from '../../../data/benchmarks-latest.json';
 
 const lang = parseLang(Astro.params.lang);
@@ -23,12 +24,15 @@ const staticMlkem = mlkemRows.find((r) => r.stack.startsWith('Static /opt/nginx-
 
 const maxChBytes = Math.max(...benchmarksData.wireSizes.map((w) => w.clientHelloRecordBytes), 1900);
 
+const siteBase = normalizeSiteBase(Astro.site, Astro.url.origin);
+const pageUrl = `${siteBase}/${lang}/benchmarks/`;
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Dataset',
   name: title,
   description: desc,
-  url: `https://updatetls.com/${lang}/benchmarks/`,
+  url: pageUrl,
   dateModified: benchmarksData.metadata.generatedAt,
   license: 'https://opensource.org/licenses/MIT',
   creator: { '@id': 'https://updatetls.com/#organization' },
@@ -268,6 +272,23 @@ const jsonLd = {
           ))}
         </ul>
       </div>
+    </div>
+
+    <div class="mt-6">
+      <ResearchCitationCard
+        lang={lang}
+        title={title}
+        bibtexKey={`updatetls_benchmarks_${benchmarksData.metadata.generatedAt.slice(0, 10).replace(/-/g, '')}`}
+        datasetId={benchmarksData.schema}
+        version={`v${benchmarksData.metadata.engineVersion}`}
+        snapshotDate={benchmarksData.metadata.generatedAt.slice(0, 10)}
+        canonicalUrl={pageUrl}
+        jsonUrl={`${siteBase}/api/v1/benchmarks?format=json`}
+        csvUrl={`${siteBase}/api/v1/benchmarks?format=csv`}
+        note={isZh
+          ? `测试平台：${benchmarksData.hardware.cpu}（${benchmarksData.metadata.stacksTested} 套密码栈 / ${benchmarksData.metadata.totalMeasuredCases} 组实测样本）。`
+          : `Measured on ${benchmarksData.hardware.cpu} (${benchmarksData.metadata.stacksTested} stacks / ${benchmarksData.metadata.totalMeasuredCases} verified cases).`}
+      />
     </div>
   </section>
 </AxnixLayout>

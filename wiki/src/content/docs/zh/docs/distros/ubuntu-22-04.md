@@ -61,7 +61,7 @@ verifyCommand: updatetls probe --target "https://127.0.0.1:443?sni=example.com" 
 短期可通过 Caddy 2.10+（静态 Go 二进制）前置终结公网 HTTPS，中期规划升级至 Ubuntu 26.04 LTS。若暂不能升级系统且必须保留 Nginx，可参考 [[legacy-os-custom-openssl]] 将 OpenSSL 3.5.6 静态编入 `/opt/nginx-pqc` 隔离目录。
 
 **直接可执行入口：**
-- 生成适用于旧版 Ubuntu 的前置升级与回滚配置：[生产级后量子配置生成器](/zh/generator/?os=ubuntu-2404&stack=caddy)
+- 生成适用于旧版 Ubuntu 的前置升级与回滚配置：[生产级后量子配置生成器](/zh/generator/?os=ubuntu-2204&service=caddy)
 - 零上传离线盘点本机 OpenSSL、Nginx 与 OpenSSH：[离线审计工作台](/zh/audit/)
 - 在 Ubuntu 22.04 上配置 Nginx 遇到 `ssl_ecdh_curve` 报错？查看 [[nginx-pqc-troubleshooting]]
 

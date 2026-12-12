@@ -5,33 +5,10 @@ import { unified } from '@astrojs/markdown-remark';
 import remarkDirective from 'remark-directive';
 import remarkWiki from './src/lib/wiki/remark-wiki.mjs';
 import { buildIndex } from './src/lib/wiki/content-index.mjs';
+import { TOPIC_FAMILIES } from './src/lib/wiki/families.mjs';
 
 const SITE = process.env.SITE_URL ?? 'https://updatetls.com';
 const index = buildIndex();
-
-/**
- * Multi-version family subgroups for topics that track multiple major releases.
- * Keeps existing URLs untouched while collapsing dense flat lists into clean
- * version-descending family folders (auto-expanded on the active doc by Starlight).
- */
-const TOPIC_FAMILIES = {
-	distros: [
-		{ label: 'AlmaLinux', zh: 'AlmaLinux', ids: ['almalinux-10', 'almalinux-9', 'almalinux-8'] },
-		{ label: 'Rocky Linux', zh: 'Rocky Linux', ids: ['rocky-linux-10', 'rocky-linux-9', 'rocky-linux-8'] },
-		{ label: 'Red Hat Enterprise Linux', zh: 'Red Hat Enterprise Linux (RHEL)', ids: ['rhel-10', 'rhel-9', 'rhel-8'] },
-		{ label: 'Oracle Linux', zh: 'Oracle Linux', ids: ['oracle-linux-9', 'oracle-linux-8'] },
-		{ label: 'Debian', zh: 'Debian', ids: ['debian-13', 'debian-12', 'debian-11'] },
-		{ label: 'Ubuntu', zh: 'Ubuntu', ids: ['ubuntu-26-04', 'ubuntu-24-04', 'ubuntu-22-04', 'ubuntu-20-04'] },
-		{ label: 'Alpine Linux', zh: 'Alpine Linux', ids: ['alpine-3-24', 'alpine-3-22'] },
-		{ label: 'openEuler', zh: 'openEuler (欧拉)', ids: ['openeuler-25-03', 'openeuler-24-03-lts'] },
-		{ label: 'OpenAnolis', zh: 'OpenAnolis (龙蜥)', ids: ['openanolis-23', 'openanolis-8'] },
-		{ label: 'Kylin', zh: 'Kylin (银河麒麟)', ids: ['kylin-v11', 'kylin-v10-sp3'] },
-		{ label: 'UOS Server', zh: '统信 UOS Server', ids: ['uos-server-20'] },
-	],
-	libraries: [
-		{ label: 'OpenSSL', zh: 'OpenSSL', ids: ['openssl-4-1', 'openssl-3-5'] },
-	],
-};
 
 function buildTopicSidebarItems(topicId) {
 	const topicEntries = index.entries

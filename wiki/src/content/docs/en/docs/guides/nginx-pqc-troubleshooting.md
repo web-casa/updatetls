@@ -77,7 +77,7 @@ ssl_protocols TLSv1.2 TLSv1.3;
 ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:X25519:prime256v1;
 ```
 
-Need a tested drop-in config with preflight and rollback commands for your exact distro? Use the [Production PQC Config Generator](/en/generator/?stack=nginx).
+Need a tested drop-in config with preflight and rollback commands for your exact distro? Use the [Production PQC Config Generator](/en/generator/?service=nginx).
 
 ### Step C — Verify Live Wire Negotiation Against Loopback and Public IP
 ```bash

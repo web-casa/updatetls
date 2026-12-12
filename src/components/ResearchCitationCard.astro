@@ -1,0 +1,120 @@
+---
+import type { Lang } from '../i18n/config';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  bibtexKey: string;
+  datasetId: string;
+  version: string;
+  snapshotDate: string;
+  canonicalUrl: string;
+  jsonUrl: string;
+  csvUrl: string;
+  note?: string;
+}
+
+const {
+  lang,
+  title,
+  bibtexKey,
+  datasetId,
+  version,
+  snapshotDate,
+  canonicalUrl,
+  jsonUrl,
+  csvUrl,
+  note,
+} = Astro.props;
+
+const isZh = lang === 'zh';
+const year = snapshotDate.slice(0, 4) || '2026';
+
+const markdownCitation = `[${title}](${canonicalUrl}) (${datasetId}, version ${version}, snapshot ${snapshotDate}). Open datasets: [JSON](${jsonUrl}) · [CSV](${csvUrl}).`;
+
+const bibtexCitation = `@dataset{${bibtexKey},
+  author       = {{UpdateTLS Research}},
+  title        = {${title}},
+  year         = {${year}},
+  month        = {${snapshotDate.slice(5, 7) || '12'}},
+  version      = {${version}},
+  howpublished = {\\url{${canonicalUrl}}},
+  note         = {Schema: ${datasetId}; Snapshot: ${snapshotDate}; Open JSON: ${jsonUrl}}
+}`;
+---
+
+<section class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-4 shadow-[0_8px_28px_-14px_rgba(0,0,0,0.06)]" data-citation-card>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="space-y-1">
+      <h2 class="text-[19px] font-extrabold text-[#141414]">
+        {isZh ? '引用本研究数据集（可复现快照）' : 'Cite This Dataset (Reproducible Snapshot)'}
+      </h2>
+      {note && <p class="text-[13.5px] text-[#5E5E5E]">{note}</p>}
+    </div>
+    <div class="flex flex-wrap items-center gap-2 font-mono text-[12px] text-[#5E5E5E]">
+      <span class="px-2.5 py-1 rounded-full bg-[#F3F5F2]">{datasetId}</span>
+      <span class="px-2.5 py-1 rounded-full bg-[#F3F5F2]">{version}</span>
+      <span class="px-2.5 py-1 rounded-full bg-[#F3F5F2]">{snapshotDate}</span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="rounded-2xl bg-[#FAFBF9] border border-black/8 p-4 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono text-[12px] font-bold uppercase tracking-wider text-[#555555]">Markdown</span>
+        <button
+          type="button"
+          data-copy-citation
+          data-copied-label={isZh ? '已复制' : 'Copied'}
+          data-default-label={isZh ? '复制 Markdown' : 'Copy Markdown'}
+          class="px-3 py-1 rounded-full bg-[#141414] text-[#A5FD02] text-[12px] font-bold cursor-pointer hover:bg-black transition-colors"
+        >
+          {isZh ? '复制 Markdown' : 'Copy Markdown'}
+        </button>
+      </div>
+      <pre data-citation-text class="p-3 rounded-xl bg-white border border-black/6 font-mono text-[12px] text-[#1F2328] whitespace-pre-wrap break-all leading-relaxed">{markdownCitation}</pre>
+    </div>
+
+    <div class="rounded-2xl bg-[#FAFBF9] border border-black/8 p-4 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono text-[12px] font-bold uppercase tracking-wider text-[#555555]">BibTeX</span>
+        <button
+          type="button"
+          data-copy-citation
+          data-copied-label={isZh ? '已复制' : 'Copied'}
+          data-default-label={isZh ? '复制 BibTeX' : 'Copy BibTeX'}
+          class="px-3 py-1 rounded-full bg-[#141414] text-[#A5FD02] text-[12px] font-bold cursor-pointer hover:bg-black transition-colors"
+        >
+          {isZh ? '复制 BibTeX' : 'Copy BibTeX'}
+        </button>
+      </div>
+      <pre data-citation-text class="p-3 rounded-xl bg-white border border-black/6 font-mono text-[12px] text-[#1F2328] overflow-x-auto leading-relaxed">{bibtexCitation}</pre>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-citation]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const box = btn.closest('.rounded-2xl');
+      const pre = box?.querySelector<HTMLElement>('[data-citation-text]');
+      const text = pre?.textContent?.trim() || '';
+      if (!text) return;
+      const defaultLbl = btn.getAttribute('data-default-label') || 'Copy';
+      const copiedLbl = btn.getAttribute('data-copied-label') || 'Copied';
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = copiedLbl;
+        setTimeout(() => { btn.textContent = defaultLbl; }, 1800);
+      } catch {
+        const range = document.createRange();
+        if (pre) {
+          range.selectNodeContents(pre);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+        }
+      }
+    });
+  });
+</script>

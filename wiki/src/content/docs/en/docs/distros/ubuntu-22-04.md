@@ -98,7 +98,7 @@ OpenSSH 8.9p1 predates even interim `sntrup761x25519-sha512` default enablement 
 Front public HTTPS with Caddy 2.10+ (static Go binary) today and schedule LTS upgrade to Ubuntu 26.04 LTS. If you must keep Nginx on Jammy without upgrading the OS, build `/opt/nginx-pqc` statically against OpenSSL 3.5.6+ per [[legacy-os-custom-openssl]].
 
 **Actionable next steps:**
-- Generate a tested Caddy/Nginx config for Ubuntu 22.04: [Production Config Generator](/en/generator/?os=ubuntu-2404&stack=caddy)
+- Generate a tested Caddy/Nginx config for Ubuntu 22.04: [Production Config Generator](/en/generator/?os=ubuntu-2204&service=caddy)
 - Run a zero-upload host audit (TLS + SSH + linked libraries): [Offline CLI Workbench](/en/audit/)
 - Diagnosing Nginx `ssl_ecdh_curve` errors on Ubuntu 22.04? See [[nginx-pqc-troubleshooting]]
 

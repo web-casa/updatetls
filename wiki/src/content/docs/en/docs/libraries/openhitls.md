@@ -85,17 +85,24 @@ Modular open-source crypto & TLS library backed by Chinese open-source communiti
 
 ## Key caveats & gotchas
 
-Integration with mainstream Nginx/OpenSSH requires provider/engine integration or application-level linking.
+- **Not a drop-in replacement for system `libssl.so.3`**: openHiTLS uses its own modular C API and build system; existing Nginx, Apache, or OpenSSH binaries will not automatically use it without an OpenSSL Provider bridge or application-level linking.
+- **Distinguish GM/T TLCP 1.1 from RFC 8998**: When deploying in Chinese domestic-crypto (GM/T) environments, decide upfront whether clients require dual-certificate TLCP 1.1 (SM2 signing + encryption certs) or TLS 1.3 + SM2/SM3/SM4 (RFC 8998).
+- **Compile-time feature flags**: ML-KEM, ML-DSA, SLH-DSA, and GM/T modules can be toggled independently at build time; verify enabled algorithms in the compiled artifact rather than assuming defaults.
 
 ## Upgrade & migration path
 
-Evaluate openHiTLS on openEuler 25.03+ for unified GM/T + PQC compliance architectures.
+1. Evaluate **openHiTLS 0.3.3+** on **openEuler 25.03+** or dedicated Linux containers when you need a single MulanPSL-2.0 library covering both GM/T (SM2/SM3/SM4/TLCP) and NIST PQC (ML-KEM/ML-DSA/SLH-DSA).
+2. For drop-in Nginx reverse-proxy gateways requiring immediate TLCP 1.1 dual-certificate termination, compare with [[tongsuo]] and review the [GM/TLCP Dual-Certificate Troubleshooting Guide](/en/docs/guides/gm-tlcp-dual-cert-troubleshooting/).
 
 ## Verification command
 
 ```bash
+# Verify shared library installation and linked runtime
 ldconfig -p | grep -i hitls
+pkg-config --modversion openhitls 2>/dev/null || true
 ```
+
+Expected result: `libhitls_tls.so` and `libhitls_crypto.so` present in `ldconfig -p` with version `>= 0.3.0`.
 
 ## Observed & packaged versions
 

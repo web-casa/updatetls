@@ -88,17 +88,27 @@ Mozilla’s Network Security Services library powering Firefox, Thunderbird, Lib
 
 ## Key caveats & gotchas
 
-On RHEL/Rocky/Fedora, system NSS obeys `/etc/crypto-policies/back-ends/nss.config`, which can restrict algorithms even on newer NSS versions.
+- **Enterprise Linux `crypto-policies` override**: On RHEL, Rocky Linux, AlmaLinux, and Fedora, system NSS loads `/etc/crypto-policies/back-ends/nss.config`. Even with NSS 3.107+, a restrictive system policy (such as `LEGACY` or custom `FIPS` rules) can disable hybrid ML-KEM groups.
+- **Bundled vs. system NSS**: Firefox on Linux often ships its own bundled `libnss3.so` inside the Firefox installation directory rather than linking `/usr/lib64/libnss3.so`. Checking `rpm -q nss` only inspects the system copy.
+- **ML-DSA X.509 still evolving**: While `X25519MLKEM768` key exchange is default-enabled from NSS 3.105+/3.107+, post-quantum X.509 certificate verification remains experimental and not yet part of public browser root programs.
 
 ## Upgrade & migration path
 
-Keep NSS >= 3.107 and verify active `crypto-policies` back-end configuration.
+1. Upgrade system NSS to **3.107+** (and Firefox to **132+** or **ESR 140+**) for standard FIPS 203 `X25519MLKEM768` negotiation.
+2. Inspect `/etc/crypto-policies/back-ends/nss.config` on EL/Fedora hosts to verify no policy strips TLS 1.3 or ML-KEM curves.
+3. For browser clients, verify live negotiation directly via the [Browser PQC Check](/en/browser/).
 
 ## Verification command
 
 ```bash
+# Check installed system NSS package version
 rpm -q nss 2>/dev/null || dpkg -l libnss3
+
+# On RHEL/Fedora/Rocky/Alma, inspect active NSS crypto-policy backend
+cat /etc/crypto-policies/back-ends/nss.config 2>/dev/null | head -n 20
 ```
+
+Expected result: `nss >= 3.107` (or `libnss3 >= 2:3.107`) with TLS 1.3 enabled in `nss.config`.
 
 ## Observed & packaged versions
 

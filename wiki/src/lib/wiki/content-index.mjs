@@ -82,6 +82,7 @@ function parseFile(file) {
 		defaultEnabledVersion: data.defaultEnabledVersion,
 		productFamily: data.versionRanges?.productFamily ?? data.productFamily,
 		versionRanges: data.versionRanges,
+		generatorPreset: data.generatorPreset,
 		summary: data.summary,
 		status: data.status ?? 'draft',
 		topic: data.topic,

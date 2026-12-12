@@ -2891,7 +2891,7 @@
         }
       ],
       "generatorPreset": {
-        "os": "debian-13",
+        "os": "alpine-3-24",
         "service": "nginx"
       },
       "evidence": {

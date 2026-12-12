@@ -32,6 +32,7 @@ const wikiFields = z.object({
 	identifiers: z.record(z.string(), z.any()).optional(),
 	distroRows: z.array(z.any()).optional(),
 	versionRanges: z.record(z.string(), z.any()).optional(),
+	generatorPreset: z.object({ os: z.string(), service: z.string() }).optional(),
 	noindex: z.boolean().default(false),
 });
 

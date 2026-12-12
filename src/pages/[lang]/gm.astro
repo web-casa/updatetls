@@ -234,7 +234,15 @@ const domesticArchs = [
   <section class="max-w-[1200px] mx-auto px-4 sm:px-8 py-12 space-y-10">
     <!-- Three Protocol Tracks -->
     <div class="space-y-5">
-      <h2 class="text-[22px] font-extrabold text-[#141414]">{copy.protoTitle}</h2>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-[22px] font-extrabold text-[#141414]">{copy.protoTitle}</h2>
+        <a
+          href={`/${lang}/docs/guides/gm-tlcp-dual-cert-troubleshooting/`}
+          class="px-4 py-2 rounded-full bg-[#EFFCEB] text-[#1D8C00] border border-[#1D8C00]/20 text-[13.5px] font-bold hover:bg-[#3CD600] hover:text-[#111111] transition-colors"
+        >
+          {isZh ? 'TLCP 双证书与 RFC 8998 排错指南 →' : 'TLCP Dual-Cert Troubleshooting Guide →'}
+        </a>
+      </div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {tracks.map((tr) => (
           <div class="ax-card rounded-[26px] p-6 sm:p-7 flex flex-col justify-between gap-5">

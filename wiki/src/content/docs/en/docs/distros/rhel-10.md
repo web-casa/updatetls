@@ -81,17 +81,29 @@ Enterprise Linux 10 generation integrating OpenSSL 3.5 and OpenSSH 9.9+/10 with 
 
 ## Key caveats & gotchas
 
-Enabling strict `FIPS` crypto-policy may alter hybrid group availability depending on minor point release FIPS validation status.
+- **System-wide `crypto-policies` overrides defaults**: On RHEL 10, OpenSSL 3.5, GnuTLS, NSS, and OpenSSH all follow `/etc/crypto-policies/`. Switching to strict `FIPS` or custom sub-policies can restrict or reorder hybrid ML-KEM groups depending on minor-release FIPS validation status.
+- **Explicit `ssl_ecdh_curve` breaks defaults**: Legacy Nginx/Apache/HAProxy configs copied from RHEL 8/9 that pin `ssl_ecdh_curve X25519:P-256;` override RHEL 10's system policy and silently downgrade TLS 1.3 handshakes to classical-only.
+- **Statically linked binaries bypass host OpenSSL**: Go, Rust, Node.js, or containerized workloads do not automatically inherit host OpenSSL 3.5; audit each listener independently.
 
 ## Upgrade & migration path
 
-Inspect `update-crypto-policies --show` and verify live TLS endpoints directly with `updatetls probe`.
+1. Confirm the active system policy (`DEFAULT` or `FUTURE`) and verify `X25519MLKEM768` is listed by system OpenSSL 3.5.
+2. Remove legacy classical-only curve pins from `/etc/nginx/`, `/etc/httpd/`, and `/etc/haproxy/` or switch to `X25519MLKEM768:X25519:secp256r1`.
+3. Run `updatetls probe` on the host to verify live loopback TLS and OpenSSH (`mlkem768x25519-sha256`) negotiation simultaneously.
 
 ## Verification command
 
 ```bash
-update-crypto-policies --show && openssl list -kem-algorithms | grep -i ML-KEM
+# 1. Inspect crypto-policy and OpenSSL 3.5 ML-KEM algorithms
+update-crypto-policies --show
+openssl version
+openssl list -kem-algorithms | grep -i ML-KEM
+
+# 2. Verify OpenSSH KEX support
+ssh -Q kex | grep -i mlkem
 ```
+
+Expected result: `OpenSSL 3.5.x`, `ML-KEM-768` / `X25519MLKEM768` listed, and `mlkem768x25519-sha256` present in `ssh -Q kex`.
 
 ## Observed & packaged versions
 

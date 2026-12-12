@@ -80,17 +80,28 @@ Powered by AWS-LC (FIPS-validated BoringSSL derivative), AWS CloudFront and ALB 
 
 ## Key caveats & gotchas
 
-Existing ALB listeners pinned to `ELBSecurityPolicy-TLS13-1-2-2021-06` do NOT negotiate ML-KEM until switched to a `-PQ-` security policy.
+- **Legacy ALB policies stay classical**: Existing Application Load Balancer (ALB) listeners pinned to `ELBSecurityPolicy-TLS13-1-2-2021-06` or `TLS13-1-2-Res-2021-06` do **not** negotiate ML-KEM until switched to a `-PQ-` security policy (such as `ELBSecurityPolicy-TLS13-1-2-PQ-2025-05` or newer).
+- **Edge vs. VPC origin are two separate TLS handshakes**: A public scan showing `X25519MLKEM768` on a CloudFront distribution only proves **browser → CloudFront edge** encryption. CloudFront → ALB/EC2 origin TLS uses a separate connection governed by your origin TLS stack.
+- **Classic Load Balancer (CLB) is excluded**: Only CloudFront, ALB, and NLB with modern TLS 1.3 PQ policies negotiate hybrid ML-KEM.
 
 ## Upgrade & migration path
 
-Switch ALB listeners to `ELBSecurityPolicy-TLS13-1-2-PQ-2025+` and audit backend VPC origins with `updatetls probe`.
+1. **CloudFront distributions**: Verify the viewer certificate uses TLS 1.3 (`TLSv1.2_2021` or newer security policy) and test the public hostname with `updatetls scan`.
+2. **ALB / NLB listeners**: Update HTTPS listeners to a `-PQ-` security policy (`ELBSecurityPolicy-TLS13-1-2-PQ-2025+`). Classical TLS 1.2/1.3 clients automatically fall back to `X25519` / `P-256`.
+3. **Origin servers**: Run `updatetls probe` inside your EC2/ECS/EKS origin hosts to confirm the origin TLS terminator (Nginx/Envoy/OpenSSL 3.5+) also supports hybrid ML-KEM. See the [Cloud CDN Edge-to-Origin PQC Guide](/en/docs/guides/cloud-cdn-pqc-edge-to-origin/).
 
 ## Verification command
 
 ```bash
+# 1. Verify public CloudFront / ALB edge negotiation
 updatetls scan --host your-alb-domain.example.com
+
+# 2. Check active ALB listener policy via AWS CLI
+aws elbv2 describe-listeners --load-balancer-arn <alb-arn> \
+  --query 'Listeners[*].{Port:Port,SslPolicy:SslPolicy}'
 ```
+
+Expected result: `negotiatedGroup` reports `X25519MLKEM768` (or `SecP256r1MLKEM768`), while `SslPolicy` contains `-PQ-`.
 
 ## Observed & packaged versions
 

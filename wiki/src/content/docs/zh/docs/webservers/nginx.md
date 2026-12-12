@@ -65,7 +65,7 @@ Nginx 的后量子能力完全取决于实际链接的 OpenSSL 版本，因此 `
 若宿主机为 AlmaLinux 8 / Rocky 8 / Debian 11–12 / Ubuntu 20.04–24.04 且暂不能升级系统，推荐使用 `./configure --prefix=/opt/nginx-pqc --with-openssl=/usr/local/src/pqc-nginx/openssl-3.5.6` 将 OpenSSL 3.5+ **静态编译进独立目录的 `nginx` 单文件**（运行时零系统 `libssl.so` 依赖且不会被包管理器回滚，详见 [[legacy-os-custom-openssl]]）。
 
 **直接可执行入口：**
-- 按你的系统一键生成带预检与回滚的 Nginx 升级配置：[生产级后量子配置生成器](/zh/generator/?stack=nginx)
+- 按你的系统一键生成带预检与回滚的 Nginx 升级配置：[生产级后量子配置生成器](/zh/generator/?service=nginx)
 - 遇到 `X25519MLKEM768` 不生效或 `nginx -t` 报错？查看 [[nginx-pqc-troubleshooting]]
 - 同步配置 100 天 / 47 天短周期证书自动续签与无损 reload：查看 [[acme-short-lived-cert-automation]]
 - 在源站零上传核验库链接、配置与本机握手：[离线审计工作台](/zh/audit/)

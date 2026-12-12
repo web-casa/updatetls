@@ -58,7 +58,7 @@ distroRows:
       en: Verified air-gapped & non-root 0700/0600
       zh: 已实测断网与非 root 0700/0600 落盘
 generatorPreset:
-  os: debian-13
+  os: alpine-3-24
   service: nginx
 ---
 

@@ -1,0 +1,178 @@
+---
+import { findFamilyForEntry } from '../lib/wiki/families.mjs';
+import { getPkgsWorkLinks } from '../lib/wiki/external-links.mjs';
+import { LABELS } from '../lib/wiki/vocab.mjs';
+
+interface Props {
+	entryId: string;
+	topic: string;
+	locale: 'en' | 'zh';
+	index: any;
+}
+
+const { entryId, topic, locale, index } = Astro.props;
+const isZh = locale === 'zh';
+const t: any = LABELS[locale] ?? LABELS.en;
+const family = findFamilyForEntry(topic, entryId);
+
+const members = family
+	? family.ids
+			.map((id: string) => index.byKey.get(`${locale}:${id}`) ?? index.byKey.get(`en:${id}`))
+			.filter((e: any) => e && !e.noindex && !e.draft && e.title)
+	: [];
+
+const pkgsLinks = getPkgsWorkLinks(entryId, locale);
+const familyTitle = family ? (isZh ? family.zh : family.label) : '';
+---
+
+{members.length >= 2 && (
+	<section class="ut-family-card" data-family-compare={family?.id} data-pagefind-ignore aria-labelledby="ut-family-heading">
+		<div class="ut-family-card__head">
+			<h2 id="ut-family-heading">
+				{isZh ? `${familyTitle} 同家族后量子支持对比` : `${familyTitle} Version Family PQC Comparison`}
+			</h2>
+		</div>
+		<div class="ut-family-card__table-wrap">
+			<table>
+				<thead>
+					<tr>
+						<th>{isZh ? '版本' : 'Release'}</th>
+						<th>{isZh ? 'PQC 状态' : 'PQC Status'}</th>
+						<th>{isZh ? '默认/最低版本' : 'Default / Min'}</th>
+						<th>{isZh ? '证据' : 'Evidence'}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{members.map((m: any) => {
+						const isCurrent = m.id === entryId;
+						const pqcText = (m.pqcStatus && t.pqcStatus?.[m.pqcStatus]) || m.pqcStatus || '—';
+						const evText = (m.evidence && t.evidence?.[m.evidence]) || m.evidence || '—';
+						const verText = m.defaultEnabledVersion || m.minPqcVersion || '—';
+						return (
+							<tr class:list={[isCurrent && 'is-current']}>
+								<td>
+									{isCurrent ? (
+										<strong>{m.title}</strong>
+									) : (
+										<a href={m.href}>{m.title}</a>
+									)}
+								</td>
+								<td>
+									<span class="ut-pqc-chip" data-pqc={m.pqcStatus || 'unknown'}>{pqcText}</span>
+								</td>
+								<td><code>{verText}</code></td>
+								<td>{evText}</td>
+							</tr>
+						);
+					})}
+				</tbody>
+			</table>
+		</div>
+		{pkgsLinks.length > 0 && (
+			<div class="ut-family-card__pkgs">
+				<span class="ut-family-card__pkgs-label">
+					{isZh ? '完整仓库包清单与跨版本对比：' : 'Full repository packages & release diffs:'}
+				</span>
+				<div class="ut-family-card__pkgs-links">
+					{pkgsLinks.map((lk) => (
+						<a href={lk.url} target="_blank" rel="noopener noreferrer">
+							{lk.label} ↗
+						</a>
+					))}
+				</div>
+			</div>
+		)}
+	</section>
+)}
+
+<style>
+	.ut-family-card {
+		margin-top: 2rem;
+		padding: 1.25rem 1.35rem;
+		border: 1px solid var(--sl-color-hairline);
+		border-radius: 0.9rem;
+		background: var(--sl-color-bg-nav);
+	}
+	.ut-family-card__head h2 {
+		margin: 0 0 0.85rem;
+		font-size: 1.05rem;
+		font-weight: 700;
+		color: var(--sl-color-white);
+	}
+	.ut-family-card__table-wrap {
+		overflow-x: auto;
+	}
+	.ut-family-card table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.88rem;
+		margin: 0;
+	}
+	.ut-family-card th,
+	.ut-family-card td {
+		text-align: left;
+		padding: 0.55rem 0.65rem;
+		border-bottom: 1px solid var(--sl-color-hairline);
+		vertical-align: middle;
+	}
+	.ut-family-card th {
+		font-size: 0.78rem;
+		font-weight: 700;
+		color: var(--sl-color-gray-3);
+	}
+	.ut-family-card tr.is-current td {
+		background: color-mix(in srgb, var(--sl-color-accent-low) 38%, transparent);
+	}
+	.ut-family-card td code {
+		font-size: 0.8rem;
+	}
+	.ut-pqc-chip {
+		display: inline-block;
+		font-size: 0.78rem;
+		font-weight: 600;
+		padding: 0.12rem 0.5rem;
+		border-radius: 999px;
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-gray-1);
+	}
+	.ut-pqc-chip[data-pqc='default'] {
+		background: rgba(29, 140, 0, 0.14);
+		color: #1d8c00;
+	}
+	:global([data-theme='dark']) .ut-pqc-chip[data-pqc='default'] {
+		color: #96f266;
+	}
+	.ut-family-card__pkgs {
+		margin-top: 0.95rem;
+		padding-top: 0.85rem;
+		border-top: 1px dashed var(--sl-color-hairline);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.85rem;
+		font-size: 0.85rem;
+	}
+	.ut-family-card__pkgs-label {
+		color: var(--sl-color-gray-3);
+		font-weight: 600;
+	}
+	.ut-family-card__pkgs-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.ut-family-card__pkgs-links a {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.25rem 0.7rem;
+		border-radius: 999px;
+		border: 1px solid var(--sl-color-hairline);
+		background: var(--sl-color-bg);
+		color: var(--sl-color-text-accent);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.ut-family-card__pkgs-links a:hover {
+		border-color: var(--sl-color-text-accent);
+	}
+</style>

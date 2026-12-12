@@ -50,17 +50,28 @@ productFamily: aws-cloudfront
 
 ## 关键避坑与边界说明
 
-存量 ALB 监听器若停留在 `ELBSecurityPolicy-TLS13-1-2-2021-06` 不会协商 ML-KEM，需切换至 `-PQ-` 安全策略。
+- **存量 ALB 安全策略默认仍为传统协商**：停留在 `ELBSecurityPolicy-TLS13-1-2-2021-06` 或 `TLS13-1-2-Res-2021-06` 的 ALB 监听器**不会**协商 ML-KEM，必须显式切换至含 `-PQ-` 的安全策略（如 `ELBSecurityPolicy-TLS13-1-2-PQ-2025-05` 及更新策略）。
+- **边缘与回源是两段独立握手**：公网检测 CloudFront 域名显示 `X25519MLKEM768` 仅证明「浏览器 → CloudFront 边缘」已启用后量子；「CloudFront → ALB/EC2 源站」取决于源站侧的密码库与 TLS 配置。
+- **传统 CLB 不支持**：仅 CloudFront、ALB 与支持 TLS 1.3 PQ 策略的 NLB 可启用混合 ML-KEM。
 
 ## 升级与迁移建议
 
-将 ALB 监听器切换为后量子安全策略，并用 `updatetls probe` 核查 VPC 后端源站。
+1. **CloudFront 分发**：确认安全策略启用了 TLS 1.3（`TLSv1.2_2021` 及以上），并用 `updatetls scan` 实测公网边缘握手。
+2. **ALB / NLB 监听器**：切换至 `-PQ-` 后量子安全策略，旧版 TLS 1.2/1.3 客户端会自动无感回退至 `X25519` / `P-256`。
+3. **VPC 源站独立核验**：在 EC2/ECS/EKS 源站本机运行 `updatetls probe` 核对回源 TLS 能力，详见 [云厂商边缘→源站后量子实战指南](/zh/docs/guides/cloud-cdn-pqc-edge-to-origin/)。
 
 ## 实测验证命令
 
 ```bash
+# 1. 实测公网 CloudFront / ALB 边缘握手
 updatetls scan --host your-alb-domain.example.com
+
+# 2. 核对 ALB 监听器当前安全策略
+aws elbv2 describe-listeners --load-balancer-arn <alb-arn> \
+  --query 'Listeners[*].{Port:Port,SslPolicy:SslPolicy}'
 ```
+
+预期结果：`negotiatedGroup` 返回 `X25519MLKEM768`（或 `SecP256r1MLKEM768`），且 `SslPolicy` 包含 `-PQ-`。
 
 ## 版本与发行版实测记录
 

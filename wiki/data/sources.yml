@@ -391,3 +391,23 @@ sources:
     publisher: acmesh-official
     url: https://github.com/acmesh-official/acme.sh
     verifiedAt: 2026-12-12
+  src-cloudflare-origin-pq:
+    title: "Cloudflare SSL/TLS Post-Quantum Cryptography (Edge & Origin Connections)"
+    publisher: Cloudflare Docs
+    url: https://developers.cloudflare.com/ssl/post-quantum-cryptography/
+    verifiedAt: 2026-12-12
+  src-aws-alb-pq:
+    title: "AWS Elastic Load Balancing Predefined Post-Quantum TLS Security Policies"
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html
+    verifiedAt: 2026-12-12
+  src-aliyun-esa-pqc:
+    title: "Alibaba Cloud ESA Post-Quantum Encryption User Guide"
+    publisher: Alibaba Cloud
+    url: https://help.aliyun.com/zh/edge-security-acceleration/esa/user-guide/post-quantum-encryption
+    verifiedAt: 2026-12-12
+  src-gmt-tlcp-rfc8998:
+    title: "RFC 8998 (ShangMi Cipher Suites for TLS 1.3) & GM/T 0024 TLCP Reference"
+    publisher: IETF / OSCCA
+    url: https://datatracker.ietf.org/doc/html/rfc8998
+    verifiedAt: 2026-12-12

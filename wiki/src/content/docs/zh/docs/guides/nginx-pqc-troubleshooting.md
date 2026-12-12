@@ -77,7 +77,7 @@ ssl_protocols TLSv1.2 TLSv1.3;
 ssl_ecdh_curve X25519MLKEM768:SecP256r1MLKEM768:X25519:prime256v1;
 ```
 
-需要按你的发行版一键生成带预检和回滚脚本的配置文件？可直接打开 [生产级后量子配置生成器](/zh/generator/?stack=nginx)。
+需要按你的发行版一键生成带预检和回滚脚本的配置文件？可直接打开 [生产级后量子配置生成器](/zh/generator/?service=nginx)。
 
 ### 第三步：绕过 CDN 直连本机验证真实握手
 ```bash
