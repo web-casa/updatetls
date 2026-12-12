@@ -1,6 +1,6 @@
 ---
 import { buildCanonicalPath, type Lang } from '../../i18n/config';
-import { QUICK_DOMAINS, SCAN_PROTOCOLS } from './scannerConfig';
+import { QUICK_DOMAINS, getScanProtocols } from './scannerConfig';
 
 interface Props {
   lang: Lang;
@@ -11,6 +11,7 @@ interface Props {
 
 const { lang, turnstileSiteKey = '', hideCommandDeck = false } = Astro.props;
 const isZh = lang === 'zh';
+const scanProtocols = getScanProtocols(lang);
 ---
 
 <div id="probe-workbench" class:list={['max-w-[1060px] mx-auto px-4 sm:px-6', hideCommandDeck ? 'mt-7' : 'mt-10']}>
@@ -29,7 +30,7 @@ const isZh = lang === 'zh';
           role="radiogroup"
           aria-label={isZh ? '公网检测协议' : 'Public scan protocol'}
         >
-          {SCAN_PROTOCOLS.map((p, idx) => (
+          {scanProtocols.map((p, idx) => (
             <button
               type="button"
               role="radio"
@@ -103,7 +104,7 @@ const isZh = lang === 'zh';
 
         <p id="scan-boundary-note" class="sr-only">
           {isZh
-            ? '公网开放 8 项协议；内网 SSH / 数据库 / 国密 TLCP 请运行离线探针 updatetls probe。'
+            ? '公网开放 6 项协议；内网 SSH / 数据库 / 国密 TLCP 请运行离线探针 updatetls probe。'
             : 'Public scanner allows 8 TLS/QUIC protocols; audit internal services offline via updatetls probe.'}
         </p>
 
@@ -340,7 +341,7 @@ const isZh = lang === 'zh';
 <script
   define:vars={{
     isZh,
-    protocols: SCAN_PROTOCOLS,
+    protocols: scanProtocols,
     c27Base: buildCanonicalPath(lang, 'chrome-2027'),
     genHref: buildCanonicalPath(lang, 'generator'),
     auditHref: buildCanonicalPath(lang, 'audit'),

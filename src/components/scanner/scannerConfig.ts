@@ -1,3 +1,5 @@
+import type { Lang } from '../../i18n/config';
+
 export interface ScanProtocolDef {
   id: string;
   label: string;
@@ -84,3 +86,12 @@ export const SCAN_PROTOCOLS: ScanProtocolDef[] = [
 ];
 
 export const QUICK_DOMAINS = ['cloudflare.com', 'google.com', 'github.com'] as const;
+
+const ZH_HIDDEN_PROTOCOLS = new Set(['dot', 'doq']);
+
+export function getScanProtocols(lang: Lang): ScanProtocolDef[] {
+  if (lang === 'zh') {
+    return SCAN_PROTOCOLS.filter((p) => !ZH_HIDDEN_PROTOCOLS.has(p.id));
+  }
+  return SCAN_PROTOCOLS;
+}
