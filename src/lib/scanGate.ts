@@ -77,6 +77,7 @@ const ipBuckets = new Map<string, number[]>();
 const targetBuckets = new Map<string, number[]>();
 const globalTargetBuckets = new Map<string, number[]>();
 const scanCache = new Map<string, CacheEntry>();
+const inFlightScans = new Map<string, Promise<Record<string, unknown>>>();
 const consumedTurnstileTokens = new Map<string, number>();
 let activeScans = 0;
 
@@ -259,14 +260,36 @@ export function getCachedScan(cacheKey: string): { payload: unknown; ttlRemainin
 }
 
 export function setCachedScan(cacheKey: string, payload: unknown): void {
+  const now = Date.now();
+  scanCache.delete(cacheKey);
   if (scanCache.size >= CACHE_MAX_ITEMS) {
+    for (const [k, v] of scanCache.entries()) {
+      if (v.expiresAt <= now) scanCache.delete(k);
+    }
+  }
+  while (scanCache.size >= CACHE_MAX_ITEMS) {
     const oldestKey = scanCache.keys().next().value;
-    if (oldestKey) scanCache.delete(oldestKey);
+    if (!oldestKey) break;
+    scanCache.delete(oldestKey);
   }
   scanCache.set(cacheKey, {
-    expiresAt: Date.now() + CACHE_TTL_MS,
+    expiresAt: now + CACHE_TTL_MS,
     payload,
   });
+}
+
+export function getInFlightScan(cacheKey: string): Promise<Record<string, unknown>> | undefined {
+  return inFlightScans.get(cacheKey);
+}
+
+export function setInFlightScan(cacheKey: string, promise: Promise<Record<string, unknown>>): void {
+  inFlightScans.set(cacheKey, promise);
+}
+
+export function clearInFlightScan(cacheKey: string, promise: Promise<Record<string, unknown>>): void {
+  if (inFlightScans.get(cacheKey) === promise) {
+    inFlightScans.delete(cacheKey);
+  }
 }
 
 export function acquireScanSlot(): boolean {
@@ -312,9 +335,10 @@ export async function verifyTurnstileToken(token: string | undefined, clientIp: 
   }
 
   if (!secret || !siteKey || !expectedHost) {
+    console.error('[updatetls] Server Turnstile configuration is incomplete.');
     return {
       ok: false,
-      error: 'Server Turnstile configuration is incomplete (TURNSTILE_SECRET_KEY, TURNSTILE_SITE_KEY, and TURNSTILE_EXPECTED_HOSTNAME are required).',
+      error: 'Human verification service is temporarily unavailable.',
     };
   }
 

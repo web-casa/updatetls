@@ -1,5 +1,6 @@
 ---
 import { buildCanonicalPath, type Lang } from '../../i18n/config';
+import { safeJsonForScript } from '../../lib/safeJson';
 import { QUICK_DOMAINS, getScanProtocols } from './scannerConfig';
 
 interface Props {
@@ -339,14 +340,37 @@ const scanProtocols = getScanProtocols(lang);
 </div>
 
 <script
-  define:vars={{
+  type="application/json"
+  id="sc-workbench-config"
+  set:html={safeJsonForScript({
     isZh,
     protocols: scanProtocols,
     c27Base: buildCanonicalPath(lang, 'chrome-2027'),
     genHref: buildCanonicalPath(lang, 'generator'),
     auditHref: buildCanonicalPath(lang, 'audit'),
-  }}
->
+  })}
+></script>
+<script>
+  type ProtocolDef = {
+    id: string;
+    label: string;
+    zhLabel?: string;
+    prefix: string;
+    defaultPort: number;
+    placeholder: string;
+    examples?: string[];
+    hint?: string;
+    zhHint?: string;
+  };
+  const { isZh, protocols, c27Base, genHref, auditHref } = JSON.parse(
+    document.getElementById('sc-workbench-config')?.textContent || '{}'
+  ) as {
+    isZh: boolean;
+    protocols: ProtocolDef[];
+    c27Base: string;
+    genHref: string;
+    auditHref: string;
+  };
   const DEMO_BASELINE = {
     isDemo: true,
     host: 'cloudflare.com',
@@ -444,14 +468,14 @@ const scanProtocols = getScanProtocols(lang);
     protocols.flatMap((p) => [p.placeholder, ...(p.examples || [])]).map((h) => String(h).toLowerCase())
   );
 
-  function renderQuickExamples(def) {
+  function renderQuickExamples(def: ProtocolDef) {
     const list = def.examples && def.examples.length ? def.examples : [def.placeholder];
     document.querySelectorAll('[data-sc-quick-list]').forEach((wrap) => {
       wrap.textContent = '';
       const lbl = document.createElement('span');
       lbl.textContent = isZh ? '示例目标：' : 'Examples:';
       wrap.appendChild(lbl);
-      list.forEach((h) => {
+      list.forEach((h: string) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('data-sc-quick', h);
@@ -466,7 +490,7 @@ const scanProtocols = getScanProtocols(lang);
     });
   }
 
-  function selectProtocol(protoId) {
+  function selectProtocol(protoId: string) {
     const def = protocols.find((p) => p.id === protoId) || protocols[0];
     selectedProtocol = def.id;
 
@@ -487,15 +511,18 @@ const scanProtocols = getScanProtocols(lang);
     return def;
   }
 
-  function syncHostInput(val) {
+  function syncHostInput(val: string) {
     currentHost = val;
-    document.querySelectorAll('[data-sc-input]').forEach((inp) => {
+    document.querySelectorAll<HTMLInputElement>('[data-sc-input]').forEach((inp) => {
       if (inp.value !== val) inp.value = val;
     });
   }
 
-  document.querySelectorAll('[data-sc-input]').forEach((inp) => {
-    inp.addEventListener('input', (e) => syncHostInput(e.target.value));
+  document.querySelectorAll<HTMLInputElement>('[data-sc-input]').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement | null;
+      if (t) syncHostInput(t.value);
+    });
   });
 
   document.querySelectorAll('[data-sc-proto]').forEach((btn) => {
@@ -512,13 +539,13 @@ const scanProtocols = getScanProtocols(lang);
     });
   });
 
-  function setAllText(selector, text) {
+  function setAllText(selector: string, text: unknown) {
     document.querySelectorAll(selector).forEach((el) => {
       el.textContent = String(text ?? '');
     });
   }
 
-  function formatTlsVersion(raw) {
+  function formatTlsVersion(raw: unknown) {
     const s = String(raw || 'TLS');
     if (s === 'TLSv1.3') return 'TLS 1.3';
     if (s === 'TLSv1.2') return 'TLS 1.2';
@@ -527,7 +554,7 @@ const scanProtocols = getScanProtocols(lang);
     return s;
   }
 
-  function formatCipherShort(raw) {
+  function formatCipherShort(raw: unknown) {
     const s = String(raw || '—');
     if (s === 'TLS_AES_128_GCM_SHA256') return 'AES-128-GCM';
     if (s === 'TLS_AES_256_GCM_SHA384') return 'AES-256-GCM';
@@ -535,10 +562,10 @@ const scanProtocols = getScanProtocols(lang);
     return s.replace(/^TLS_/, '');
   }
 
-  function formatCdnName(raw, httpSt) {
+  function formatCdnName(raw: unknown, httpSt: unknown) {
     if (httpSt === 'failed') return isZh ? '探测未果' : 'Probe Failed';
     if (httpSt === 'skipped') return isZh ? '非网页端口' : 'Skipped';
-    if (!raw || /^no cdn/i.test(raw)) return isZh ? '源站直连' : 'Direct / No CDN';
+    if (!raw || /^no cdn/i.test(String(raw))) return isZh ? '源站直连' : 'Direct / No CDN';
     if (!isZh) return String(raw);
     const s = String(raw);
     if (/cloudflare/i.test(s)) return 'Cloudflare 边缘';
@@ -551,7 +578,7 @@ const scanProtocols = getScanProtocols(lang);
     return s.replace(/\s*Edge$/i, ' 边缘');
   }
 
-  function parseCertSubject(rawSubject, fallbackHost) {
+  function parseCertSubject(rawSubject: unknown, fallbackHost?: string) {
     const s = String(rawSubject || '').trim();
     const cnMatch = s.match(/(?:^|,\s*)CN=([^,]+)/i);
     const orgMatch = s.match(/(?:^|,\s*)O=([^,]+)/i);
@@ -563,7 +590,7 @@ const scanProtocols = getScanProtocols(lang);
     };
   }
 
-  function formatCertRole(role) {
+  function formatCertRole(role: unknown) {
     const r = String(role || '').toLowerCase();
     if (isZh) {
       if (r === 'leaf') return '站点证书';
@@ -577,7 +604,7 @@ const scanProtocols = getScanProtocols(lang);
     return 'Certificate';
   }
 
-  function formatChrome2027Summary(c27St, rawSummary) {
+  function formatChrome2027Summary(c27St: string, rawSummary?: string) {
     if (!isZh && rawSummary) return rawSummary;
     if (c27St === 'affected_all_paths' || c27St === 'observed_p256_ca') {
       return isZh
@@ -599,7 +626,7 @@ const scanProtocols = getScanProtocols(lang);
       : (rawSummary || 'Could not verify full Chrome Root Store path; inspect full report for details.');
   }
 
-  function formatWireSummary(pqcB, clsB, rawObs) {
+  function formatWireSummary(pqcB: number, clsB: number, rawObs?: string) {
     if (!isZh && rawObs) return rawObs;
     if (pqcB > 1460) {
       return isZh
@@ -614,7 +641,7 @@ const scanProtocols = getScanProtocols(lang);
     return isZh ? '已完成握手报文体积对比采样。' : 'ClientHello wire size comparison completed.';
   }
 
-  function localizeApiError(rawMsg) {
+  function localizeApiError(rawMsg: unknown) {
     const m = String(rawMsg || '');
     if (!isZh) return m || 'Observation failed.';
     if (/private|loopback|internal|reserved|ssrf/i.test(m)) return '安全限制：公网检测不支持内网或保留地址，请使用离线探针。';
@@ -632,7 +659,7 @@ const scanProtocols = getScanProtocols(lang);
     return '探测未完成，请确认目标域名与所选协议端口公网可达。';
   }
 
-  function renderResult(d, isLiveScan) {
+  function renderResult(d: any, isLiveScan: boolean) {
     const hasPqc = Boolean(d.tls?.isHybridMlKem || d.tls?.isPureMlKem);
     const c27St = d.chrome2027?.status || 'unknown';
     const c27Bad = c27St === 'affected_all_paths' || c27St === 'observed_p256_ca';
@@ -723,12 +750,12 @@ const scanProtocols = getScanProtocols(lang);
           : 'font-mono text-[19px] font-extrabold text-[#B45309] truncate';
     });
 
-    const pillPalette = {
+    const pillPalette: Record<string, string> = {
       ok: 'bg-[#E8FDE0] text-[#1D8C00]',
       warn: 'bg-[#FFFBEB] text-[#B45309]',
       bad: 'bg-[#FEF2F2] text-[#C81E1E]',
     };
-    const updatePills = (key, label, tone) => {
+    const updatePills = (key: string, label: string, tone: string) => {
       document.querySelectorAll(`[data-sc-pill="${key}"]`).forEach((el) => {
         el.textContent = label;
         el.className = `px-3 py-1 rounded-full text-[12.5px] font-bold shrink-0 ${pillPalette[tone]}`;
@@ -801,7 +828,7 @@ const scanProtocols = getScanProtocols(lang);
     if (lc && lc.status) {
       const dIss = lc.issuedValidityDays;
       const dRem = lc.daysRemaining;
-      const lcMap = {
+      const lcMap: Record<string, [string, string]> = {
         ready_47d: [isZh ? `${dIss} 天签发（余 ${dRem} 天）· 已满足 2029 47 天上限` : `${dIss}d issued (${dRem}d left) · Ready for 2029 47d cap`, 'text-[#1D8C00]'],
         ready_100d: [isZh ? `${dIss} 天签发（余 ${dRem} 天）· 符合 2027 100 天上限` : `${dIss}d issued (${dRem}d left) · Meets 2027 100d cap`, 'text-[#1D8C00]'],
         ready_200d: [isZh ? `${dIss} 天签发（余 ${dRem} 天）· 2027-03 起需缩至 ≤100 天` : `${dIss}d issued (${dRem}d left) · Must shorten ≤100d by 2027-03`, 'text-[#B45309]'],
@@ -866,8 +893,8 @@ const scanProtocols = getScanProtocols(lang);
 
     const pqcPct = `${Math.min(100, Math.max(8, Math.round((pqcB / 2000) * 100)))}%`;
     const clsPct = `${Math.min(100, Math.max(8, Math.round((clsB / 2000) * 100)))}%`;
-    document.querySelectorAll('[data-sc-pqc-bar]').forEach((b) => { b.style.width = pqcPct; });
-    document.querySelectorAll('[data-sc-cls-bar]').forEach((b) => { b.style.width = clsPct; });
+    document.querySelectorAll<HTMLElement>('[data-sc-pqc-bar]').forEach((b) => { b.style.width = pqcPct; });
+    document.querySelectorAll<HTMLElement>('[data-sc-cls-bar]').forEach((b) => { b.style.width = clsPct; });
 
     // 5. Chrome 2027 Trust Chain
     const caPillText = isZh
@@ -904,7 +931,7 @@ const scanProtocols = getScanProtocols(lang);
         listEl.appendChild(empty);
         return;
       }
-      chainNodes.forEach((c) => {
+      chainNodes.forEach((c: any) => {
         const parsed = parseCertSubject(c.subject, d.host);
         const bad = Boolean(c.isAffectedP256CAKey);
         const row = document.createElement('div');
@@ -995,7 +1022,7 @@ const scanProtocols = getScanProtocols(lang);
     // 7. Dual-Stack IPv4 / IPv6
     const ds = d.dualStack;
     if (ds) {
-      const dsShortMap = isZh
+      const dsShortMap: Record<string, string> = isZh
         ? {
             dual_stack_consistent: '双栈一致',
             dual_stack_different: '双栈差异',
@@ -1025,7 +1052,7 @@ const scanProtocols = getScanProtocols(lang);
 
       const canonicalDsEl = document.getElementById('obs-ds-pill');
       if (canonicalDsEl) {
-        const canonicalDsMap = {
+        const canonicalDsMap: Record<string, string> = {
           dual_stack_consistent: 'Dual-Stack Consistent',
           dual_stack_different: 'Dual-Stack Differences',
           dual_stack_secondary_unreachable: 'Secondary Unreachable',
@@ -1066,9 +1093,9 @@ const scanProtocols = getScanProtocols(lang);
     if (dn) {
       setAllText('[data-sc-dns-pill]', isZh ? (dn.status === 'ok' ? '解析正常' : '部分完成') : (dn.status === 'ok' ? 'Verified' : 'Partial'));
 
-      const tiles = [];
+      const tiles: Array<{ title: string; val: string; sub: string; warn: boolean; ok: boolean }> = [];
       if (dn.dnssec) {
-        const algs = [...(dn.dnssec.dsAlgorithms || []), ...(dn.dnssec.dnskeyAlgorithms || [])].map((a) => a.name);
+        const algs = [...(dn.dnssec.dsAlgorithms || []), ...(dn.dnssec.dnskeyAlgorithms || [])].map((a: any) => a.name);
         const uniq = [...new Set(algs)];
         const weak = (dn.dnssec.weakAlgorithms || []).length > 0;
         const signed = dn.dnssec.status === 'observed_ad_from_configured_resolver' || uniq.length > 0;
@@ -1209,9 +1236,9 @@ const scanProtocols = getScanProtocols(lang);
               : (isZh ? '已采样' : 'Observed'));
       setAllText('[data-sc-extra-pill]', extraStatus);
 
-      const buildExtraRows = (container) => {
+      const buildExtraRows = (container: Element) => {
         container.textContent = '';
-        const pushRow = (label, val, alert) => {
+        const pushRow = (label: string, val: unknown, alert: boolean) => {
           const r = document.createElement('div');
           r.className = alert
             ? 'p-3 rounded-xl bg-[#FEF2F2] border border-[#C81E1E]/25 text-[13.5px] text-[#C81E1E] font-semibold break-words'
@@ -1249,14 +1276,14 @@ const scanProtocols = getScanProtocols(lang);
     }
   }
 
-  function setBusy(busy) {
+  function setBusy(busy: boolean) {
     isScanning = busy;
     document.querySelectorAll('[data-sc-beam]').forEach((b) => b.classList.toggle('ut-scan-beam', busy));
-    document.querySelectorAll('[data-sc-submit]').forEach((btn) => { btn.disabled = busy; });
+    document.querySelectorAll<HTMLButtonElement>('[data-sc-submit]').forEach((btn) => { btn.disabled = busy; });
     document.querySelectorAll('[data-sc-submit-label]').forEach((lbl) => {
       lbl.textContent = busy ? (isZh ? '检测中…' : 'Scanning…') : (isZh ? '立即检测' : 'Scan Now');
     });
-    document.querySelectorAll('[data-sc-quick], [data-sc-proto]').forEach((btn) => {
+    document.querySelectorAll<HTMLButtonElement>('[data-sc-quick], [data-sc-proto]').forEach((btn) => {
       btn.disabled = busy;
       btn.classList.toggle('opacity-50', busy);
     });
@@ -1267,15 +1294,15 @@ const scanProtocols = getScanProtocols(lang);
     if (!widget) return undefined;
     const deadline = Date.now() + maxWaitMs;
     while (Date.now() < deadline) {
-      const f = document.querySelector('input[name="cf-turnstile-response"]');
+      const f = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
       if (f && f.value && f.value.trim().length > 0) return f.value.trim();
       await new Promise((r) => setTimeout(r, 150));
     }
-    const last = document.querySelector('input[name="cf-turnstile-response"]');
+    const last = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
     return last && last.value ? last.value.trim() : undefined;
   }
 
-  async function executeScan(rawHost) {
+  async function executeScan(rawHost: string) {
     const host = String(rawHost || '').trim();
     if (!host || isScanning) return;
     syncHostInput(host);
@@ -1317,7 +1344,7 @@ const scanProtocols = getScanProtocols(lang);
   document.querySelectorAll('[data-sc-form]').forEach((f) => {
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      const inp = f.querySelector('[data-sc-input]');
+      const inp = f.querySelector<HTMLInputElement>('[data-sc-input]');
       executeScan(inp ? inp.value : currentHost);
     });
   });

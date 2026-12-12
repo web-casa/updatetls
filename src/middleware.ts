@@ -9,10 +9,10 @@ export const onRequest = defineMiddleware(async ({ url, site }, next) => {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-  // Strict CSP: zero external font/analytics requests; only self + Cloudflare Turnstile widget
+  // Strict CSP: zero external font/analytics requests; zero inline executable scripts (all page scripts bundled as external modules + JSON data islands)
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+    "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     "img-src 'self' data:",

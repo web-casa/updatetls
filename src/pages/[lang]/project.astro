@@ -477,8 +477,10 @@ const copy = isZh
       const a = document.createElement('a');
       a.href = url;
       a.download = `cbom-project-${lastResult.fileName.replace(/[^a-z0-9.-]/gi, '_')}.cyclonedx.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
     });
 
     // Show clean default sample immediately on load

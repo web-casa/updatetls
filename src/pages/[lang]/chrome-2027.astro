@@ -1,6 +1,7 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { safeJsonForScript } from '../../lib/safeJson';
 import { getTurnstileSiteKey } from '../../lib/scanGate';
 import rawCqrp from '../../../data/cqrp-cosigners.json';
 
@@ -558,7 +559,15 @@ const jsonLd = {
     </div>
   </section>
 
-  <script define:vars={{ btnText: copy.btn, probingText: copy.probing, isZh }}>
+  <script
+    type="application/json"
+    id="c27-page-config"
+    set:html={safeJsonForScript({ btnText: copy.btn, probingText: copy.probing, isZh })}
+  ></script>
+  <script>
+    const { btnText, probingText, isZh } = JSON.parse(
+      document.getElementById('c27-page-config')?.textContent || '{}'
+    ) as { btnText: string; probingText: string; isZh: boolean };
     const DEMO_C27 = {
       isDemo: true,
       host: 'cloudflare.com',
@@ -612,21 +621,21 @@ const jsonLd = {
     };
 
     const form = document.getElementById('c27-form');
-    const hostInput = document.getElementById('c27-host');
-    const submitBtn = document.getElementById('c27-submit');
+    const hostInput = document.getElementById('c27-host') as HTMLInputElement | null;
+    const submitBtn = document.getElementById('c27-submit') as HTMLButtonElement | null;
     const beam = document.getElementById('c27-beam');
     const errorBox = document.getElementById('c27-error');
-    const quickBtns = Array.from(document.querySelectorAll('.c27-quick-btn'));
+    const quickBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.c27-quick-btn'));
 
     let isBusy = false;
     let reqSeq = 0;
 
-    function setText(id, val) {
+    function setText(id: string, val: unknown) {
       const el = document.getElementById(id);
       if (el) el.textContent = String(val ?? '');
     }
 
-    function parseCertSubject(rawSubject, fallbackHost) {
+    function parseCertSubject(rawSubject: unknown, fallbackHost?: string) {
       const s = String(rawSubject || '').trim();
       const cnMatch = s.match(/(?:^|,\s*)CN=([^,]+)/i);
       const orgMatch = s.match(/(?:^|,\s*)O=([^,]+)/i);
@@ -638,7 +647,7 @@ const jsonLd = {
       };
     }
 
-    function formatCertRole(role) {
+    function formatCertRole(role: unknown) {
       const r = String(role || '').toLowerCase();
       if (isZh) {
         if (r === 'leaf') return '站点证书';
@@ -652,7 +661,7 @@ const jsonLd = {
       return 'Certificate';
     }
 
-    function localizeApiError(rawMsg) {
+    function localizeApiError(rawMsg: unknown) {
       const m = String(rawMsg || '');
       if (!isZh) return m || 'Verification failed.';
       if (/private|loopback|internal|reserved|ssrf/i.test(m)) return '安全限制：公网检测不支持内网或保留地址，请使用离线探针。';
@@ -663,7 +672,7 @@ const jsonLd = {
       return '检测未完成，请确认目标域名公网 HTTPS 可达。';
     }
 
-    function setBusy(busy) {
+    function setBusy(busy: boolean) {
       isBusy = busy;
       if (beam) beam.classList.toggle('ut-scan-beam', busy);
       if (submitBtn) {
@@ -676,7 +685,7 @@ const jsonLd = {
       });
     }
 
-    function buildCertRow(node, fallbackHost) {
+    function buildCertRow(node: any, fallbackHost?: string) {
       const parsed = parseCertSubject(node.subject, fallbackHost);
       const bad = Boolean(node.isAffectedP256CAKey);
       const row = document.createElement('div');
@@ -730,7 +739,7 @@ const jsonLd = {
       return row;
     }
 
-    function renderChrome2027(d) {
+    function renderChrome2027(d: any) {
       const c = d.chrome2027;
       if (!c) return;
 
@@ -898,7 +907,7 @@ const jsonLd = {
             : (c.chromeVerifyError || 'No verified trust path could be constructed against the Chrome Root Store.');
           pathsEl.appendChild(empty);
         } else {
-          paths.forEach((p) => {
+          paths.forEach((p: any) => {
             const rootParsed = parseCertSubject(p.rootSubject, 'Root CA');
             const card = document.createElement('div');
             card.className = p.hasAffectedP256CA
@@ -933,7 +942,7 @@ const jsonLd = {
 
             const list = document.createElement('div');
             list.className = 'space-y-2.5';
-            (p.certs || []).forEach((node) => {
+            (p.certs || []).forEach((node: any) => {
               list.appendChild(buildCertRow(node, d.host));
             });
             card.appendChild(list);
@@ -994,7 +1003,7 @@ const jsonLd = {
       }
       if (servedEl) {
         servedEl.textContent = '';
-        servedNodes.forEach((node) => {
+        servedNodes.forEach((node: any) => {
           servedEl.appendChild(buildCertRow(node, d.host));
         });
       }
@@ -1006,7 +1015,7 @@ const jsonLd = {
       );
     }
 
-    async function runCheck(host) {
+    async function runCheck(host: string) {
       const cleanHost = String(host || '').trim();
       if (!cleanHost || isBusy) return;
       const mySeq = ++reqSeq;
@@ -1017,11 +1026,11 @@ const jsonLd = {
         if (!document.querySelector('.cf-turnstile')) return undefined;
         const end = Date.now() + 2800;
         while (Date.now() < end) {
-          const f = document.querySelector('input[name="cf-turnstile-response"]');
+          const f = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
           if (f && f.value && f.value.trim()) return f.value.trim();
           await new Promise((r) => setTimeout(r, 150));
         }
-        const f = document.querySelector('input[name="cf-turnstile-response"]');
+        const f = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
         return f && f.value ? f.value.trim() : undefined;
       };
       const turnstileToken = await waitTs();

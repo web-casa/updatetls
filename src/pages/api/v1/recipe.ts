@@ -47,8 +47,9 @@ export const GET: APIRoute = async ({ url }) => {
     if (err instanceof RecipeValidationError) {
       return jsonResponse({ code: err.code, error: err.message }, 400, 'no-store');
     }
+    console.error('[api/v1/recipe] internal render error:', err);
     return jsonResponse(
-      { code: 'internal_error', error: err instanceof Error ? err.message : 'failed rendering recipe' },
+      { code: 'internal_error', error: 'failed rendering recipe' },
       500,
       'no-store'
     );

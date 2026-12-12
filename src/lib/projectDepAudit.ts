@@ -78,9 +78,11 @@ function parseGoMod(text: string, fileName: string): ProjectAuditResult {
     });
   }
 
-  const reqRe = /^\s*(?:require\s+)?([a-zA-Z0-9._/-]+\.[a-zA-Z0-9._/-]+)\s+(v[^\s/]+)/gm;
-  let m: RegExpExecArray | null;
-  while ((m = reqRe.exec(text)) !== null) {
+  const lineReqRe = /^\s*(?:require\s+)?([a-zA-Z0-9._/-]+)\s+(v[^\s/]+)/;
+  for (const rawLine of text.split(/\r?\n/)) {
+    if (rawLine.length > 1024) continue;
+    const m = lineReqRe.exec(rawLine);
+    if (!m || !m[1].includes('.')) continue;
     totalDeps++;
     const pkg = m[1];
     const ver = m[2];
@@ -269,7 +271,10 @@ function parseNodeJson(text: string, fileName: string): ProjectAuditResult {
           branchUpperOnly = true;
           if (maj <= 24) definitelyAllowsLegacy = true;
         } else if (op === '>') {
-          const effectiveLo = maj + 1;
+          const hasSpecificMinorOrPatch = Boolean(
+            (m[3] && m[3] !== 'x' && m[3] !== '*') || (m[4] && m[4] !== 'x' && m[4] !== '*')
+          );
+          const effectiveLo = hasSpecificMinorOrPatch ? maj : maj + 1;
           branchLowerBound = branchLowerBound === null ? effectiveLo : Math.max(branchLowerBound, effectiveLo);
         } else {
           // >=, ^, ~, =, exact, or 24.x

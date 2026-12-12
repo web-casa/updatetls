@@ -1,6 +1,7 @@
 ---
 import AxnixLayout from '../../../layouts/AxnixLayout.astro';
 import { parseLang } from '../../../i18n/config';
+import { safeJsonForScript } from '../../../lib/safeJson';
 import {
   MATRIX_HUMAN_VERIFIED_AT,
   MATRIX_ITEMS,
@@ -271,9 +272,11 @@ const copy =
     </details>
   </section>
 
-  <script define:vars={{ isZh }}>
+  <script type="application/json" id="mx-page-config" set:html={safeJsonForScript({ isZh })}></script>
+  <script>
+    const { isZh } = JSON.parse(document.getElementById('mx-page-config')?.textContent || '{}') as { isZh: boolean };
     let curCat = 'all';
-    const searchEl = document.getElementById('mx-search');
+    const searchEl = document.getElementById('mx-search') as HTMLInputElement | null;
     const cards = Array.from(document.querySelectorAll('.mx-card'));
     const apiDrawer = document.getElementById('mx-api-drawer');
 
@@ -299,7 +302,7 @@ const copy =
     });
     if (searchEl) searchEl.addEventListener('input', filterCards);
 
-    async function loadApi(slug, openDrawer) {
+    async function loadApi(slug: string, openDrawer: boolean) {
       const path = `/api/v1/matrix?product=${encodeURIComponent(slug)}`;
       const urlEl = document.getElementById('mx-api-url');
       const preEl = document.getElementById('mx-api-pre');

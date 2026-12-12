@@ -1,17 +1,29 @@
 import type { APIRoute } from 'astro';
 import vendorsData from '../../../../data/vendors.json';
+import { validateQueryParams } from '../../../lib/apiQueryGuard';
+
+const ALLOWED_PARAMS = new Set(['vendor', 'category', 'capability']);
 
 export const GET: APIRoute = async ({ url }) => {
+  const paramErr = validateQueryParams(url.searchParams, ALLOWED_PARAMS, {
+    vendor: 64,
+    category: 32,
+    capability: 32,
+  });
+  if (paramErr) {
+    return new Response(JSON.stringify(paramErr), {
+      status: 400,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   const vendor = (url.searchParams.get('vendor') ?? '').trim().toLowerCase();
   const category = (url.searchParams.get('category') ?? '').trim().toLowerCase();
   const capability = (url.searchParams.get('capability') ?? '').trim().toLowerCase();
-
-  if (vendor.length > 64 || category.length > 32 || capability.length > 32) {
-    return new Response(JSON.stringify({ error: 'Filter parameter exceeds max length.' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-    });
-  }
 
   let items = vendorsData.vendors;
   if (vendor) items = items.filter((v) => v.slug === vendor);
@@ -37,7 +49,9 @@ export const GET: APIRoute = async ({ url }) => {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+        'Cache-Control': (vendor || category || capability) && items.length === 0
+          ? 'no-store'
+          : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
       },
     }
   );

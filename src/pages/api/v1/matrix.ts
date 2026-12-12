@@ -1,7 +1,27 @@
 import type { APIRoute } from 'astro';
 import { MATRIX_DATA_VERSION, MATRIX_ITEMS, MATRIX_UPDATED_AT } from '../../../data/pqcMatrixBilingual';
+import { validateQueryParams } from '../../../lib/apiQueryGuard';
+
+const ALLOWED_PARAMS = new Set(['category', 'product', 'status', 'verified']);
 
 export const GET: APIRoute = async ({ url }) => {
+  const paramErr = validateQueryParams(url.searchParams, ALLOWED_PARAMS, {
+    category: 32,
+    product: 64,
+    status: 32,
+    verified: 32,
+  });
+  if (paramErr) {
+    return new Response(JSON.stringify(paramErr), {
+      status: 400,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   const category = url.searchParams.get('category');
   const product = url.searchParams.get('product');
   const status = url.searchParams.get('status');
@@ -40,7 +60,9 @@ export const GET: APIRoute = async ({ url }) => {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=300, s-maxage=3600',
+        'Cache-Control': (category || product || status || verified) && items.length === 0
+          ? 'no-store'
+          : 'public, max-age=300, s-maxage=3600',
       },
     }
   );

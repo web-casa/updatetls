@@ -1,9 +1,35 @@
 import type { APIRoute } from 'astro';
 import benchmarksData from '../../../../data/benchmarks-latest.json';
 import { csvBoolean, csvNumber, csvText, safeFilenameToken } from '../../../lib/csv';
+import { validateQueryParams } from '../../../lib/apiQueryGuard';
+
+const ALLOWED_PARAMS = new Set(['format', 'stack', 'group']);
 
 export const GET: APIRoute = async ({ url }) => {
-  const format = (url.searchParams.get('format') || 'json').toLowerCase();
+  const paramErr = validateQueryParams(url.searchParams, ALLOWED_PARAMS, { format: 16, stack: 64, group: 64 });
+  if (paramErr) {
+    return new Response(JSON.stringify(paramErr), {
+      status: 400,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  const format = (url.searchParams.get('format') || 'json').trim().toLowerCase();
+  if (format !== 'json' && format !== 'csv') {
+    return new Response(JSON.stringify({ code: 'invalid_format', error: 'format must be "json" or "csv"' }), {
+      status: 400,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   const stackFilter = (url.searchParams.get('stack') || '').trim().toLowerCase();
   const groupFilter = (url.searchParams.get('group') || '').trim().toLowerCase();
 
@@ -18,6 +44,10 @@ export const GET: APIRoute = async ({ url }) => {
         r.groupId.toLowerCase() === groupFilter
     );
   }
+
+  const cacheControl = (stackFilter || groupFilter) && filtered.length === 0
+    ? 'no-store'
+    : 'public, max-age=3600, s-maxage=3600';
 
   if (format === 'csv') {
     const headers = [
@@ -76,7 +106,7 @@ export const GET: APIRoute = async ({ url }) => {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="updatetls-benchmarks-${stamp}.csv"`,
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+        'Cache-Control': cacheControl,
       },
     });
   }
@@ -85,6 +115,7 @@ export const GET: APIRoute = async ({ url }) => {
     JSON.stringify(
       {
         ...benchmarksData,
+        count: filtered.length,
         results: filtered,
       },
       null,
@@ -95,7 +126,7 @@ export const GET: APIRoute = async ({ url }) => {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+        'Cache-Control': cacheControl,
       },
     }
   );

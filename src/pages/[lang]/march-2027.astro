@@ -1,6 +1,7 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { safeJsonForScript } from '../../lib/safeJson';
 import { getTurnstileSiteKey } from '../../lib/scanGate';
 import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
 
@@ -384,10 +385,14 @@ const jsonLd = {
     </div>
   </section>
 
-  <script define:vars={{ isZh }}>
+  <script type="application/json" id="m27-page-config" set:html={safeJsonForScript({ isZh })}></script>
+  <script>
+    const { isZh } = JSON.parse(
+      document.getElementById('m27-page-config')?.textContent || '{}'
+    ) as { isZh: boolean };
     const form = document.getElementById('m27-form');
-    const input = document.getElementById('m27-input');
-    const submitBtn = document.getElementById('m27-submit');
+    const input = document.getElementById('m27-input') as HTMLInputElement | null;
+    const submitBtn = document.getElementById('m27-submit') as HTMLButtonElement | null;
     const submitLbl = document.getElementById('m27-submit-label');
     const beam = document.getElementById('m27-beam');
     const errBox = document.getElementById('m27-error');
@@ -408,20 +413,20 @@ const jsonLd = {
 
     let busy = false;
 
-    function shortCn(subject) {
+    function shortCn(subject: unknown) {
       const s = String(subject || '');
       const m = s.match(/(?:^|,\s*)CN=([^,]+)/i);
       return m ? m[1].trim() : (s.slice(0, 32) || 'CA');
     }
 
-    function setBusy(b) {
+    function setBusy(b: boolean) {
       busy = b;
       if (beam) beam.classList.toggle('ut-scan-beam', b);
       if (submitBtn) submitBtn.disabled = b;
       if (submitLbl) submitLbl.textContent = b ? (isZh ? '正在检测…' : 'Checking…') : (isZh ? '立即自查' : 'Check My Site');
     }
 
-    function localizeErr(raw) {
+    function localizeErr(raw: unknown) {
       const m = String(raw || '');
       if (!isZh) return m || 'Check failed.';
       if (/private|loopback|internal|reserved|ssrf/i.test(m)) return '公网自查仅支持公开域名，内网系统请使用离线探针。';
@@ -430,7 +435,7 @@ const jsonLd = {
       return '检测未完成，请确认该域名已开启 HTTPS 访问。';
     }
 
-    function renderScan(d) {
+    function renderScan(d: any) {
       const c27 = d.chrome2027 || {};
       const st = c27.status || 'unknown';
       const safeCount = Number(c27.safePathCount ?? 0);
@@ -439,8 +444,8 @@ const jsonLd = {
       const expiresBefore = Boolean(c27.leafExpiresBeforeEnforcement);
 
       const served = Array.isArray(c27.servedChain) ? c27.servedChain : [];
-      const leaf = served.find((c) => c.role === 'leaf') || served[0];
-      const inter = served.find((c) => c.role === 'intermediate_ca') || served[1];
+      const leaf = served.find((c: any) => c.role === 'leaf') || served[0];
+      const inter = served.find((c: any) => c.role === 'intermediate_ca') || served[1];
 
       const hostName = String(d.host || '').slice(0, 80);
       if (metaEl) {
@@ -558,7 +563,7 @@ const jsonLd = {
       }
     }
 
-    async function runCheck(rawHost) {
+    async function runCheck(rawHost: string) {
       const host = String(rawHost || '').trim().replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
       if (!host || busy) return;
       if (input) input.value = host;
@@ -569,11 +574,11 @@ const jsonLd = {
         if (!document.querySelector('.cf-turnstile')) return undefined;
         const end = Date.now() + 2800;
         while (Date.now() < end) {
-          const f = document.querySelector('input[name="cf-turnstile-response"]');
+          const f = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
           if (f && f.value && f.value.trim()) return f.value.trim();
           await new Promise((r) => setTimeout(r, 150));
         }
-        const f = document.querySelector('input[name="cf-turnstile-response"]');
+        const f = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
         return f && f.value ? f.value.trim() : undefined;
       };
       const turnstileToken = await waitTs();

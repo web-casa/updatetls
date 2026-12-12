@@ -1,6 +1,7 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { safeJsonForScript } from '../../lib/safeJson';
 import { getTurnstileSiteKey } from '../../lib/scanGate';
 import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
 
@@ -396,10 +397,14 @@ const jsonLd = {
     </div>
   </section>
 
-  <script define:vars={{ isZh }}>
+  <script type="application/json" id="ai-page-config" set:html={safeJsonForScript({ isZh })}></script>
+  <script>
+    const { isZh } = JSON.parse(
+      document.getElementById('ai-page-config')?.textContent || '{}'
+    ) as { isZh: boolean };
     const form = document.getElementById('ai-form');
-    const input = document.getElementById('ai-input');
-    const submitBtn = document.getElementById('ai-submit');
+    const input = document.getElementById('ai-input') as HTMLInputElement | null;
+    const submitBtn = document.getElementById('ai-submit') as HTMLButtonElement | null;
     const submitLbl = document.getElementById('ai-submit-label');
     const beam = document.getElementById('ai-beam');
     const errBox = document.getElementById('ai-error');
@@ -419,14 +424,14 @@ const jsonLd = {
 
     let busy = false;
 
-    function setBusy(b) {
+    function setBusy(b: boolean) {
       busy = b;
       if (beam) beam.classList.toggle('ut-scan-beam', b);
       if (submitBtn) submitBtn.disabled = b;
       if (submitLbl) submitLbl.textContent = b ? (isZh ? '正在体检…' : 'Checking…') : (isZh ? '一键体检通信安全' : 'Check Traffic Security');
     }
 
-    function localizeErr(raw) {
+    function localizeErr(raw: unknown) {
       const m = String(raw || '');
       if (!isZh) return m || 'Check failed.';
       if (/private|loopback|internal|reserved|ssrf/i.test(m)) return '公网体检仅支持公开域名，内网服务请使用离线探针。';
@@ -435,7 +440,7 @@ const jsonLd = {
       return '检测未完成，请确认该域名支持公网 HTTPS 访问。';
     }
 
-    function renderScan(d) {
+    function renderScan(d: any) {
       const hasPqc = Boolean(d.tls?.isHybridMlKem || d.tls?.isPureMlKem);
       const group = String(d.tls?.negotiatedGroup || 'Classical');
       const tlsVer = String(d.tls?.version || 'TLS').replace('TLSv', 'TLS ');
@@ -517,7 +522,7 @@ const jsonLd = {
       }
     }
 
-    async function runCheck(rawHost) {
+    async function runCheck(rawHost: string) {
       const host = String(rawHost || '').trim().replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
       if (!host || busy) return;
       if (input) input.value = host;
@@ -528,11 +533,11 @@ const jsonLd = {
         if (!document.querySelector('.cf-turnstile')) return undefined;
         const end = Date.now() + 2800;
         while (Date.now() < end) {
-          const f = document.querySelector('input[name="cf-turnstile-response"]');
+          const f = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
           if (f && f.value && f.value.trim()) return f.value.trim();
           await new Promise((r) => setTimeout(r, 150));
         }
-        const f = document.querySelector('input[name="cf-turnstile-response"]');
+        const f = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
         return f && f.value ? f.value.trim() : undefined;
       };
       const turnstileToken = await waitTs();

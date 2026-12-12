@@ -1,6 +1,7 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { safeJsonForScript } from '../../lib/safeJson';
 import { getTurnstileSiteKey } from '../../lib/scanGate';
 import { QUICK_DOMAINS } from '../../components/scanner/scannerConfig';
 
@@ -262,14 +263,22 @@ const jsonLd = {
     </div>
   </section>
 
-  <script define:vars={{ isZh, c27Base: buildCanonicalPath(lang, 'chrome-2027') }}>
+  <script
+    type="application/json"
+    id="cl-page-config"
+    set:html={safeJsonForScript({ isZh, c27Base: buildCanonicalPath(lang, 'chrome-2027') })}
+  ></script>
+  <script>
+    const { isZh, c27Base } = JSON.parse(
+      document.getElementById('cl-page-config')?.textContent || '{}'
+    ) as { isZh: boolean; c27Base: string };
     const form = document.getElementById('cl-form');
-    const hostInput = document.getElementById('cl-host');
-    const btn = document.getElementById('cl-submit');
+    const hostInput = document.getElementById('cl-host') as HTMLInputElement | null;
+    const btn = document.getElementById('cl-submit') as HTMLButtonElement | null;
     const errEl = document.getElementById('cl-err');
 
     async function waitForTurnstileToken(maxWaitMs = 2800) {
-      const read = () => document.querySelector('input[name="cf-turnstile-response"]')?.value || '';
+      const read = () => (document.querySelector('input[name="cf-turnstile-response"]') as HTMLInputElement | null)?.value || '';
       const immediate = read();
       if (immediate) return immediate;
       if (!document.querySelector('.cf-turnstile')) return '';
@@ -282,8 +291,8 @@ const jsonLd = {
       return '';
     }
 
-    function renderLifecycle(d) {
-      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    function renderLifecycle(d: any) {
+      const setText = (id: string, val: string) => { const el = document.getElementById(id); if (el) el.textContent = val; };
       setText('cl-mode', d.cached ? (isZh ? '实时实测 · 缓存' : 'LIVE · CACHED') : (isZh ? '实时实测' : 'LIVE SCAN'));
       setText('cl-target', `${d.host}:${d.port}${d.pinnedIp ? ` (${d.pinnedIp})` : ''}`);
 
@@ -301,7 +310,7 @@ const jsonLd = {
             : (isZh ? '已满足 2029-03-15 终期 47 天要求' : 'Already meets 2029-03-15 47-day cap')
         );
 
-        const map = {
+        const map: Record<string, [string, string]> = {
           ready_47d: [isZh ? '已满足 2029 47 天上限' : 'Ready for 2029 47d Cap', 'bg-[#E8FDE0] text-[#1D8C00]'],
           ready_100d: [isZh ? '符合 2027 100 天上限' : 'Meets 2027 100d Cap', 'bg-[#E8FDE0] text-[#1D8C00]'],
           ready_200d: [isZh ? '2027-03 起需缩至 ≤ 100 天' : 'Must Shorten ≤ 100d by 2027-03', 'bg-[#FFFBEB] text-[#B45309]'],
@@ -329,7 +338,7 @@ const jsonLd = {
 
       const c27St = d.chrome2027?.status || 'unknown';
       const c27El = document.getElementById('cl-c27');
-      const c27Map = {
+      const c27Map: Record<string, [string, string]> = {
         not_affected_verified: [isZh ? '不受影响（已验证）' : 'Clear (Verified)', 'text-[#1D8C00]'],
         affected_all_paths: [isZh ? '全部路径含 P-256 CA' : 'All Paths Affected', 'text-[#C81E1E]'],
         observed_p256_ca: [isZh ? '观测到 P-256 CA' : 'P-256 CA Observed', 'text-[#C81E1E]'],
@@ -347,12 +356,12 @@ const jsonLd = {
     let isChecking = false;
     let reqSeq = 0;
 
-    function setControlsDisabled(disabled) {
+    function setControlsDisabled(disabled: boolean) {
       if (btn) btn.disabled = disabled;
-      document.querySelectorAll('[data-cl-sample]').forEach((b) => { b.disabled = disabled; });
+      document.querySelectorAll<HTMLButtonElement>('[data-cl-sample]').forEach((b) => { b.disabled = disabled; });
     }
 
-    async function runCheck(host) {
+    async function runCheck(host: string) {
       if (!host || isChecking) return;
       isChecking = true;
       const mySeq = ++reqSeq;

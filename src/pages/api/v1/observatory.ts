@@ -1,9 +1,34 @@
 import type { APIRoute } from 'astro';
 import observatoryData from '../../../../data/observatory-latest.json';
 import { csvBoolean, csvNumber, csvText, safeFilenameToken } from '../../../lib/csv';
+import { validateQueryParams } from '../../../lib/apiQueryGuard';
+
+const ALLOWED_PARAMS = new Set(['format']);
 
 export const GET: APIRoute = async ({ url }) => {
+  const paramErr = validateQueryParams(url.searchParams, ALLOWED_PARAMS, { format: 16 });
+  if (paramErr) {
+    return new Response(JSON.stringify(paramErr), {
+      status: 400,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   const format = (url.searchParams.get('format') ?? 'json').trim().toLowerCase();
+  if (format !== 'json' && format !== 'csv') {
+    return new Response(JSON.stringify({ code: 'invalid_format', error: 'format must be "json" or "csv"' }), {
+      status: 400,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
 
   if (format === 'csv') {
     const header = [

@@ -3,12 +3,15 @@ import {
   acquireScanSlot,
   checkPreGateRateLimit,
   checkTargetRateLimit,
+  clearInFlightScan,
   extractTrustedClientIp,
   getCachedScan,
+  getInFlightScan,
   isPublicScannerEnabled,
   normalizeScanTarget,
   releaseScanSlot,
   setCachedScan,
+  setInFlightScan,
   verifyTurnstileToken,
 } from '../../lib/scanGate';
 import { GoScanError, runGoUnifiedScan } from '../../lib/goBridge';
@@ -221,7 +224,30 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
   }
 
-  // 6. Bounded global concurrency slot (fail fast 503 when saturated)
+  // 6. Singleflight coalescing for identical in-flight targets (prevents cache-stampede slot exhaustion)
+  const inFlight = getInFlightScan(target.cacheKey);
+  if (inFlight) {
+    try {
+      const result = await inFlight;
+      return new Response(JSON.stringify({ ...result, cached: true }), {
+        status: 200,
+        headers: NO_STORE_HEADERS,
+      });
+    } catch (err) {
+      if (err instanceof GoScanError) {
+        return new Response(JSON.stringify({ error: err.publicMessage }), {
+          status: err.status,
+          headers: NO_STORE_HEADERS,
+        });
+      }
+      return new Response(JSON.stringify({ error: 'TLS observation failed.' }), {
+        status: 502,
+        headers: NO_STORE_HEADERS,
+      });
+    }
+  }
+
+  // 7. Bounded global concurrency slot (fail fast 503 when saturated)
   if (!acquireScanSlot()) {
     return new Response(
       JSON.stringify({ error: 'Probe engine is currently at capacity. Please retry in a few seconds.' }),
@@ -235,11 +261,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     );
   }
 
+  const probePromise = runGoUnifiedScan(target.hostPort, undefined, {
+    protocol: target.protocol,
+    isDefaultProtocol: target.isDefaultProtocol,
+  });
+  setInFlightScan(target.cacheKey, probePromise);
+
   try {
-    const result = await runGoUnifiedScan(target.hostPort, request.signal, {
-      protocol: target.protocol,
-      isDefaultProtocol: target.isDefaultProtocol,
-    });
+    const result = await probePromise;
     // Never cache partial/budget-exhausted observations for 5 minutes (Codex P1-1)
     if (result.budgetExhausted !== true) {
       setCachedScan(target.cacheKey, result);
@@ -260,6 +289,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       headers: NO_STORE_HEADERS,
     });
   } finally {
+    clearInFlightScan(target.cacheKey, probePromise);
     releaseScanSlot();
   }
 };

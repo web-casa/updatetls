@@ -5,7 +5,7 @@
  */
 export function csvText(val: unknown): string {
   const raw = val == null ? '' : String(val);
-  const safe = /^[\s\t]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  const safe = /^(?:[\s\t]*[=+\-@]|[\t\r])/.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
   }

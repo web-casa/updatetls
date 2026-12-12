@@ -535,8 +535,10 @@ updatetls fleet-summary --dir ./fleet-reports --format csv > fleet-inventory.csv
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
     }
 
     filesInput?.addEventListener('change', async () => {

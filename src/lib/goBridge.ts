@@ -353,7 +353,7 @@ export function runGoUnifiedScan(
     args.push('--protocol', opts.protocol);
   }
   return new Promise((resolve, reject) => {
-    const child = execFile(
+    execFile(
       binPath,
       args,
       {
@@ -397,15 +397,5 @@ export function runGoUnifiedScan(
         }
       }
     );
-
-    if (signal) {
-      signal.addEventListener(
-        'abort',
-        () => {
-          child.kill('SIGTERM');
-        },
-        { once: true }
-      );
-    }
   });
 }

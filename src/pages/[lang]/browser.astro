@@ -1,6 +1,7 @@
 ---
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, parseLang } from '../../i18n/config';
+import { safeJsonForScript } from '../../lib/safeJson';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
@@ -306,16 +307,24 @@ proxy_set_header X-CF-TLS-Curve            "";`,
     </div>
   </section>
 
-  <script define:vars={{ isZh, recheckText: copy.recheckBtn, checkingText: copy.checkingBtn }}>
+  <script
+    type="application/json"
+    id="br-page-config"
+    set:html={safeJsonForScript({ isZh, recheckText: copy.recheckBtn, checkingText: copy.checkingBtn })}
+  ></script>
+  <script>
+    const { isZh, recheckText, checkingText } = JSON.parse(
+      document.getElementById('br-page-config')?.textContent || '{}'
+    ) as { isZh: boolean; recheckText: string; checkingText: string };
     const beam = document.getElementById('br-beam');
-    const recheckBtn = document.getElementById('br-recheck');
+    const recheckBtn = document.getElementById('br-recheck') as HTMLButtonElement | null;
 
-    function setText(id, val) {
+    function setText(id: string, val: unknown) {
       const el = document.getElementById(id);
       if (el) el.textContent = String(val ?? '');
     }
 
-    function formatCipherShort(raw) {
+    function formatCipherShort(raw: unknown) {
       const s = String(raw || '');
       if (!s || s === 'unknown') return '';
       if (s === 'TLS_AES_128_GCM_SHA256') return 'AES-128-GCM';
@@ -324,7 +333,7 @@ proxy_set_header X-CF-TLS-Curve            "";`,
       return s.replace(/^TLS_/, '');
     }
 
-    function parseFriendlyUa(uaRaw) {
+    function parseFriendlyUa(uaRaw: unknown) {
       const ua = String(uaRaw || '');
       let browser = isZh ? '当前浏览器' : 'Current Browser';
       let verNum = 0;

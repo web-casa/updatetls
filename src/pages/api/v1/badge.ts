@@ -7,6 +7,9 @@ import {
   renderStatusBadgeSvg,
   type BadgeTone,
 } from '../../../lib/badgeSvg';
+import { validateQueryParams } from '../../../lib/apiQueryGuard';
+
+const ALLOWED_PARAMS = new Set(['host', 'metric']);
 
 interface BadgeRecord {
   host: string;
@@ -50,7 +53,7 @@ for (const v of vendorsData.vendors) {
       scannedAt: obs.scannedAt,
       negotiatedGroup: obs.negotiatedGroup || '',
       isHybridMlKem: Boolean(obs.isHybridMlKem),
-      isPureMlKem: false,
+      isPureMlKem: Boolean((obs as Record<string, unknown>).isPureMlKem),
       chrome2027Status: obs.chrome2027Status || 'unknown',
       lifecycleStatus: obs.lifecycleStatus || 'unknown',
       issuedValidityDays: Number(obs.issuedValidityDays || 0),
@@ -67,6 +70,15 @@ const SANDBOX_SVG_HEADERS = {
 };
 
 export const GET: APIRoute = async ({ url }) => {
+  const paramErr = validateQueryParams(url.searchParams, ALLOWED_PARAMS, { host: 256, metric: 32 });
+  if (paramErr) {
+    const svg = renderStatusBadgeSvg('UpdateTLS', 'invalid query', 'neutral');
+    return new Response(svg, {
+      status: 400,
+      headers: { ...SANDBOX_SVG_HEADERS, 'Cache-Control': 'no-store' },
+    });
+  }
+
   const rawHost = (url.searchParams.get('host') ?? '').trim().toLowerCase().replace(/\.$/, '');
   const metric = (url.searchParams.get('metric') ?? 'pqc').trim().toLowerCase();
 
@@ -85,7 +97,7 @@ export const GET: APIRoute = async ({ url }) => {
     const svg = renderStatusBadgeSvg(label, 'unscanned', 'neutral');
     return new Response(svg, {
       status: 200,
-      headers: { ...SANDBOX_SVG_HEADERS, 'Cache-Control': 'public, max-age=60, s-maxage=300' },
+      headers: { ...SANDBOX_SVG_HEADERS, 'Cache-Control': 'no-store' },
     });
   }
 
