@@ -21,7 +21,7 @@ export interface ScanProtocolDef {
   examples: string[];
 }
 
-export const DEFAULT_SCAN_HOST = 'github.com';
+export const DEFAULT_SCAN_HOST = 'cloudflare.com';
 
 export const QUICK_EXAMPLE_SITES: readonly QuickExampleSite[] = [
   {
@@ -39,6 +39,22 @@ export const QUICK_EXAMPLE_SITES: readonly QuickExampleSite[] = [
     badgeEn: 'PQC + 2027 OK',
     hintZh: 'PQC 已启用（X25519MLKEM768）· Chrome 2027 信任链正常',
     hintEn: 'PQC active (X25519MLKEM768) · Chrome 2027 trust chain OK',
+  },
+  {
+    host: 'youtube.com',
+    tone: 'safe',
+    badgeZh: '双安全',
+    badgeEn: 'PQC + 2027 OK',
+    hintZh: 'PQC 已启用（X25519MLKEM768）· Chrome 2027 信任链正常',
+    hintEn: 'PQC active (X25519MLKEM768) · Chrome 2027 trust chain OK',
+  },
+  {
+    host: 'cloudflare.com',
+    tone: 'warn',
+    badgeZh: '2027 风险',
+    badgeEn: '2027 CA Risk',
+    hintZh: 'PQC 已启用（X25519MLKEM768）· 但 Chrome 2027 证书链含 P-256 中间 CA',
+    hintEn: 'PQC active (X25519MLKEM768) · Chrome 2027 P-256 intermediate CA at risk',
   },
   {
     host: 'amazon.com',
@@ -64,7 +80,56 @@ export const QUICK_EXAMPLE_SITES: readonly QuickExampleSite[] = [
     hintZh: '未启用后量子加密（X25519）· 且 Chrome 2027 证书链受影响',
     hintEn: 'No PQC encryption (X25519) · Chrome 2027 P-256 CA chain at risk',
   },
+  {
+    host: 'cambridge.org',
+    tone: 'danger',
+    badgeZh: '双重风险',
+    badgeEn: 'High Risk',
+    hintZh: '未启用后量子加密（X25519）· 且 Chrome 2027 证书链受影响',
+    hintEn: 'No PQC encryption (X25519) · Chrome 2027 P-256 CA chain at risk',
+  },
 ] as const;
+
+export const PROTOCOL_EXAMPLE_SITES: Record<string, readonly QuickExampleSite[]> = {
+  https: QUICK_EXAMPLE_SITES,
+  dot: [
+    { host: 'dns.google', tone: 'safe', badgeZh: 'DoT 853', badgeEn: 'DoT 853', hintZh: 'Google Public DNS over TLS (853)', hintEn: 'Google Public DNS over TLS (853)' },
+    { host: 'one.one.one.one', tone: 'safe', badgeZh: 'DoT 853', badgeEn: 'DoT 853', hintZh: 'Cloudflare DNS over TLS (853)', hintEn: 'Cloudflare DNS over TLS (853)' },
+    { host: 'dns.quad9.net', tone: 'warn', badgeZh: 'DoT 853', badgeEn: 'DoT 853', hintZh: 'Quad9 DNS over TLS (853)', hintEn: 'Quad9 DNS over TLS (853)' },
+  ],
+  doq: [
+    { host: 'dns.adguard-dns.com', tone: 'warn', badgeZh: 'DoQ 853', badgeEn: 'DoQ 853', hintZh: 'AdGuard DNS over QUIC (853)', hintEn: 'AdGuard DNS over QUIC (853)' },
+    { host: 'dns.nextdns.io', tone: 'warn', badgeZh: 'DoQ 853', badgeEn: 'DoQ 853', hintZh: 'NextDNS over QUIC (853)', hintEn: 'NextDNS over QUIC (853)' },
+  ],
+  'smtp-starttls': [
+    { host: 'smtp.gmail.com', tone: 'safe', badgeZh: 'STARTTLS 587', badgeEn: 'STARTTLS 587', hintZh: 'Gmail SMTP STARTTLS (587)', hintEn: 'Gmail SMTP STARTTLS (587)' },
+    { host: 'smtp.qq.com', tone: 'warn', badgeZh: 'STARTTLS 587', badgeEn: 'STARTTLS 587', hintZh: 'QQ Mail SMTP STARTTLS (587)', hintEn: 'QQ Mail SMTP STARTTLS (587)' },
+    { host: 'smtp.mail.me.com', tone: 'warn', badgeZh: 'STARTTLS 587', badgeEn: 'STARTTLS 587', hintZh: 'iCloud SMTP STARTTLS (587)', hintEn: 'iCloud SMTP STARTTLS (587)' },
+    { host: 'smtp.office365.com', tone: 'warn', badgeZh: 'STARTTLS 587', badgeEn: 'STARTTLS 587', hintZh: 'Microsoft 365 SMTP STARTTLS (587)', hintEn: 'Microsoft 365 SMTP STARTTLS (587)' },
+  ],
+  smtps: [
+    { host: 'smtp.gmail.com', tone: 'safe', badgeZh: 'SMTPS 465', badgeEn: 'SMTPS 465', hintZh: 'Gmail SMTPS Implicit TLS (465)', hintEn: 'Gmail SMTPS Implicit TLS (465)' },
+    { host: 'smtp.qq.com', tone: 'warn', badgeZh: 'SMTPS 465', badgeEn: 'SMTPS 465', hintZh: 'QQ Mail SMTPS (465)', hintEn: 'QQ Mail SMTPS (465)' },
+    { host: 'smtp.163.com', tone: 'warn', badgeZh: 'SMTPS 465', badgeEn: 'SMTPS 465', hintZh: '163 Mail SMTPS (465)', hintEn: '163 Mail SMTPS (465)' },
+    { host: 'smtp.mail.me.com', tone: 'warn', badgeZh: 'SMTPS 465', badgeEn: 'SMTPS 465', hintZh: 'iCloud SMTPS (465)', hintEn: 'iCloud SMTPS (465)' },
+  ],
+  'imap-starttls': [
+    { host: 'imap.qq.com', tone: 'warn', badgeZh: 'IMAP 143', badgeEn: 'IMAP 143', hintZh: 'QQ Mail IMAP STARTTLS (143)', hintEn: 'QQ Mail IMAP STARTTLS (143)' },
+    { host: 'imap.163.com', tone: 'warn', badgeZh: 'IMAP 143', badgeEn: 'IMAP 143', hintZh: '163 Mail IMAP STARTTLS (143)', hintEn: '163 Mail IMAP STARTTLS (143)' },
+    { host: 'imap.yandex.com', tone: 'warn', badgeZh: 'IMAP 143', badgeEn: 'IMAP 143', hintZh: 'Yandex IMAP STARTTLS (143)', hintEn: 'Yandex IMAP STARTTLS (143)' },
+  ],
+  imaps: [
+    { host: 'imap.gmail.com', tone: 'safe', badgeZh: 'IMAPS 993', badgeEn: 'IMAPS 993', hintZh: 'Gmail IMAPS (993)', hintEn: 'Gmail IMAPS (993)' },
+    { host: 'imap.qq.com', tone: 'warn', badgeZh: 'IMAPS 993', badgeEn: 'IMAPS 993', hintZh: 'QQ Mail IMAPS (993)', hintEn: 'QQ Mail IMAPS (993)' },
+    { host: 'imap.163.com', tone: 'warn', badgeZh: 'IMAPS 993', badgeEn: 'IMAPS 993', hintZh: '163 Mail IMAPS (993)', hintEn: '163 Mail IMAPS (993)' },
+    { host: 'imap.mail.me.com', tone: 'warn', badgeZh: 'IMAPS 993', badgeEn: 'IMAPS 993', hintZh: 'iCloud IMAPS (993)', hintEn: 'iCloud IMAPS (993)' },
+  ],
+  pop3s: [
+    { host: 'pop.gmail.com', tone: 'safe', badgeZh: 'POP3S 995', badgeEn: 'POP3S 995', hintZh: 'Gmail POP3S (995)', hintEn: 'Gmail POP3S (995)' },
+    { host: 'pop.qq.com', tone: 'warn', badgeZh: 'POP3S 995', badgeEn: 'POP3S 995', hintZh: 'QQ Mail POP3S (995)', hintEn: 'QQ Mail POP3S (995)' },
+    { host: 'pop.163.com', tone: 'warn', badgeZh: 'POP3S 995', badgeEn: 'POP3S 995', hintZh: '163 Mail POP3S (995)', hintEn: '163 Mail POP3S (995)' },
+  ],
+};
 
 export const QUICK_DOMAINS: readonly string[] = QUICK_EXAMPLE_SITES.map((s) => s.host);
 

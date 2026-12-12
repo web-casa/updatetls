@@ -248,7 +248,7 @@ const jsonLd = {
                     {isZh ? '示例数据' : 'DEMO'}
                   </span>
                   <span id="c27-target-meta" class="font-mono text-[13.5px] text-[#5E5E5E]">
-                    {isZh ? 'github.com:443 · 节点 20.6.7.17' : 'github.com:443 · IP 20.6.7.17'}
+                    {isZh ? 'cloudflare.com:443 · 节点 104.16.132.229' : 'cloudflare.com:443 · IP 104.16.132.229'}
                   </span>
                 </div>
                 <span id="c27-status-pill" class="px-3.5 py-1 rounded-full bg-[#C81E1E] text-white text-[13px] font-bold shrink-0">
@@ -562,14 +562,14 @@ const jsonLd = {
     ) as { btnText: string; probingText: string; isZh: boolean };
     const DEMO_C27 = {
       isDemo: true,
-      host: 'github.com',
+      host: 'cloudflare.com',
       port: 443,
-      pinnedIp: '20.6.7.17',
-      edgeVsOrigin: { hsts: 'enabled', httpProbeStatus: 'ok', cdnDetected: '', originVisibilityWarning: false },
+      pinnedIp: '104.16.132.229',
+      edgeVsOrigin: { hsts: 'enabled', httpProbeStatus: 'ok', cdnDetected: 'Cloudflare Edge', originVisibilityWarning: true },
       certificateLifecycle: {
         status: 'ready_100d',
         issuedValidityDays: 90,
-        daysRemaining: 46,
+        daysRemaining: 58,
         applicableCapDays: 200,
         compliantWithApplicableCap: true,
       },
@@ -587,7 +587,7 @@ const jsonLd = {
         verifiedPaths: [
           {
             chainIndex: 1,
-            rootSubject: 'CN=Sectigo Public Server Authentication Root E46, O=Sectigo Limited',
+            rootSubject: 'CN=GTS Root R4, O=Google Trust Services LLC',
             rootKeyDetail: 'ECDSA P-384',
             hasAffectedP256CA: true,
             hasChromeConstraints: false,
@@ -595,19 +595,19 @@ const jsonLd = {
               totalObserved: 2,
               verifiedCount: 2,
               constraintEligibleCount: 2,
-              distinctOperators: ['DigiCert', "Let's Encrypt"],
-              snapshotVersion: '99.6',
+              distinctOperators: ['Google', 'Cloudflare'],
+              snapshotVersion: '45',
             },
             certs: [
-              { depth: 0, role: 'leaf', subject: 'CN=github.com', keyDetail: 'ECDSA P-256', notAfter: '2027-01-27T23:59:59Z', isAffectedP256CAKey: false },
-              { depth: 1, role: 'intermediate_ca', subject: 'CN=Sectigo Public Server Authentication CA DV E36, O=Sectigo Limited', keyDetail: 'ECDSA P-256', notAfter: '2036-03-21T23:59:59Z', isAffectedP256CAKey: true },
-              { depth: 2, role: 'root_ca', subject: 'CN=Sectigo Public Server Authentication Root E46, O=Sectigo Limited', keyDetail: 'ECDSA P-384', notAfter: '2046-03-21T23:59:59Z', isAffectedP256CAKey: false },
+              { depth: 0, role: 'leaf', subject: 'CN=cloudflare.com', keyDetail: 'ECDSA P-256', notAfter: '2027-02-25T23:59:59Z', isAffectedP256CAKey: false },
+              { depth: 1, role: 'intermediate_ca', subject: 'CN=WE1, O=Google Trust Services', keyDetail: 'ECDSA P-256', notAfter: '2029-02-20T14:00:00Z', isAffectedP256CAKey: true },
+              { depth: 2, role: 'root_ca', subject: 'CN=GTS Root R4, O=Google Trust Services LLC', keyDetail: 'ECDSA P-384', notAfter: '2036-06-22T00:00:00Z', isAffectedP256CAKey: false },
             ],
           },
         ],
         servedChain: [
-          { depth: 0, role: 'leaf', subject: 'CN=github.com', keyDetail: 'ECDSA P-256', notAfter: '2027-01-27T23:59:59Z', isAffectedP256CAKey: false },
-          { depth: 1, role: 'intermediate_ca', subject: 'CN=Sectigo Public Server Authentication CA DV E36, O=Sectigo Limited', keyDetail: 'ECDSA P-256', notAfter: '2036-03-21T23:59:59Z', isAffectedP256CAKey: true },
+          { depth: 0, role: 'leaf', subject: 'CN=cloudflare.com', keyDetail: 'ECDSA P-256', notAfter: '2027-02-25T23:59:59Z', isAffectedP256CAKey: false },
+          { depth: 1, role: 'intermediate_ca', subject: 'CN=WE1, O=Google Trust Services', keyDetail: 'ECDSA P-256', notAfter: '2029-02-20T14:00:00Z', isAffectedP256CAKey: true },
         ],
       },
     };

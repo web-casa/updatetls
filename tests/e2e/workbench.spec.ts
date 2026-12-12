@@ -673,26 +673,27 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     }
   });
 
-  test('Homepage 5 example badges (green/orange/red), default github.com, HTTPS protocol round-trip & Hero bloom three-tone sync', async ({ page }) => {
+  test('Homepage 8 example badges (green/orange/red), default cloudflare.com, multi-protocol badged examples, two-line verdict & Hero bloom sync', async ({ page }) => {
     await page.goto('/zh/', { waitUntil: 'networkidle' });
 
-    // Default input is github.com and initial Hero bloom reflects danger tone
-    await expect(page.locator('#scan-host-input')).toHaveValue('github.com');
-    await expect(page.locator('#hero-command-stage')).toHaveAttribute('data-scan-tone', 'danger');
-    await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'danger');
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone="safe"]')).toHaveCount(2);
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone="warn"]')).toHaveCount(2);
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(1);
+    // Default input is cloudflare.com and initial Hero bloom reflects warn tone (PQC active + Chrome 2027 CA risk)
+    await expect(page.locator('#scan-host-input')).toHaveValue('cloudflare.com');
+    await expect(page.locator('#hero-command-stage')).toHaveAttribute('data-scan-tone', 'warn');
+    await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'warn');
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="safe"]')).toHaveCount(3);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="warn"]')).toHaveCount(3);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(2);
 
-    // Switching to SMTP and back to HTTPS preserves all 5 badged example buttons
+    // Switching to SMTP renders unified badged SMTP examples, and switching back to HTTPS restores all 8 badged sites
     await page.locator('[data-scan-protocol="smtp-starttls"]').click();
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone]')).toHaveCount(0);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone]')).toHaveCount(4);
+    await expect(page.locator('[data-sc-quick-list]')).toContainText('STARTTLS 587');
     await page.locator('[data-scan-protocol="https"]').click();
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone="safe"]')).toHaveCount(2);
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone="warn"]')).toHaveCount(2);
-    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(1);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="safe"]')).toHaveCount(3);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="warn"]')).toHaveCount(3);
+    await expect(page.locator('[data-sc-quick-list] [data-example-tone="danger"]')).toHaveCount(2);
 
-    // Intercept /api/scan to verify safe (green) -> warn (orange) -> danger (red) Hero bloom & verdict sync
+    // Intercept /api/scan to verify safe (green) -> warn (orange) -> danger (red) Hero bloom & two-line verdict sync
     let nextPayload: Record<string, unknown> = {};
     await page.route('**/api/scan', async (route) => {
       await route.fulfill({
@@ -727,9 +728,10 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     await page.locator('[data-sc-quick="amazon.com"]').click();
     await expect(page.locator('#hero-command-stage')).toHaveAttribute('data-scan-tone', 'warn');
     await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'warn');
-    await expect(page.locator('[data-sc-verdict-title]')).toContainText('存在截获解密风险');
+    await expect(page.locator('[data-sc-verdict-title]')).toContainText('未启用后量子加密');
+    await expect(page.locator('[data-sc-verdict-sub]')).toContainText('截获解密风险');
 
-    // 3) Red (danger): No PQC + Chrome 2027 affected
+    // 3) Red (danger): No PQC + Chrome 2027 affected (two-line headline)
     nextPayload = {
       schema: 'updatetls.scan.v1',
       host: 'github.com',
@@ -741,6 +743,7 @@ test.describe('Bilingual Starlight Wiki Knowledge Base, 301 Redirects & Version 
     await page.locator('[data-sc-quick="github.com"]').click();
     await expect(page.locator('#hero-command-stage')).toHaveAttribute('data-scan-tone', 'danger');
     await expect(page.locator('[data-sc-verdict-banner]')).toHaveAttribute('data-tone', 'danger');
-    await expect(page.locator('[data-sc-verdict-title]')).toContainText('双重高危');
+    await expect(page.locator('[data-sc-verdict-title]')).toContainText('双重高危：未启用后量子加密（X25519）');
+    await expect(page.locator('[data-sc-verdict-sub]')).toContainText('且受 Chrome 2027 停信影响');
   });
 });

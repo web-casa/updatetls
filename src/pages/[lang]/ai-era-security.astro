@@ -91,7 +91,7 @@ const jsonLd = {
   <!-- =================================================================== -->
   <!-- Dark Obsidian Contrast Hero + Instant AI-Era Traffic Scorecard      -->
   <!-- =================================================================== -->
-  <section id="ai-hero" data-scan-tone="danger" class="ax-hero-dark-bloom relative overflow-hidden bg-[#111214] text-white pt-14 pb-24">
+  <section id="ai-hero" data-scan-tone="warn" class="ax-hero-dark-bloom relative overflow-hidden bg-[#111214] text-white pt-14 pb-24">
     <div
       class="pointer-events-none absolute inset-0 opacity-20"
       style="background-image: linear-gradient(to right, rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.07) 1px, transparent 1px); background-size: 56px 56px;"
@@ -172,10 +172,10 @@ const jsonLd = {
                 <span id="ai-meta" class="font-mono text-[13.5px] text-[#5E5E5E]">github.com · TLS 1.3</span>
               </div>
 
-              <h2 id="ai-headline" class="text-[22px] sm:text-[25px] font-extrabold tracking-tight text-[#141414] leading-snug">
+              <h2 id="ai-headline" class="text-[21px] sm:text-[24px] font-extrabold tracking-tight text-[#141414] leading-[1.35] whitespace-pre-line">
                 {isZh
-                  ? '尚未开启抗量子加密：能防当下窃听，但无法抵御“先截获密文、后批量解密”'
-                  : 'Post-quantum key exchange not active: vulnerable to Harvest-Now-Decrypt-Later capture'}
+                  ? '尚未开启抗量子加密（X25519）\n无法抵御“先截获密文、后批量解密”风险'
+                  : 'Post-quantum key exchange not active (X25519)\nVulnerable to Harvest-Now-Decrypt-Later capture'}
               </h2>
 
               <p id="ai-advice" class="text-[14.5px] text-[#454545] leading-relaxed">
@@ -475,7 +475,9 @@ const jsonLd = {
           badgeEl.className = 'px-3 py-1 rounded-full bg-white text-[#B45309] border border-[#B45309]/25 text-[13px] font-extrabold';
           badgeEl.textContent = isZh ? '⚠ 传统加密阶段 · 建议免费升级' : '⚠ Classical Only · Free Upgrade Recommended';
         }
-        if (headlineEl) headlineEl.textContent = isZh ? '尚未开启抗量子加密：能防当下明文窃听，但无法抵御“先截获密文、后批量解密”' : 'Post-quantum key exchange not active: vulnerable to Harvest-Now-Decrypt-Later capture';
+        if (headlineEl) headlineEl.textContent = isZh
+          ? `未启用后量子加密（${group}）\n无法抵御“先截获密文、后批量解密”风险`
+          : `No post-quantum key exchange (${group})\nVulnerable to Harvest-Now-Decrypt-Later capture`;
         if (adviceEl) adviceEl.textContent = isZh ? `当前连接协商为传统算法（${group}）。可点击右侧按钮免费生成兼容老设备的混合后量子配置，10 分钟完成无感升级。` : `Currently negotiating classical ${group}. Generate a free drop-in hybrid PQC config with 100% legacy browser compatibility.`;
       }
 

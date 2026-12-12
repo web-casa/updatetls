@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SCAN_HOST,
+  PROTOCOL_EXAMPLE_SITES,
   QUICK_DOMAINS,
   QUICK_EXAMPLE_SITES,
   computeBrowserTlsTone,
@@ -10,20 +11,35 @@ import {
   computeOverallScanTone,
 } from '../src/components/scanner/scannerConfig.ts';
 
-test('QUICK_EXAMPLE_SITES exposes 5 canonical green/orange/red domains and defaults to github.com', () => {
-  assert.equal(DEFAULT_SCAN_HOST, 'github.com');
-  assert.equal(QUICK_EXAMPLE_SITES.length, 5);
+test('QUICK_EXAMPLE_SITES exposes 8 canonical green/orange/red domains, defaults to cloudflare.com, and covers all protocols', () => {
+  assert.equal(DEFAULT_SCAN_HOST, 'cloudflare.com');
+  assert.equal(QUICK_EXAMPLE_SITES.length, 8);
   assert.deepEqual(
     QUICK_EXAMPLE_SITES.map((s) => `${s.host}:${s.tone}`),
     [
       'google.com:safe',
       'microsoft.com:safe',
+      'youtube.com:safe',
+      'cloudflare.com:warn',
       'amazon.com:warn',
       'netflix.com:warn',
       'github.com:danger',
+      'cambridge.org:danger',
     ]
   );
-  assert.deepEqual(QUICK_DOMAINS, ['google.com', 'microsoft.com', 'amazon.com', 'netflix.com', 'github.com']);
+  assert.deepEqual(QUICK_DOMAINS, [
+    'google.com',
+    'microsoft.com',
+    'youtube.com',
+    'cloudflare.com',
+    'amazon.com',
+    'netflix.com',
+    'github.com',
+    'cambridge.org',
+  ]);
+  for (const proto of ['https', 'dot', 'doq', 'smtp-starttls', 'smtps', 'imap-starttls', 'imaps', 'pop3s']) {
+    assert.ok((PROTOCOL_EXAMPLE_SITES[proto]?.length || 0) >= 2, `missing badged examples for ${proto}`);
+  }
 });
 
 test('computeOverallScanTone classifies safe, warn, and danger deterministically', () => {
