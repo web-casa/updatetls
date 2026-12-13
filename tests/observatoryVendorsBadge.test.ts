@@ -70,6 +70,46 @@ test('data/observatory-latest.json is internally consistent and reproducible fro
   assert.equal(doc.metadata.evaluatedCount, doc.summary.pqcHybrid.den);
 });
 
+test('data/observatory-cn-latest.json is internally consistent and matches data/cn-500-sources.csv', () => {
+  const csvLines = fs
+    .readFileSync(path.join(ROOT, 'data/cn-500-sources.csv'), 'utf8')
+    .trim()
+    .split(/\r?\n/);
+  assert.equal(csvLines.length, 501, 'cn-500-sources.csv must have header + 500 domains');
+
+  const doc = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/observatory-cn-latest.json'), 'utf8')) as {
+    metadata: {
+      schema: string;
+      trancoListId: string;
+      targetCount: number;
+      evaluatedCount: number;
+      budgetExhaustedCount: number;
+      failedCount: number;
+    };
+    summary: {
+      pqcHybrid: { num: number; den: number };
+      tlcpServerHelloObserved?: { num: number; den: number };
+    };
+    samples: Array<{ status: string; isHybridMlKem?: boolean; tlcpStatus?: string; category?: string }>;
+  };
+
+  assert.equal(doc.metadata.schema, 'updatetls.observatory.v1');
+  assert.equal(doc.metadata.targetCount, 500);
+  assert.equal(doc.samples.length, 500);
+  assert.equal(
+    doc.metadata.evaluatedCount + doc.metadata.budgetExhaustedCount + doc.metadata.failedCount,
+    doc.metadata.targetCount
+  );
+
+  const recomputedHybrid = doc.samples.filter((s) => s.status === 'ok' && s.isHybridMlKem).length;
+  assert.equal(recomputedHybrid, doc.summary.pqcHybrid.num);
+  assert.equal(doc.metadata.evaluatedCount, doc.summary.pqcHybrid.den);
+
+  assert.ok(doc.summary.tlcpServerHelloObserved, 'CN observatory must include tlcpServerHelloObserved summary');
+  const recomputedTlcp = doc.samples.filter((s) => s.status === 'ok' && s.tlcpStatus === 'observed_server_hello').length;
+  assert.equal(recomputedTlcp, doc.summary.tlcpServerHelloObserved.num);
+});
+
 test('SVG badge renderer neutralizes XSS payloads and enforces 30-day stale threshold', () => {
   const evil = renderStatusBadgeSvg('<script>alert(1)</script>', '"><image href=javascript:alert(1) onload=x>', 'ok');
   assert.ok(evil.startsWith('<svg '));

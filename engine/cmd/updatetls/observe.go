@@ -1,12 +1,13 @@
 package main
 
 import (
-	"bufio"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -27,6 +28,8 @@ func runObserveCmd(args []string) {
 	timeoutSec := fs.Int("timeout", 12, "Per-host timeout in seconds (3-60)")
 	totalBudgetMin := fs.Int("total-budget", 45, "Global scan budget in minutes (1-240)")
 	region := fs.String("region", "US-East (ColoCrossing)", "Scanner vantage point label")
+	source := fs.String("source", "Tranco", "Source dataset label (e.g. Tranco or UpdateTLS China Curated 500)")
+	probeTLCP := fs.Bool("probe-tlcp", false, "Also run bounded pure-Go GB/T 38636 TLCP 1.1 ServerHello wire probe on pinned IP")
 	outPath := fs.String("out", "", "Output JSON path (atomic write; stdout if empty)")
 	retryOnce := fs.Bool("retry", true, "Retry failed hosts once")
 
@@ -81,10 +84,11 @@ func runObserveCmd(args []string) {
 		Concurrency:    *concurrency,
 		PerHostTimeout: time.Duration(*timeoutSec) * time.Second,
 		ScannerRegion:  strings.TrimSpace(*region),
-		SourceDataset:  "Tranco",
+		SourceDataset:  strings.TrimSpace(*source),
 		TrancoListID:   strings.TrimSpace(*listID),
 		TrancoListURL:  listURL,
 		RetryOnce:      *retryOnce,
+		ProbeTLCP:      *probeTLCP,
 		ProgressFn: func(done, total int) {
 			if done%50 == 0 || done == total {
 				fmt.Fprintf(os.Stderr, "[observe] progress: %d/%d\n", done, total)
@@ -123,36 +127,60 @@ func readTrancoCSV(path string, limit int) ([]probe.ObservatoryTarget, error) {
 	}
 	defer f.Close()
 
+	r := csv.NewReader(f)
+	r.FieldsPerRecord = -1 // Support 1-col (domain), 2-col (rank,domain), and 3-col (rank,domain,category)
+	r.Comment = '#'
+	r.TrimLeadingSpace = true
+
 	var out []probe.ObservatoryTarget
 	seen := make(map[string]bool)
-	sc := bufio.NewScanner(f)
-	lineNo := 0
-	for sc.Scan() {
+	rowNo := 0
+	for {
 		if len(out) >= limit {
 			break
 		}
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
+		rec, err := r.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("csv parse error near row %d: %w", rowNo+1, err)
+		}
+		rowNo++
+		if len(rec) == 0 {
 			continue
 		}
-		lineNo++
-		rank := lineNo
-		domain := line
-		if parts := strings.SplitN(line, ",", 2); len(parts) == 2 {
-			if r, err := strconv.Atoi(strings.TrimSpace(parts[0])); err == nil && r > 0 {
-				rank = r
-			}
-			domain = strings.TrimSpace(parts[1])
+		// Skip header row (e.g. rank,domain,category)
+		if rowNo == 1 && strings.EqualFold(strings.TrimSpace(rec[0]), "rank") {
+			continue
 		}
+
+		rank := len(out) + 1
+		domain := ""
+		category := ""
+		switch len(rec) {
+		case 1:
+			domain = strings.TrimSpace(rec[0])
+		default:
+			if parsedRank, rErr := strconv.Atoi(strings.TrimSpace(rec[0])); rErr == nil && parsedRank > 0 {
+				rank = parsedRank
+			}
+			domain = strings.TrimSpace(rec[1])
+			if len(rec) >= 3 {
+				category = strings.TrimSpace(rec[2])
+			}
+		}
+
 		domain = strings.ToLower(strings.TrimSuffix(domain, "."))
-		if domain == "" || !strings.Contains(domain, ".") || seen[domain] {
+		if domain == "" || !strings.Contains(domain, ".") || strings.ContainsAny(domain, " \t/,") || seen[domain] {
 			continue
 		}
 		seen[domain] = true
-		out = append(out, probe.ObservatoryTarget{Rank: rank, Host: domain})
-	}
-	if err := sc.Err(); err != nil {
-		return nil, err
+		out = append(out, probe.ObservatoryTarget{
+			Rank:     rank,
+			Host:     domain,
+			Category: category,
+		})
 	}
 	return out, nil
 }

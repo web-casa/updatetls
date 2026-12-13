@@ -4,18 +4,22 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net/netip"
 	"runtime"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/updatetls/updatetls/engine/pkg/tlcp"
 )
 
 const ObservatorySchemaVersion = "updatetls.observatory.v1"
 
 type ObservatoryTarget struct {
-	Rank int
-	Host string
+	Rank     int
+	Host     string
+	Category string
 }
 
 type ObserveOptions struct {
@@ -26,6 +30,7 @@ type ObserveOptions struct {
 	TrancoListID   string
 	TrancoListURL  string
 	RetryOnce      bool
+	ProbeTLCP      bool
 	ProgressFn     func(done, total int)
 }
 
@@ -63,15 +68,16 @@ type ObservatoryMetadata struct {
 }
 
 type ObservatorySummary struct {
-	FailureRate           ObservatoryRatio `json:"failureRate"`
-	PQCHybrid             ObservatoryRatio `json:"pqcHybrid"`
-	PQCPure               ObservatoryRatio `json:"pqcPure"`
-	HTTP3Negotiated       ObservatoryRatio `json:"http3Negotiated"`
-	Chrome2027Affected    ObservatoryRatio `json:"chrome2027Affected"`
-	Chrome2027Clear       ObservatoryRatio `json:"chrome2027Clear"`
-	LifecycleReady200d    ObservatoryRatio `json:"lifecycleReady200d"`
-	LifecycleReady100d    ObservatoryRatio `json:"lifecycleReady100d"`
-	LifecycleReady47d     ObservatoryRatio `json:"lifecycleReady47d"`
+	FailureRate             ObservatoryRatio  `json:"failureRate"`
+	PQCHybrid               ObservatoryRatio  `json:"pqcHybrid"`
+	PQCPure                 ObservatoryRatio  `json:"pqcPure"`
+	HTTP3Negotiated         ObservatoryRatio  `json:"http3Negotiated"`
+	Chrome2027Affected      ObservatoryRatio  `json:"chrome2027Affected"`
+	Chrome2027Clear         ObservatoryRatio  `json:"chrome2027Clear"`
+	LifecycleReady200d      ObservatoryRatio  `json:"lifecycleReady200d"`
+	LifecycleReady100d      ObservatoryRatio  `json:"lifecycleReady100d"`
+	LifecycleReady47d       ObservatoryRatio  `json:"lifecycleReady47d"`
+	TLCPServerHelloObserved *ObservatoryRatio `json:"tlcpServerHelloObserved,omitempty"`
 }
 
 type ObservatoryBreakdowns struct {
@@ -79,11 +85,14 @@ type ObservatoryBreakdowns struct {
 	ByCDN              []ObservatoryBreakdownItem `json:"byCdn"`
 	ByChrome2027Status []ObservatoryBreakdownItem `json:"byChrome2027Status"`
 	ByLifecycleStatus  []ObservatoryBreakdownItem `json:"byLifecycleStatus"`
+	ByCategory         []ObservatoryBreakdownItem `json:"byCategory,omitempty"`
+	ByTLCPStatus       []ObservatoryBreakdownItem `json:"byTlcpStatus,omitempty"`
 }
 
 type ObservatorySample struct {
 	Rank               int    `json:"rank"`
 	Host               string `json:"host"`
+	Category           string `json:"category,omitempty"`
 	Status             string `json:"status"` // "ok" | "budget_exhausted" | "failed"
 	Attempts           int    `json:"attempts"`
 	TLSVersion         string `json:"tlsVersion,omitempty"`
@@ -95,6 +104,8 @@ type ObservatorySample struct {
 	Chrome2027Status   string `json:"chrome2027Status,omitempty"`
 	LifecycleStatus    string `json:"lifecycleStatus,omitempty"`
 	IssuedValidityDays int64  `json:"issuedValidityDays,omitempty"`
+	TLCPStatus         string `json:"tlcpStatus,omitempty"` // "observed_server_hello" | "rejected_or_closed" | "probe_failed" | "not_probed"
+	TLCPCipher         string `json:"tlcpCipher,omitempty"`
 	Error              string `json:"error,omitempty"`
 	ScannedAt          string `json:"scannedAt"`
 }
@@ -195,12 +206,17 @@ func BuildObservatorySnapshot(meta ObservatoryMetadata, samples []ObservatorySam
 	lc200 := 0
 	lc100 := 0
 	lc47 := 0
+	tlcpProbed := 0
+	tlcpObserved := 0
 
 	groupCounts := make(map[string]int)
 	cdnCounts := make(map[string]int)
 	cdnPQCCounts := make(map[string]int)
 	c27Counts := make(map[string]int)
 	lcCounts := make(map[string]int)
+	catCounts := make(map[string]int)
+	catPQCCounts := make(map[string]int)
+	tlcpCounts := make(map[string]int)
 
 	for _, s := range ordered {
 		switch s.Status {
@@ -268,6 +284,20 @@ func BuildObservatorySnapshot(meta ObservatoryMetadata, samples []ObservatorySam
 		case "ready_200d":
 			lc200++
 		}
+
+		if cat := strings.TrimSpace(s.Category); cat != "" {
+			catCounts[cat]++
+			if s.IsHybridMLKEM {
+				catPQCCounts[cat]++
+			}
+		}
+		if s.TLCPStatus != "" && s.TLCPStatus != "not_probed" {
+			tlcpProbed++
+			tlcpCounts[s.TLCPStatus]++
+			if s.TLCPStatus == "observed_server_hello" {
+				tlcpObserved++
+			}
+		}
 	}
 
 	meta.TargetCount = targetCount
@@ -287,12 +317,22 @@ func BuildObservatorySnapshot(meta ObservatoryMetadata, samples []ObservatorySam
 		LifecycleReady100d: makeRatio(lc100, evaluated, "evaluatedCount"),
 		LifecycleReady47d:  makeRatio(lc47, evaluated, "evaluatedCount"),
 	}
+	if tlcpProbed > 0 {
+		r := makeRatio(tlcpObserved, tlcpProbed, "tlcpProbedCount")
+		summary.TLCPServerHelloObserved = &r
+	}
 
 	breakdowns := ObservatoryBreakdowns{
 		ByGroup:            sortedBreakdown(groupCounts, nil, evaluated, 15),
 		ByCDN:              sortedBreakdown(cdnCounts, cdnPQCCounts, evaluated, 12),
 		ByChrome2027Status: sortedBreakdown(c27Counts, nil, evaluated, 10),
 		ByLifecycleStatus:  sortedBreakdown(lcCounts, nil, evaluated, 10),
+	}
+	if len(catCounts) > 0 {
+		breakdowns.ByCategory = sortedBreakdown(catCounts, catPQCCounts, evaluated, 20)
+	}
+	if len(tlcpCounts) > 0 {
+		breakdowns.ByTLCPStatus = sortedBreakdown(tlcpCounts, nil, tlcpProbed, 10)
 	}
 
 	return ObservatorySnapshot{
@@ -330,7 +370,7 @@ func RunObservatoryBatch(ctx context.Context, targets []ObservatoryTarget, opts 
 				if ctx.Err() != nil {
 					return
 				}
-				sample := observeOneTarget(ctx, t, opts.PerHostTimeout, opts.RetryOnce)
+				sample := observeOneTarget(ctx, t, opts.PerHostTimeout, opts.RetryOnce, opts.ProbeTLCP)
 				mu.Lock()
 				results = append(results, sample)
 				doneCount++
@@ -364,7 +404,7 @@ func RunObservatoryBatch(ctx context.Context, targets []ObservatoryTarget, opts 
 	return BuildObservatorySnapshot(meta, results), nil
 }
 
-func observeOneTarget(parent context.Context, t ObservatoryTarget, perHostTimeout time.Duration, retryOnce bool) ObservatorySample {
+func observeOneTarget(parent context.Context, t ObservatoryTarget, perHostTimeout time.Duration, retryOnce bool, probeTLCP bool) ObservatorySample {
 	maxAttempts := 1
 	if retryOnce {
 		maxAttempts = 2
@@ -405,6 +445,7 @@ func observeOneTarget(parent context.Context, t ObservatoryTarget, perHostTimeou
 		return ObservatorySample{
 			Rank:      t.Rank,
 			Host:      t.Host,
+			Category:  t.Category,
 			Status:    "failed",
 			Attempts:  attempts,
 			Error:     errMsg,
@@ -423,9 +464,36 @@ func observeOneTarget(parent context.Context, t ObservatoryTarget, perHostTimeou
 		lcDays = obs.CertificateLifecycle.IssuedValidityDays
 	}
 
+	tlcpStatus := ""
+	tlcpCipher := ""
+	if probeTLCP {
+		tlcpStatus = "not_probed"
+		if pinnedAddr, pErr := netip.ParseAddr(strings.TrimSpace(obs.PinnedIP)); pErr == nil && pinnedAddr.IsValid() && parent.Err() == nil {
+			tctx, tcancel := context.WithTimeout(parent, 3*time.Second)
+			tObs := tlcp.ProbeTLCPWireWithOptions(tctx, tlcp.ProbeOptions{
+				DialHost:   obs.Host,
+				PinnedIP:   pinnedAddr,
+				ServerName: obs.Host,
+				Port:       443,
+				Mode:       tlcp.ModeTLCP,
+			})
+			tcancel()
+			switch tObs.Status {
+			case "tlcp_server_hello_observed":
+				tlcpStatus = "observed_server_hello"
+				tlcpCipher = tObs.CipherSuite
+			case "not_tlcp":
+				tlcpStatus = "rejected_or_closed"
+			default:
+				tlcpStatus = "probe_failed"
+			}
+		}
+	}
+
 	return ObservatorySample{
 		Rank:               t.Rank,
 		Host:               obs.Host,
+		Category:           t.Category,
 		Status:             status,
 		Attempts:           attempts,
 		TLSVersion:         obs.TLS.Version,
@@ -437,6 +505,8 @@ func observeOneTarget(parent context.Context, t ObservatoryTarget, perHostTimeou
 		Chrome2027Status:   obs.Chrome2027.Status,
 		LifecycleStatus:    lcStatus,
 		IssuedValidityDays: lcDays,
+		TLCPStatus:         tlcpStatus,
+		TLCPCipher:         tlcpCipher,
 		ScannedAt:          obs.ScannedAt,
 	}
 }

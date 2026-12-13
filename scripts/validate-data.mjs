@@ -243,7 +243,7 @@ for (const r of benchmarks.results) {
 
 // Enforce byte-identical parity between root data/*.json and shared Go catalog embedded copies
 const CATALOG_PARITY_FILES = ['pqc-matrix.json', 'tls-policies.json', 'recipe-templates.json', 'standards.json', 'verified-recipes.json', 'vendors.json'];
-const SNAPSHOT_FILES = new Set(['cqrp-cosigners.json', 'observatory-latest.json', 'benchmarks-latest.json']);
+const SNAPSHOT_FILES = new Set(['cqrp-cosigners.json', 'observatory-latest.json', 'observatory-cn-latest.json', 'benchmarks-latest.json']);
 for (const file of CATALOG_PARITY_FILES) {
   const srcBytes = fs.readFileSync(path.join(root, 'data', file));
   const embBytes = fs.readFileSync(path.join(root, 'engine/pkg/catalog/data', file));

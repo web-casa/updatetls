@@ -2,26 +2,54 @@
 import AxnixLayout from '../../layouts/AxnixLayout.astro';
 import { buildCanonicalPath, normalizeSiteBase, parseLang } from '../../i18n/config';
 import ResearchCitationCard from '../../components/ResearchCitationCard.astro';
-import observatoryData from '../../../data/observatory-latest.json';
+import globalObservatoryData from '../../../data/observatory-latest.json';
+import cnObservatoryData from '../../../data/observatory-cn-latest.json';
+import {
+  classifyObservatorySampleTone,
+  formatCategoryLabel,
+  formatChrome2027Label,
+  formatTlcpLabel,
+  type ObservatoryRowTone,
+} from '../../lib/observatoryTone';
 
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
 
-const { metadata, summary, breakdowns, samples } = observatoryData;
+const rawDataset = (Astro.url.searchParams.get('dataset') ?? 'global').trim().toLowerCase();
+const activeDataset: 'global' | 'cn' = rawDataset === 'cn' ? 'cn' : 'global';
+if (Astro.url.search.length > 0 && rawDataset !== 'cn' && rawDataset !== 'global') {
+  Astro.response.headers.set('Cache-Control', 'no-store');
+}
+
+const activeData = activeDataset === 'cn' ? cnObservatoryData : globalObservatoryData;
+const { metadata, summary, breakdowns, samples } = activeData as typeof cnObservatoryData;
+const isCn = activeDataset === 'cn';
 const okSamples = samples.filter((s) => s.status === 'ok').slice(0, 120);
 
 const title = isZh
-  ? `全球 TLS 与后量子观测站（Tranco Top ${metadata.targetCount} 实测）`
-  : `Global TLS & PQC Observatory (Tranco Top ${metadata.targetCount})`;
+  ? isCn
+    ? `中国主流 ${metadata.targetCount} 站点 TLS、后量子与国密观测报告（杭州直连实测）`
+    : `全球 TLS 与后量子观测站（Tranco Top ${metadata.targetCount} + 中国 ${cnObservatoryData.metadata.targetCount} 实测）`
+  : isCn
+    ? `China Curated ${metadata.targetCount} TLS, PQC & TLCP Observatory (Hangzhou Direct)`
+    : `Global TLS & PQC Observatory (Tranco Top ${metadata.targetCount} + China ${cnObservatoryData.metadata.targetCount})`;
 
 const desc = isZh
-  ? `基于 Tranco 可复现列表 ${metadata.trancoListId}（实测 ${metadata.evaluatedCount}/${metadata.targetCount} 可达 HTTPS 站点）：混合 ML-KEM ${summary.pqcHybrid.pct}%、Chrome 2027 风险 ${summary.chrome2027Affected.pct}%、HTTP/3 ${summary.http3Negotiated.pct}%，开放 JSON/CSV 数据集。`
-  : `Independent empirical TLS study of Tranco list ${metadata.trancoListId} (${metadata.evaluatedCount}/${metadata.targetCount} reachable HTTPS sites): ${summary.pqcHybrid.pct}% hybrid ML-KEM, ${summary.chrome2027Affected.pct}% Chrome 2027 P-256 CA risk, open JSON/CSV dataset.`;
+  ? isCn
+    ? `杭州直连节点实测中国主流 ${metadata.targetCount} 站点（完整评估 ${metadata.evaluatedCount} 个）：混合 ML-KEM ${summary.pqcHybrid.pct}%、国密 TLCP 1.1 ServerHello ${summary.tlcpServerHelloObserved?.pct ?? 0}%、Chrome 2027 风险 ${summary.chrome2027Affected.pct}%，开放 JSON/CSV 数据集。`
+    : `独立实测全球 Tranco Top ${globalObservatoryData.metadata.targetCount}（混合 ML-KEM ${globalObservatoryData.summary.pqcHybrid.pct}%）与中国精选 ${cnObservatoryData.metadata.targetCount} 站点（混合 ML-KEM ${cnObservatoryData.summary.pqcHybrid.pct}%、国密 TLCP ${cnObservatoryData.summary.tlcpServerHelloObserved?.pct ?? 0}%），开放 JSON/CSV 数据集。`
+  : isCn
+    ? `Direct Hangzhou scan of ${metadata.targetCount} curated China domains (${metadata.evaluatedCount} evaluated): ${summary.pqcHybrid.pct}% hybrid ML-KEM, ${summary.tlcpServerHelloObserved?.pct ?? 0}% TLCP 1.1 ServerHello observed, ${summary.chrome2027Affected.pct}% Chrome 2027 risk, open JSON/CSV dataset.`
+    : `Empirical TLS & PQC observatory comparing Global Tranco Top ${globalObservatoryData.metadata.targetCount} (${globalObservatoryData.summary.pqcHybrid.pct}% hybrid ML-KEM) and China Curated ${cnObservatoryData.metadata.targetCount} (${cnObservatoryData.summary.pqcHybrid.pct}% hybrid ML-KEM, ${cnObservatoryData.summary.tlcpServerHelloObserved?.pct ?? 0}% TLCP ServerHello).`;
 
 const siteBase = normalizeSiteBase(Astro.site, Astro.url.origin);
-const pageUrl = `${siteBase}/${lang}/observatory/`;
+const pageUrl = `${siteBase}/${lang}/observatory/${isCn ? '?dataset=cn' : ''}`;
 const homeUrl = `${siteBase}/${lang}/`;
+const reportGuideUrl = `/${lang}/docs/guides/global-china-pqc-tls-observatory-report/`;
+const apiJsonUrl = isCn ? '/api/v1/observatory?dataset=cn' : '/api/v1/observatory';
+const apiCsvUrl = isCn ? '/api/v1/observatory?dataset=cn&format=csv' : '/api/v1/observatory?format=csv';
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -35,8 +63,8 @@ const jsonLd = {
       inLanguage: isZh ? 'zh-Hans' : 'en',
       creator: { '@type': 'Organization', name: 'UpdateTLS', url: homeUrl, logo: 'https://updatetls.com/og-card.png' },
       distribution: [
-        { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: 'https://updatetls.com/api/v1/observatory' },
-        { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: 'https://updatetls.com/api/v1/observatory?format=csv' },
+        { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${siteBase}${apiJsonUrl}` },
+        { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${siteBase}${apiCsvUrl}` },
       ],
     },
     {
@@ -52,6 +80,51 @@ const jsonLd = {
 function fmtPct(v: number | null | undefined): string {
   return typeof v === 'number' ? `${v.toFixed(1)}%` : 'N/A';
 }
+
+function pqcRateBarClass(pct: number | null | undefined): string {
+  if (typeof pct !== 'number') return 'bg-[#9CA3AF]';
+  if (pct >= 70) return 'bg-[#16A34A]';
+  if (pct >= 20) return 'bg-[#EA580C]';
+  return 'bg-[#DC2626]';
+}
+
+function pqcRateTextClass(pct: number | null | undefined): string {
+  if (typeof pct !== 'number') return 'text-[#6B7280]';
+  if (pct >= 70) return 'text-[#15803D]';
+  if (pct >= 20) return 'text-[#C2410C]';
+  return 'text-[#B91C1C]';
+}
+
+function toneBadgeClass(tone: ObservatoryRowTone): string {
+  switch (tone) {
+    case 'safe':
+      return 'bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]';
+    case 'warn':
+      return 'bg-[#FFEDD5] text-[#9A3412] border border-[#FDBA74]';
+    case 'danger':
+      return 'bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]';
+    default:
+      return 'bg-[#F3F4F6] text-[#4B5563] border border-[#D1D5DB]';
+  }
+}
+
+function toneTextClass(tone: ObservatoryRowTone): string {
+  switch (tone) {
+    case 'safe':
+      return 'text-[#15803D] font-bold';
+    case 'warn':
+      return 'text-[#C2410C] font-bold';
+    case 'danger':
+      return 'text-[#B91C1C] font-bold';
+    default:
+      return 'text-[#6B7280]';
+  }
+}
+
+const gSum = globalObservatoryData.summary;
+const gMeta = globalObservatoryData.metadata;
+const cSum = cnObservatoryData.summary;
+const cMeta = cnObservatoryData.metadata;
 ---
 
 <AxnixLayout
@@ -62,7 +135,7 @@ function fmtPct(v: number | null | undefined): string {
   activeNav="matrix"
   jsonLd={jsonLd}
 >
-  <section class="ax-hero-bloom pt-12 pb-12 border-b border-black/6">
+  <section class="ax-hero-bloom pt-12 pb-10 border-b border-black/6">
     <div class="max-w-[1160px] mx-auto px-4 sm:px-6 space-y-6">
       <div class="flex flex-wrap items-center gap-2.5 text-[12.5px] font-bold">
         <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#141414] text-[#A5FD02]">
@@ -83,77 +156,188 @@ function fmtPct(v: number | null | undefined): string {
       </div>
 
       <div class="max-w-3xl space-y-3">
-        <h1 class="text-[36px] sm:text-[50px] font-extrabold tracking-[-0.035em] leading-[1.08] text-[#141414]">
-          {isZh ? '全球 TLS 与后量子观测站' : 'Global TLS & PQC Observatory'}
+        <h1 class="text-[36px] sm:text-[48px] font-extrabold tracking-[-0.035em] leading-[1.08] text-[#141414]">
+          {isZh ? '全球与中国 TLS / 后量子观测站' : 'Global & China TLS / PQC Observatory'}
         </h1>
         <p class="text-[16px] text-[#555555] leading-relaxed">
           {isZh
-            ? `独立复现观测 Tranco Top ${metadata.targetCount} 域名（成功评估 ${metadata.evaluatedCount} 个公网 HTTPS 端点，失败/非 HTTPS ${metadata.failedCount} 个）。公开全部 ${metadata.targetCount} 条明细以便第三方独立重算验证。`
-            : `Independent, reproducible observation of Tranco Top ${metadata.targetCount} domains (${metadata.evaluatedCount} evaluated HTTPS endpoints, ${metadata.failedCount} unreachable/non-HTTPS). All ${metadata.targetCount} records are published for independent verification.`}
+            ? isCn
+              ? `基于杭州直连节点独立实测中国主流 ${metadata.targetCount} 站点精选样本（完整评估 ${metadata.evaluatedCount} 个公网 HTTPS 端点，失败/非 HTTPS ${metadata.failedCount} 个），同步统计混合 ML-KEM、Chrome 2027 停信风险、短周期证书与 GB/T 38636 国密 TLCP 1.1 ServerHello。`
+              : `独立复现观测 Tranco Top ${metadata.targetCount} 全球域名（成功评估 ${metadata.evaluatedCount} 个公网 HTTPS 端点，失败/非 HTTPS ${metadata.failedCount} 个），并与杭州直连实测的中国主流 ${cMeta.targetCount} 站点精选样本同页对照。`
+            : isCn
+              ? `Direct Hangzhou observation of a curated ${metadata.targetCount}-domain China-focused sample (${metadata.evaluatedCount} evaluated HTTPS endpoints, ${metadata.failedCount} unreachable/non-HTTPS), measuring hybrid ML-KEM, Chrome 2027 risk, short-lived certs, and GB/T 38636 TLCP 1.1 ServerHello.`
+              : `Reproducible empirical observation of Tranco Top ${metadata.targetCount} global domains (${metadata.evaluatedCount} evaluated HTTPS endpoints, ${metadata.failedCount} unreachable/non-HTTPS), paired with our direct Hangzhou China Curated ${cMeta.targetCount} dataset.`}
         </p>
       </div>
 
-      <div class="flex flex-wrap gap-3 pt-1">
-        <a href="/api/v1/observatory" class="px-5 py-2.5 rounded-full bg-[#141414] text-[#A5FD02] text-[13.5px] font-bold hover:bg-black transition-colors">
-          {isZh ? '下载开放数据集 (JSON)' : 'Download Open Dataset (JSON)'}
+      <!-- Zero-JS Accessible Dataset Tabs -->
+      <div class="flex flex-wrap items-center gap-3 pt-1" role="tablist" aria-label={isZh ? '观测数据集切换' : 'Observatory Dataset Selector'}>
+        <a
+          role="tab"
+          aria-selected={!isCn ? 'true' : 'false'}
+          href={buildCanonicalPath(lang, 'observatory')}
+          class={`px-5 py-2.5 rounded-full text-[13.5px] font-bold transition-colors border ${
+            !isCn
+              ? 'bg-[#141414] text-[#A5FD02] border-[#141414]'
+              : 'bg-white text-[#141414] border-black/14 hover:border-black/35'
+          }`}
+        >
+          {isZh ? `全球 Tranco Top ${gMeta.targetCount}（北美节点）` : `Global Tranco Top ${gMeta.targetCount} (US-East)`}
         </a>
-        <a href="/api/v1/observatory?format=csv" class="px-5 py-2.5 rounded-full bg-white border border-black/12 text-[#141414] text-[13.5px] font-bold hover:border-black/30 transition-colors">
-          {isZh ? '下载研究表格 (CSV)' : 'Download Spreadsheet (CSV)'}
+        <a
+          role="tab"
+          aria-selected={isCn ? 'true' : 'false'}
+          href={`${buildCanonicalPath(lang, 'observatory')}?dataset=cn`}
+          class={`px-5 py-2.5 rounded-full text-[13.5px] font-bold transition-colors border ${
+            isCn
+              ? 'bg-[#141414] text-[#A5FD02] border-[#141414]'
+              : 'bg-white text-[#141414] border-black/14 hover:border-black/35'
+          }`}
+        >
+          {isZh ? `中国精选 ${cMeta.targetCount} 站点（杭州直连 + 国密 TLCP）` : `China Curated ${cMeta.targetCount} (Hangzhou Direct + TLCP)`}
         </a>
-        <a href={buildCanonicalPath(lang, 'vendors')} class="px-5 py-2.5 rounded-full bg-white border border-black/12 text-[#141414] text-[13.5px] font-bold hover:border-black/30 transition-colors">
+        <a
+          href={reportGuideUrl}
+          class="px-5 py-2.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] text-[13.5px] font-bold hover:bg-[#FDE68A] transition-colors"
+        >
+          {isZh ? '阅读深度对比分析报告 →' : 'Read Full Analysis Report →'}
+        </a>
+      </div>
+
+      <div class="flex flex-wrap gap-3">
+        <a href={apiJsonUrl} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] text-[13px] font-bold hover:border-black/30 transition-colors">
+          {isZh ? `下载当前数据集 (JSON · ${isCn ? '中国 500' : '全球 1000'})` : `Download Dataset (JSON · ${isCn ? 'CN 500' : 'Global 1000'})`}
+        </a>
+        <a href={apiCsvUrl} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] text-[13px] font-bold hover:border-black/30 transition-colors">
+          {isZh ? '下载明细表格 (CSV)' : 'Download Spreadsheet (CSV)'}
+        </a>
+        <a href={buildCanonicalPath(lang, 'vendors')} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] text-[13px] font-bold hover:border-black/30 transition-colors">
           {isZh ? '查看 10 家云厂商就绪度追踪 →' : 'View 10 Cloud Vendor Tracker →'}
         </a>
       </div>
     </div>
   </section>
 
-  <!-- 4 Core Empirical KPI Cards -->
-  <section class="max-w-[1160px] mx-auto px-4 sm:px-6 py-10 space-y-8">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="rounded-2xl bg-white border border-black/8 p-6 space-y-2 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
-        <div class="text-[13px] font-bold text-[#6E6E6E]">{isZh ? '混合后量子密钥交换 (ML-KEM)' : 'Hybrid ML-KEM Adoption'}</div>
-        <div class="font-mono text-[34px] font-extrabold text-[#1D8C00]">{fmtPct(summary.pqcHybrid.pct)}</div>
-        <div class="font-mono text-[12.5px] text-[#5E5E5E]">{summary.pqcHybrid.num} / {summary.pqcHybrid.den} {isZh ? '可达站点' : 'evaluated'}</div>
+  <!-- Global vs China Side-by-Side Comparison Strip -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-6 pt-8">
+    <div class="rounded-[24px] bg-white border border-black/8 p-5 sm:p-6 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.06)] space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h2 class="text-[17px] font-extrabold text-[#141414]">
+          {isZh ? '全球 Top 1,000 vs 中国精选 500 核心指标对照' : 'Global Top 1,000 vs China Curated 500 Snapshot Comparison'}
+        </h2>
+        <span class="text-[12px] text-[#6E6E6E]">
+          {isZh
+            ? `北美节点 (${gMeta.evaluatedCount}/${gMeta.targetCount}) · 杭州直连 (${cMeta.evaluatedCount}/${cMeta.targetCount}) · 差异同时反映样本构成与观测视角`
+            : `US-East (${gMeta.evaluatedCount}/${gMeta.targetCount}) · Hangzhou Direct (${cMeta.evaluatedCount}/${cMeta.targetCount}) · Reflects both sample & vantage differences`}
+        </span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[13px]">
+          <thead>
+            <tr class="border-b border-black/10 text-[#6E6E6E] text-[11.5px] uppercase">
+              <th class="py-2 pr-3">{isZh ? '核心指标' : 'Metric'}</th>
+              <th class="py-2 pr-3">{isZh ? `全球 Top ${gMeta.targetCount} (${gMeta.generatedAt.slice(0, 10)})` : `Global Top ${gMeta.targetCount} (${gMeta.generatedAt.slice(0, 10)})`}</th>
+              <th class="py-2 pr-3">{isZh ? `中国精选 ${cMeta.targetCount} (${cMeta.generatedAt.slice(0, 10)})` : `China Curated ${cMeta.targetCount} (${cMeta.generatedAt.slice(0, 10)})`}</th>
+              <th class="py-2">{isZh ? '解读要点' : 'Key Takeaway'}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-black/6 font-mono">
+            <tr>
+              <td class="py-2.5 pr-3 font-sans font-bold text-[#141414]">{isZh ? '混合后量子密钥交换 (ML-KEM)' : 'Hybrid ML-KEM Key Exchange'}</td>
+              <td class="py-2.5 pr-3"><span class={`font-extrabold ${pqcRateTextClass(gSum.pqcHybrid.pct)}`}>{fmtPct(gSum.pqcHybrid.pct)}</span> <span class="text-[#6E6E6E]">({gSum.pqcHybrid.num}/{gSum.pqcHybrid.den})</span></td>
+              <td class="py-2.5 pr-3"><span class={`font-extrabold ${pqcRateTextClass(cSum.pqcHybrid.pct)}`}>{fmtPct(cSum.pqcHybrid.pct)}</span> <span class="text-[#6E6E6E]">({cSum.pqcHybrid.num}/{cSum.pqcHybrid.den})</span></td>
+              <td class="py-2.5 font-sans text-[#555555]">{isZh ? '全球头部 CDN（Cloudflare/CloudFront）推动率高；国内仍以 X25519/P-256 传统加密为主' : 'Global CDN defaults drive 65%+; CN sample remains ~90% classical X25519/P-256'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-sans font-bold text-[#141414]">{isZh ? 'Chrome 2027 P-256 CA 风险' : 'Chrome 2027 P-256 CA Risk'}</td>
+              <td class="py-2.5 pr-3"><span class="font-extrabold text-[#B91C1C]">{fmtPct(gSum.chrome2027Affected.pct)}</span> <span class="text-[#6E6E6E]">({gSum.chrome2027Affected.num}/{gSum.chrome2027Affected.den})</span></td>
+              <td class="py-2.5 pr-3"><span class="font-extrabold text-[#15803D]">{fmtPct(cSum.chrome2027Affected.pct)}</span> <span class="text-[#6E6E6E]">({cSum.chrome2027Affected.num}/{cSum.chrome2027Affected.den})</span></td>
+              <td class="py-2.5 font-sans text-[#555555]">{isZh ? '国内主流站点多签发 DigiCert/GlobalSign/GeoTrust 等未受停信影响根链' : 'Most CN sample sites use roots outside the Chrome 2027 P-256 distrust scope'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-sans font-bold text-[#141414]">{isZh ? 'SC-081v3 短周期 (≤200d / ≤100d)' : 'SC-081v3 Cert Span (≤200d / ≤100d)'}</td>
+              <td class="py-2.5 pr-3"><span class="font-bold text-[#15803D]">{fmtPct(gSum.lifecycleReady200d.pct)}</span> / <span class="font-bold text-[#C2410C]">{fmtPct(gSum.lifecycleReady100d.pct)}</span></td>
+              <td class="py-2.5 pr-3"><span class="font-bold text-[#C2410C]">{fmtPct(cSum.lifecycleReady200d.pct)}</span> / <span class="font-bold text-[#B91C1C]">{fmtPct(cSum.lifecycleReady100d.pct)}</span></td>
+              <td class="py-2.5 font-sans text-[#555555]">{isZh ? '国内 2027 ≤100 天证书自动化就绪度仅 7.5%，ACME 自动化改造压力显著' : 'Only 7.5% of CN sample meets 2027 ≤100d span; ACME automation gap is wide'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-sans font-bold text-[#141414]">{isZh ? 'HTTP/3 (UDP QUIC) 协商率' : 'HTTP/3 (UDP QUIC) Negotiated'}</td>
+              <td class="py-2.5 pr-3 font-bold text-[#141414]">{fmtPct(gSum.http3Negotiated.pct)} <span class="text-[#6E6E6E]">({gSum.http3Negotiated.num}/{gSum.http3Negotiated.den})</span></td>
+              <td class="py-2.5 pr-3 font-bold text-[#C2410C]">{fmtPct(cSum.http3Negotiated.pct)} <span class="text-[#6E6E6E]">({cSum.http3Negotiated.num}/{cSum.http3Negotiated.den})</span></td>
+              <td class="py-2.5 font-sans text-[#555555]">{isZh ? '国内公网 443 UDP QUIC 协商率明显低于海外边缘网络' : 'Public UDP/443 QUIC negotiation is substantially lower in the CN sample'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-sans font-bold text-[#141414]">{isZh ? '国密 TLCP 1.1 (ServerHello 观测)' : 'GM/T TLCP 1.1 (ServerHello Observed)'}</td>
+              <td class="py-2.5 pr-3 text-[#6E6E6E]">{isZh ? '未测' : 'Not probed'}</td>
+              <td class="py-2.5 pr-3"><span class="font-extrabold text-[#15803D]">{fmtPct(cSum.tlcpServerHelloObserved?.pct)}</span> <span class="text-[#6E6E6E]">({cSum.tlcpServerHelloObserved?.num ?? 0}/{cSum.tlcpServerHelloObserved?.den ?? 0})</span></td>
+              <td class="py-2.5 font-sans text-[#555555]">{isZh ? '建行、微众、网商、腾讯云、国家密码管理局等 17 站点已支持 TLCP 1.1 握手响应' : '17 sites (banks, gov, Tencent Cloud, etc.) responded with TLCP 1.1 ServerHello'}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Active Dataset Core KPI Cards -->
+  <section class="max-w-[1160px] mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <div class={`grid grid-cols-1 sm:grid-cols-2 ${isCn ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
+      <div class="rounded-2xl bg-white border border-black/8 p-5 space-y-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
+        <div class="text-[12.5px] font-bold text-[#6E6E6E]">{isZh ? '混合后量子密钥交换 (ML-KEM)' : 'Hybrid ML-KEM KEX'}</div>
+        <div class={`font-mono text-[32px] font-extrabold ${pqcRateTextClass(summary.pqcHybrid.pct)}`}>{fmtPct(summary.pqcHybrid.pct)}</div>
+        <div class="font-mono text-[12px] text-[#5E5E5E]">{summary.pqcHybrid.num} / {summary.pqcHybrid.den} {isZh ? '完整评估' : 'evaluated'}</div>
       </div>
 
-      <div class="rounded-2xl bg-white border border-black/8 p-6 space-y-2 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
-        <div class="text-[13px] font-bold text-[#6E6E6E]">{isZh ? 'Chrome 2027 P-256 CA 风险' : 'Chrome 2027 P-256 CA Risk'}</div>
-        <div class="font-mono text-[34px] font-extrabold text-[#C81E1E]">{fmtPct(summary.chrome2027Affected.pct)}</div>
-        <div class="font-mono text-[12.5px] text-[#5E5E5E]">{summary.chrome2027Affected.num} / {summary.chrome2027Affected.den} ({isZh ? `合规 ${fmtPct(summary.chrome2027Clear.pct)}` : `clear ${fmtPct(summary.chrome2027Clear.pct)}`})</div>
+      <div class="rounded-2xl bg-white border border-black/8 p-5 space-y-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
+        <div class="text-[12.5px] font-bold text-[#6E6E6E]">{isZh ? 'Chrome 2027 P-256 CA 风险' : 'Chrome 2027 P-256 Risk'}</div>
+        <div class={`font-mono text-[32px] font-extrabold ${(summary.chrome2027Affected.pct ?? 0) > 0 ? 'text-[#B91C1C]' : 'text-[#15803D]'}`}>{fmtPct(summary.chrome2027Affected.pct)}</div>
+        <div class="font-mono text-[12px] text-[#5E5E5E]">{summary.chrome2027Affected.num} / {summary.chrome2027Affected.den} ({isZh ? `未受影响 ${fmtPct(summary.chrome2027Clear.pct)}` : `clear ${fmtPct(summary.chrome2027Clear.pct)}`})</div>
       </div>
 
-      <div class="rounded-2xl bg-white border border-black/8 p-6 space-y-2 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
-        <div class="text-[13px] font-bold text-[#6E6E6E]">{isZh ? 'HTTP/3 (UDP QUIC) 协商率' : 'HTTP/3 QUIC Negotiated'}</div>
-        <div class="font-mono text-[34px] font-extrabold text-[#141414]">{fmtPct(summary.http3Negotiated.pct)}</div>
-        <div class="font-mono text-[12.5px] text-[#5E5E5E]">{summary.http3Negotiated.num} / {summary.http3Negotiated.den} {isZh ? '可达站点' : 'evaluated'}</div>
+      <div class="rounded-2xl bg-white border border-black/8 p-5 space-y-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
+        <div class="text-[12.5px] font-bold text-[#6E6E6E]">{isZh ? 'HTTP/3 (UDP QUIC) 协商率' : 'HTTP/3 QUIC Negotiated'}</div>
+        <div class="font-mono text-[32px] font-extrabold text-[#141414]">{fmtPct(summary.http3Negotiated.pct)}</div>
+        <div class="font-mono text-[12px] text-[#5E5E5E]">{summary.http3Negotiated.num} / {summary.http3Negotiated.den} {isZh ? '完整评估' : 'evaluated'}</div>
       </div>
 
-      <div class="rounded-2xl bg-white border border-black/8 p-6 space-y-2 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
-        <div class="text-[13px] font-bold text-[#6E6E6E]">{isZh ? 'SC-081v3 现行 ≤200d / 2027 ≤100d' : 'SC-081v3 ≤200d (Now) / ≤100d (2027)'}</div>
-        <div class="font-mono text-[30px] font-extrabold text-[#141414]">
-          {fmtPct(summary.lifecycleReady200d.pct)} <span class="text-[18px] text-[#B45309]">/ {fmtPct(summary.lifecycleReady100d.pct)}</span>
+      <div class="rounded-2xl bg-white border border-black/8 p-5 space-y-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
+        <div class="text-[12.5px] font-bold text-[#6E6E6E]">{isZh ? 'SC-081v3 ≤200d / ≤100d' : 'SC-081v3 ≤200d / ≤100d'}</div>
+        <div class="font-mono text-[28px] font-extrabold text-[#141414]">
+          <span class={pqcRateTextClass(summary.lifecycleReady200d.pct)}>{fmtPct(summary.lifecycleReady200d.pct)}</span>
+          <span class={`text-[18px] ${pqcRateTextClass(summary.lifecycleReady100d.pct)}`}> / {fmtPct(summary.lifecycleReady100d.pct)}</span>
         </div>
-        <div class="font-mono text-[12.5px] text-[#5E5E5E]">
-          {isZh ? `2029 ≤47d 提前就绪：${summary.lifecycleReady47d.num} (${fmtPct(summary.lifecycleReady47d.pct)})` : `2029 ≤47d ready: ${summary.lifecycleReady47d.num} (${fmtPct(summary.lifecycleReady47d.pct)})`}
+        <div class="font-mono text-[12px] text-[#5E5E5E]">
+          {isZh ? `2029 ≤47d：${summary.lifecycleReady47d.num} (${fmtPct(summary.lifecycleReady47d.pct)})` : `2029 ≤47d: ${summary.lifecycleReady47d.num} (${fmtPct(summary.lifecycleReady47d.pct)})`}
         </div>
       </div>
+
+      {isCn && summary.tlcpServerHelloObserved && (
+        <div class="rounded-2xl bg-white border border-[#16A34A]/25 p-5 space-y-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)]">
+          <div class="text-[12.5px] font-bold text-[#166534]">{isZh ? '国密 TLCP 1.1 (ServerHello)' : 'GM/T TLCP 1.1 Observed'}</div>
+          <div class="font-mono text-[32px] font-extrabold text-[#15803D]">{fmtPct(summary.tlcpServerHelloObserved.pct)}</div>
+          <div class="font-mono text-[12px] text-[#5E5E5E]">{summary.tlcpServerHelloObserved.num} / {summary.tlcpServerHelloObserved.den} {isZh ? '已测端口' : 'probed'}</div>
+        </div>
+      )}
     </div>
 
     <!-- Breakdown Charts -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-5">
-        <h2 class="text-[19px] font-extrabold text-[#141414]">{isZh ? '按主流 CDN / 边缘分层 PQC 采用率' : 'Hybrid PQC Adoption by Observed CDN'}</h2>
+        <h2 class="text-[19px] font-extrabold text-[#141414]">
+          {isCn
+            ? isZh ? '按行业分类混合 PQC 采用率（中国精选样本）' : 'Hybrid PQC Adoption by Industry (China Sample)'
+            : isZh ? '按观测到的 CDN 响应头分层 PQC 采用率' : 'Hybrid PQC Adoption by Header-Inferred CDN'}
+        </h2>
         <div class="space-y-3.5">
-          {breakdowns.byCdn.slice(0, 7).map((item) => (
+          {(isCn && breakdowns.byCategory ? breakdowns.byCategory : breakdowns.byCdn.slice(0, 7)).map((item) => (
             <div class="space-y-1.5">
               <div class="flex items-center justify-between text-[13.5px]">
-                <span class="font-bold text-[#141414]">{item.key}</span>
+                <span class="font-bold text-[#141414]">{isCn ? formatCategoryLabel(item.key, isZh) : item.key}</span>
                 <span class="font-mono text-[#5E5E5E]">
-                  PQC <strong class="text-[#1D8C00]">{fmtPct(item.pqcPct)}</strong> ({item.pqcHybrid ?? 0}/{item.count})
+                  ML-KEM <strong class={pqcRateTextClass(item.pqcPct)}>{fmtPct(item.pqcPct)}</strong> ({item.pqcHybrid ?? 0}/{item.count})
                 </span>
               </div>
               <div class="h-2.5 rounded-full bg-black/6 overflow-hidden">
-                <div class="h-full rounded-full bg-[#3CD600]" style={`width: ${Math.min(100, item.pqcPct ?? 0)}%`}></div>
+                <div class={`h-full rounded-full ${pqcRateBarClass(item.pqcPct)}`} style={`width: ${Math.min(100, item.pqcPct ?? 0)}%`}></div>
               </div>
             </div>
           ))}
@@ -163,82 +347,126 @@ function fmtPct(v: number | null | undefined): string {
       <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-5">
         <h2 class="text-[19px] font-extrabold text-[#141414]">{isZh ? '协商密钥交换算法分布' : 'Negotiated Key Exchange Groups'}</h2>
         <div class="space-y-3.5">
-          {breakdowns.byGroup.map((item) => (
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-[13.5px]">
-                <span class="font-mono font-bold text-[#141414]">{item.key}</span>
-                <span class="font-mono text-[#5E5E5E]">{item.count} ({fmtPct(item.pct)})</span>
+          {breakdowns.byGroup.map((item) => {
+            const isPq = item.key.toUpperCase().includes('MLKEM');
+            return (
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-[13.5px]">
+                  <span class="font-mono font-bold text-[#141414]">
+                    {item.key}
+                    <span class={`ml-2 text-[11px] font-sans font-bold px-2 py-0.5 rounded-full ${isPq ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FFEDD5] text-[#9A3412]'}`}>
+                      {isPq ? (isZh ? '后量子混合' : 'Hybrid PQC') : (isZh ? '仅传统加密' : 'Classical Only')}
+                    </span>
+                  </span>
+                  <span class="font-mono text-[#5E5E5E]">{item.count} ({fmtPct(item.pct)})</span>
+                </div>
+                <div class="h-2.5 rounded-full bg-black/6 overflow-hidden">
+                  <div
+                    class={`h-full rounded-full ${isPq ? 'bg-[#16A34A]' : 'bg-[#EA580C]'}`}
+                    style={`width: ${Math.min(100, item.pct ?? 0)}%`}
+                  ></div>
+                </div>
               </div>
-              <div class="h-2.5 rounded-full bg-black/6 overflow-hidden">
-                <div
-                  class={`h-full rounded-full ${item.key.includes('MLKEM') ? 'bg-[#3CD600]' : 'bg-[#141414]/45'}`}
-                  style={`width: ${Math.min(100, item.pct ?? 0)}%`}
-                ></div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <div class="pt-2 rounded-2xl bg-[#FAFBF9] border border-black/7 p-4 text-[13px] text-[#555555] leading-relaxed">
-          <strong>{isZh ? '方法论边界：' : 'Methodology Caveat: '}</strong>
+          <strong>{isZh ? '方法论与证据边界：' : 'Methodology & Evidence Caveat: '}</strong>
           {isZh
-            ? `本快照基于 Tranco ${metadata.trancoListId} 前 ${metadata.targetCount} 个域名，从单一北美节点实测。其中 ${metadata.failedCount} 个为非 HTTPS 基础设施或不可达域名，已从分母剔除。数据代表该样本与观测视角，不代表整个互联网全量比例。`
+            ? isCn
+              ? `本样本共 ${metadata.targetCount} 个中国主流域名（融合 Tranco ${metadata.trancoListId} 高排名 .cn 域名与 8 大核心行业代表，非全国流量排名），于 ${metadata.generatedAt.slice(0, 10)} 从杭州直连节点单视角实测。TLCP 1.1 仅记录纯 Go 握手 ServerHello 响应（不含完整双证书密码学验签）；CDN 归因基于观测响应头推断。`
+              : `本快照基于 Tranco ${metadata.trancoListId} 前 ${metadata.targetCount} 个域名，从单一北美节点实测。其中 ${metadata.failedCount} 个为非 HTTPS 基础设施或不可达域名，已从分母剔除；CDN 归因基于观测到的响应头推断。`
             : metadata.methodologyNote}
         </div>
       </div>
     </div>
 
-    <!-- Searchable Sample Table (Top 120 reachable shown; full 1,000 in JSON/CSV) -->
+    <!-- Searchable Sample Table (Top 120 reachable shown; full dataset in JSON/CSV) -->
     <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 class="text-[19px] font-extrabold text-[#141414]">
-            {isZh ? '实测站点样本明细（展示前 120 个可达站点）' : 'Observed Site Samples (Top 120 Reachable Shown)'}
+            {isZh
+              ? `实测站点样本明细（展示前 ${okSamples.length} 个可达站点）`
+              : `Observed Site Samples (Top ${okSamples.length} Reachable Shown)`}
           </h2>
           <p class="text-[13px] text-[#6E6E6E]">
-            {isZh ? '完整 1,000 条记录（含不可达域名）请通过上方 JSON / CSV 开放数据集下载。' : 'Download the full 1,000-domain dataset (including unreachable hosts) via JSON or CSV above.'}
+            {isZh
+              ? `完整 ${metadata.targetCount} 条记录（含不可达与超时域名）请通过上方 JSON / CSV 开放数据集下载。三色语义：绿 = PQC 安全且 Chrome 2027 正常；橙 = 仅传统密钥交换；红 = 受 Chrome 2027 影响或双重风险。`
+              : `Download all ${metadata.targetCount} records via JSON/CSV above. Badges: Green = Hybrid PQC + Chrome 2027 clear; Orange = Classical KEX only; Red = Chrome 2027 affected or dual risk.`}
           </p>
         </div>
         <input
           id="obs-search"
           type="search"
-          placeholder={isZh ? '筛选域名 / CDN / 算法...' : 'Filter domain / CDN / group...'}
+          placeholder={isZh ? '筛选域名 / 行业 / 算法...' : 'Filter domain / category / group...'}
           class="px-4 py-2 rounded-full bg-[#FAFBF9] border border-black/12 text-[13.5px] font-mono outline-none focus:border-black/40 sm:w-64"
         />
       </div>
 
       <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-[13.5px]">
+        <table class="w-full text-left border-collapse text-[13px]">
           <thead>
-            <tr class="border-b border-black/10 text-[#6E6E6E] text-[12px] uppercase">
+            <tr class="border-b border-black/10 text-[#6E6E6E] text-[11.5px] uppercase">
               <th class="py-2.5 pr-3">#</th>
               <th class="py-2.5 pr-3">{isZh ? '域名' : 'Domain'}</th>
+              <th class="py-2.5 pr-3">{isZh ? '综合状态' : 'Posture'}</th>
               <th class="py-2.5 pr-3">{isZh ? '密钥交换' : 'Key Exchange'}</th>
-              <th class="py-2.5 pr-3">HTTP/3</th>
               <th class="py-2.5 pr-3">Chrome 2027</th>
               <th class="py-2.5 pr-3">{isZh ? '证书周期' : 'Cert Span'}</th>
-              <th class="py-2.5">{isZh ? '观测到的 CDN' : 'CDN'}</th>
+              {isCn ? (
+                <>
+                  <th class="py-2.5 pr-3">{isZh ? '国密 TLCP' : 'TLCP 1.1'}</th>
+                  <th class="py-2.5">{isZh ? '行业分类' : 'Category'}</th>
+                </>
+              ) : (
+                <>
+                  <th class="py-2.5 pr-3">HTTP/3</th>
+                  <th class="py-2.5">{isZh ? '观测到的 CDN' : 'Inferred CDN'}</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody id="obs-tbody" class="divide-y divide-black/6">
-            {okSamples.map((s) => (
-              <tr data-obs-row={`${s.host} ${s.negotiatedGroup || ''} ${s.cdnDetected || ''} ${s.chrome2027Status || ''}`.toLowerCase()}>
-                <td class="py-2.5 pr-3 font-mono text-[#787878]">{s.rank}</td>
-                <td class="py-2.5 pr-3 font-mono font-bold text-[#141414]">{s.host}</td>
-                <td class="py-2.5 pr-3 font-mono">
-                  <span class={`px-2.5 py-0.5 rounded-full text-[12px] font-bold ${s.isHybridMlKem ? 'bg-[#E8FDE0] text-[#1D8C00]' : 'bg-[#F3F5F2] text-[#4A4A4A]'}`}>
-                    {s.negotiatedGroup || 'unknown'}
-                  </span>
-                </td>
-                <td class="py-2.5 pr-3 font-mono text-[12.5px]">{s.http3Status === 'negotiated' ? 'h3' : '—'}</td>
-                <td class="py-2.5 pr-3 font-mono text-[12px]">
-                  <span class={s.chrome2027Status === 'not_affected_verified' ? 'text-[#1D8C00] font-bold' : s.chrome2027Status?.includes('affected') || s.chrome2027Status === 'observed_p256_ca' ? 'text-[#C81E1E] font-bold' : 'text-[#6E6E6E]'}>
-                    {s.chrome2027Status || 'unknown'}
-                  </span>
-                </td>
-                <td class="py-2.5 pr-3 font-mono text-[12.5px]">{s.issuedValidityDays ? `${s.issuedValidityDays}d` : '—'}</td>
-                <td class="py-2.5 text-[12.5px] text-[#5E5E5E]">{s.cdnDetected || '—'}</td>
-              </tr>
-            ))}
+            {okSamples.map((s) => {
+              const rowPosture = classifyObservatorySampleTone(s);
+              const c27 = formatChrome2027Label(s.chrome2027Status, isZh);
+              const tlcp = formatTlcpLabel(s.tlcpStatus, isZh);
+              const catLabel = s.category ? formatCategoryLabel(s.category, isZh) : '—';
+              return (
+                <tr data-obs-row={`${s.host} ${s.negotiatedGroup || ''} ${s.cdnDetected || ''} ${s.chrome2027Status || ''} ${s.category || ''} ${catLabel} ${s.tlcpStatus || ''}`.toLowerCase()}>
+                  <td class="py-2.5 pr-3 font-mono text-[#787878]">{s.rank}</td>
+                  <td class="py-2.5 pr-3 font-mono font-bold text-[#141414]">{s.host}</td>
+                  <td class="py-2.5 pr-3">
+                    <span class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-bold whitespace-nowrap ${toneBadgeClass(rowPosture.tone)}`}>
+                      {isZh ? rowPosture.badgeText.zh : rowPosture.badgeText.en}
+                    </span>
+                  </td>
+                  <td class="py-2.5 pr-3 font-mono">
+                    <span class={`px-2.5 py-0.5 rounded-full text-[11.5px] font-bold ${s.isHybridMlKem ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FFEDD5] text-[#9A3412]'}`}>
+                      {s.negotiatedGroup || 'unknown'}
+                    </span>
+                  </td>
+                  <td class="py-2.5 pr-3 text-[12px]">
+                    <span class={toneTextClass(c27.tone)}>{c27.text}</span>
+                  </td>
+                  <td class="py-2.5 pr-3 font-mono text-[12px]">{s.issuedValidityDays ? `${s.issuedValidityDays}d` : '—'}</td>
+                  {isCn ? (
+                    <>
+                      <td class="py-2.5 pr-3 text-[12px]">
+                        <span class={toneTextClass(tlcp.tone)}>{tlcp.text}</span>
+                      </td>
+                      <td class="py-2.5 text-[12px] text-[#5E5E5E]">{catLabel}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td class="py-2.5 pr-3 font-mono text-[12px]">{s.http3Status === 'negotiated' ? 'h3' : '—'}</td>
+                      <td class="py-2.5 text-[12px] text-[#5E5E5E]">{s.cdnDetected || '—'}</td>
+                    </>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -248,42 +476,27 @@ function fmtPct(v: number | null | undefined): string {
     <ResearchCitationCard
       lang={lang}
       title={title}
-      bibtexKey={`updatetls_observatory_${metadata.trancoListId.toLowerCase()}`}
+      bibtexKey={`updatetls_observatory_${activeDataset}_${metadata.trancoListId.toLowerCase()}`}
       datasetId={metadata.schema}
       version={metadata.rulesVersion || `v${metadata.engineVersion}`}
       snapshotDate={metadata.generatedAt.slice(0, 10)}
       canonicalUrl={pageUrl}
-      jsonUrl={`${siteBase}/api/v1/observatory`}
-      csvUrl={`${siteBase}/api/v1/observatory?format=csv`}
+      jsonUrl={`${siteBase}${apiJsonUrl}`}
+      csvUrl={`${siteBase}${apiCsvUrl}`}
       note={isZh
-        ? `基于可复现 Tranco 列表 ${metadata.trancoListId}（实测 ${metadata.evaluatedCount}/${metadata.targetCount} 可达站点），支持直接下载原始 JSON/CSV 重算。`
-        : `Based on reproducible Tranco list ${metadata.trancoListId} (${metadata.evaluatedCount}/${metadata.targetCount} reachable hosts); verify independently via JSON/CSV.`}
+        ? `基于可复现数据集（${metadata.sourceDataset} · 实测 ${metadata.evaluatedCount}/${metadata.targetCount} 可达站点），支持直接下载原始 JSON/CSV 重算。`
+        : `Based on reproducible dataset (${metadata.sourceDataset} · ${metadata.evaluatedCount}/${metadata.targetCount} evaluated sites); verify independently via JSON/CSV.`}
     />
-
-    <!-- Embeddable SVG Badge Snippet -->
-    <div class="rounded-[24px] bg-[#141414] text-white p-6 sm:p-7 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-[18px] font-extrabold text-white">{isZh ? '开源 README 动态状态徽章（只读防滥用）' : 'Embeddable SVG Status Badge (Read-Only)'}</h2>
-          <p class="text-[13.5px] text-white/70 mt-0.5">
-            {isZh ? '支持观测库内任意域名（含观测日期，超 30 天自动转 stale，零外发探针负载）：' : 'Embeds latest verified observation date from our public datasets (auto-marks stale after 30 days):'}
-          </p>
-        </div>
-        <img src="/api/v1/badge?host=cloudflare.com&metric=pqc" alt="UpdateTLS PQC Badge preview" class="h-[22px]" />
-      </div>
-      <pre class="p-3.5 rounded-xl bg-black/50 border border-white/10 font-mono text-[12.5px] text-[#A5FD02] overflow-x-auto">![PQC TLS](https://updatetls.com/api/v1/badge?host=cloudflare.com&amp;metric=pqc)
-![Chrome 2027](https://updatetls.com/api/v1/badge?host=cloudflare.com&amp;metric=chrome2027)</pre>
-    </div>
   </section>
 
   <script>
     const input = document.getElementById('obs-search') as HTMLInputElement | null;
-    const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('[data-obs-row]'));
+    const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('#obs-tbody tr[data-obs-row]'));
     input?.addEventListener('input', () => {
-      const q = (input.value || '').trim().toLowerCase();
-      for (const r of rows) {
-        const hay = r.getAttribute('data-obs-row') || '';
-        r.style.display = !q || hay.includes(q) ? '' : 'none';
+      const q = input.value.trim().toLowerCase();
+      for (const row of rows) {
+        const hay = row.dataset.obsRow || '';
+        row.style.display = !q || hay.includes(q) ? '' : 'none';
       }
     });
   </script>

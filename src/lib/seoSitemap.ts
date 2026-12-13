@@ -26,6 +26,7 @@ export const STATIC_SITEMAP_PATHS = [
   'docs/guides/acme-short-lived-cert-automation',
   'docs/guides/cloud-cdn-pqc-edge-to-origin',
   'docs/guides/gm-tlcp-dual-cert-troubleshooting',
+  'docs/guides/global-china-pqc-tls-observatory-report',
   'docs/glossary',
   'docs/graph',
   'docs/methodology',
@@ -82,6 +83,7 @@ const KNOWN_STATIC_LASTMOD: Partial<Record<(typeof STATIC_SITEMAP_PATHS)[number]
   'docs/guides/acme-short-lived-cert-automation': '2026-12-12',
   'docs/guides/cloud-cdn-pqc-edge-to-origin': '2026-12-12',
   'docs/guides/gm-tlcp-dual-cert-troubleshooting': '2026-12-12',
+  'docs/guides/global-china-pqc-tls-observatory-report': '2026-12-13',
   'guides/nist-ir-8547': '2026-12-12',
 };
 
