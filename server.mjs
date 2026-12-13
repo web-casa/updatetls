@@ -24,6 +24,21 @@ const DEFAULT_CSP = [
   "form-action 'self'",
 ].join('; ');
 
+// Starlight static Wiki pages rely on build-time is:inline scripts (ThemeProvider light-default,
+// theme switcher, sidebar collapse, search shortcuts) and zero user-controlled reflection.
+const WIKI_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -44,12 +59,19 @@ const MIME_TYPES = {
   '.sh': 'text/x-shellscript; charset=utf-8',
 };
 
-function applySecurityHeaders(res, pathname) {
+function applySecurityHeaders(res, pathname, ext = '') {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', DEFAULT_CSP);
+
+  const isWikiHtml =
+    ext === '.html' &&
+    (pathname === '/en/docs' ||
+      pathname === '/zh/docs' ||
+      pathname.startsWith('/en/docs/') ||
+      pathname.startsWith('/zh/docs/'));
+  res.setHeader('Content-Security-Policy', isWikiHtml ? WIKI_CSP : DEFAULT_CSP);
 
   if ((pathname.startsWith('/en/docs/') || pathname.startsWith('/zh/docs/')) && pathname.endsWith('.md')) {
     const htmlCanonical = `${SITE_BASE}${pathname.slice(0, -3)}/`;
@@ -70,22 +92,23 @@ function resolveStaticFile(pathname) {
   const rel = decoded.replace(/^\/+/, '');
   const candidates = [];
   if (rel === '') {
-    candidates.push('index.html');
+    candidates.push({ rel: 'index.html', needsTrailingSlash: false });
   } else if (decoded.endsWith('/')) {
-    candidates.push(path.join(rel, 'index.html'));
+    candidates.push({ rel: path.join(rel, 'index.html'), needsTrailingSlash: false });
   } else {
-    candidates.push(rel, path.join(rel, 'index.html'));
+    candidates.push({ rel, needsTrailingSlash: false });
+    candidates.push({ rel: path.join(rel, 'index.html'), needsTrailingSlash: true });
   }
 
   for (const cand of candidates) {
-    const abs = path.resolve(CLIENT_DIR, cand);
+    const abs = path.resolve(CLIENT_DIR, cand.rel);
     if (abs !== CLIENT_DIR && !abs.startsWith(CLIENT_DIR + path.sep)) {
       continue;
     }
     try {
       const st = fs.statSync(abs);
       if (st.isFile()) {
-        return { abs, size: st.size, mtime: st.mtime };
+        return { abs, size: st.size, mtime: st.mtime, needsTrailingSlash: cand.needsTrailingSlash };
       }
     } catch {
       // try next candidate
@@ -100,14 +123,23 @@ const server = http.createServer((req, res) => {
     const rawUrl = req.url || '/';
     const qIdx = rawUrl.indexOf('?');
     const pathname = qIdx >= 0 ? rawUrl.slice(0, qIdx) : rawUrl;
+    const query = qIdx >= 0 ? rawUrl.slice(qIdx) : '';
     const hit = resolveStaticFile(pathname);
     if (hit) {
+      if (hit.needsTrailingSlash) {
+        applySecurityHeaders(res, pathname);
+        res.statusCode = 301;
+        res.setHeader('Location', `${pathname}/${query}`);
+        res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+        res.end();
+        return;
+      }
       const ext = path.extname(hit.abs).toLowerCase();
-      applySecurityHeaders(res, pathname);
+      applySecurityHeaders(res, pathname, ext);
       res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
       res.setHeader('Content-Length', String(hit.size));
       res.setHeader('Last-Modified', hit.mtime.toUTCString());
-      if (pathname.startsWith('/_astro/')) {
+      if (pathname.startsWith('/_astro/') || pathname.startsWith('/_wiki_astro/')) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       } else if (pathname === '/probe.sh') {
         res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
