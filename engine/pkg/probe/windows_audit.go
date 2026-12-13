@@ -32,6 +32,20 @@ func buildWindowsSchannelFinding(snap host.WindowsSchannelSnapshot) AuditFinding
 		confidence = "medium"
 	}
 
+	evLabel := "Schannel Policy Inspected (Verify Live)"
+	evKind := "unknown"
+	switch eval.EvidenceState {
+	case "configured":
+		evLabel = "Schannel PQC Curves Configured"
+		evKind = "configured"
+	case "capable":
+		evLabel = "Schannel ML-KEM Capable (Opt-In Curve Policy)"
+		evKind = "configured"
+	case "classical_only":
+		evLabel = "Classical Only (Schannel Lacks ML-KEM)"
+		evKind = "configured"
+	}
+
 	f := AuditFinding{
 		ID:              "win-schannel-pqc",
 		Category:        "crypto_policy",
@@ -39,6 +53,9 @@ func buildWindowsSchannelFinding(snap host.WindowsSchannelSnapshot) AuditFinding
 		Version:         snap.OS.PrettyName,
 		Source:          "HKLM\\...\\SCHANNEL & SSL\\00010002",
 		EvidenceState:   eval.EvidenceState,
+		EvidenceKind:    evKind,
+		EvidenceLabel:   evLabel,
+		Method:          "Read-only Windows Registry inspection (SCHANNEL & CNG SSL\\00010002)",
 		Confidence:      confidence,
 		AlgorithmsFound: algos,
 		Summary:         eval.Summary,

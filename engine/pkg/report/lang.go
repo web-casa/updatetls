@@ -371,6 +371,7 @@ var (
 	rePkgName            = regexp.MustCompile(`^Package (.+) \(([^)]+)\)$`)
 	reGoSvcName          = regexp.MustCompile(`^Go Service \((.+)\)$`)
 	reELFAttrName        = regexp.MustCompile(`^ELF Crypto Attribution \((.+)\)$`)
+	rePEAttrName         = regexp.MustCompile(`^PE / Schannel Crypto Attribution \((.+)\)$`)
 	reLiveEndpointName   = regexp.MustCompile(`^Live Endpoint (.+)$`)
 	reTLSEndpointName    = regexp.MustCompile(`^TLS Endpoint (.+)$`)
 	reSSHServerName      = regexp.MustCompile(`^SSH Server (.+)$`)
@@ -426,8 +427,8 @@ func LocalizeCategory(cat, lang string) string {
 		return "本地实测端口 (IMAP)"
 	case "Live Endpoint (Redis)":
 		return "本地实测端口 (Redis)"
-	case "System Crypto":
-		return "系统密码库"
+	case "System Crypto", "crypto_policy":
+		return "系统密码库 / 加密策略"
 	case "Kernel Crypto":
 		return "内核密码模块"
 	case "Static Config":
@@ -472,6 +473,8 @@ func LocalizeFindingName(name, lang string) string {
 	switch name {
 	case "System Crypto Policy":
 		return "系统加密策略 (crypto-policies)"
+	case "Windows Schannel / CNG TLS 1.3 & PQC Policy":
+		return "Windows Schannel / CNG TLS 1.3 与后量子策略"
 	case "System OpenSSL CLI":
 		return "系统 OpenSSL 命令行"
 	case "OpenSSH Client Binary":
@@ -487,6 +490,9 @@ func LocalizeFindingName(name, lang string) string {
 	}
 	if m := reELFAttrName.FindStringSubmatch(name); len(m) == 2 {
 		return fmt.Sprintf("ELF 密码栈归因 (%s)", m[1])
+	}
+	if m := rePEAttrName.FindStringSubmatch(name); len(m) == 2 {
+		return fmt.Sprintf("PE / Schannel 密码栈归因 (%s)", m[1])
 	}
 	if m := reLiveEndpointName.FindStringSubmatch(name); len(m) == 2 {
 		return fmt.Sprintf("本地实测端口 %s", m[1])
@@ -550,6 +556,11 @@ func LocalizeEvidenceLabel(label, lang string) string {
 		"Advertised Classical KEX (Unauthenticated)":                                           "仅通告传统 SSH 密钥交换（未认证明文）",
 		"Runtime Mapped PQC-Capable Library (Activation Unknown)":                              "运行时已映射具备后量子能力的密码库（激活状态待核验）",
 		"Mapped File Deleted on Disk (Restart Check)":                                          "内存映射的密码库文件已在磁盘删除（建议重启进程）",
+		"Linked Crypto Library Observed (Verify Live)":                                         "已观测到链接密码库（需实测确认）",
+		"Schannel PQC Curves Configured":                                                       "已配置 Schannel 后量子曲线",
+		"Schannel ML-KEM Capable (Opt-In Curve Policy)":                                        "Schannel 具备 ML-KEM 能力（需显式开启曲线策略）",
+		"Classical Only (Schannel Lacks ML-KEM)":                                               "仅传统加密（Schannel 不支持 ML-KEM）",
+		"Schannel Policy Inspected (Verify Live)":                                              "已检查 Schannel 策略（建议实测确认）",
 		"Advertised ML-KEM (Unauthenticated)":                                                  "已通告 ML-KEM（未认证明文通告）",
 		"Caddy Static Config Parsed":                                                           "已解析 Caddy 静态配置",
 		"PostgreSQL TLS Config Parsed":                                                         "已解析 PostgreSQL TLS 配置",
@@ -588,6 +599,8 @@ func LocalizeMethod(method, lang string) string {
 	}
 	exact := map[string]string{
 		"Read-only dpkg package database inspection":                                          "只读检查 dpkg 系统包数据库",
+		"Read-only Windows Registry inspection (SCHANNEL & CNG SSL\\00010002)":                "只读检查 Windows 注册表（SCHANNEL 与 CNG SSL\\00010002）",
+		"Windows PE import table / kernel HTTP.sys Schannel inspection":                       "Windows PE 导入表与内核 HTTP.sys Schannel 只读检查",
 		"Read-only rpm package database inspection":                                           "只读检查 rpm 系统包数据库",
 		"Read-only apk package database inspection":                                           "只读检查 apk 系统包数据库",
 		"ELF DT_NEEDED, /proc/<pid>/maps embedded library version & .rodata marker inspection": "ELF DT_NEEDED、/proc/<pid>/maps 映射库版本与 .rodata 特征只读检查",

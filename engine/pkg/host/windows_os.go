@@ -182,6 +182,15 @@ func ClassifyWindowsVersion(raw WindowsRegistryVersion) WindowsVersionInfo {
 		info.SchannelPQCCapability = "unknown"
 		info.SchannelPQCRationale = fmt.Sprintf("Windows %s supports TLS 1.3; confirm native Schannel ML-KEM availability via Get-TlsEccCurve or live handshake.", buildLabel)
 
+	case build >= 29000 && isServer && strings.Contains(strings.ToLower(info.ProductName), "2028"):
+		info.NormalizedID = "windows-server-2028"
+		info.PrettyName = fmt.Sprintf("%s (%s)", info.ProductName, buildLabel)
+		info.SupportsTLS13 = true
+		info.TLS13DefaultEnabled = true
+		info.LegacyTLS10DefaultOn = false
+		info.SchannelPQCCapability = "supported"
+		info.SchannelPQCRationale = fmt.Sprintf("Windows Server 2028 (%s) supports TLS 1.3 and native CNG/Schannel hybrid ML-KEM; confirm active curve policy via Get-TlsEccCurve or live handshake.", buildLabel)
+
 	default:
 		// Do not blindly extrapolate unknown future builds (Codex P2).
 		info.NormalizedID = "windows-unknown"

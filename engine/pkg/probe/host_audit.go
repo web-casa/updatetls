@@ -1022,20 +1022,28 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 	}
 
 	verParts := append(append(append([]string{}, mappedSummaries...), owner.DTNeeded...), owner.CryptoHints...)
+	findingName := fmt.Sprintf("ELF Crypto Attribution (%s)", owner.Comm)
+	findingMethod := "ELF DT_NEEDED, /proc/<pid>/maps embedded library version & .rodata marker inspection"
+	findingLimitations := "ELF and mapped library versions cannot prove whether ML-KEM is enabled in service config or permitted by system crypto-policies."
+	if runtime.GOOS == "windows" || strings.Contains(joinedHints, "kernel_http_sys_schannel") || strings.HasSuffix(strings.ToLower(owner.ExePath), ".exe") {
+		findingName = fmt.Sprintf("PE / Schannel Crypto Attribution (%s)", owner.Comm)
+		findingMethod = "Windows PE import table / kernel HTTP.sys Schannel inspection"
+		findingLimitations = "PE and kernel Schannel metadata cannot prove whether ML-KEM is enabled in TLS curve policy or negotiated live."
+	}
 	f := AuditFinding{
 		ID:              sanitizeID(id),
 		Category:        "Listening Binary",
-		Name:            fmt.Sprintf("ELF Crypto Attribution (%s)", owner.Comm),
+		Name:            findingName,
 		Version:         strings.Join(verParts, " | "),
 		EvidenceState:   state,
 		EvidenceKind:    "binary_capability",
 		EvidenceLabel:   label,
-		Method:          "ELF DT_NEEDED, /proc/<pid>/maps embedded library version & .rodata marker inspection",
+		Method:          findingMethod,
 		Source:          owner.ExePath,
 		Confidence:      "medium",
 		Summary:         fmt.Sprintf("Listening process %s links/maps cryptographic stack metadata (%s). Library capability does not prove runtime activation or system policy allowance.", owner.Comm, strings.Join(details, " ")),
 		EvidenceDetail:  strings.Join(details, " "),
-		Limitations:     "ELF and mapped library versions cannot prove whether ML-KEM is enabled in service config or permitted by system crypto-policies.",
+		Limitations:     findingLimitations,
 		AlgorithmsFound: algs,
 		Remediation:     "Verify actual listening port handshake with `updatetls probe --target`.",
 	}
