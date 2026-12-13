@@ -221,6 +221,7 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 			OutDir:    outDir,
 			Overwrite: overwrite,
 			CBOMSpec:  cbomSpec,
+			Lang:      "en",
 		}); err != nil {
 			return nil, fmt.Errorf("write image-scan artifacts: %w", err)
 		}

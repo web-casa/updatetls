@@ -269,6 +269,7 @@ func ImportAndMergeCBOMs(opts ImportCBOMOptions) (*HostAuditReport, error) {
 			OutDir:    opts.OutDir,
 			Overwrite: opts.Overwrite,
 			CBOMSpec:  cbomSpec,
+			Lang:      "en",
 		}); err != nil {
 			return nil, err
 		}

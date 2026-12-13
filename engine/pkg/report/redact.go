@@ -22,7 +22,50 @@ var (
 	userHomePathBarePattern  = regexp.MustCompile(`(?i)([a-z]:[\\/]+Users[\\/]+|/Users/|/home/)([^\s/\\,;:'"\[\]\)]+)`)
 	windowsUNCPattern        = regexp.MustCompile(`\\\\[A-Za-z0-9._-]+\\[^\s,;:'"\[\]\)]+`)
 	windowsSIDPattern        = regexp.MustCompile(`\bS-1-5-21-\d+-\d+-\d+(?:-\d+)?\b`)
+	systemdUnitKVPattern     = regexp.MustCompile(`\bunit=([A-Za-z0-9_.@:-]+)`)
+	procKVPattern            = regexp.MustCompile(`\b(?:proc|process|comm)=([A-Za-z0-9_.@:-]+)`)
 )
+
+// standardInfraAllowlist lists well-known infrastructure daemons/runtimes whose names
+// are needed for PQC remediation guidance and are preserved under --redact-strict.
+var standardInfraAllowlist = map[string]bool{
+	"nginx": true, "openresty": true, "tengine": true, "angie": true,
+	"caddy": true, "haproxy": true, "envoy": true, "traefik": true,
+	"apache2": true, "httpd": true, "lsws": true, "lshttpd": true, "openlitespeed": true, "ols": true,
+	"sshd": true, "ssh": true, "openssh": true,
+	"postgresql": true, "postgres": true, "mysql": true, "mysqld": true, "mariadb": true, "mariadbd": true,
+	"redis": true, "redis-server": true, "valkey": true, "valkey-server": true, "mongod": true, "clickhouse": true,
+	"postfix": true, "dovecot": true, "exim": true, "exim4": true, "sendmail": true,
+	"named": true, "bind9": true, "unbound": true, "coredns": true, "systemd-resolved": true,
+	"node": true, "nodejs": true, "python": true, "python3": true, "java": true, "dotnet": true, "ruby": true, "perl": true, "go": true,
+	"php-fpm": true, "gunicorn": true, "uvicorn": true, "puma": true,
+	"docker": true, "dockerd": true, "containerd": true, "podman": true, "kubelet": true, "kube-apiserver": true, "etcd": true,
+	"systemd": true, "cloudflared": true, "stunnel": true, "stunnel4": true, "openvpn": true, "wireguard": true, "tailscaled": true,
+	"frps": true, "frpc": true, "vault": true, "consul": true, "nomad": true, "minio": true, "nats-server": true,
+	"rabbitmq": true, "beam.smp": true, "prometheus": true, "grafana": true, "chronyd": true, "ntpd": true,
+	"rsyslogd": true, "cron": true, "crond": true, "updatetls": true,
+}
+
+func isStandardInfraName(raw string) bool {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" || strings.HasPrefix(s, "[redacted-") {
+		return true
+	}
+	for _, suf := range []string{".service", ".socket", ".timer", ".scope", ".target", ".slice"} {
+		s = strings.TrimSuffix(s, suf)
+	}
+	if at := strings.IndexByte(s, '@'); at > 0 {
+		s = s[:at]
+	}
+	if standardInfraAllowlist[s] {
+		return true
+	}
+	// Normalize common versioned names like python3.12, php8.2-fpm, node24, postgres16
+	if strings.HasPrefix(s, "python") || strings.HasPrefix(s, "php") && strings.HasSuffix(s, "-fpm") {
+		return true
+	}
+	return false
+}
 
 func isBenignLoopbackOrAny(raw string) bool {
 	if addr, err := netip.ParseAddr(raw); err == nil {
@@ -66,6 +109,8 @@ func replaceIDToken(id, sanToken, replacement string) string {
 // mode="host" redacts only the OS hostname (backward compatible with --redact-host).
 // mode="full" deterministically replaces hostname, non-loopback IPs, explicit SNIs/target hostnames,
 // and certificate subjects with stable pseudonyms so redacted before/after reports remain diffable.
+// mode="strict" applies all "full" redactions plus deterministic anonymization of non-allowlisted
+// custom systemd unit names and listening process names.
 func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []string) {
 	if r == nil {
 		return
@@ -84,7 +129,7 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 			scrubIDLiteral(r, sanitizedHost, "redacted-host")
 		}
 		return
-	case "full":
+	case "full", "strict":
 		r.RedactionMode = "full"
 		r.Hostname = "[REDACTED-HOST]"
 		if r.AssetIdentity != nil {
@@ -246,6 +291,9 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 			scrubSlice(r.Xinchuang.PCIAccelerators)
 			scrubSlice(r.Xinchuang.Notes)
 		}
+		if mode == "strict" {
+			applyStrictRedaction(r)
+		}
 	default:
 		if r.RedactionMode == "" {
 			r.RedactionMode = "none"
@@ -347,4 +395,91 @@ func redactUserHomePaths(s string) string {
 	s = windowsUNCPattern.ReplaceAllString(s, `\\[REDACTED-UNC]`)
 	s = windowsSIDPattern.ReplaceAllString(s, `[REDACTED-SID]`)
 	return s
+}
+
+func applyStrictRedaction(r *HostAuditReport) {
+	r.RedactionMode = "strict"
+	r.PrivacyBoundary = "Zero telemetry, strict redacted shareable mode (--redact-strict). Custom systemd units and non-standard listening process names are deterministically anonymized."
+
+	unitSet := make(map[string]bool)
+	procSet := make(map[string]bool)
+
+	collectText := func(s string) {
+		for _, m := range systemdUnitKVPattern.FindAllStringSubmatch(s, -1) {
+			if len(m) >= 2 && !isStandardInfraName(m[1]) {
+				unitSet[m[1]] = true
+			}
+		}
+		for _, m := range procKVPattern.FindAllStringSubmatch(s, -1) {
+			if len(m) >= 2 && !isStandardInfraName(m[1]) {
+				procSet[m[1]] = true
+			}
+		}
+	}
+
+	for _, w := range r.Warnings {
+		collectText(w)
+	}
+	for _, f := range r.Findings {
+		collectText(f.EvidenceDetail)
+		collectText(f.Summary)
+		collectText(f.Source)
+		collectText(f.Name)
+		if f.EvidenceModel != nil {
+			svc := strings.TrimSpace(f.EvidenceModel.Asset.ServiceID)
+			if svc != "" && (strings.HasSuffix(svc, ".service") || strings.HasSuffix(svc, ".socket") || strings.HasSuffix(svc, ".timer") || strings.HasSuffix(svc, ".scope")) {
+				if !isStandardInfraName(svc) {
+					unitSet[svc] = true
+				}
+			}
+			if f.EvidenceModel.Asset.Type == "process" {
+				prod := strings.TrimSpace(f.EvidenceModel.Asset.Product)
+				if prod != "" && !isStandardInfraName(prod) {
+					procSet[prod] = true
+				}
+			}
+		}
+	}
+
+	type redPair struct {
+		raw      string
+		tok      string
+		idTok    string
+		sanToken string
+	}
+	buildPairs := func(set map[string]bool, prefix, idPrefix string) []redPair {
+		names := make([]string, 0, len(set))
+		for k := range set {
+			names = append(names, k)
+		}
+		// Assign indices in deterministic lexicographical order for stable before/after diffing.
+		sort.Strings(names)
+		pairs := make([]redPair, 0, len(names))
+		san := strings.NewReplacer(":", "-", "[", "", "]", "", "/", "-", " ", "-", ".", "_")
+		for idx, name := range names {
+			pairs = append(pairs, redPair{
+				raw:      name,
+				tok:      fmt.Sprintf("[%s-%d]", prefix, idx+1),
+				idTok:    fmt.Sprintf("%s-%d", idPrefix, idx+1),
+				sanToken: san.Replace(strings.ToLower(name)),
+			})
+		}
+		// Apply replacements longest-first to avoid prefix mangling.
+		sort.SliceStable(pairs, func(i, j int) bool {
+			if len(pairs[i].raw) != len(pairs[j].raw) {
+				return len(pairs[i].raw) > len(pairs[j].raw)
+			}
+			return pairs[i].raw < pairs[j].raw
+		})
+		return pairs
+	}
+
+	for _, p := range buildPairs(unitSet, "REDACTED-UNIT", "redacted-unit") {
+		scrubLiteral(r, p.raw, p.tok)
+		scrubIDLiteral(r, p.sanToken, p.idTok)
+	}
+	for _, p := range buildPairs(procSet, "REDACTED-PROC", "redacted-proc") {
+		scrubLiteral(r, p.raw, p.tok)
+		scrubIDLiteral(r, p.sanToken, p.idTok)
+	}
 }

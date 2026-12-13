@@ -63,6 +63,8 @@ type ProbeOptions struct {
 	NoExec           bool          // Disable external read-only helper commands (openssl/ssh/rpm)
 	RedactHost       bool          // Redact OS hostname only
 	RedactFull       bool          // Redact hostname, IPs, SNIs, cert subjects, user paths across all artifacts
+	RedactStrict     bool          // Strict redaction: full + deterministic anonymization of custom systemd units & process names
+	Lang             string        // Human-facing report language: "en" (default) | "zh"
 	HostSalt         string        // Optional local/org salt for deterministic anonymous AssetIdentity
 	HostRoot         string        // Optional read-only mounted host filesystem root (e.g. /host in containers; implies NoExec)
 	Policy           string        // Optional explicit policy profile (nist-ir-8547 | cnsa-2.0 | chrome-2027 | gmt-tlcp | gmt-pqc-dual)
@@ -79,7 +81,7 @@ type ProbeOptions struct {
 
 // WriteOfflineArtifacts writes report.json, cbom.cyclonedx.json, report.sarif.json, report.md, and report.html safely.
 func WriteOfflineArtifacts(r *HostAuditReport, outDir string) error {
-	return report.WriteOfflineArtifacts(r, report.WriteOptions{OutDir: outDir, Overwrite: false})
+	return report.WriteOfflineArtifacts(r, report.WriteOptions{OutDir: outDir, Overwrite: false, Lang: "en"})
 }
 
 func readHostFile(hostRoot *os.Root, absPath string) ([]byte, error) {
@@ -617,8 +619,12 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 		addTerm(sp.SNI)
 		addTerm(sp.Host)
 	}
-	if opts.RedactFull {
-		report.ApplyRedaction(rep, "full", redactionTerms)
+	if opts.RedactStrict || opts.RedactFull {
+		redactMode := "full"
+		if opts.RedactStrict {
+			redactMode = "strict"
+		}
+		report.ApplyRedaction(rep, redactMode, redactionTerms)
 		// Scrub GM/T certificate subject/issuer literals with [REDACTED-CERT] across all rendered fields (Codex P1-8)
 		sort.SliceStable(gmCertRedactTerms, func(i, j int) bool {
 			return len(gmCertRedactTerms[i]) > len(gmCertRedactTerms[j])
@@ -657,6 +663,7 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 			Overwrite: opts.Overwrite,
 			CBOMSpec:  opts.CBOMSpec,
 			Formats:   opts.Formats,
+			Lang:      report.NormalizeLang(opts.Lang),
 		}); err != nil {
 			return rep, err
 		}
@@ -747,7 +754,17 @@ func discoverAutoLoopbackTargetsWithWarnings(listeners []host.ListenerEntry, all
 		}
 		dialHost := c.ipv4Host
 		if dialHost == "" {
-			dialHost = c.ipv6Host
+			// On Linux, dual-stack wildcard tcp6 sockets ([::]:port with IPV6_V6ONLY=0, e.g. Caddy/Go)
+			// also accept IPv4 loopback. Prefer 127.0.0.1 when reachable so IPv4-bound SNI/host rules match.
+			if c.ipv6Host == "[::1]" && allowFallbackDial {
+				if conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 50*time.Millisecond); err == nil {
+					_ = conn.Close()
+					dialHost = "127.0.0.1"
+				}
+			}
+			if dialHost == "" {
+				dialHost = c.ipv6Host
+			}
 		}
 		if dialHost == "" {
 			continue

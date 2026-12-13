@@ -122,7 +122,64 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "[updatetls] Downloading static probe ${VER} (${OS}/${ARCH})..."
+OUT_DIR="./updatetls-report"
+LANG_ARG="auto"
+EXPECT_OUT=0
+EXPECT_LANG=0
+for arg in "$@"; do
+  if [ "$EXPECT_OUT" -eq 1 ]; then
+    OUT_DIR="$arg"
+    EXPECT_OUT=0
+    continue
+  fi
+  if [ "$EXPECT_LANG" -eq 1 ]; then
+    LANG_ARG="$arg"
+    EXPECT_LANG=0
+    continue
+  fi
+  case "$arg" in
+    --)
+      break
+      ;;
+    --out|-out)
+      EXPECT_OUT=1
+      ;;
+    --out=*)
+      OUT_DIR="${arg#--out=}"
+      ;;
+    -out=*)
+      OUT_DIR="${arg#-out=}"
+      ;;
+    --lang|-lang)
+      EXPECT_LANG=1
+      ;;
+    --lang=*)
+      LANG_ARG="${arg#--lang=}"
+      ;;
+    -lang=*)
+      LANG_ARG="${arg#-lang=}"
+      ;;
+  esac
+done
+
+IS_ZH=0
+case "$LANG_ARG" in
+  zh|zh-*|zh_*|ZH|ZH-*|ZH_*)
+    IS_ZH=1
+    ;;
+  ""|auto|AUTO)
+    ENV_LOCALE="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+    case "$ENV_LOCALE" in
+      zh*|ZH*) IS_ZH=1 ;;
+    esac
+    ;;
+esac
+
+if [ "$IS_ZH" -eq 1 ]; then
+  echo "[updatetls] 正在下载静态探针 ${VER} (${OS}/${ARCH})..."
+else
+  echo "[updatetls] Downloading static probe ${VER} (${OS}/${ARCH})..."
+fi
 download_file "$ARCHIVE_URL" "$TMP_DIR/$ARCHIVE"
 download_file "$SUMS_URL" "$TMP_DIR/SHA256SUMS"
 
@@ -142,7 +199,11 @@ if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
   echo "  actual:   ${ACTUAL_SHA}" >&2
   exit 1
 fi
-echo "[updatetls] SHA-256 verified (${ACTUAL_SHA}). Running local host audit..."
+if [ "$IS_ZH" -eq 1 ]; then
+  echo "[updatetls] SHA-256 校验通过 (${ACTUAL_SHA})，正在执行本地离线体检..."
+else
+  echo "[updatetls] SHA-256 verified (${ACTUAL_SHA}). Running local host audit..."
+fi
 
 tar -xzf "$TMP_DIR/$ARCHIVE" -C "$TMP_DIR" updatetls
 if [ -L "$TMP_DIR/updatetls" ] || [ ! -f "$TMP_DIR/updatetls" ]; then
@@ -153,4 +214,18 @@ chmod 0755 "$TMP_DIR/updatetls"
 
 "$TMP_DIR/updatetls" probe --overwrite "$@"
 
-echo "[updatetls] Done. Open report.html directly or import report.json at https://updatetls.com/zh/audit/ (100% browser-local, zero upload)."
+if [ -z "$OUT_DIR" ]; then
+  if [ "$IS_ZH" -eq 1 ]; then
+    echo "[updatetls] 完成。已禁用落盘（--out \"\"），结果仅输出到标准输出。"
+  else
+    echo "[updatetls] Done. Artifacts disabled (--out \"\"); output printed to stdout only."
+  fi
+else
+  OUT_DIR="${OUT_DIR%/}"
+  [ -z "$OUT_DIR" ] && OUT_DIR="/"
+  if [ "$IS_ZH" -eq 1 ]; then
+    echo "[updatetls] 完成！可直接打开 ${OUT_DIR}/report.html，或前往 https://updatetls.com/zh/audit/ 本地导入 ${OUT_DIR}/report.json（100% 浏览器本地解析，零上传）。"
+  else
+    echo "[updatetls] Done. Open ${OUT_DIR}/report.html directly or import ${OUT_DIR}/report.json at https://updatetls.com/en/audit/ (100% browser-local, zero upload)."
+  fi
+fi

@@ -649,3 +649,69 @@ func TestPolicy_ExactCanonicalAllowlistExcludesCurveSM2MLKEM768(t *testing.T) {
 		t.Fatalf("GM finding MUST stay unknown under chrome-2027, got %q", rChrome.Findings[0].EvidenceModel.PolicyResult)
 	}
 }
+
+func TestApplyRedactionStrict(t *testing.T) {
+	rep := &HostAuditReport{
+		Hostname: "prod-api-01.internal",
+		Warnings: []string{"unit=secret-billing.service bound to 10.20.30.40:8443"},
+		Findings: []AuditFinding{
+			{
+				ID:             "proc-secret_billing_worker-10_20_30_40",
+				Category:       "Listening Binary",
+				Name:           "Go Service (secret-billing-worker)",
+				Source:         "/opt/secret-billing-worker/bin/secret-billing-worker",
+				Summary:        "Listening binary secret-billing-worker uses Go 1.24",
+				EvidenceDetail: "exe=/opt/secret-billing-worker/bin/secret-billing-worker pid=42 unit=secret-billing.service",
+				EvidenceModel: &FindingEvidenceModel{
+					Asset: FindingAsset{
+						Type:      "process",
+						Product:   "secret-billing-worker",
+						ServiceID: "secret-billing.service",
+					},
+				},
+			},
+			{
+				ID:             "proc-nginx-443",
+				Category:       "Listening Binary",
+				Name:           "ELF Listening Process (nginx)",
+				Source:         "/usr/sbin/nginx",
+				Summary:        "nginx listens on 443",
+				EvidenceDetail: "pid=100 unit=nginx.service",
+				EvidenceModel: &FindingEvidenceModel{
+					Asset: FindingAsset{
+						Type:      "process",
+						Product:   "nginx",
+						ServiceID: "nginx.service",
+					},
+				},
+			},
+		},
+	}
+
+	ApplyRedaction(rep, "strict", nil)
+
+	if rep.RedactionMode != "strict" {
+		t.Fatalf("expected RedactionMode=strict, got %q", rep.RedactionMode)
+	}
+	if rep.Hostname != "[REDACTED-HOST]" {
+		t.Fatalf("expected hostname redacted, got %q", rep.Hostname)
+	}
+	// Custom unit & process MUST be scrubbed
+	f0 := rep.Findings[0]
+	for _, field := range []string{f0.Name, f0.Source, f0.Summary, f0.EvidenceDetail, f0.EvidenceModel.Asset.Product, f0.EvidenceModel.Asset.ServiceID, rep.Warnings[0]} {
+		if strings.Contains(field, "secret-billing") {
+			t.Fatalf("strict redaction leaked custom name in %q", field)
+		}
+	}
+	if !strings.Contains(f0.EvidenceDetail, "unit=[REDACTED-UNIT-1]") {
+		t.Fatalf("expected deterministic unit placeholder, got %q", f0.EvidenceDetail)
+	}
+	if !strings.Contains(f0.Name, "[REDACTED-PROC-1]") {
+		t.Fatalf("expected deterministic proc placeholder, got %q", f0.Name)
+	}
+	// Standard infrastructure (nginx) MUST be preserved for remediation
+	f1 := rep.Findings[1]
+	if !strings.Contains(f1.Name, "nginx") || !strings.Contains(f1.EvidenceDetail, "unit=nginx.service") {
+		t.Fatalf("standard infra daemon nginx must be preserved under strict redaction, got name=%q detail=%q", f1.Name, f1.EvidenceDetail)
+	}
+}

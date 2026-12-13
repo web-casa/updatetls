@@ -17,7 +17,7 @@ var elfStaticOpenSSLVerRe = regexp.MustCompile(`OpenSSL (\d+)\.(\d+)\.(\d+[a-z]?
 
 const (
 	MaxELFFileBytes   = 128 * 1024 * 1024 // 128 MiB hard bound
-	MaxRodataScanSize = 8 * 1024 * 1024   // 8 MiB per section cap for conservative marker hints
+	MaxRodataScanSize = 24 * 1024 * 1024  // 24 MiB per section cap (covers large runtimes like Node.js 24 where OpenSSL 3.5 .rodata sits around ~13 MiB)
 	MaxELFSections    = 256
 )
 
@@ -90,11 +90,12 @@ func InspectExecutable(path string) (*ELFInspectResult, error) {
 		n, _ := io.ReadFull(ro.Open(), buf)
 		roBuf = buf[:n]
 
+		officialOpenSSL3 := res.GoVersion == "" && hasOfficialOpenSSL3Markers(roBuf)
 		if hasAllMarkers(roBuf, "AWS-LC", "X25519MLKEM768") {
 			res.CryptoHints = append(res.CryptoHints, "hint:aws-lc-with-mlkem (static .rodata markers)")
-		} else if hasAllMarkers(roBuf, "BoringSSL", "X25519MLKEM768") {
+		} else if !officialOpenSSL3 && hasAllMarkers(roBuf, "BoringSSL", "X25519MLKEM768") {
 			res.CryptoHints = append(res.CryptoHints, "hint:boringssl-with-mlkem (static .rodata markers)")
-		} else if hasAllMarkers(roBuf, "BoringSSL", "SSL_CTX_new") {
+		} else if !officialOpenSSL3 && hasAllMarkers(roBuf, "BoringSSL", "SSL_CTX_new") {
 			res.CryptoHints = append(res.CryptoHints, "hint:boringssl-bundled (static .rodata markers)")
 		}
 		if hasAllMarkers(roBuf, "rustls", "aws_lc_rs") {
@@ -163,7 +164,11 @@ func detectStaticOpenSSLHint(rodata []byte, dtNeeded []string, goVersion string)
 	}
 	// Only suppress when a known fork's implementation signature is present (avoids false suppression
 	// when a fork name appears merely in a help/config string — Pi P2-3).
-	if hasAllMarkers(rodata, "BoringSSL", "SSL_CTX_new") ||
+	// Node.js 24 embeds official OpenSSL 3.5 (ossl_prov_ + OpenSSL 3.x banner) while also containing
+	// incidental "BoringSSL" strings in bundled JS/C++ deps; official OpenSSL 3.x provider markers
+	// take precedence over BoringSSL suppression.
+	officialOpenSSL3 := hasOfficialOpenSSL3Markers(rodata)
+	if (!officialOpenSSL3 && hasAllMarkers(rodata, "BoringSSL", "SSL_CTX_new")) ||
 		hasAllMarkers(rodata, "AWS-LC", "SSL_CTX_new") ||
 		hasAllMarkers(rodata, "AWS-LC", "X25519MLKEM768") ||
 		hasAllMarkers(rodata, "LibreSSL", "SSL_CTX_new") ||
@@ -213,6 +218,20 @@ func detectStaticOpenSSLHint(rodata []byte, dtNeeded []string, goVersion string)
 		return fmt.Sprintf("hint:openssl-static-with-mlkem:%s (static .rodata markers)", bestVer)
 	}
 	return fmt.Sprintf("hint:openssl-static-pre35:%s (static .rodata markers)", bestVer)
+}
+
+func hasOfficialOpenSSL3Markers(rodata []byte) bool {
+	if !bytes.Contains(rodata, []byte("ossl_prov_")) {
+		return false
+	}
+	for _, m := range elfStaticOpenSSLVerRe.FindAllSubmatch(rodata, 16) {
+		if len(m) >= 4 {
+			if maj, err := strconv.Atoi(string(m[1])); err == nil && maj >= 3 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func hasAllMarkers(data []byte, markers ...string) bool {

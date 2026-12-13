@@ -122,6 +122,8 @@ func main() {
 		noExec := fs.Bool("no-exec", false, "Disable external read-only helper commands (openssl/ssh)")
 		redactHost := fs.Bool("redact-host", false, "Redact OS hostname only")
 		redactFull := fs.Bool("redact", false, "Full shareable redaction (hostname, non-loopback IPs, SNIs, cert subjects, user paths)")
+		redactStrict := fs.Bool("redact-strict", false, "Strict shareable redaction (full + anonymize non-standard systemd units and process names)")
+		langFlag := fs.String("lang", "auto", "Human-facing terminal & HTML report language: auto | zh | en")
 		hostSalt := fs.String("host-salt", "", "Optional org/local salt for deterministic anonymous assetIdentity.assetId (or env UPDATETLS_HOST_SALT)")
 		hostRoot := fs.String("host-root", "", "Optional read-only mounted host filesystem root (e.g. /host for container/DaemonSet auditing; implies --no-exec)")
 		policy := fs.String("policy", "", "Optional explicit policy evaluation (nist-ir-8547 | cnsa-2.0 | chrome-2027 | gmt-tlcp | gmt-pqc-dual); omitted keeps policyResult=unknown")
@@ -148,6 +150,11 @@ func main() {
 			fmt.Fprintf(os.Stderr, "probe failed: %v\n", fmtErr)
 			os.Exit(2)
 		}
+		resolvedLang, langErr := report.ParseLang(*langFlag)
+		if langErr != nil {
+			fmt.Fprintf(os.Stderr, "probe failed: %v\n", langErr)
+			os.Exit(2)
+		}
 
 		rep, err := probe.RunHostAudit(probe.ProbeOptions{
 			OutDir:           *outDir,
@@ -163,6 +170,8 @@ func main() {
 			NoExec:           *noExec,
 			RedactHost:       *redactHost,
 			RedactFull:       *redactFull,
+			RedactStrict:     *redactStrict,
+			Lang:             resolvedLang,
 			HostSalt:         *hostSalt,
 			HostRoot:         *hostRoot,
 			Policy:           *policy,
@@ -182,13 +191,7 @@ func main() {
 			fmt.Println(string(b))
 			return
 		}
-		fmt.Printf("UpdateTLS Offline Probe (%s, redaction=%s)\n", rep.GoRuntime, rep.RedactionMode)
-		fmt.Printf("Host: %s | OS: %s (%s/%s)\n", rep.Hostname, rep.OS, rep.Kernel, rep.Arch)
-		fmt.Printf("Coverage: %d Observed Live · %d Configured · %d Capable · %d Classical · %d Unknown (Total %d)\n",
-			rep.Coverage.ObservedLive, rep.Coverage.Configured, rep.Coverage.Capable, rep.Coverage.ClassicalOnly, rep.Coverage.Unknown, rep.Coverage.TotalItems)
-		if *outDir != "" {
-			fmt.Printf("Local 0600 artifacts written to: %s (%s)\n", *outDir, strings.Join(selectedFormats, ", "))
-		}
+		fmt.Print(report.RenderTerminalSummary(rep, resolvedLang, stdoutSupportsColor(), *outDir, selectedFormats))
 
 	case "diff":
 		fs := flag.NewFlagSet("diff", flag.ContinueOnError)
@@ -716,4 +719,20 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "  recipe         Render canonical PQC & GM/T configuration artifact, diff, preflight, verify & rollback commands")
 	fmt.Fprintln(os.Stderr, "  mcp            Run strictly read-only MCP JSON-RPC 2.0 server over stdio")
 	fmt.Fprintln(os.Stderr, "  version        Print engine version and build mode")
+}
+
+// stdoutSupportsColor returns true only when stdout is a terminal, NO_COLOR is unset/empty
+// (per no-color.org), and TERM is not "dumb".
+func stdoutSupportsColor() bool {
+	if os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("TERM")), "dumb") {
+		return false
+	}
+	fi, err := os.Stdout.Stat()
+	if err != nil {
+		return false
+	}
+	return (fi.Mode() & os.ModeCharDevice) != 0
 }
