@@ -219,7 +219,7 @@ func readProcNetListeners(procRoot string) ([]ListenerEntry, []string) {
 	return out, warnings
 }
 
-// ParseProcHexIPv4 parses Linux /proc/net/tcp hex IPv4 strings (host byte order; little-endian on amd64/arm64).
+// ParseProcHexIPv4 parses Linux /proc/net/tcp hex IPv4 strings (host byte order via binary.NativeEndian).
 func ParseProcHexIPv4(hexStr string) (netip.Addr, bool) {
 	if len(hexStr) != 8 {
 		return netip.Addr{}, false
@@ -229,11 +229,11 @@ func ParseProcHexIPv4(hexStr string) (netip.Addr, bool) {
 		return netip.Addr{}, false
 	}
 	var b [4]byte
-	binary.LittleEndian.PutUint32(b[:], uint32(v))
+	binary.NativeEndian.PutUint32(b[:], uint32(v))
 	return netip.AddrFrom4(b), true
 }
 
-// ParseProcHexIPv6 parses Linux /proc/net/tcp6 32-char hex IPv6 addresses (4 little-endian 32-bit words on LE CPUs).
+// ParseProcHexIPv6 parses Linux /proc/net/tcp6 32-char hex IPv6 addresses (4 host-byte-order 32-bit words).
 func ParseProcHexIPv6(hexStr string) (netip.Addr, bool) {
 	if len(hexStr) != 32 {
 		return netip.Addr{}, false
@@ -244,10 +244,8 @@ func ParseProcHexIPv6(hexStr string) (netip.Addr, bool) {
 	}
 	var b [16]byte
 	for i := 0; i < 16; i += 4 {
-		b[i] = raw[i+3]
-		b[i+1] = raw[i+2]
-		b[i+2] = raw[i+1]
-		b[i+3] = raw[i]
+		w := binary.BigEndian.Uint32(raw[i : i+4])
+		binary.NativeEndian.PutUint32(b[i:i+4], w)
 	}
 	return netip.AddrFrom16(b), true
 }
@@ -468,6 +466,7 @@ func ParseProcMapsCryptoLibs(mapsPath string) ([]MappedCryptoLib, error) {
 		out = append(out, MappedCryptoLib{
 			Path:        cleanPath,
 			DeviceInode: devIno,
+			AddrRange:   fields[0],
 			Deleted:     deleted,
 			LibraryKind: kind,
 		})
@@ -622,8 +621,16 @@ func openNonBlockRegularMatching(candidatePath, expectedDevIno string) *os.File 
 // preferring /proc/<pid>/map_files/ (exact kernel mapping) and otherwise verifying via fstat
 // that /proc/<pid>/root/<path> matches the exact device:inode from maps (Codex P2-5).
 func openVerifiedMappedLibrary(pidDir string, lib MappedCryptoLib) *os.File {
-	// 1. Prefer /proc/<pid>/map_files/ (kernel-pinned mapping even across upgrades/unlinks)
+	// 1. Prefer O(1) direct open via /proc/<pid>/map_files/<addr-range> (avoids 256-entry ReadDir truncation on JVM/Node/browsers).
 	mfDir := filepath.Join(pidDir, "map_files")
+	if lib.AddrRange != "" && !strings.ContainsAny(lib.AddrRange, "/\\") {
+		directPath := filepath.Join(mfDir, lib.AddrRange)
+		if f := openNonBlockRegularMatching(directPath, lib.DeviceInode); f != nil {
+			return f
+		}
+	}
+
+	// 2. Fallback: bounded /proc/<pid>/map_files/ scan when direct AddrRange wasn't populated.
 	if entries, err := os.ReadDir(mfDir); err == nil {
 		limit := len(entries)
 		if limit > 256 {
@@ -643,7 +650,7 @@ func openVerifiedMappedLibrary(pidDir string, lib MappedCryptoLib) *os.File {
 		}
 	}
 
-	// 2. Fallback for non-deleted files when map_files is unavailable: open /proc/<pid>/root/<path>
+	// 3. Fallback for non-deleted files when map_files is unavailable: open /proc/<pid>/root/<path>
 	//    strictly non-blocking and accept ONLY if fstat device:inode matches maps exactly.
 	if !lib.Deleted {
 		cand := filepath.Join(pidDir, "root", strings.TrimPrefix(filepath.Clean(lib.Path), "/"))

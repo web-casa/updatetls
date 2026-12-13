@@ -33,13 +33,19 @@ type ngxToken struct {
 
 // ParseNginxConfig inspects nginx.conf and in-place glob includes confined strictly inside rootDir (default /etc/nginx).
 func ParseNginxConfig(rootDir, entryRel string) (*NginxConfigResult, error) {
+	return ParseNginxConfigWithLogical(rootDir, entryRel, rootDir)
+}
+
+// ParseNginxConfigWithLogical inspects nginx.conf while resolving host-perspective absolute includes
+// under logicalRootDir (e.g. /etc/nginx when auditing /host/etc/nginx via --host-root).
+func ParseNginxConfigWithLogical(rootDir, entryRel, logicalRootDir string) (*NginxConfigResult, error) {
 	if rootDir == "" {
 		rootDir = "/etc/nginx"
 	}
 	if entryRel == "" {
 		entryRel = "nginx.conf"
 	}
-	reader, err := OpenSafeRoot(rootDir)
+	reader, err := OpenSafeRootWithLogical(rootDir, logicalRootDir)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +85,7 @@ func ParseNginxConfig(rootDir, entryRel string) (*NginxConfigResult, error) {
 				res.HasLegacyCurveLock = true
 			}
 		case "ssl_conf_command":
-			if len(d.Args) >= 2 && strings.EqualFold(d.Args[0], "Groups") {
+			if len(d.Args) >= 2 && (strings.EqualFold(d.Args[0], "Groups") || strings.EqualFold(d.Args[0], "Curves")) {
 				up := strings.ToUpper(strings.Join(d.Args[1:], " "))
 				if strings.Contains(up, "MLKEM") {
 					res.HasExplicitMLKEM = true

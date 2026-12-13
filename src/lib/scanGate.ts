@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 
 export interface GateCheckResult {
@@ -174,12 +174,73 @@ export function normalizeTargetKey(raw: string): string | null {
   return normalizeScanTarget(raw)?.hostPort ?? null;
 }
 
+function normalizePeerIp(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed.startsWith('::ffff:')) {
+    return trimmed.slice('::ffff:'.length);
+  }
+  return trimmed;
+}
+
+function isPrivateOrLoopbackIp(ip: string): boolean {
+  if (!ip) return false;
+  if (ip === '::1' || ip === '127.0.0.1') return true;
+  if (ip.startsWith('127.') || ip.startsWith('10.') || ip.startsWith('192.168.')) return true;
+  if (ip.startsWith('172.')) {
+    const second = Number.parseInt(ip.split('.')[1] || '', 10);
+    if (second >= 16 && second <= 31) return true;
+  }
+  if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80:')) return true;
+  return false;
+}
+
+function matchesOriginAuthHeader(request: Request): boolean {
+  const configured = process.env.ORIGIN_AUTH_HEADER?.trim();
+  if (!configured) return true;
+  const colon = configured.indexOf(':');
+  if (colon <= 0) return false;
+  const headerName = configured.slice(0, colon).trim();
+  const expectedVal = configured.slice(colon + 1).trim();
+  const actualVal = request.headers.get(headerName)?.trim() ?? '';
+  if (!expectedVal || actualVal.length !== expectedVal.length) return false;
+  return timingSafeEqual(Buffer.from(actualVal), Buffer.from(expectedVal));
+}
+
+/**
+ * Verifies that proxy-forwarded headers originate from a trusted local/private reverse proxy peer
+ * (loopback, RFC1918/Docker private CIDR, or explicit TRUSTED_PROXY_CIDRS) and optional ORIGIN_AUTH_HEADER.
+ */
+export function isTrustedProxyPeer(request: Request, fallbackAddress?: string): boolean {
+  if (!matchesOriginAuthHeader(request)) {
+    return false;
+  }
+  const peer = normalizePeerIp(fallbackAddress);
+  if (!peer) {
+    // When running behind adapters that omit socket address in unit tests, require explicit opt-in via env
+    return process.env.TRUST_PROXY_WITHOUT_SOCKET_ADDR === 'true';
+  }
+  if (isPrivateOrLoopbackIp(peer)) {
+    return true;
+  }
+  const extra = process.env.TRUSTED_PROXY_CIDRS?.trim();
+  if (extra) {
+    for (const entry of extra.split(',')) {
+      const token = normalizePeerIp(entry);
+      if (!token) continue;
+      if (token === peer) return true;
+      if (token.endsWith('.') && peer.startsWith(token)) return true;
+    }
+  }
+  return false;
+}
+
 export function extractTrustedClientIp(request: Request, fallbackAddress?: string): string {
   const trustCf = process.env.TRUST_CLOUDFLARE_PROXY === 'true';
-  if (trustCf) {
+  if (trustCf && isTrustedProxyPeer(request, fallbackAddress)) {
     const cfRay = request.headers.get('cf-ray')?.trim() ?? '';
     const cfIp = request.headers.get('cf-connecting-ip')?.trim();
-    // Require valid Cloudflare Ray ID header AND syntactically valid IP literal (ZCode P1-1)
+    // Require trusted proxy peer + valid Cloudflare Ray ID header + syntactically valid IP literal
     if (cfIp && cfIp.length <= 64 && isIP(cfIp) !== 0 && CF_RAY_REGEX.test(cfRay)) {
       return cfIp;
     }
@@ -396,6 +457,9 @@ export async function verifyTurnstileToken(token: string | undefined, clientIp: 
 
     if (expectedHost && data.hostname?.toLowerCase() !== expectedHost) {
       return { ok: false, error: 'Turnstile hostname mismatch.' };
+    }
+    if (data.action && data.action !== 'scan') {
+      return { ok: false, error: 'Turnstile action mismatch.' };
     }
 
     return { ok: true };

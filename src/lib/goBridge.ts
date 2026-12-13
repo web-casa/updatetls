@@ -192,6 +192,34 @@ export function mergeIpv6AssistedDualStack(
   };
 }
 
+function isPrivateInternalHost(hostname: string): boolean {
+  const h = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h) return false;
+  if (h === 'localhost' || h === '::1' || h === '127.0.0.1') return true;
+  if (h.startsWith('127.') || h.startsWith('10.') || h.startsWith('192.168.')) return true;
+  if (h.startsWith('172.')) {
+    const second = Number.parseInt(h.split('.')[1] || '', 10);
+    if (second >= 16 && second <= 31) return true;
+  }
+  if (h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80:')) return true;
+  // Docker/Kubernetes internal single-label or .internal/.local service names
+  if (!h.includes('.') || h.endsWith('.internal') || h.endsWith('.local') || h.endsWith('.svc')) return true;
+  return false;
+}
+
+function buildMinimalGoEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    PATH: process.env.PATH || '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+  };
+  for (const key of ['HOME', 'TZ', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'UPDATETLS_DNS_RESOLVER']) {
+    const val = process.env[key];
+    if (val !== undefined && val !== '') {
+      env[key] = val;
+    }
+  }
+  return env;
+}
+
 async function runRemoteScannerWorker(
   remoteBaseUrl: string,
   token: string,
@@ -205,6 +233,13 @@ async function runRemoteScannerWorker(
     targetUrl = new URL('/internal/scan', remoteBaseUrl);
     if (targetUrl.protocol !== 'http:' && targetUrl.protocol !== 'https:') {
       throw new Error('invalid scheme');
+    }
+    if (
+      targetUrl.protocol === 'http:' &&
+      process.env.ALLOW_INSECURE_INTERNAL_HTTP !== 'true' &&
+      !isPrivateInternalHost(targetUrl.hostname)
+    ) {
+      throw new Error('plaintext http prohibited for public remote scanner URL');
     }
   } catch {
     console.error('[updatetls] invalid remote scanner URL configuration');
@@ -306,10 +341,9 @@ async function runRemoteWithOptionalIpv6Assist(
     return primaryResult;
   }
 
-  const ipv6TokenRaw = process.env.SCANNER_IPV6_INTERNAL_TOKEN?.trim();
-  const ipv6Token = ipv6TokenRaw !== undefined && ipv6TokenRaw.length > 0 ? ipv6TokenRaw : primaryToken;
+  const ipv6Token = process.env.SCANNER_IPV6_INTERNAL_TOKEN?.trim() || '';
   if (ipv6Token.length < 16) {
-    console.warn('[updatetls] SCANNER_IPV6_REMOTE_URL configured without valid token (>=16 chars); skipping IPv6 assist');
+    console.warn('[updatetls] SCANNER_IPV6_REMOTE_URL configured without dedicated SCANNER_IPV6_INTERNAL_TOKEN (>=16 chars); skipping IPv6 assist');
     return primaryResult;
   }
 
@@ -359,6 +393,7 @@ export function runGoUnifiedScan(
       {
         timeout: REMOTE_SCAN_TIMEOUT_MS,
         maxBuffer: MAX_SCAN_RESPONSE_BYTES,
+        env: buildMinimalGoEnv(),
         signal,
       },
       (error, stdout, stderr) => {

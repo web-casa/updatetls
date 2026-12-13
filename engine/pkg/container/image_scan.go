@@ -2,9 +2,12 @@ package container
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"debug/buildinfo"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,20 +20,61 @@ import (
 	"strings"
 	"time"
 
-	"github.com/updatetls/updatetls/engine/pkg/probe"
 	"github.com/updatetls/updatetls/engine/pkg/catalog"
+	"github.com/updatetls/updatetls/engine/pkg/probe"
 	"github.com/updatetls/updatetls/engine/pkg/report"
 )
 
 const (
-	maxTarInputBytes     = 2 * 1024 * 1024 * 1024 // 2 GB archive size limit
-	maxLayers            = 64
-	maxEntriesPerLayer   = 50000
+	maxTarInputBytes        = 2 * 1024 * 1024 * 1024 // 2 GB archive size limit
+	maxLayers               = 64
+	maxEntriesPerLayer      = 50000
 	maxTotalScannedBytes    = 256 * 1024 * 1024 // 256 MB total extracted inspection cap
-	maxDecompressLayerBytes = 512 * 1024 * 1024 // 512 MB hard cap on gzip-decompressed bytes per layer (anti-zip-bomb)
+	maxDecompressTotalBytes = 512 * 1024 * 1024 // 512 MB GLOBAL hard cap on gzip-decompressed bytes across ALL layers (anti-zip-bomb)
 	maxConfigFileBytes      = 128 * 1024
-	maxBinaryFileBytes   = 16 * 1024 * 1024
+	maxBinaryFileBytes      = 16 * 1024 * 1024
 )
+
+type budgetedReader struct {
+	r         io.Reader
+	remaining *int64
+	exceeded  *bool
+}
+
+func (b *budgetedReader) Read(p []byte) (int, error) {
+	if *b.remaining <= 0 {
+		*b.exceeded = true
+		return 0, io.EOF
+	}
+	if int64(len(p)) > *b.remaining {
+		p = p[:*b.remaining]
+	}
+	n, err := b.r.Read(p)
+	*b.remaining -= int64(n)
+	if *b.remaining <= 0 && err == nil {
+		*b.exceeded = true
+	}
+	return n, err
+}
+
+func shortPathHash(rel string) string {
+	sum := sha256.Sum256([]byte(rel))
+	return hex.EncodeToString(sum[:3])
+}
+
+func stripHashComments(raw []byte) []byte {
+	var sb strings.Builder
+	sc := bufio.NewScanner(bytes.NewReader(raw))
+	for sc.Scan() {
+		line := sc.Text()
+		if idx := strings.IndexByte(line, '#'); idx >= 0 {
+			line = line[:idx]
+		}
+		sb.WriteString(line)
+		sb.WriteByte('\n')
+	}
+	return []byte(sb.String())
+}
 
 var (
 	reOpenSSLBanner = regexp.MustCompile(`OpenSSL\s+([0-9]+\.[0-9]+\.[0-9]+[a-z0-9-]*)`)
@@ -109,8 +153,10 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 	// Store layer blobs or inspect directly in order.
 	outerEntries := map[string][]byte{}
 	var layerOrder []string
+	var scanWarnings []string
 	imageLabel := filepath.Base(absPath)
 	var totalBytes int64
+	outerTruncated := false
 
 	tr := tar.NewReader(f)
 	entryCount := 0
@@ -126,6 +172,7 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 		}
 		entryCount++
 		if entryCount > maxEntriesPerLayer {
+			outerTruncated = true
 			break
 		}
 		if hdr.Typeflag != tar.TypeReg {
@@ -136,9 +183,9 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 			isFlatRootfs = true
 		}
 
+		isMetadata := cleanName == "manifest.json" || cleanName == "index.json"
 		// Keep manifest.json, index.json, OCI manifests, and layer blobs (bounded by maxTotalScannedBytes)
-		wantOuter := cleanName == "manifest.json" ||
-			cleanName == "index.json" ||
+		wantOuter := isMetadata ||
 			strings.HasSuffix(cleanName, ".tar") ||
 			strings.HasSuffix(cleanName, ".tar.gz") ||
 			strings.HasSuffix(cleanName, ".tgz") ||
@@ -147,7 +194,17 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 		if !wantOuter {
 			continue
 		}
+		if isMetadata {
+			// Always retain small manifest/index metadata even if large blobs filled totalBytes.
+			if hdr.Size <= 2*1024*1024 {
+				if buf, rErr := io.ReadAll(io.LimitReader(tr, 2*1024*1024+1)); rErr == nil && len(buf) <= 2*1024*1024 {
+					outerEntries[cleanName] = buf
+				}
+			}
+			continue
+		}
 		if totalBytes+hdr.Size > maxTotalScannedBytes {
+			outerTruncated = true
 			continue
 		}
 		buf, rErr := io.ReadAll(io.LimitReader(tr, maxTotalScannedBytes-totalBytes+1))
@@ -155,10 +212,14 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 			continue
 		}
 		if totalBytes+int64(len(buf)) > maxTotalScannedBytes {
+			outerTruncated = true
 			continue
 		}
 		totalBytes += int64(len(buf))
 		outerEntries[cleanName] = buf
+	}
+	if outerTruncated {
+		scanWarnings = append(scanWarnings, "outer archive exceeded scan budget (256 MiB / 50000 entries); some image layers may not have been inspected")
 	}
 
 	// Determine layer ordering from Docker manifest.json or OCI index.json
@@ -191,19 +252,30 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 	// Effective filesystem overlay map (upper layers override lower layers; .wh. deletes lower entries)
 	fsState := map[string]*layerArtifact{}
 	var scannedBudget int64
+	decompressRemaining := int64(maxDecompressTotalBytes)
+	decompressExceeded := false
 	layersInspected := 0
 
 	if len(layerOrder) > 0 {
 		if len(layerOrder) > maxLayers {
+			scanWarnings = append(scanWarnings, fmt.Sprintf("image has %d layers; capped at %d layers", len(layerOrder), maxLayers))
 			layerOrder = layerOrder[:maxLayers]
 		}
+		seenLayers := make(map[string]bool, len(layerOrder))
 		for _, lp := range layerOrder {
+			if seenLayers[lp] {
+				continue // Deduplicate repeated layer references to prevent gzip-bomb amplification
+			}
+			seenLayers[lp] = true
 			blob, ok := outerEntries[lp]
 			if !ok || len(blob) == 0 {
 				continue
 			}
 			layersInspected++
-			inspectLayerTarBytes(blob, fsState, &scannedBudget)
+			inspectLayerTarBytes(blob, fsState, &scannedBudget, &decompressRemaining, &decompressExceeded)
+			if decompressExceeded || scannedBudget >= maxTotalScannedBytes {
+				break
+			}
 		}
 	} else if isFlatRootfs {
 		// Rewind and inspect single-layer rootfs tarball directly
@@ -214,8 +286,11 @@ func ScanImageTar(tarPath string, outDir string, overwrite bool, cbomSpec string
 	} else {
 		return nil, fmt.Errorf("archive does not appear to be a Docker save (manifest.json), OCI layout (index.json), or Linux rootfs tarball")
 	}
+	if decompressExceeded {
+		scanWarnings = append(scanWarnings, "global gzip decompression budget (512 MiB) reached; remaining layer content was skipped")
+	}
 
-	rep := buildContainerAuditReport(imageLabel, layersInspected, fsState, cbomSpec)
+	rep := buildContainerAuditReport(imageLabel, layersInspected, fsState, scanWarnings, cbomSpec)
 	if strings.TrimSpace(outDir) != "" {
 		if err := report.WriteOfflineArtifacts(rep, report.WriteOptions{
 			OutDir:    outDir,
@@ -239,16 +314,24 @@ func normalizeTarPath(p string) string {
 	return cleaned
 }
 
-func inspectLayerTarBytes(blob []byte, fsState map[string]*layerArtifact, budget *int64) {
+func inspectLayerTarBytes(blob []byte, fsState map[string]*layerArtifact, budget *int64, decompressRemaining *int64, decompressExceeded *bool) {
 	var r io.Reader = bytes.NewReader(blob)
-	// Auto-detect gzip-compressed OCI/Docker layer (0x1f 0x8b) with hard decompression cap
+	// Auto-detect gzip-compressed OCI/Docker layer (0x1f 0x8b) with global cross-layer decompression cap
 	if len(blob) >= 2 && blob[0] == 0x1f && blob[1] == 0x8b {
+		if *decompressRemaining <= 0 {
+			*decompressExceeded = true
+			return
+		}
 		gz, err := gzip.NewReader(bytes.NewReader(blob))
 		if err != nil {
 			return
 		}
 		defer gz.Close()
-		r = io.LimitReader(gz, maxDecompressLayerBytes)
+		r = &budgetedReader{
+			r:         gz,
+			remaining: decompressRemaining,
+			exceeded:  decompressExceeded,
+		}
 	}
 	inspectLayerTarReader(r, fsState, budget)
 }
@@ -303,7 +386,12 @@ func inspectLayerTarReader(r io.Reader, fsState map[string]*layerArtifact, budge
 			continue
 		}
 
-		if hdr.Typeflag != tar.TypeReg || hdr.Size <= 0 {
+		if hdr.Typeflag != tar.TypeReg {
+			continue
+		}
+		// Any upper-layer regular file at the same path shadows the lower layer (even if empty or replaced by a non-matching binary).
+		delete(fsState, rel)
+		if hdr.Size <= 0 {
 			continue
 		}
 
@@ -403,7 +491,7 @@ func versionGte(ver string, wantMaj, wantMin int) bool {
 	return maj > wantMaj || (maj == wantMaj && min >= wantMin)
 }
 
-func buildContainerAuditReport(imageLabel string, layers int, fsState map[string]*layerArtifact, cbomSpec string) *report.HostAuditReport {
+func buildContainerAuditReport(imageLabel string, layers int, fsState map[string]*layerArtifact, scanWarnings []string, cbomSpec string) *report.HostAuditReport {
 	osPretty := "Unknown Container Base OS"
 	for _, k := range []string{"etc/os-release", "usr/lib/os-release"} {
 		if art, ok := fsState[k]; ok {
@@ -480,7 +568,7 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 				algs = goVerdict.Algorithms
 			}
 			findings = append(findings, report.AuditFinding{
-				ID:              "container-gobin-" + strings.ReplaceAll(path.Base(art.relPath), "_", "-"),
+				ID:              "container-gobin-" + strings.ReplaceAll(path.Base(art.relPath), "_", "-") + "-" + shortPathHash(art.relPath),
 				Category:        "Container Static Binary",
 				Name:            "Go Binary: " + path.Base(art.relPath),
 				Version:         art.goVer,
@@ -498,7 +586,8 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 			})
 
 		case "nginx-cfg":
-			if m := reNginxCurve.FindSubmatch(art.data); len(m) > 1 {
+			stripped := stripHashComments(art.data)
+			if m := reNginxCurve.FindSubmatch(stripped); len(m) > 1 {
 				val := strings.TrimSpace(string(m[1]))
 				hasPQ := strings.Contains(strings.ToUpper(val), "MLKEM")
 				state := "classical_only"
@@ -508,7 +597,7 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 					label = "Configured Hybrid ML-KEM (ssl_ecdh_curve)"
 				}
 				findings = append(findings, report.AuditFinding{
-					ID:             "container-nginx-" + strings.ReplaceAll(path.Base(art.relPath), ".", "-"),
+					ID:             "container-nginx-" + strings.ReplaceAll(path.Base(art.relPath), ".", "-") + "-" + shortPathHash(art.relPath),
 					Category:       "Container Web Config",
 					Name:           "Nginx Config: " + path.Base(art.relPath),
 					Version:        "static-config",
@@ -526,7 +615,8 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 			}
 
 		case "sshd-cfg":
-			if m := reSSHKex.FindSubmatch(art.data); len(m) > 1 {
+			stripped := stripHashComments(art.data)
+			if m := reSSHKex.FindSubmatch(stripped); len(m) > 1 {
 				val := strings.TrimSpace(string(m[1]))
 				hasPQ := strings.Contains(strings.ToLower(val), "mlkem768") || strings.Contains(strings.ToLower(val), "sntrup761")
 				state := "classical_only"
@@ -536,7 +626,7 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 					label = "Configured PQC SSH KEX"
 				}
 				findings = append(findings, report.AuditFinding{
-					ID:             "container-sshd-" + strings.ReplaceAll(path.Base(art.relPath), ".", "-"),
+					ID:             "container-sshd-" + strings.ReplaceAll(path.Base(art.relPath), ".", "-") + "-" + shortPathHash(art.relPath),
 					Category:       "Container SSH Config",
 					Name:           "OpenSSH Config: " + path.Base(art.relPath),
 					Version:        "static-config",
@@ -586,8 +676,12 @@ func buildContainerAuditReport(imageLabel string, layers int, fsState map[string
 		Arch:            runtime.GOARCH,
 		ScannedAt:       time.Now().UTC().Format(time.RFC3339),
 		PrivacyBoundary: "100% offline air-gapped OCI/Docker tar layer inspection; zero upload, zero Docker daemon required.",
+		ListenersFound:  []string{},
+		Warnings:        scanWarnings,
 		Findings:        findings,
 	}
+	rep.AssetIdentity = report.BuildStableAssetIdentity("", rep.Hostname, "", false)
 	rep.RecomputeCoverage()
+	rep.PopulateEvidenceModels()
 	return rep
 }

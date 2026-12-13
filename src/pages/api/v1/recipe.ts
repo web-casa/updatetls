@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { validateQueryParams } from '../../../lib/apiQueryGuard';
 import { RecipeValidationError, renderRecipeStrict } from '../../../lib/recipeEngine';
 
 const ALLOWED_PARAMS = new Set(['os', 'service', 'policy', 'topology', 'lang']);
@@ -15,23 +16,23 @@ function jsonResponse(body: unknown, status: number, cacheControl: string): Resp
 }
 
 export const GET: APIRoute = async ({ url }) => {
-  const seen = new Set<string>();
-  for (const key of url.searchParams.keys()) {
-    if (!ALLOWED_PARAMS.has(key)) {
-      return jsonResponse(
-        { code: 'unknown_param', error: `unknown query parameter "${key}"` },
-        400,
-        'no-store'
-      );
+  const paramErr = validateQueryParams(url.searchParams, ALLOWED_PARAMS, {
+    os: 64,
+    service: 64,
+    policy: 64,
+    topology: 64,
+    lang: 16,
+  });
+  if (paramErr) {
+    return jsonResponse(paramErr, 400, 'no-store');
+  }
+
+  let hasNonCanonical = false;
+  for (const [, v] of url.searchParams.entries()) {
+    if (v !== v.trim().toLowerCase()) {
+      hasNonCanonical = true;
+      break;
     }
-    if (seen.has(key)) {
-      return jsonResponse(
-        { code: 'duplicate_param', error: `duplicate query parameter "${key}"` },
-        400,
-        'no-store'
-      );
-    }
-    seen.add(key);
   }
 
   try {
@@ -42,7 +43,7 @@ export const GET: APIRoute = async ({ url }) => {
       topology: url.searchParams.get('topology') ?? 'direct',
       lang: url.searchParams.get('lang') ?? 'en',
     });
-    return jsonResponse(result, 200, 'public, max-age=300, s-maxage=3600');
+    return jsonResponse(result, 200, hasNonCanonical ? 'no-store' : 'public, max-age=300, s-maxage=3600');
   } catch (err) {
     if (err instanceof RecipeValidationError) {
       return jsonResponse({ code: err.code, error: err.message }, 400, 'no-store');

@@ -23,6 +23,7 @@ const (
 // using Go 1.24+/1.27 os.Root, tracking an active recursion stack (not a global visited set) for cycle detection.
 type SafeRootReader struct {
 	RootDir            string
+	LogicalRootDir     string
 	root               *os.Root
 	filesRead          int
 	bytesRead          int64
@@ -32,15 +33,55 @@ type SafeRootReader struct {
 
 // OpenSafeRoot opens rootDir with os.OpenRoot for directory-confined read-only config inspection.
 func OpenSafeRoot(rootDir string) (*SafeRootReader, error) {
+	return OpenSafeRootWithLogical(rootDir, rootDir)
+}
+
+// OpenSafeRootWithLogical opens rootDir with os.OpenRoot while allowing host-perspective absolute
+// include paths under logicalRootDir (e.g. /etc/nginx when auditing /host/etc/nginx via --host-root).
+func OpenSafeRootWithLogical(rootDir, logicalRootDir string) (*SafeRootReader, error) {
 	cleanRoot := filepath.Clean(rootDir)
 	r, err := os.OpenRoot(cleanRoot)
 	if err != nil {
 		return nil, err
 	}
+	cleanLogical := cleanRoot
+	if strings.TrimSpace(logicalRootDir) != "" {
+		cleanLogical = filepath.Clean(logicalRootDir)
+	}
 	return &SafeRootReader{
-		RootDir:     cleanRoot,
-		root:        r,
-		activeStack: make(map[string]bool),
+		RootDir:        cleanRoot,
+		LogicalRootDir: cleanLogical,
+		root:           r,
+		activeStack:    make(map[string]bool),
+	}, nil
+}
+
+// OpenSafeSubRoot opens a subdirectory strictly confined inside an existing parent *os.Root.
+func OpenSafeSubRoot(parent *os.Root, relDir, displayRoot, logicalRootDir string) (*SafeRootReader, error) {
+	if parent == nil {
+		return nil, errors.New("parent os.Root is nil")
+	}
+	cleanRel := path.Clean(strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(relDir)), "/"))
+	if cleanRel == "" || cleanRel == "." || cleanRel == ".." || strings.HasPrefix(cleanRel, "../") {
+		return nil, fmt.Errorf("invalid confined sub-root path %q", relDir)
+	}
+	sub, err := parent.OpenRoot(cleanRel)
+	if err != nil {
+		return nil, err
+	}
+	cleanDisplay := filepath.Clean(displayRoot)
+	if strings.TrimSpace(displayRoot) == "" {
+		cleanDisplay = cleanRel
+	}
+	cleanLogical := cleanDisplay
+	if strings.TrimSpace(logicalRootDir) != "" {
+		cleanLogical = filepath.Clean(logicalRootDir)
+	}
+	return &SafeRootReader{
+		RootDir:        cleanDisplay,
+		LogicalRootDir: cleanLogical,
+		root:           sub,
+		activeStack:    make(map[string]bool),
 	}, nil
 }
 
@@ -60,9 +101,21 @@ func (s *SafeRootReader) RelFromRoot(p string, baseRelDir string) (string, error
 	}
 	var rel string
 	if filepath.IsAbs(cleaned) {
-		r, err := filepath.Rel(s.RootDir, filepath.Clean(cleaned))
-		if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
-			return "", fmt.Errorf("path %q is outside authorized root %q", cleaned, s.RootDir)
+		cleanTarget := filepath.Clean(cleaned)
+		var r string
+		var err error
+		matched := false
+		if s.LogicalRootDir != "" && s.LogicalRootDir != s.RootDir {
+			if lr, lErr := filepath.Rel(s.LogicalRootDir, cleanTarget); lErr == nil && lr != ".." && !strings.HasPrefix(lr, ".."+string(filepath.Separator)) {
+				r = lr
+				matched = true
+			}
+		}
+		if !matched {
+			r, err = filepath.Rel(s.RootDir, cleanTarget)
+			if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+				return "", fmt.Errorf("path %q is outside authorized root %q", cleaned, s.RootDir)
+			}
 		}
 		rel = filepath.ToSlash(r)
 	} else {

@@ -40,13 +40,19 @@ func ParseSSHDConfig(rootDir, entryRel string) (*SSHDConfigResult, error) {
 // where vendor config lives in /usr/etc/ssh/sshd_config while admin overrides live in /etc/ssh/sshd_config.d.
 // Both directories remain strictly confined by separate os.OpenRoot instances.
 func ParseSSHDConfigWithDropIns(rootDir, entryRel, adminDropInDir string) (*SSHDConfigResult, error) {
+	return ParseSSHDConfigWithLogical(rootDir, entryRel, adminDropInDir, rootDir, adminDropInDir)
+}
+
+// ParseSSHDConfigWithLogical supports --host-root auditing by mapping host-perspective absolute Include
+// paths under logicalRootDir (e.g. /etc/ssh/sshd_config.d/*.conf) into the confined os.Root.
+func ParseSSHDConfigWithLogical(rootDir, entryRel, adminDropInDir, logicalRootDir, logicalAdminDir string) (*SSHDConfigResult, error) {
 	if rootDir == "" {
 		rootDir = "/etc/ssh"
 	}
 	if entryRel == "" {
 		entryRel = "sshd_config"
 	}
-	reader, err := OpenSafeRoot(rootDir)
+	reader, err := OpenSafeRootWithLogical(rootDir, logicalRootDir)
 	if err != nil {
 		return nil, err
 	}
@@ -59,11 +65,14 @@ func ParseSSHDConfigWithDropIns(rootDir, entryRel, adminDropInDir string) (*SSHD
 	}
 
 	// Parse admin drop-in directory first (first-match-wins) when vendor config is in /usr/etc/ssh.
-	adminPrefix := ""
+	adminPrefixes := []string{}
 	if adminDropInDir != "" && filepath.Clean(adminDropInDir) != filepath.Clean(rootDir) {
-		if dropReader, dErr := OpenSafeRoot(adminDropInDir); dErr == nil {
+		if dropReader, dErr := OpenSafeRootWithLogical(adminDropInDir, logicalAdminDir); dErr == nil {
 			defer dropReader.Close()
-			adminPrefix = filepath.Clean(adminDropInDir)
+			adminPrefixes = append(adminPrefixes, filepath.Clean(adminDropInDir))
+			if strings.TrimSpace(logicalAdminDir) != "" && filepath.Clean(logicalAdminDir) != filepath.Clean(adminDropInDir) {
+				adminPrefixes = append(adminPrefixes, filepath.Clean(logicalAdminDir))
+			}
 			if entries, rErr := fs.ReadDir(dropReader.root.FS(), "."); rErr == nil {
 				var confs []string
 				for _, e := range entries {
@@ -83,7 +92,14 @@ func ParseSSHDConfigWithDropIns(rootDir, entryRel, adminDropInDir string) (*SSHD
 
 	parseSSHDFile(reader, entryRel, 0, false, "", res)
 	for _, inc := range reader.IncompleteIncludes {
-		if adminPrefix != "" && strings.Contains(inc, adminPrefix) {
+		handled := false
+		for _, pfx := range adminPrefixes {
+			if pfx != "" && strings.Contains(inc, pfx) {
+				handled = true
+				break
+			}
+		}
+		if handled {
 			continue // Already parsed safely via dedicated os.OpenRoot(adminDropInDir)
 		}
 		res.IncompleteIncludes = append(res.IncompleteIncludes, inc)

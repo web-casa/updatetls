@@ -45,9 +45,10 @@ export const GET: APIRoute = async ({ url }) => {
     );
   }
 
-  const cacheControl = (stackFilter || groupFilter) && filtered.length === 0
-    ? 'no-store'
-    : 'public, max-age=3600, s-maxage=3600';
+  const cacheControl =
+    stackFilter || (groupFilter && filtered.length === 0)
+      ? 'no-store'
+      : 'public, max-age=3600, s-maxage=3600';
 
   if (format === 'csv') {
     const headers = [

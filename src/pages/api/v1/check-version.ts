@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { validateQueryParams } from '../../../lib/apiQueryGuard';
 import { evaluateVersion } from '../../../lib/versionEvaluator';
 
 const ALLOWED_PARAMS = new Set(['product', 'version', 'distro', 'ecosystem']);
@@ -19,17 +20,18 @@ function jsonResponse(body: unknown, status: number): Response {
 }
 
 export const GET: APIRoute = ({ url }) => {
-  const seenKeys = new Set<string>();
+  const paramErr = validateQueryParams(url.searchParams, ALLOWED_PARAMS, {
+    product: 128,
+    version: 128,
+    distro: 64,
+    ecosystem: 32,
+  });
+  if (paramErr) {
+    return jsonResponse(paramErr, 400);
+  }
   for (const [k, v] of url.searchParams.entries()) {
-    if (!ALLOWED_PARAMS.has(k)) {
-      return jsonResponse({ error: `Unknown query parameter "${k}" (allowed: product, version, distro, ecosystem)` }, 400);
-    }
-    if (seenKeys.has(k)) {
-      return jsonResponse({ error: `Duplicate query parameter "${k}"` }, 400);
-    }
-    seenKeys.add(k);
-    if (v.length > 128 || !SAFE_TOKEN.test(v)) {
-      return jsonResponse({ error: `Invalid or oversized value for "${k}"` }, 400);
+    if (!SAFE_TOKEN.test(v)) {
+      return jsonResponse({ error: `Invalid characters in "${k}"` }, 400);
     }
   }
 

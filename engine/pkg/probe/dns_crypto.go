@@ -392,35 +392,46 @@ func ProbeDNSSecurity(ctx context.Context, host string, port int, protoKind stri
 	} else {
 		anyOK = true
 		if dsErr == nil && dsResp != nil {
-			if dsResp.AuthenticatedData {
-				out.DNSSEC.ADBitObserved = true
-			}
+			dsCount := 0
 			for _, rr := range dsResp.Answer {
-				if dsRec, ok := rr.(*dns.DS); ok && !seenDSAlg[dsRec.Algorithm] {
-					seenDSAlg[dsRec.Algorithm] = true
-					info := dnssecAlgInfo(dsRec.Algorithm)
-					out.DNSSEC.DSAlgorithms = append(out.DNSSEC.DSAlgorithms, info)
-					if info.Weak && !seenWeak[info.Name] {
-						seenWeak[info.Name] = true
-						out.DNSSEC.WeakAlgorithms = append(out.DNSSEC.WeakAlgorithms, info.Name)
+				if dsRec, ok := rr.(*dns.DS); ok {
+					dsCount++
+					if !seenDSAlg[dsRec.Algorithm] {
+						seenDSAlg[dsRec.Algorithm] = true
+						info := dnssecAlgInfo(dsRec.Algorithm)
+						out.DNSSEC.DSAlgorithms = append(out.DNSSEC.DSAlgorithms, info)
+						if info.Weak && !seenWeak[info.Name] {
+							seenWeak[info.Name] = true
+							out.DNSSEC.WeakAlgorithms = append(out.DNSSEC.WeakAlgorithms, info.Name)
+						}
 					}
 				}
+			}
+			// RFC 6840 §5.7: A validating resolver sets AD=1 on authenticated NODATA proofs for
+			// unsigned delegations (empty DS answer). Only mark DNSSEC AD observed when DS records
+			// are actually present in the authenticated response.
+			if dsResp.AuthenticatedData && dsCount > 0 {
+				out.DNSSEC.ADBitObserved = true
 			}
 		}
 		if keyErr == nil && keyResp != nil {
-			if keyResp.AuthenticatedData {
-				out.DNSSEC.ADBitObserved = true
-			}
+			keyCount := 0
 			for _, rr := range keyResp.Answer {
-				if kRec, ok := rr.(*dns.DNSKEY); ok && !seenKeyAlg[kRec.Algorithm] {
-					seenKeyAlg[kRec.Algorithm] = true
-					info := dnssecAlgInfo(kRec.Algorithm)
-					out.DNSSEC.DNSKEYAlgorithms = append(out.DNSSEC.DNSKEYAlgorithms, info)
-					if info.Weak && !seenWeak[info.Name] {
-						seenWeak[info.Name] = true
-						out.DNSSEC.WeakAlgorithms = append(out.DNSSEC.WeakAlgorithms, info.Name)
+				if kRec, ok := rr.(*dns.DNSKEY); ok {
+					keyCount++
+					if !seenKeyAlg[kRec.Algorithm] {
+						seenKeyAlg[kRec.Algorithm] = true
+						info := dnssecAlgInfo(kRec.Algorithm)
+						out.DNSSEC.DNSKEYAlgorithms = append(out.DNSSEC.DNSKEYAlgorithms, info)
+						if info.Weak && !seenWeak[info.Name] {
+							seenWeak[info.Name] = true
+							out.DNSSEC.WeakAlgorithms = append(out.DNSSEC.WeakAlgorithms, info.Name)
+						}
 					}
 				}
+			}
+			if keyResp.AuthenticatedData && keyCount > 0 {
+				out.DNSSEC.ADBitObserved = true
 			}
 		}
 		switch {
@@ -455,7 +466,7 @@ func ProbeDNSSecurity(ctx context.Context, host string, port int, protoKind stri
 			out.HTTPSSVCB.Error = svcbErr.Error()
 		} else {
 			anyOK = true
-			if svcbResp.AuthenticatedData && out.DNSSEC.Status != "lookup_error" {
+			if svcbResp.AuthenticatedData && len(svcbResp.Answer) > 0 && out.DNSSEC.Status != "lookup_error" {
 				out.DNSSEC.ADBitObserved = true
 				out.DNSSEC.Status = "observed_ad_from_configured_resolver"
 			}

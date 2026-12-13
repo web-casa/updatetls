@@ -115,7 +115,7 @@ func probeSSHKexInitConn(ctx context.Context, conn net.Conn, addr string, start 
 			if len(trimmed) > sshMaxBannerLineBytes {
 				return nil, errors.New("SSH identification line exceeds RFC 4253 255-byte limit")
 			}
-			obs.ServerBanner = trimmed
+			obs.ServerBanner = sanitizeSSHText(trimmed, sshMaxBannerLineBytes)
 			obs.PreBannerLines = lineCount
 			break
 		}
@@ -159,7 +159,7 @@ func probeSSHKexInitConn(ctx context.Context, conn net.Conn, addr string, start 
 		msgType := payload[0]
 		switch msgType {
 		case 1: // SSH_MSG_DISCONNECT
-			obs.DisconnectReason = parseSSHDisconnect(payload[1:])
+			obs.DisconnectReason = sanitizeSSHText(parseSSHDisconnect(payload[1:]), 256)
 			obs.DurationMs = time.Since(start).Milliseconds()
 			return obs, fmt.Errorf("server disconnected before KEXINIT: %s", obs.DisconnectReason)
 		case 2, 4: // SSH_MSG_IGNORE, SSH_MSG_DEBUG
@@ -228,7 +228,7 @@ func parseKexInitPayload(data []byte, obs *SSHKexObservation) error {
 		if rawStr != "" {
 			parts := strings.Split(rawStr, ",")
 			for _, p := range parts {
-				p = strings.TrimSpace(p)
+				p = sanitizeSSHText(strings.TrimSpace(p), 128)
 				if p != "" {
 					lists[i] = append(lists[i], p)
 				}
@@ -261,4 +261,31 @@ func parseKexInitPayload(data []byte, obs *SSHKexObservation) error {
 		}
 	}
 	return nil
+}
+
+// sanitizeSSHText strips ANSI/CSI escape sequences and control characters from untrusted SSH peer text.
+func sanitizeSSHText(s string, maxLen int) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == 0x1b && i+1 < len(s) && s[i+1] == '[' {
+			i += 2
+			for i < len(s) && !(s[i] >= 0x40 && s[i] <= 0x7e) {
+				i++
+			}
+			continue
+		}
+		if c < 0x20 || c == 0x7f {
+			if c == '\t' {
+				b.WriteByte(' ')
+			}
+			continue
+		}
+		b.WriteByte(c)
+		if maxLen > 0 && b.Len() >= maxLen {
+			break
+		}
+	}
+	return strings.TrimSpace(b.String())
 }

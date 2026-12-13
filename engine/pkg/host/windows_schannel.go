@@ -124,10 +124,10 @@ func evalTLS13Effective(osInfo WindowsVersionInfo, enabled, disabledByDef Regist
 	if enabled.State == "value" && enabled.Value == 0 {
 		return "explicitly_disabled"
 	}
-	if disabledByDef.State == "value" && disabledByDef.Value == 1 {
+	if disabledByDef.State == "value" && disabledByDef.Value != 0 {
 		return "explicitly_disabled"
 	}
-	if enabled.State == "value" && enabled.Value == 1 {
+	if enabled.State == "value" && enabled.Value != 0 {
 		return "explicitly_enabled"
 	}
 	if osInfo.TLS13DefaultEnabled {
@@ -138,10 +138,10 @@ func evalTLS13Effective(osInfo WindowsVersionInfo, enabled, disabledByDef Regist
 
 func evalLegacyTLSRisk(osInfo WindowsVersionInfo, t10En, t10Dis, t11En, t11Dis RegistryDWordState) string {
 	isExplicitlyOn := func(en, dis RegistryDWordState) bool {
-		return (en.State == "value" && en.Value == 1) && !(dis.State == "value" && dis.Value == 1)
+		return (en.State == "value" && en.Value != 0) && !(dis.State == "value" && dis.Value != 0)
 	}
 	isExplicitlyOff := func(en, dis RegistryDWordState) bool {
-		return (en.State == "value" && en.Value == 0) || (dis.State == "value" && dis.Value == 1)
+		return (en.State == "value" && en.Value == 0) || (dis.State == "value" && dis.Value != 0)
 	}
 	if isExplicitlyOn(t10En, t10Dis) || isExplicitlyOn(t11En, t11Dis) {
 		return "explicitly_enabled"

@@ -173,7 +173,14 @@ func (s *Server) handleRequest(req rpcRequest) rpcResponse {
 			}
 		}
 		payload, isErr := dispatchTool(p.Name, p.Arguments)
-		rawJSON, _ := json.MarshalIndent(payload, "", "  ")
+		rawJSON, mErr := json.MarshalIndent(payload, "", "  ")
+		if mErr != nil {
+			return rpcResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   &rpcError{Code: -32603, Message: "failed serializing tool response: " + mErr.Error()},
+			}
+		}
 		return rpcResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,

@@ -2,6 +2,8 @@ package report
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -91,8 +93,11 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 		return errors.New("nil audit report")
 	}
 	outDir := filepath.Clean(opts.OutDir)
-	if outDir == "" || outDir == "." || outDir == "/" {
+	if outDir == "" || outDir == "." || outDir == "/" || outDir == ".." {
 		return fmt.Errorf("refusing to write artifacts directly into unsafe directory %q", opts.OutDir)
+	}
+	if absOut, absErr := filepath.Abs(outDir); absErr == nil && filepath.Dir(absOut) == absOut {
+		return fmt.Errorf("refusing to write artifacts directly into filesystem root %q", opts.OutDir)
 	}
 
 	// 1. Validate or create output directory without silently chmodding existing user directories.
@@ -229,10 +234,10 @@ func WriteOfflineArtifacts(r *HostAuditReport, opts WriteOptions) error {
 }
 
 func stageTempInRoot(root *os.Root, finalName string, data []byte, overwrite bool) (string, error) {
-	// Reject existing symlink destination inside root even when --overwrite is set
+	// Reject existing symlink or non-regular destination inside root even when --overwrite is set
 	if st, err := root.Lstat(finalName); err == nil {
-		if st.Mode()&os.ModeSymlink != 0 {
-			return "", fmt.Errorf("refusing to overwrite symlink destination %s", finalName)
+		if st.Mode()&os.ModeSymlink != 0 || !st.Mode().IsRegular() {
+			return "", fmt.Errorf("refusing to overwrite non-regular or symlink destination %s", finalName)
 		}
 		if !overwrite {
 			return "", fmt.Errorf("destination file %s already exists", finalName)
@@ -269,18 +274,18 @@ func stageTempInRoot(root *os.Root, finalName string, data []byte, overwrite boo
 // RenderMarkdown produces a clean, scannable Markdown report.
 func RenderMarkdown(r *HostAuditReport) string {
 	var md strings.Builder
-	fmt.Fprintf(&md, "# UpdateTLS Offline Host Observation — `%s`\n\n", r.Hostname)
-	fmt.Fprintf(&md, "- **Schema:** `%s` (`%s`, redaction: `%s`)\n", r.Schema, r.ProbeVersion, r.RedactionMode)
+	fmt.Fprintf(&md, "# UpdateTLS Offline Host Observation — `%s`\n\n", escMD(r.Hostname))
+	fmt.Fprintf(&md, "- **Schema:** `%s` (`%s`, redaction: `%s`)\n", escMD(r.Schema), escMD(r.ProbeVersion), escMD(r.RedactionMode))
 	if r.EvaluatedPolicy != "" {
-		fmt.Fprintf(&md, "- **Evaluated Policy:** `%s`\n", r.EvaluatedPolicy)
+		fmt.Fprintf(&md, "- **Evaluated Policy:** `%s`\n", escMD(r.EvaluatedPolicy))
 	}
-	fmt.Fprintf(&md, "- **OS:** %s (`%s` / %s)\n", r.OS, r.Kernel, r.Arch)
-	fmt.Fprintf(&md, "- **Scanned At (UTC):** `%s`\n", r.ScannedAt)
+	fmt.Fprintf(&md, "- **OS:** %s (`%s` / %s)\n", escMD(r.OS), escMD(r.Kernel), escMD(r.Arch))
+	fmt.Fprintf(&md, "- **Scanned At (UTC):** `%s`\n", escMD(r.ScannedAt))
 	fmt.Fprintf(&md, "- **Coverage:** %d Observed Live · %d Configured · %d Capable · %d Classical Negotiated · %d Unknown (Total %d)\n",
 		r.Coverage.ObservedLive, r.Coverage.Configured, r.Coverage.Capable, r.Coverage.ClassicalOnly, r.Coverage.Unknown, r.Coverage.TotalItems)
-	fmt.Fprintf(&md, "- **Privacy Boundary:** %s\n", r.PrivacyBoundary)
+	fmt.Fprintf(&md, "- **Privacy Boundary:** %s\n", escMD(r.PrivacyBoundary))
 	if r.NamespaceNote != "" {
-		fmt.Fprintf(&md, "- **Namespace Scope:** %s\n", r.NamespaceNote)
+		fmt.Fprintf(&md, "- **Namespace Scope:** %s\n", escMD(r.NamespaceNote))
 	}
 	md.WriteString("\n| ID | Component | Category | Kind | Result | Method | Summary |\n|---|---|---|---|---|---|---|\n")
 	for _, f := range r.Findings {
@@ -294,7 +299,11 @@ func RenderMarkdown(r *HostAuditReport) string {
 		for _, c := range r.MiPing.Controls {
 			evIDs := "-"
 			if len(c.EvidenceIDs) > 0 {
-				evIDs = "`" + strings.Join(c.EvidenceIDs, "`, `") + "`"
+				escaped := make([]string, len(c.EvidenceIDs))
+				for i, id := range c.EvidenceIDs {
+					escaped[i] = "`" + escMD(id) + "`"
+				}
+				evIDs = strings.Join(escaped, ", ")
 			}
 			fmt.Fprintf(&md, "| `%s` %s | %s | `%s` | %s | %s |\n",
 				escMD(c.ControlID), escMD(c.Title), escMD(c.Layer), escMD(c.Status), evIDs, escMD(c.Summary))
@@ -329,7 +338,17 @@ func RenderMarkdown(r *HostAuditReport) string {
 }
 
 func escMD(s string) string {
-	return strings.NewReplacer("|", "\\|", "\n", " ", "\r", "").Replace(s)
+	return strings.NewReplacer(
+		"\\", "\\\\",
+		"`", "'",
+		"|", "\\|",
+		"[", "\\[",
+		"]", "\\]",
+		"<", "&lt;",
+		">", "&gt;",
+		"\n", " ",
+		"\r", "",
+	).Replace(s)
 }
 
 // RenderSelfContainedHTML produces a zero-external-resource English HTML report with built-in @media print PDF layout.
@@ -465,25 +484,45 @@ func RenderSelfContainedHTMLWithLang(r *HostAuditReport, lang string) string {
 		verdictTag = "[?]"
 	}
 
+	highRiskCount := 0
 	var rows strings.Builder
 	for _, f := range view {
 		canonState := CanonicalEvidenceState(f.EvidenceState)
+		cardTone := canonState
+		pillClass := canonState
 		riskAttr := "normal"
+		isNonCompliant := f.EvidenceModel != nil && f.EvidenceModel.PolicyResult == "non_compliant"
 		if IsHighRiskFinding(f) {
 			riskAttr = "high"
+			highRiskCount++
 		}
 		pillLabel := StatePrintTag(canonState) + " " + StateDisplayLabel(canonState, normLang)
+		if isNonCompliant {
+			cardTone = "classical_only"
+			pillClass = "classical_only"
+			if zh {
+				pillLabel = "[!] 策略不合规 (" + StateDisplayLabel(canonState, normLang) + ")"
+			} else {
+				pillLabel = "[!] Policy Non-Compliant (" + StateDisplayLabel(canonState, normLang) + ")"
+			}
+		} else if f.EvidenceModel != nil && f.EvidenceModel.PolicyResult == "compliant" && r.EvaluatedPolicy != "" {
+			if zh {
+				pillLabel += " · 合规"
+			} else {
+				pillLabel += " · Compliant"
+			}
+		}
 		evLabelLine := ""
 		if strings.TrimSpace(f.EvidenceLabel) != "" {
 			evLabelLine = fmt.Sprintf(`<div class="sublabel">%s</div>`, html.EscapeString(LocalizeEvidenceLabel(f.EvidenceLabel, normLang)))
 		}
 		fmt.Fprintf(&rows,
 			`<div class="card finding-card tone-%s" id="finding-%s" data-state="%s" data-risk="%s"><div class="head"><div class="head-main"><span class="cat">%s · %s · %s</span><h3>%s</h3><div class="mono">%s</div>%s</div><span class="pill %s">%s</span></div><p>%s</p><div class="meta"><strong>%s:</strong> <code>%s</code> (%s)<br/><strong>%s:</strong> <code>%s</code><br/><strong>%s:</strong> %s<br/><strong>%s:</strong> %s</div></div>`,
-			canonState,
+			cardTone,
 			html.EscapeString(f.ID), canonState, riskAttr,
 			html.EscapeString(f.ID), html.EscapeString(LocalizeCategory(f.Category, normLang)), html.EscapeString(LocalizeEvidenceKind(f.EvidenceKind, normLang)),
 			html.EscapeString(LocalizeFindingName(f.Name, normLang)), html.EscapeString(f.Version), evLabelLine,
-			canonState, html.EscapeString(pillLabel),
+			pillClass, html.EscapeString(pillLabel),
 			html.EscapeString(LocalizeSummary(f.Summary, normLang)),
 			html.EscapeString(t.methodLbl), html.EscapeString(LocalizeMethod(f.Method, normLang)), html.EscapeString(f.Source),
 			html.EscapeString(t.evidenceLbl), html.EscapeString(f.EvidenceDetail),
@@ -492,15 +531,23 @@ func RenderSelfContainedHTMLWithLang(r *HostAuditReport, lang string) string {
 		)
 	}
 	if r.MiPing != nil {
+		disclaimer := r.MiPing.Disclaimer
+		if !zh && r.MiPing.DisclaimerEn != "" {
+			disclaimer = r.MiPing.DisclaimerEn
+		}
 		fmt.Fprintf(&rows, `<div class="card"><div class="cat">GB/T 39786-2021 &amp; GM/T 0115-2021 · MIPING TECHNICAL SELF-CHECK</div><h3>%s</h3>`, html.EscapeString(t.mipingTitle))
-		fmt.Fprintf(&rows, `<p class="meta">%s</p>`, html.EscapeString(r.MiPing.Disclaimer))
+		fmt.Fprintf(&rows, `<p class="meta">%s</p>`, html.EscapeString(disclaimer))
 		for _, c := range r.MiPing.Controls {
+			title := c.Title
+			if !zh && c.TitleEn != "" {
+				title = c.TitleEn
+			}
 			evNote := ""
 			if len(c.EvidenceIDs) > 0 {
 				evNote = fmt.Sprintf("<br/><strong>%s:</strong> <code>%s</code>", html.EscapeString(t.evidenceIDs), html.EscapeString(strings.Join(c.EvidenceIDs, ", ")))
 			}
 			fmt.Fprintf(&rows, `<div class="meta" style="margin-top:8px"><strong>%s · %s</strong> (%s) — <code>%s</code><br/>%s%s</div>`,
-				html.EscapeString(c.ControlID), html.EscapeString(c.Title), html.EscapeString(c.Layer),
+				html.EscapeString(c.ControlID), html.EscapeString(title), html.EscapeString(c.Layer),
 				html.EscapeString(c.Status), html.EscapeString(c.Summary), evNote)
 		}
 		rows.WriteString(`</div>`)
@@ -568,17 +615,35 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
 @media print{body{background:#fff;padding:0}.hero,.card,.footer{border:1px solid #D4D4D4;box-shadow:none}.filter-hint,.nav-links{display:none}.finding-card[hidden]{display:block!important}}
 `
 
-	// Safe zero-DOM-injection filter script: reads pre-rendered data-state attributes and toggles hidden/aria-pressed only.
-	const filterScript = `(function(){var btns=document.querySelectorAll('button.kpi[data-filter]');var cards=document.querySelectorAll('.finding-card[data-state]');var empty=document.getElementById('filter-empty');if(!btns.length)return;function apply(key){var shown=0;for(var i=0;i<btns.length;i++){btns[i].setAttribute('aria-pressed',btns[i].getAttribute('data-filter')===key?'true':'false');}for(var j=0;j<cards.length;j++){var st=cards[j].getAttribute('data-state');var ok=(key==='all'||st===key);cards[j].hidden=!ok;if(ok)shown++;}if(empty)empty.hidden=(shown>0||cards.length===0);}for(var k=0;k<btns.length;k++){btns[k].addEventListener('click',function(){apply(this.getAttribute('data-filter'));});}})();`
+	// Safe zero-DOM-injection filter script: reads pre-rendered data-state/data-risk attributes and toggles hidden/aria-pressed only.
+	const filterScript = `(function(){var btns=document.querySelectorAll('button.kpi[data-filter]');var cards=document.querySelectorAll('.finding-card[data-state]');var empty=document.getElementById('filter-empty');if(!btns.length)return;function apply(key){var shown=0;for(var i=0;i<btns.length;i++){btns[i].setAttribute('aria-pressed',btns[i].getAttribute('data-filter')===key?'true':'false');}for(var j=0;j<cards.length;j++){var st=cards[j].getAttribute('data-state');var rk=cards[j].getAttribute('data-risk');var ok=(key==='all'||(key==='high'?rk==='high':st===key));cards[j].hidden=!ok;if(ok)shown++;}if(empty)empty.hidden=(shown>0||cards.length===0);}for(var k=0;k<btns.length;k++){btns[k].addEventListener('click',function(){apply(this.getAttribute('data-filter'));});}})();`
+	scriptHashSum := sha256.Sum256([]byte(filterScript))
+	scriptCSPHash := "sha256-" + base64.StdEncoding.EncodeToString(scriptHashSum[:])
+
+	policySuffix := ""
+	if r.EvaluatedPolicy != "" {
+		if zh {
+			policySuffix = " · 策略=" + r.EvaluatedPolicy
+		} else {
+			policySuffix = " · policy=" + r.EvaluatedPolicy
+		}
+	}
+	redKpiFilter := "classical_only"
+	redKpiCount := r.Coverage.ClassicalOnly
+	if highRiskCount > redKpiCount {
+		redKpiFilter = "high"
+		redKpiCount = highRiskCount
+	}
 
 	const githubURL = "https://github.com/web-casa/updatetls"
 	privacyText := LocalizePrivacyBoundary(r.PrivacyBoundary, r.RedactionMode, normLang)
 
-	return fmt.Sprintf(`<!doctype html><html lang="%s"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"/><title>%s — %s</title><style>%s</style></head><body><div class="wrap"><div class="hero"><div class="hero-top"><div class="cat">%s · %s=%s</div><div class="nav-links"><a class="nav-link" href="%s" target="_blank" rel="noopener noreferrer">%s ↗</a><a class="nav-link secondary" href="%s" target="_blank" rel="noopener noreferrer">%s ↗</a><a class="nav-link secondary" href="%s" target="_blank" rel="noopener noreferrer">%s ↗</a><a class="nav-link secondary" href="%s" target="_blank" rel="noopener noreferrer">%s ↗</a></div></div><h1>%s</h1><div class="mono">%s · %s %s (%s) · %s</div><div class="banner banner-%s">%s %s</div><div class="kpi-grid"><button type="button" class="kpi" data-filter="all" aria-pressed="true"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-red" data-filter="classical_only" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-amber" data-filter="unknown" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-green" data-filter="observed_live" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-blue" data-filter="configured" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-blue" data-filter="capable" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button></div><div class="filter-hint">%s</div><div class="mono" style="margin-top:10px">%s</div></div><div id="filter-empty" class="card empty-state" hidden>%s</div>%s%s<footer class="footer"><div>%s</div><div class="footer-links"><a href="%s" target="_blank" rel="noopener noreferrer">%s</a><a href="%s" target="_blank" rel="noopener noreferrer">%s</a><a href="%s" target="_blank" rel="noopener noreferrer">%s</a><a href="%s" target="_blank" rel="noopener noreferrer">%s</a></div></footer></div><script>%s</script></body></html>`,
+	return fmt.Sprintf(`<!doctype html><html lang="%s"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '%s'"/><title>%s — %s</title><style>%s</style></head><body><div class="wrap"><div class="hero"><div class="hero-top"><div class="cat">%s · %s=%s%s</div><div class="nav-links"><a class="nav-link" href="%s" target="_blank" rel="noopener noreferrer">%s ↗</a><a class="nav-link secondary" href="%s" target="_blank" rel="noopener noreferrer">%s ↗</a><a class="nav-link secondary" href="%s" target="_blank" rel="noopener noreferrer">%s ↗</a><a class="nav-link secondary" href="%s" target="_blank" rel="noopener noreferrer">%s ↗</a></div></div><h1>%s</h1><div class="mono">%s · %s %s (%s) · %s</div><div class="banner banner-%s">%s %s</div><div class="kpi-grid"><button type="button" class="kpi" data-filter="all" aria-pressed="true"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-red" data-filter="%s" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-amber" data-filter="unknown" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-green" data-filter="observed_live" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-blue" data-filter="configured" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button><button type="button" class="kpi kpi-blue" data-filter="capable" aria-pressed="false"><div class="kpi-num">%d</div><div class="kpi-lbl">%s</div></button></div><div class="filter-hint">%s</div><div class="mono" style="margin-top:10px">%s</div></div><div id="filter-empty" class="card empty-state" hidden>%s</div>%s%s<footer class="footer"><div>%s</div><div class="footer-links"><a href="%s" target="_blank" rel="noopener noreferrer">%s</a><a href="%s" target="_blank" rel="noopener noreferrer">%s</a><a href="%s" target="_blank" rel="noopener noreferrer">%s</a><a href="%s" target="_blank" rel="noopener noreferrer">%s</a></div></footer></div><script>%s</script></body></html>`,
 		t.htmlLang,
+		scriptCSPHash,
 		html.EscapeString(t.titlePrefix), html.EscapeString(r.Hostname),
 		reportCSS,
-		html.EscapeString(t.heroEyebrow), html.EscapeString(t.redactionLbl), html.EscapeString(r.RedactionMode),
+		html.EscapeString(t.heroEyebrow), html.EscapeString(t.redactionLbl), html.EscapeString(r.RedactionMode), html.EscapeString(policySuffix),
 		t.homeURL, html.EscapeString(t.homeLbl),
 		t.auditURL, html.EscapeString(t.auditLbl),
 		t.genURL, html.EscapeString(t.genLbl),
@@ -587,7 +652,7 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
 		html.EscapeString(r.OS), html.EscapeString(t.kernelLbl), html.EscapeString(r.Kernel), html.EscapeString(r.Arch), html.EscapeString(r.ScannedAt),
 		tone, verdictTag, html.EscapeString(verdictMsg),
 		r.Coverage.TotalItems, html.EscapeString(t.kpiAll),
-		r.Coverage.ClassicalOnly, html.EscapeString(t.kpiClassical),
+		redKpiFilter, redKpiCount, html.EscapeString(t.kpiClassical),
 		r.Coverage.Unknown, html.EscapeString(t.kpiUnknown),
 		r.Coverage.ObservedLive, html.EscapeString(t.kpiLive),
 		r.Coverage.Configured, html.EscapeString(t.kpiConfigured),

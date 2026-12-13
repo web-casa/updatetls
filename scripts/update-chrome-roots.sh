@@ -11,9 +11,9 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 echo "Fetching official Chrome Root Store certs & textproto from Chromium..."
-curl -fsSL "https://chromium.googlesource.com/chromium/src/+/main/net/data/ssl/chrome_root_store/root_store.certs?format=TEXT" \
+curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 "https://chromium.googlesource.com/chromium/src/+/main/net/data/ssl/chrome_root_store/root_store.certs?format=TEXT" \
   | base64 -d > "${TMP_DIR}/all.pem"
-curl -fsSL "https://chromium.googlesource.com/chromium/src/+/main/net/data/ssl/chrome_root_store/root_store.textproto?format=TEXT" \
+curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 "https://chromium.googlesource.com/chromium/src/+/main/net/data/ssl/chrome_root_store/root_store.textproto?format=TEXT" \
   | base64 -d > "${TMP_DIR}/root_store.textproto"
 
 python3 - "${TMP_DIR}/all.pem" "${TMP_DIR}/root_store.textproto" "${OUT_PEM}" "${OUT_JSON}" <<'PY'

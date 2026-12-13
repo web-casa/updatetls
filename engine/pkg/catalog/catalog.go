@@ -103,12 +103,17 @@ var (
 	parsedDoc  MatrixDoc
 )
 
-// LoadMatrix parses and caches the embedded pqc-matrix.json catalog.
+// LoadMatrix parses and caches the embedded pqc-matrix.json catalog, returning a safe copy of Items.
 func LoadMatrix() MatrixDoc {
 	onceMatrix.Do(func() {
 		_ = json.Unmarshal(MatrixJSON, &parsedDoc)
 	})
-	return parsedDoc
+	out := parsedDoc
+	if len(parsedDoc.Items) > 0 {
+		out.Items = make([]MatrixEntry, len(parsedDoc.Items))
+		copy(out.Items, parsedDoc.Items)
+	}
+	return out
 }
 
 // EvaluatePackage evaluates an OS package (name + leading major.minor) by delegating directly

@@ -3,7 +3,9 @@ package cfgparse
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"sort"
@@ -33,13 +35,19 @@ type PGConfigResult struct {
 // ParsePostgresConfig inspects postgresql.conf and its includes inside rootDir (plus postgresql.auto.conf
 // in rootDir or in the configured data_directory for split-layout Debian/Ubuntu clusters).
 func ParsePostgresConfig(rootDir, entryRel string) (*PGConfigResult, error) {
+	return ParsePostgresConfigInHostRoot(rootDir, entryRel, nil, rootDir)
+}
+
+// ParsePostgresConfigInHostRoot inspects PostgreSQL config while strictly confining any split-layout
+// data_directory lookup inside hostRoot when mounted via --host-root (P0-1).
+func ParsePostgresConfigInHostRoot(rootDir, entryRel string, hostRoot *os.Root, logicalRootDir string) (*PGConfigResult, error) {
 	if strings.TrimSpace(rootDir) == "" {
 		return nil, errors.New("postgres config rootDir is required")
 	}
 	if entryRel == "" {
 		entryRel = "postgresql.conf"
 	}
-	reader, err := OpenSafeRoot(rootDir)
+	reader, err := OpenSafeRootWithLogical(rootDir, logicalRootDir)
 	if err != nil {
 		return nil, err
 	}
@@ -59,19 +67,58 @@ func ParsePostgresConfig(rootDir, entryRel string) (*PGConfigResult, error) {
 	if _, err := reader.root.Stat("postgresql.auto.conf"); err == nil {
 		res.AutoConfLoaded = true
 		parsePGFile(reader, "postgresql.auto.conf", 0, res)
-	} else if res.DataDirectory != "" && filepath.IsAbs(res.DataDirectory) && filepath.Clean(res.DataDirectory) != filepath.Clean(reader.RootDir) {
-		if dataReader, dErr := OpenSafeRoot(res.DataDirectory); dErr == nil {
-			defer dataReader.Close()
-			if _, aErr := dataReader.root.Stat("postgresql.auto.conf"); aErr == nil {
-				res.AutoConfLoaded = true
-				parsePGFile(dataReader, "postgresql.auto.conf", 0, res)
-				res.IncompleteIncludes = append(res.IncompleteIncludes, dataReader.IncompleteIncludes...)
+	} else if res.DataDirectory != "" && filepath.IsAbs(res.DataDirectory) {
+		cleanDataDir := filepath.Clean(res.DataDirectory)
+		sameAsConfig := cleanDataDir == filepath.Clean(reader.RootDir) || (reader.LogicalRootDir != "" && cleanDataDir == filepath.Clean(reader.LogicalRootDir))
+		if !sameAsConfig {
+			if hostRoot != nil {
+				// Confine data_directory strictly inside the --host-root os.Root handle.
+				relDataDir := strings.TrimPrefix(filepath.ToSlash(cleanDataDir), "/")
+				if dataReader, dErr := OpenSafeSubRoot(hostRoot, relDataDir, cleanDataDir, cleanDataDir); dErr == nil {
+					defer dataReader.Close()
+					if _, aErr := dataReader.root.Stat("postgresql.auto.conf"); aErr == nil {
+						res.AutoConfLoaded = true
+						parsePGFile(dataReader, "postgresql.auto.conf", 0, res)
+						res.IncompleteIncludes = append(res.IncompleteIncludes, dataReader.IncompleteIncludes...)
+					}
+				} else {
+					res.IncompleteIncludes = append(res.IncompleteIncludes, fmt.Sprintf("skipped postgresql.auto.conf in confined data_directory %q: %v", cleanDataDir, dErr))
+				}
+			} else if isAllowedStandalonePGDataDir(cleanDataDir, reader.RootDir) {
+				if dataReader, dErr := OpenSafeRoot(cleanDataDir); dErr == nil {
+					defer dataReader.Close()
+					if _, aErr := dataReader.root.Stat("postgresql.auto.conf"); aErr == nil {
+						res.AutoConfLoaded = true
+						parsePGFile(dataReader, "postgresql.auto.conf", 0, res)
+						res.IncompleteIncludes = append(res.IncompleteIncludes, dataReader.IncompleteIncludes...)
+					}
+				}
+			} else {
+				res.IncompleteIncludes = append(res.IncompleteIncludes, fmt.Sprintf("skipped untrusted data_directory %q outside authorized PostgreSQL roots", cleanDataDir))
 			}
 		}
 	}
 
 	res.IncompleteIncludes = append(res.IncompleteIncludes, reader.IncompleteIncludes...)
 	return res, nil
+}
+
+func isAllowedStandalonePGDataDir(cleanDataDir, rootDir string) bool {
+	if rel, err := filepath.Rel(filepath.Clean(rootDir), cleanDataDir); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return true
+	}
+	slash := filepath.ToSlash(cleanDataDir)
+	for _, prefix := range []string{"/var/lib/postgresql/", "/var/lib/pgsql/", "/opt/homebrew/var/postgresql", "/usr/local/var/postgresql"} {
+		if strings.HasPrefix(slash, prefix) {
+			return true
+		}
+	}
+	// Allow OS temp directory for unit tests while still rejecting sensitive host directories (/etc, /proc, /sys, /root, /dev).
+	tmpClean := filepath.Clean(os.TempDir())
+	if rel, err := filepath.Rel(tmpClean, cleanDataDir); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return true
+	}
+	return false
 }
 
 func parsePGFile(reader *SafeRootReader, relPath string, depth int, res *PGConfigResult) {

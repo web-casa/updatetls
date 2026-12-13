@@ -74,16 +74,22 @@ download_file() {
   if command -v curl >/dev/null 2>&1; then
     case "$url" in
       https://*)
-        curl -fsSL --proto '=https' --tlsv1.2 --retry 2 --connect-timeout 10 --max-time 120 --max-filesize 104857600 "$url" -o "$dest"
+        curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 2 --connect-timeout 10 --max-time 120 --max-filesize 104857600 -o "$dest" -- "$url"
         ;;
       *)
-        curl -fsSL --max-time 30 "$url" -o "$dest"
+        curl -fsSL --max-time 30 -o "$dest" -- "$url"
         ;;
     esac
   elif command -v wget >/dev/null 2>&1; then
     case "$url" in
       https://*)
-        wget -q --https-only -T 30 -O "$dest" "$url"
+        if wget --version 2>&1 | grep -qi "GNU Wget"; then
+          wget -q --https-only --secure-protocol=TLSv1_2 --max-redirect=5 -T 30 -O "$dest" -- "$url"
+        else
+          # BusyBox wget lacks --https-only/--secure-protocol; fail closed on non-HTTPS and warn if redirect safety is limited
+          echo "[updatetls] WARN: BusyBox wget detected (lacks --https-only); install curl or GNU wget for strict TLS/redirect enforcement." >&2
+          wget -q -T 30 -O "$dest" "$url"
+        fi
         ;;
       *)
         echo "[updatetls] ERROR: wget requires an https:// URL" >&2
@@ -110,7 +116,12 @@ compute_sha256() {
   fi
 }
 
-TMP_DIR="$(mktemp -d 2>/dev/null || mktemp -d -t updatetls)"
+if [ -n "${UPDATETLS_TMPDIR:-}" ]; then
+  mkdir -p "$UPDATETLS_TMPDIR"
+  TMP_DIR="$(TMPDIR="$UPDATETLS_TMPDIR" mktemp -d 2>/dev/null || mktemp -d "${UPDATETLS_TMPDIR%/}/updatetls.XXXXXX")"
+else
+  TMP_DIR="$(mktemp -d 2>/dev/null || mktemp -d -t updatetls)"
+fi
 if [ -z "$TMP_DIR" ] || [ ! -d "$TMP_DIR" ]; then
   echo "[updatetls] ERROR: failed to create secure temporary directory via mktemp." >&2
   exit 1
@@ -120,7 +131,16 @@ cleanup() {
     rm -rf "$TMP_DIR"
   fi
 }
-trap cleanup EXIT INT TERM
+on_signal() {
+  sig="$1"
+  cleanup
+  trap - EXIT "$sig"
+  kill -s "$sig" "$$"
+}
+trap cleanup EXIT
+trap 'on_signal INT' INT
+trap 'on_signal TERM' TERM
+trap 'on_signal HUP' HUP
 
 OUT_DIR="./updatetls-report"
 LANG_ARG="auto"
@@ -211,6 +231,15 @@ if [ -L "$TMP_DIR/updatetls" ] || [ ! -f "$TMP_DIR/updatetls" ]; then
   exit 1
 fi
 chmod 0755 "$TMP_DIR/updatetls"
+
+if ! "$TMP_DIR/updatetls" version >/dev/null 2>&1; then
+  if [ "$IS_ZH" -eq 1 ]; then
+    echo "[updatetls] ERROR: 无法执行 ${TMP_DIR}/updatetls（常见原因：/tmp 挂载了 noexec）。请改用：UPDATETLS_TMPDIR=\$HOME/.cache/updatetls curl -fsSL https://updatetls.com/probe.sh | sh" >&2
+  else
+    echo "[updatetls] ERROR: unable to execute ${TMP_DIR}/updatetls (common cause: /tmp mounted noexec). Retry with: UPDATETLS_TMPDIR=\$HOME/.cache/updatetls curl -fsSL https://updatetls.com/probe.sh | sh" >&2
+  fi
+  exit 126
+fi
 
 "$TMP_DIR/updatetls" probe --overwrite "$@"
 

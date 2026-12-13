@@ -11,7 +11,9 @@ import (
 var (
 	ipv4Pattern            = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 	underscoredIPv4Pattern = regexp.MustCompile(`\b(?:\d{1,3}_){3}\d{1,3}\b`)
-	ipv6Pattern            = regexp.MustCompile(`(?i)\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b`)
+	// Match both full and compressed IPv6 (including leading/trailing "::" and IPv4-mapped "::ffff:10.0.0.1")
+	// without relying on \b which fails on ":" boundaries; validated with netip.ParseAddr in replaceIP.
+	ipv6Pattern = regexp.MustCompile(`(?i)(?:^|[^0-9a-f:])((?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:\.\d{1,3}){0,3})(?:[^0-9a-f:]|$)`)
 	// subject= / sign_subject= / enc_subject= / leaf_subject= / issuer= tail in EvidenceDetail (Pi P1-2 + Codex P1-8).
 	// Matches to end-of-line so crafted semicolons or spaces inside CN/O/OU can never escape redaction.
 	certSubjectPattern = regexp.MustCompile(`(?i)\b((?:sign_|enc_|leaf_)?(?:subject|issuer))=[^\r\n]*`)
@@ -153,18 +155,38 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 			return tok, idTok
 		}
 		replaceIP := func(s string) string {
+			// Match IPv6 first so IPv4-mapped IPv6 (::ffff:10.0.0.1) is redacted as a single IPv6 token.
+			for {
+				loc := ipv6Pattern.FindStringSubmatchIndex(s)
+				if loc == nil {
+					break
+				}
+				changed := false
+				var sb strings.Builder
+				last := 0
+				for _, m := range ipv6Pattern.FindAllStringSubmatchIndex(s, -1) {
+					if len(m) < 4 {
+						continue
+					}
+					candStart, candEnd := m[2], m[3]
+					cand := s[candStart:candEnd]
+					if _, parseErr := netip.ParseAddr(cand); parseErr == nil && !isBenignLoopbackOrAny(cand) {
+						tok, _ := registerIP(cand)
+						sb.WriteString(s[last:candStart])
+						sb.WriteString(tok)
+						last = candEnd
+						changed = true
+					}
+				}
+				if !changed {
+					break
+				}
+				sb.WriteString(s[last:])
+				s = sb.String()
+				break
+			}
 			s = ipv4Pattern.ReplaceAllStringFunc(s, func(m string) string {
 				if isBenignLoopbackOrAny(m) {
-					return m
-				}
-				tok, _ := registerIP(m)
-				return tok
-			})
-			s = ipv6Pattern.ReplaceAllStringFunc(s, func(m string) string {
-				if isBenignLoopbackOrAny(m) {
-					return m
-				}
-				if !strings.Contains(m, "::") && strings.Count(m, ":") < 3 {
 					return m
 				}
 				tok, _ := registerIP(m)
@@ -202,6 +224,9 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 		}
 
 		r.NamespaceNote = redactUserHomePaths(replaceIP(r.NamespaceNote))
+		for i := range r.ImportedSources {
+			r.ImportedSources[i].SourceAsset = redactUserHomePaths(replaceIP(r.ImportedSources[i].SourceAsset))
+		}
 		for i := range r.ListenersFound {
 			r.ListenersFound[i] = redactUserHomePaths(replaceIP(r.ListenersFound[i]))
 		}
@@ -210,7 +235,7 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 		}
 		for i := range r.Findings {
 			f := &r.Findings[i]
-			f.ID = redactUserHomePaths(f.ID)
+			f.ID = redactUserHomePaths(replaceIP(f.ID))
 			f.Name = redactUserHomePaths(replaceIP(f.Name))
 			f.Version = redactUserHomePaths(replaceIP(f.Version))
 			f.Source = redactUserHomePaths(replaceIP(f.Source))
@@ -301,13 +326,77 @@ func ApplyRedaction(r *HostAuditReport, mode string, sensitiveIdentifiers []stri
 	}
 }
 
-func scrubLiteral(r *HostAuditReport, needle, replacement string) {
+func replaceCaseInsensitive(s, needle, replacement string) string {
 	if needle == "" || needle == replacement {
-		return
+		return s
 	}
-	rep := func(s string) string {
-		return strings.ReplaceAll(s, needle, replacement)
+	lowS := strings.ToLower(s)
+	lowN := strings.ToLower(needle)
+	if !strings.Contains(lowS, lowN) {
+		return s
 	}
+	var out strings.Builder
+	i := 0
+	for i < len(s) {
+		idx := strings.Index(lowS[i:], lowN)
+		if idx < 0 {
+			out.WriteString(s[i:])
+			break
+		}
+		out.WriteString(s[i : i+idx])
+		out.WriteString(replacement)
+		i += idx + len(needle)
+	}
+	return out.String()
+}
+
+func isWordChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+// replaceWordBoundary replaces needle with replacement only on non-alphanumeric boundaries
+// so short custom process names (e.g. "api", "db", "sec") never corrupt prose words ("capability", "openssl").
+func replaceWordBoundary(s, needle, replacement string) string {
+	if needle == "" || needle == replacement || !strings.Contains(s, needle) {
+		return s
+	}
+	var out strings.Builder
+	i := 0
+	for i < len(s) {
+		idx := strings.Index(s[i:], needle)
+		if idx < 0 {
+			out.WriteString(s[i:])
+			break
+		}
+		start := i + idx
+		end := start + len(needle)
+		leftOK := start == 0 || !isWordChar(s[start-1])
+		rightOK := end == len(s) || !isWordChar(s[end])
+		if leftOK && rightOK {
+			out.WriteString(s[i:start])
+			out.WriteString(replacement)
+			i = end
+		} else {
+			out.WriteString(s[i : start+1])
+			i = start + 1
+		}
+	}
+	return out.String()
+}
+
+func scrubLiteral(r *HostAuditReport, needle, replacement string) {
+	scrubWithFunc(r, func(s string) string {
+		return replaceCaseInsensitive(s, needle, replacement)
+	})
+}
+
+func scrubWordLiteral(r *HostAuditReport, needle, replacement string) {
+	scrubWithFunc(r, func(s string) string {
+		return replaceWordBoundary(s, needle, replacement)
+	})
+}
+
+func scrubWithFunc(r *HostAuditReport, rep func(string) string) {
 	r.NamespaceNote = rep(r.NamespaceNote)
 	for i := range r.ImportedSources {
 		r.ImportedSources[i].SourceAsset = rep(r.ImportedSources[i].SourceAsset)
@@ -434,7 +523,8 @@ func applyStrictRedaction(r *HostAuditReport) {
 			}
 			if f.EvidenceModel.Asset.Type == "process" {
 				prod := strings.TrimSpace(f.EvidenceModel.Asset.Product)
-				if prod != "" && !isStandardInfraName(prod) {
+				// Skip descriptive titles (e.g. "Deleted Crypto Library Still Mapped (...)") that aren't bare process names.
+				if prod != "" && !strings.Contains(prod, " ") && !isStandardInfraName(prod) {
 					procSet[prod] = true
 				}
 			}
@@ -475,11 +565,11 @@ func applyStrictRedaction(r *HostAuditReport) {
 	}
 
 	for _, p := range buildPairs(unitSet, "REDACTED-UNIT", "redacted-unit") {
-		scrubLiteral(r, p.raw, p.tok)
+		scrubWordLiteral(r, p.raw, p.tok)
 		scrubIDLiteral(r, p.sanToken, p.idTok)
 	}
 	for _, p := range buildPairs(procSet, "REDACTED-PROC", "redacted-proc") {
-		scrubLiteral(r, p.raw, p.tok)
+		scrubWordLiteral(r, p.raw, p.tok)
 		scrubIDLiteral(r, p.sanToken, p.idTok)
 	}
 }

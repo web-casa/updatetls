@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeScanTarget, normalizeTargetKey } from '../src/lib/scanGate.ts';
+import { extractTrustedClientIp, normalizeScanTarget, normalizeTargetKey } from '../src/lib/scanGate.ts';
 
 test('scanGate supports all 8 allowlisted public protocols with default and explicit matching ports', () => {
   const cases: Array<[string, string | undefined, string, number, string, boolean]> = [
@@ -63,4 +63,25 @@ test('scanGate rejects conflicting protocol/port, unknown protocols, high-risk p
   }
   assert.equal(normalizeTargetKey('example.com:22'), null);
   assert.equal(normalizeTargetKey('smtp.example.com:587'), 'smtp.example.com:587');
+});
+
+test('extractTrustedClientIp rejects spoofed CF-Connecting-IP from untrusted public peer (P1-18)', () => {
+  const prevTrust = process.env.TRUST_CLOUDFLARE_PROXY;
+  process.env.TRUST_CLOUDFLARE_PROXY = 'true';
+  try {
+    const req = new Request('https://updatetls.com/api/scan', {
+      headers: {
+        'cf-ray': '8a1b2c3d4e5f6071-SJC',
+        'cf-connecting-ip': '203.0.113.55',
+      },
+    });
+    // Untrusted public peer directly hitting origin -> MUST ignore spoofed CF-Connecting-IP
+    assert.equal(extractTrustedClientIp(req, '198.51.100.77'), '198.51.100.77');
+    // Trusted local/Docker reverse proxy peer -> accepts CF-Connecting-IP
+    assert.equal(extractTrustedClientIp(req, '127.0.0.1'), '203.0.113.55');
+    assert.equal(extractTrustedClientIp(req, '::ffff:172.18.0.2'), '203.0.113.55');
+  } finally {
+    if (prevTrust === undefined) delete process.env.TRUST_CLOUDFLARE_PROXY;
+    else process.env.TRUST_CLOUDFLARE_PROXY = prevTrust;
+  }
 });

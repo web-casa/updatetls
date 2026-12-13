@@ -9,25 +9,61 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
-var peOpenSSLVerRE = regexp.MustCompile(`OpenSSL\s+([0-9]+\.[0-9]+\.[0-9]+[a-z]?)`)
+var peOpenSSLVerRE = regexp.MustCompile(`OpenSSL\s+([0-9]+)\.([0-9]+)\.([0-9]+[a-z]?)`)
 
 func extractStaticOpenSSLVersion(data []byte) string {
-	m := peOpenSSLVerRE.FindSubmatch(data)
-	if len(m) < 2 {
+	// Require an OpenSSL C implementation marker to avoid matching docs/logs in unrelated binaries.
+	hasImpl := bytes.Contains(data, []byte("OPENSSL_ia32cap")) ||
+		bytes.Contains(data, []byte("ossl_prov_")) ||
+		bytes.Contains(data, []byte("SSL_CTX_new")) ||
+		bytes.Contains(data, []byte("ssl3_get_record")) ||
+		bytes.Contains(data, []byte("X509_VERIFY_PARAM")) ||
+		bytes.Contains(data, []byte("TLS_AES_128_GCM_SHA256"))
+	if !hasImpl {
 		return ""
 	}
-	return string(m[1])
+	matches := peOpenSSLVerRE.FindAllSubmatch(data, 16)
+	bestMaj, bestMin, bestPatch := -1, -1, -1
+	bestVer := ""
+	for _, m := range matches {
+		if len(m) < 4 {
+			continue
+		}
+		maj, err1 := strconv.Atoi(string(m[1]))
+		min, err2 := strconv.Atoi(string(m[2]))
+		patchNum := parseLeadingDigits(string(m[3]))
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		if maj > bestMaj || (maj == bestMaj && min > bestMin) || (maj == bestMaj && min == bestMin && patchNum > bestPatch) {
+			bestMaj, bestMin, bestPatch = maj, min, patchNum
+			bestVer = fmt.Sprintf("%s.%s.%s", m[1], m[2], m[3])
+		}
+	}
+	return bestVer
+}
+
+func parseLeadingDigits(s string) int {
+	n := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			break
+		}
+		n = n*10 + int(s[i]-'0')
+	}
+	return n
 }
 
 const (
-	peMaxFilesGlobal      = 64
-	peMaxSingleFileBytes  = 32 << 20 // 32 MiB max single PE file size
-	peMaxRdataScanBytes   = 8 << 20  // 8 MiB max .rdata scan per PE
-	peMaxTotalReadBytes   = 64 << 20 // 64 MiB global read budget across all PE scans
-	peMaxSections         = 64
+	peMaxFilesGlobal     = 64
+	peMaxSingleFileBytes = 128 << 20 // 128 MiB max single PE file size (covers node.exe / electron)
+	peMaxRdataScanBytes  = 16 << 20  // 16 MiB max .rdata scan per PE
+	peMaxTotalReadBytes  = 64 << 20  // 64 MiB global read budget across all PE scans
+	peMaxSections        = 64
 )
 
 // PEBudget bounds total disk I/O across all Windows PE static inspections (Codex P1-11).
@@ -90,12 +126,7 @@ func ScanPEBinary(path string, budget *PEBudget) PEScanResult {
 		return res
 	}
 
-	// 1. Check Go toolchain metadata via stdlib debug/buildinfo (safe on non-Go binaries).
-	if bi, err := buildinfo.ReadFile(path); err == nil && bi != nil && bi.GoVersion != "" {
-		res.GoVersion = bi.GoVersion
-	}
-
-	// 2. Parse PE headers, imported DLLs, and bounded .rdata static crypto hints.
+	// Open ONCE and reuse the same *os.File handle for fstat, buildinfo.Read, and pe.NewFile (zero TOCTOU).
 	f, err := os.Open(path)
 	if err != nil {
 		res.StaticError = fmt.Sprintf("open failed: %v", err)
@@ -103,6 +134,18 @@ func ScanPEBinary(path string, budget *PEBudget) PEScanResult {
 	}
 	defer f.Close()
 
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Size() <= 0 || st.Size() > peMaxSingleFileBytes {
+		res.StaticError = "rejected file changed or outside safe bounds on open"
+		return res
+	}
+
+	// 1. Check Go toolchain metadata via stdlib debug/buildinfo on the opened descriptor.
+	if bi, err := buildinfo.Read(f); err == nil && bi != nil && bi.GoVersion != "" {
+		res.GoVersion = bi.GoVersion
+	}
+
+	// 2. Parse PE headers, imported DLLs, and bounded .rdata static crypto hints on the same descriptor.
 	pf, err := pe.NewFile(f)
 	if err != nil {
 		// Not a valid PE or corrupt PE — fail closed without panicking.
@@ -172,17 +215,32 @@ func ScanPEBinary(path string, budget *PEBudget) PEScanResult {
 			continue
 		}
 
-		if ver := extractStaticOpenSSLVersion(data); ver != "" {
-			addHint("static_openssl:" + ver)
-		}
-		if bytes.Contains(data, []byte("BoringSSL")) {
-			addHint("static_boringssl")
-		}
-		if bytes.Contains(data, []byte("AWS-LC")) || bytes.Contains(data, []byte("aws-lc")) {
-			addHint("static_aws_lc")
-		}
-		if bytes.Contains(data, []byte("rustls")) {
-			addHint("static_rustls")
+		if res.GoVersion == "" {
+			if ver := extractStaticOpenSSLVersion(data); ver != "" {
+				addHint("static_openssl:" + ver)
+			}
+			if bytes.Contains(data, []byte("BoringSSL")) && bytes.Contains(data, []byte("SSL_CTX_new")) {
+				if bytes.Contains(data, []byte("X25519MLKEM768")) {
+					addHint("hint:boringssl-with-mlkem (static PE .rdata markers)")
+				} else {
+					addHint("static_boringssl")
+				}
+			}
+			if (bytes.Contains(data, []byte("AWS-LC")) || bytes.Contains(data, []byte("aws-lc"))) &&
+				(bytes.Contains(data, []byte("SSL_CTX_new")) || bytes.Contains(data, []byte("X25519MLKEM768"))) {
+				if bytes.Contains(data, []byte("X25519MLKEM768")) {
+					addHint("hint:aws-lc-with-mlkem (static PE .rdata markers)")
+				} else {
+					addHint("static_aws_lc")
+				}
+			}
+			if bytes.Contains(data, []byte("rustls")) {
+				if bytes.Contains(data, []byte("aws_lc_rs")) || bytes.Contains(data, []byte("X25519MLKEM768")) {
+					addHint("hint:rustls-aws-lc-rs (static PE .rdata markers)")
+				} else {
+					addHint("static_rustls")
+				}
+			}
 		}
 	}
 

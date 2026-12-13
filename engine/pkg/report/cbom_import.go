@@ -31,6 +31,7 @@ type ImportCBOMOptions struct {
 	Overwrite     bool
 	RedactHost    bool
 	RedactFull    bool
+	RedactStrict  bool
 	Policy        string
 	CBOMSpec      string // "1.7" (default) | "1.6"
 	EngineVersion string
@@ -82,6 +83,8 @@ var (
 
 func redactionRank(mode string) int {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "strict":
+		return 3
 	case "full":
 		return 2
 	case "host":
@@ -94,7 +97,7 @@ func redactionRank(mode string) int {
 }
 
 func readBoundedRegularInputFile(path string, maxBytes int64) ([]byte, os.FileInfo, error) {
-	f, err := os.Open(path)
+	f, err := openRegularNoFollow(path)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -131,7 +134,9 @@ func ImportAndMergeCBOMs(opts ImportCBOMOptions) (*HostAuditReport, error) {
 	}
 
 	reqMode := "none"
-	if opts.RedactFull {
+	if opts.RedactStrict {
+		reqMode = "strict"
+	} else if opts.RedactFull {
 		reqMode = "full"
 	} else if opts.RedactHost {
 		reqMode = "host"
@@ -252,7 +257,7 @@ func ImportAndMergeCBOMs(opts ImportCBOMOptions) (*HostAuditReport, error) {
 	if effMode != "none" {
 		ApplyRedaction(rep, effMode, extraRedactTerms)
 		for i := range rep.ImportedSources {
-			if effMode == "full" {
+			if effMode == "full" || effMode == "strict" {
 				rep.ImportedSources[i].SourceAsset = "[REDACTED-ASSET]"
 			}
 		}

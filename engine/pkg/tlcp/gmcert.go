@@ -191,6 +191,11 @@ func InspectPEMCertificate(pemBytes []byte, role string, now time.Time) *GMCertI
 		var blk *pem.Block
 		blk, rest = pem.Decode(rest)
 		if blk == nil {
+			if bytes.Contains(rest, []byte("-----BEGIN ")) {
+				res.ParseError = "truncated or malformed PEM block detected"
+				res.Issues = append(res.Issues, res.ParseError)
+				return res
+			}
 			break
 		}
 		if blk.Type != "CERTIFICATE" {
@@ -435,6 +440,25 @@ func InspectDERCertificate(der []byte, role string, now time.Time) *GMCertInspec
 			}
 			for _, u := range oids {
 				res.ExtKeyUsage = append(res.ExtKeyUsage, mapEKUOID(u))
+			}
+
+		case ext.ID.Equal(oidExtSAN), ext.ID.Equal(oidExtNameConstraints), ext.ID.Equal(oidExtPolicies), ext.ID.Equal(oidExtCRLDP), ext.ID.Equal(oidExtAIA), ext.ID.Equal(oidExtAuthorityKeyID):
+			// Standard RFC 5280 SEQUENCE-encoded extensions (including critical SAN / NameConstraints / Policies).
+			var seq asn1.RawValue
+			extRest, uErr := asn1.Unmarshal(ext.Value, &seq)
+			if uErr != nil || len(extRest) != 0 || seq.Class != asn1.ClassUniversal || seq.Tag != asn1.TagSequence || !seq.IsCompound {
+				res.ParseError = fmt.Sprintf("malformed standard X.509 extension %s DER", oidStr)
+				res.Issues = append(res.Issues, res.ParseError)
+				return res
+			}
+
+		case ext.ID.Equal(oidExtSubjectKeyID):
+			var ski []byte
+			extRest, uErr := asn1.Unmarshal(ext.Value, &ski)
+			if uErr != nil || len(extRest) != 0 {
+				res.ParseError = "malformed SubjectKeyIdentifier extension DER"
+				res.Issues = append(res.Issues, res.ParseError)
+				return res
 			}
 
 		default:
@@ -691,19 +715,26 @@ func CheckSingleCertFile(certPath, caPath string) (*DualCertCheckResult, error) 
 func readBoundedFile(p string, maxBytes int64) ([]byte, error) {
 	f, err := os.Open(strings.TrimSpace(p))
 	if err != nil {
-		return nil, err
+		// Redact filesystem path details from error messages so absolute paths never leak into reports/logs.
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, errors.New("file not found")
+		}
+		if errors.Is(err, os.ErrPermission) {
+			return nil, errors.New("permission denied")
+		}
+		return nil, errors.New("unable to open certificate file")
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return nil, err
+		return nil, errors.New("unable to stat certificate file")
 	}
 	if !st.Mode().IsRegular() {
 		return nil, errors.New("path is not a regular file")
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil {
-		return nil, err
+		return nil, errors.New("unable to read certificate file")
 	}
 	if int64(len(data)) > maxBytes {
 		return nil, fmt.Errorf("file exceeds %d byte safety limit", maxBytes)
@@ -722,6 +753,9 @@ func extractCASubjects(caPEM []byte, now time.Time) (map[string]bool, error) {
 		var blk *pem.Block
 		blk, rest = pem.Decode(rest)
 		if blk == nil {
+			if bytes.Contains(rest, []byte("-----BEGIN ")) {
+				return nil, errors.New("truncated or malformed PEM block in CA bundle")
+			}
 			break
 		}
 		if blk.Type != "CERTIFICATE" {
@@ -898,12 +932,7 @@ func formatASN1Name(raw []byte) (string, error) {
 }
 
 func sanitizeDNValue(s string) string {
-	s = strings.ReplaceAll(s, "\r", "")
-	s = strings.ReplaceAll(s, "\n", " ")
-	if len(s) > 128 {
-		s = s[:128]
-	}
-	return s
+	return SanitizePeerText(s, 128)
 }
 
 func mapSigAlgOID(oid asn1.ObjectIdentifier) string {

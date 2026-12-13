@@ -187,8 +187,9 @@ func parseTypedVersion(raw, scheme, ecosystem string) parsedVersion {
 				extracted = true
 			}
 		}
-		if explicitPkgEco {
-			if plus := strings.IndexByte(s, '+'); plus > 0 {
+		if plus := strings.IndexByte(s, '+'); plus > 0 {
+			tail := strings.ToLower(s[plus+1:])
+			if explicitPkgEco || strings.HasPrefix(tail, "dfsg") || strings.HasPrefix(tail, "deb") || strings.HasPrefix(tail, "ubuntu") || strings.HasPrefix(tail, "ds") {
 				s = s[:plus]
 				extracted = true
 			}

@@ -89,6 +89,19 @@ func (p *recordStreamParser) feed(chunk []byte) {
 			continue
 		}
 
+		// ContentType 23 = Application Data (in TLS 1.3 without middlebox-compat CCS, encrypted
+		// handshake messages immediately follow ServerHello/ClientHello as ContentType 23).
+		if recType == 23 {
+			if (!p.isClientWrite && p.nonHRRSHFound) || (p.isClientWrite && p.chFound) {
+				p.encrypted = true
+				p.rawRecBuf = nil
+				p.hsBuf = nil
+				return
+			}
+			p.rawRecBuf = p.rawRecBuf[total:]
+			continue
+		}
+
 		// ContentType 22 = TLS Handshake (may span multiple records or hold multiple handshake messages)
 		if recType == 22 {
 			if p.isClientWrite && !p.chFound {

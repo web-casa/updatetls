@@ -534,7 +534,9 @@ func RunHostAudit(opts ProbeOptions) (*HostAuditReport, error) {
 	// safely auto-discover loopback-reachable encrypted listeners so zero-arg `./updatetls probe` produces real Observed Live evidence.
 	usedAutoTargets := false
 	if len(specs) == 0 && opts.AutoTargets && hostRoot == "" {
-		autoRaw, autoWarns := discoverAutoLoopbackTargetsWithWarnings(disc.Listeners, runtime.GOOS != "linux" && runtime.GOOS != "windows" && opts.ProcRoot == "")
+		allowFallbackDial := runtime.GOOS != "linux" && runtime.GOOS != "windows" && opts.ProcRoot == ""
+		allowDualStackProbe := opts.ProcRoot == ""
+		autoRaw, autoWarns := discoverAutoLoopbackTargetsWithOptions(disc.Listeners, allowFallbackDial, allowDualStackProbe)
 		rep.Warnings = append(rep.Warnings, autoWarns...)
 		if len(autoRaw) > 0 {
 			autoSpecs, aErr := wire.ParseTargets(autoRaw, "", false)
@@ -679,6 +681,10 @@ func discoverAutoLoopbackTargets(listeners []host.ListenerEntry, allowFallbackDi
 }
 
 func discoverAutoLoopbackTargetsWithWarnings(listeners []host.ListenerEntry, allowFallbackDial bool) ([]string, []string) {
+	return discoverAutoLoopbackTargetsWithOptions(listeners, allowFallbackDial, allowFallbackDial)
+}
+
+func discoverAutoLoopbackTargetsWithOptions(listeners []host.ListenerEntry, allowFallbackDial, allowDualStackIPv4Check bool) ([]string, []string) {
 	const maxAutoTargets = 10
 	type portCandidate struct {
 		ipv4Host string
@@ -756,7 +762,7 @@ func discoverAutoLoopbackTargetsWithWarnings(listeners []host.ListenerEntry, all
 		if dialHost == "" {
 			// On Linux, dual-stack wildcard tcp6 sockets ([::]:port with IPV6_V6ONLY=0, e.g. Caddy/Go)
 			// also accept IPv4 loopback. Prefer 127.0.0.1 when reachable so IPv4-bound SNI/host rules match.
-			if c.ipv6Host == "[::1]" && allowFallbackDial {
+			if c.ipv6Host == "[::1]" && allowDualStackIPv4Check {
 				if conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 50*time.Millisecond); err == nil {
 					_ = conn.Close()
 					dialHost = "127.0.0.1"
@@ -1000,8 +1006,13 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 	case strings.Contains(joinedHints, "aws-lc-with-mlkem") || strings.Contains(joinedHints, "boringssl-with-mlkem") || strings.Contains(joinedHints, "rustls-aws-lc-rs"):
 		state = "capable"
 		capStatus = "inferred"
-		label = "Inferred Bundled PQC Crypto (Static ELF Markers)"
+		label = "Inferred Bundled PQC Crypto (Static Binary Markers)"
 		algs = []string{"X25519MLKEM768"}
+	case strings.Contains(joinedHints, "tongsuo-with-sm2-mlkem"):
+		state = "capable"
+		capStatus = "inferred"
+		label = "Inferred Bundled Tongsuo SM2+ML-KEM (Static Binary Markers)"
+		algs = []string{"curveSM2MLKEM768"}
 	case staticOpenSSLVer != "" && !staticOpenSSLPQC:
 		state = "unknown"
 		capStatus = "inferred"
@@ -1015,10 +1026,26 @@ func buildELFCryptoFinding(id string, owner host.ProcessOwner) AuditFinding {
 		state = "unknown"
 		capStatus = "inferred"
 		label = "Inferred Rustls + ring (Likely Classical · Verify Live)"
-	case strings.Contains(joinedHints, "boringssl-bundled"):
+	case strings.Contains(joinedHints, "static_aws_lc") || strings.Contains(joinedHints, "aws-lc-bundled"):
+		state = "unknown"
+		capStatus = "inferred"
+		label = "Bundled AWS-LC Detected (Version/ML-KEM Unverified · Verify Live)"
+	case strings.Contains(joinedHints, "boringssl-bundled") || strings.Contains(joinedHints, "static_boringssl"):
 		state = "unknown"
 		capStatus = "inferred"
 		label = "Bundled BoringSSL Detected (Version Unverified)"
+	case strings.Contains(joinedHints, "static_rustls"):
+		state = "unknown"
+		capStatus = "inferred"
+		label = "Bundled Rustls Detected (Crypto Provider Unverified · Verify Live)"
+	case strings.Contains(joinedHints, "imports_openssl3_dll"):
+		state = "unknown"
+		capStatus = "inferred"
+		label = "Imports OpenSSL 3.x DLL (Verify Version >= 3.5 Live)"
+	case strings.Contains(joinedHints, "imports_legacy_openssl_dll"):
+		state = "classical_only"
+		capStatus = "unsupported"
+		label = "Imports Legacy OpenSSL 1.1.x DLL (No Native ML-KEM)"
 	}
 
 	verParts := append(append(append([]string{}, mappedSummaries...), owner.DTNeeded...), owner.CryptoHints...)
@@ -1077,6 +1104,15 @@ func extractStaticOpenSSLHint(hints []string) (version string, pqcCapable bool) 
 					rest = rest[:sp]
 				}
 				return strings.TrimSpace(rest), prefix.pqc
+			}
+		}
+		if strings.HasPrefix(h, "static_openssl:") {
+			ver := strings.TrimSpace(strings.TrimPrefix(h, "static_openssl:"))
+			if sp := strings.IndexByte(ver, ' '); sp > 0 {
+				ver = ver[:sp]
+			}
+			if ver != "" {
+				return ver, semverAtLeast(ver, 3, 5, 0)
 			}
 		}
 	}
@@ -1402,13 +1438,15 @@ func inspectOpenSSHCLI(rep *HostAuditReport) {
 func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions, hostRootHandle *os.Root, hostRoot string) {
 	// 1. Nginx static config via os.OpenRoot (strictly confined inside --host-root when mounted)
 	nginxRoot := opts.NginxRoot
+	nginxLogicalRoot := nginxRoot
 	if nginxRoot == "" {
 		if dir, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/nginx", &rep.Warnings); ok {
 			nginxRoot = dir
+			nginxLogicalRoot = "/etc/nginx"
 		}
 	}
 	if nginxRoot != "" {
-	if ngxRes, err := cfgparse.ParseNginxConfig(nginxRoot, "nginx.conf"); err == nil && len(ngxRes.Directives) > 0 {
+	if ngxRes, err := cfgparse.ParseNginxConfigWithLogical(nginxRoot, "nginx.conf", nginxLogicalRoot); err == nil && len(ngxRes.Directives) > 0 {
 		for _, inc := range ngxRes.IncompleteIncludes {
 			rep.Warnings = append(rep.Warnings, "nginx config: "+inc)
 		}
@@ -1466,26 +1504,31 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions, hostRootHandl
 
 	// 2. OpenSSH sshd_config via os.OpenRoot (first-match-wins + +/-/^ preservation + /usr/etc/ssh usr-merge fallback)
 	sshRoot := opts.SSHRoot
+	sshLogicalRoot := sshRoot
 	sshAdminDropIn := ""
+	sshLogicalAdmin := ""
 	if sshRoot == "" {
 		if etcSSH, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/ssh", &rep.Warnings); ok {
 			if _, fErr := os.Stat(filepath.Join(etcSSH, "sshd_config")); fErr == nil {
 				sshRoot = etcSSH
+				sshLogicalRoot = "/etc/ssh"
 			}
 		}
 		if sshRoot == "" {
 			if usrSSH, ok := resolveConfinedHostDir(hostRootHandle, hostRoot, "/usr/etc/ssh", &rep.Warnings); ok {
 				if _, fErr := os.Stat(filepath.Join(usrSSH, "sshd_config")); fErr == nil {
 					sshRoot = usrSSH
+					sshLogicalRoot = "/usr/etc/ssh"
 					if dropIn, dOK := resolveConfinedHostDir(hostRootHandle, hostRoot, "/etc/ssh/sshd_config.d", &rep.Warnings); dOK {
 						sshAdminDropIn = dropIn
+						sshLogicalAdmin = "/etc/ssh/sshd_config.d"
 					}
 				}
 			}
 		}
 	}
 	if sshRoot != "" {
-	if sshRes, err := cfgparse.ParseSSHDConfigWithDropIns(sshRoot, "sshd_config", sshAdminDropIn); err == nil && (sshRes.EffectiveKex != nil || len(sshRes.IncompleteIncludes) > 0) {
+	if sshRes, err := cfgparse.ParseSSHDConfigWithLogical(sshRoot, "sshd_config", sshAdminDropIn, sshLogicalRoot, sshLogicalAdmin); err == nil && (sshRes.EffectiveKex != nil || len(sshRes.IncompleteIncludes) > 0) {
 		for _, inc := range sshRes.IncompleteIncludes {
 			rep.Warnings = append(rep.Warnings, "sshd_config: "+inc)
 		}
@@ -1532,11 +1575,19 @@ func inspectStaticConfigs(rep *HostAuditReport, opts ProbeOptions, hostRootHandl
 
 	// 3. PostgreSQL static config (explicit dir or multi-distro auto-discovery confined inside --host-root)
 	pgDir := opts.PostgresDir
+	pgLogicalDir := pgDir
 	if pgDir == "" {
 		pgDir = discoverPostgresDirAt(hostRootHandle, hostRoot, &rep.Warnings)
+		if pgDir != "" && hostRoot != "" {
+			if rel, rErr := filepath.Rel(filepath.Clean(hostRoot), filepath.Clean(pgDir)); rErr == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				pgLogicalDir = "/" + filepath.ToSlash(rel)
+			}
+		} else {
+			pgLogicalDir = pgDir
+		}
 	}
 	if pgDir != "" {
-		if pgRes, err := cfgparse.ParsePostgresConfig(pgDir, "postgresql.conf"); err == nil && len(pgRes.Effective) > 0 {
+		if pgRes, err := cfgparse.ParsePostgresConfigInHostRoot(pgDir, "postgresql.conf", hostRootHandle, pgLogicalDir); err == nil && len(pgRes.Effective) > 0 {
 			for _, inc := range pgRes.IncompleteIncludes {
 				rep.Warnings = append(rep.Warnings, "postgresql.conf: "+inc)
 			}

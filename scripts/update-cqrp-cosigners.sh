@@ -4,7 +4,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 URL="https://www.gstatic.com/mtcs/cosigners/v1/cosigners.json"
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
-curl -fsSL "$URL" -o "$TMP"
+curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 "$URL" -o "$TMP"
 python3 - "$TMP" "$ROOT/data/cqrp-cosigners.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1], "r", encoding="utf-8"))

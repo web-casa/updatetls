@@ -60,9 +60,10 @@ export const GET: APIRoute = async ({ url }) => {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': (category || product || status || verified) && items.length === 0
-          ? 'no-store'
-          : 'public, max-age=300, s-maxage=3600',
+        'Cache-Control':
+          product || ((category || status || verified) && items.length === 0)
+            ? 'no-store'
+            : 'public, max-age=300, s-maxage=3600',
       },
     }
   );

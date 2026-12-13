@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -252,6 +253,9 @@ func BuildCycloneDX16CBOM(r *HostAuditReport) (map[string]any, error) {
 
 // BuildCycloneDXCBOM builds a CycloneDX CBOM conforming to specVersion ("1.7" default or "1.6").
 func BuildCycloneDXCBOM(r *HostAuditReport, specVersion string) (map[string]any, error) {
+	if r == nil {
+		return nil, errors.New("nil audit report")
+	}
 	if specVersion == "" {
 		specVersion = "1.7"
 	}

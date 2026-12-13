@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -177,7 +178,7 @@ func BuildObservatorySnapshot(meta ObservatoryMetadata, samples []ObservatorySam
 		meta.GeneratedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 	if meta.MethodologyNote == "" {
-		meta.MethodologyNote = "Measures the listed Tranco sample from a single pinned-IP Go 1.27.5 scanner vantage point. Budget-exhausted runs are excluded from PQC/HTTP3 denominators. Sample percentages reflect this list and vantage point, not the entire internet."
+		meta.MethodologyNote = fmt.Sprintf("Measures the listed Tranco sample from a single pinned-IP %s scanner vantage point. Budget-exhausted runs are excluded from PQC/HTTP3 denominators. Sample percentages reflect this list and vantage point, not the entire internet.", runtime.Version())
 	}
 
 	targetCount := len(ordered)

@@ -970,11 +970,19 @@ func ProbeWithOptions(ctx context.Context, opts ProbeOptions) TLCPObservation {
 
 	if cres.rc != 0 {
 		errText := SanitizePeerText(C.GoString(&cres.err_msg[0]), 256)
+		lowErr := strings.ToLower(errText)
 		obs.Error = errText
-		switch cres.rc {
-		case -1, -2, -4, -5:
+		switch {
+		case cres.rc == -1 || cres.rc == -2 || cres.rc == -4 || cres.rc == -5 ||
+			strings.Contains(lowErr, "timeout") || strings.Contains(lowErr, "timed out") ||
+			strings.Contains(lowErr, "canceled") || strings.Contains(lowErr, "cancelled") ||
+			strings.Contains(lowErr, "connection reset") || strings.Contains(lowErr, "broken pipe"):
 			obs.Status = "probe_failed"
 			obs.Summary = fmt.Sprintf("Tongsuo %s probe to %s failed: %s", mode, addr, errText)
+		case strings.Contains(lowErr, "certificate verify failed") || strings.Contains(lowErr, "verify_cert"):
+			obs.Status = "cert_verify_failed"
+			obs.CertVerifyError = errText
+			obs.Summary = fmt.Sprintf("Tongsuo %s handshake to %s failed certificate verification: %s", mode, addr, errText)
 		default:
 			switch mode {
 			case ModeTLCP:

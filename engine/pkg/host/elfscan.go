@@ -193,7 +193,7 @@ func detectStaticOpenSSLHint(rodata []byte, dtNeeded []string, goVersion string)
 	if len(matches) == 0 {
 		return ""
 	}
-	bestMaj, bestMin := -1, -1
+	bestMaj, bestMin, bestPatch := -1, -1, -1
 	bestVer := ""
 	for _, m := range matches {
 		if len(m) < 4 {
@@ -201,11 +201,12 @@ func detectStaticOpenSSLHint(rodata []byte, dtNeeded []string, goVersion string)
 		}
 		maj, err1 := strconv.Atoi(string(m[1]))
 		min, err2 := strconv.Atoi(string(m[2]))
+		patchNum := parseLeadingDigits(string(m[3]))
 		if err1 != nil || err2 != nil {
 			continue
 		}
-		if maj > bestMaj || (maj == bestMaj && min > bestMin) {
-			bestMaj, bestMin = maj, min
+		if maj > bestMaj || (maj == bestMaj && min > bestMin) || (maj == bestMaj && min == bestMin && patchNum > bestPatch) {
+			bestMaj, bestMin, bestPatch = maj, min, patchNum
 			bestVer = fmt.Sprintf("%s.%s.%s", m[1], m[2], m[3])
 		}
 	}

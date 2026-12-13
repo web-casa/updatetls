@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strings"
 )
@@ -91,11 +90,18 @@ const MaxReportFileBytes = 5 * 1024 * 1024
 
 // LoadReportFile reads and validates an updatetls.audit.v1 JSON report from disk using a strict 5 MiB LimitReader.
 func LoadReportFile(path string) (*HostAuditReport, error) {
-	f, err := os.Open(path)
+	f, err := openRegularNoFollow(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("report file %s is not a regular file", path)
+	}
 
 	b, err := io.ReadAll(io.LimitReader(f, MaxReportFileBytes+1))
 	if err != nil {
@@ -322,33 +328,35 @@ func DiffReports(before, after *HostAuditReport) *DiffResult {
 // FormatDiffText renders a clear terminal diff separating improvements, regressions, evidence strengthening, additions, and removals.
 func FormatDiffText(d *DiffResult) string {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "UpdateTLS Offline Diff: %s (%s) -> %s (%s)\n", d.BeforeHostname, d.BeforeScannedAt, d.AfterHostname, d.AfterScannedAt)
+	s := func(v string, max int) string { return SanitizeTerm(v, max) }
+	fmt.Fprintf(&sb, "UpdateTLS Offline Diff: %s (%s) -> %s (%s)\n",
+		s(d.BeforeHostname, 128), s(d.BeforeScannedAt, 48), s(d.AfterHostname, 128), s(d.AfterScannedAt, 48))
 	if !d.Comparable {
 		sb.WriteString("STATUS: INCOMPARABLE (exit 3)\n")
 		for _, r := range d.IncomparabilityReason {
-			fmt.Fprintf(&sb, "  ! %s\n", r)
+			fmt.Fprintf(&sb, "  ! %s\n", s(r, 256))
 		}
 	}
 	fmt.Fprintf(&sb, "Summary: %d improved · %d regressed · %d evidence strengthened · %d added · %d removed · %d other · %d unchanged\n",
 		len(d.Improved), len(d.Regressed), len(d.EvidenceStrengthened), len(d.Added), len(d.Removed), len(d.ChangedOther), d.UnchangedCount)
 
 	for _, e := range d.Improved {
-		fmt.Fprintf(&sb, "  [+] IMPROVED  [%s] %s: %s -> %s\n", e.ID, e.Name, e.BeforeLabel, e.AfterLabel)
+		fmt.Fprintf(&sb, "  [+] IMPROVED  [%s] %s: %s -> %s\n", s(e.ID, 96), s(e.Name, 160), s(e.BeforeLabel, 128), s(e.AfterLabel, 128))
 	}
 	for _, e := range d.EvidenceStrengthened {
-		fmt.Fprintf(&sb, "  [^] EVIDENCE  [%s] %s: %s -> %s\n", e.ID, e.Name, e.BeforeLabel, e.AfterLabel)
+		fmt.Fprintf(&sb, "  [^] EVIDENCE  [%s] %s: %s -> %s\n", s(e.ID, 96), s(e.Name, 160), s(e.BeforeLabel, 128), s(e.AfterLabel, 128))
 	}
 	for _, e := range d.Regressed {
-		fmt.Fprintf(&sb, "  [!] REGRESSED [%s] %s: %s -> %s\n", e.ID, e.Name, e.BeforeLabel, e.AfterLabel)
+		fmt.Fprintf(&sb, "  [!] REGRESSED [%s] %s: %s -> %s\n", s(e.ID, 96), s(e.Name, 160), s(e.BeforeLabel, 128), s(e.AfterLabel, 128))
 	}
 	for _, e := range d.ChangedOther {
-		fmt.Fprintf(&sb, "  [~] CHANGED   [%s] %s: %s -> %s\n", e.ID, e.Name, e.BeforeLabel, e.AfterLabel)
+		fmt.Fprintf(&sb, "  [~] CHANGED   [%s] %s: %s -> %s\n", s(e.ID, 96), s(e.Name, 160), s(e.BeforeLabel, 128), s(e.AfterLabel, 128))
 	}
 	for _, e := range d.Added {
-		fmt.Fprintf(&sb, "  [*] ADDED     [%s] %s: %s\n", e.ID, e.Name, e.AfterLabel)
+		fmt.Fprintf(&sb, "  [*] ADDED     [%s] %s: %s\n", s(e.ID, 96), s(e.Name, 160), s(e.AfterLabel, 128))
 	}
 	for _, e := range d.Removed {
-		fmt.Fprintf(&sb, "  [-] REMOVED   [%s] %s: %s\n", e.ID, e.Name, e.BeforeLabel)
+		fmt.Fprintf(&sb, "  [-] REMOVED   [%s] %s: %s\n", s(e.ID, 96), s(e.Name, 160), s(e.BeforeLabel, 128))
 	}
 	return sb.String()
 }

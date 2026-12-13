@@ -1,6 +1,6 @@
 # Stage 1: Build Go 1.27.5 static single binary (CGO_ENABLED=0)
 FROM golang:1.27.5-bookworm AS go-builder
-ARG VERSION=v2.17.0
+ARG VERSION=v2.19.0
 ARG COMMIT=docker
 WORKDIR /src/engine
 COPY engine/go.mod engine/go.sum ./
@@ -27,17 +27,20 @@ COPY wiki ./wiki
 COPY scripts/build-kb.mjs scripts/merge-wiki-dist.mjs scripts/validate-data.mjs ./scripts/
 RUN node scripts/validate-data.mjs && pnpm check && pnpm build && pnpm prune --prod
 
-# Stage 3: Minimal Node 24 runtime (non-root user, CA roots, zero build tools)
-FROM node:24-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && \
+# Stage 3: Minimal Node 24 runtime (non-root user, read-only /app, tini PID 1, zero build tools)
+FROM node:24-bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini && \
     rm -rf /var/lib/apt/lists/* && \
-    useradd --system --uid 10001 --create-home --shell /usr/sbin/nologin updatetls
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg && \
+    useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin updatetls
 
 WORKDIR /app
-COPY --from=go-builder --chown=updatetls:updatetls /out/updatetls /app/bin/updatetls
-COPY --from=web-builder --chown=updatetls:updatetls /src/dist /app/dist
-COPY --from=web-builder --chown=updatetls:updatetls /src/node_modules /app/node_modules
-COPY --from=web-builder --chown=updatetls:updatetls /src/package.json /app/package.json
+COPY --from=go-builder /out/updatetls /app/bin/updatetls
+COPY --from=web-builder /src/dist /app/dist
+COPY --from=web-builder /src/node_modules /app/node_modules
+COPY --from=web-builder /src/package.json /app/package.json
+COPY server.mjs /app/server.mjs
+RUN chmod 0555 /app/bin/updatetls && chmod -R a-w /app
 
 USER updatetls
 
@@ -51,4 +54,4 @@ ENV ENABLE_PUBLIC_SCANNER=false
 EXPOSE 4321
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||'4321')+'/en/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "/app/dist/server/entry.mjs"]
+CMD ["tini", "--", "node", "/app/server.mjs"]

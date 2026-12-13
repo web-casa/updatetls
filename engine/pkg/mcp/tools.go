@@ -64,7 +64,7 @@ type kbOSProfileItem struct {
 	ID       string `json:"id"`
 	Label    string `json:"label"`
 	OpenSSL  string `json:"openssl"`
-	IsNative bool   `json:"isNative"`
+	IsNative bool   `json:"pqcNative"`
 }
 
 type kbPoliciesDoc struct {
@@ -182,7 +182,7 @@ func toolDefinitions() []map[string]any {
 				"type": "object",
 				"properties": map[string]any{
 					"policy": map[string]any{"type": "string", "description": "Policy ID: compatible, modern, pqc-preferred (default), or pqc-required"},
-					"os":     map[string]any{"type": "string", "description": "Optional OS profile ID (e.g. debian-13, ubuntu-26-04, rocky-10, debian-12)"},
+					"os":     map[string]any{"type": "string", "description": "Optional OS profile ID (e.g. debian-13, ubuntu-2604, rocky-10, debian-12)"},
 				},
 			},
 		},
@@ -263,7 +263,7 @@ func toolDefinitions() []map[string]any {
 				"type":     "object",
 				"required": []string{"os", "service"},
 				"properties": map[string]any{
-					"os":       map[string]any{"type": "string", "description": "OS profile ID (e.g. debian-13, ubuntu-2604, rhel-10, openeuler-24-03-lts, openanolis-23, kylin-v10-sp3, uos-server-20)"},
+					"os":       map[string]any{"type": "string", "description": "OS profile ID (e.g. debian-13, ubuntu-2604, rhel-10, openeuler-2403-lts, openanolis-23, kylin-v10-sp3, uos-server-20)"},
 					"service":  map[string]any{"type": "string", "description": "Service ID: nginx, caddy, traefik, envoy, apache-httpd, haproxy, postgresql, openssh, openlitespeed, or tongsuo-gateway"},
 					"policy":   map[string]any{"type": "string", "description": "Policy ID: pqc-preferred (default), pqc-required, modern, compatible, gm-tlcp, gm-rfc8998, or gm-sm2-mlkem"},
 					"topology": map[string]any{"type": "string", "description": "Topology ID: direct (default), cloudflare, or aws-alb"},
@@ -306,6 +306,13 @@ func decodeToolArgs(raw json.RawMessage, dst any) error {
 	if err := dec.Decode(dst); err != nil {
 		return fmt.Errorf("invalid tool arguments: %w", err)
 	}
+	if dec.More() {
+		return fmt.Errorf("invalid tool arguments: unexpected trailing JSON data")
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		return fmt.Errorf("invalid tool arguments: trailing tokens after JSON object")
+	}
 	return nil
 }
 
@@ -339,7 +346,7 @@ func dispatchTool(name string, rawArgs json.RawMessage) (any, bool) {
 				continue
 			}
 			if q != "" {
-				hay := strings.ToLower(item.Slug + " " + item.Name + " " + item.DefaultEnabledVersion + " " + item.Summary["en"])
+				hay := strings.ToLower(item.Slug + " " + item.Name + " " + item.DefaultEnabledVersion + " " + item.Summary["en"] + " " + item.Summary["zh"])
 				if !strings.Contains(hay, q) {
 					continue
 				}
@@ -755,8 +762,11 @@ func loadSafeReportSingleOpen(p string) (*report.HostAuditReport, error) {
 	if err := json.Unmarshal(data, &rep); err != nil {
 		return nil, fmt.Errorf("invalid report.json: %w", err)
 	}
-	if rep.Schema == "" {
-		return nil, fmt.Errorf("missing UpdateTLS report schema field")
+	if rep.Schema != report.AuditSchemaVersion {
+		return nil, fmt.Errorf("unsupported UpdateTLS report schema %q (expected %q)", rep.Schema, report.AuditSchemaVersion)
+	}
+	if strings.TrimSpace(rep.Hostname) == "" {
+		return nil, fmt.Errorf("missing hostname in UpdateTLS report")
 	}
 	return &rep, nil
 }

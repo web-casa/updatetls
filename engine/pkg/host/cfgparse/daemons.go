@@ -143,7 +143,7 @@ func ParseApacheConfig(rootDir string) (*DaemonTLSConfigResult, error) {
 				res.IncompleteIncludes = append(res.IncompleteIncludes, fmt.Sprintf("unexpanded Apache %s at %s:%d (%s)", fields[0], filepath.Base(rel), lineNo, val))
 			case "sslprotocol":
 				res.Directives = append(res.Directives, fmt.Sprintf("%s:%d SSLProtocol %s", filepath.Base(rel), lineNo, val))
-				if strings.Contains(up, "-TLSV1.3") {
+				if apacheSSLProtocolDisablesTLS13(fields[1:]) {
 					res.HasTLS13Disabled = true
 				}
 			case "sslopensslconfcmd":
@@ -241,4 +241,39 @@ func stripHashComment(s string) string {
 		return s[:idx]
 	}
 	return s
+}
+
+// apacheSSLProtocolDisablesTLS13 returns true if an Apache SSLProtocol directive explicitly disables TLS 1.3
+// (e.g. "all -TLSv1.3") or sets an explicit allowlist omitting TLSv1.3 (e.g. "TLSv1.2" or "+TLSv1.2").
+func apacheSSLProtocolDisablesTLS13(tokens []string) bool {
+	if len(tokens) == 0 {
+		return false
+	}
+	hasAll := false
+	hasTLS13 := false
+	hasExplicitNegTLS13 := false
+	hasExplicitPositive := false
+	for _, raw := range tokens {
+		tok := strings.ToUpper(strings.TrimSpace(raw))
+		switch tok {
+		case "ALL", "+ALL":
+			hasAll = true
+		case "-TLSV1.3":
+			hasExplicitNegTLS13 = true
+		case "TLSV1.3", "+TLSV1.3":
+			hasTLS13 = true
+			hasExplicitPositive = true
+		default:
+			if tok != "" && !strings.HasPrefix(tok, "-") {
+				hasExplicitPositive = true
+			}
+		}
+	}
+	if hasExplicitNegTLS13 {
+		return true
+	}
+	if hasExplicitPositive && !hasAll && !hasTLS13 {
+		return true
+	}
+	return false
 }

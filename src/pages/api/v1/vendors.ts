@@ -32,6 +32,14 @@ export const GET: APIRoute = async ({ url }) => {
     items = items.filter((v) => v.products.some((p) => p.category === capability));
   }
 
+  const rawVendor = url.searchParams.get('vendor') ?? '';
+  const rawCategory = url.searchParams.get('category') ?? '';
+  const rawCapability = url.searchParams.get('capability') ?? '';
+  const hasNonCanonical =
+    rawVendor !== rawVendor.trim().toLowerCase() ||
+    rawCategory !== rawCategory.trim().toLowerCase() ||
+    rawCapability !== rawCapability.trim().toLowerCase();
+
   return new Response(
     JSON.stringify(
       {
@@ -49,9 +57,10 @@ export const GET: APIRoute = async ({ url }) => {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': (vendor || category || capability) && items.length === 0
-          ? 'no-store'
-          : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+        'Cache-Control':
+          hasNonCanonical || ((vendor || category || capability) && items.length === 0)
+            ? 'no-store'
+            : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
       },
     }
   );

@@ -658,7 +658,8 @@ func probePinnedHTTPHeaders(ctx context.Context, pinnedIP netip.Addr, host strin
 	addr := net.JoinHostPort(pinnedIP.String(), fmt.Sprintf("%d", port))
 
 	tr := &http.Transport{
-		DisableKeepAlives: true,
+		DisableKeepAlives:      true,
+		MaxResponseHeaderBytes: 16384,
 		DialContext: func(dctx context.Context, network, _ string) (net.Conn, error) {
 			d := &net.Dialer{Timeout: 3 * time.Second}
 			return d.DialContext(dctx, "tcp", addr)
@@ -695,13 +696,13 @@ func probePinnedHTTPHeaders(ctx context.Context, pinnedIP netip.Addr, host strin
 	}
 	defer resp.Body.Close()
 
-	serverHeader = resp.Header.Get("Server")
-	cfRay := resp.Header.Get("CF-Ray")
-	amzCf := resp.Header.Get("X-Amz-Cf-Id")
-	fastly := resp.Header.Get("X-Served-By")
-	vercel := resp.Header.Get("X-Vercel-Id")
-	akamai := resp.Header.Get("X-Akamai-Transformed")
-	via := resp.Header.Get("Via")
+	serverHeader = sanitizeHTTPHeaderValue(resp.Header.Get("Server"), 128)
+	cfRay := sanitizeHTTPHeaderValue(resp.Header.Get("CF-Ray"), 96)
+	amzCf := sanitizeHTTPHeaderValue(resp.Header.Get("X-Amz-Cf-Id"), 96)
+	fastly := sanitizeHTTPHeaderValue(resp.Header.Get("X-Served-By"), 128)
+	vercel := sanitizeHTTPHeaderValue(resp.Header.Get("X-Vercel-Id"), 96)
+	akamai := sanitizeHTTPHeaderValue(resp.Header.Get("X-Akamai-Transformed"), 96)
+	via := sanitizeHTTPHeaderValue(resp.Header.Get("Via"), 128)
 	altSvc := resp.Header.Get("Alt-Svc")
 	hsts = resp.Header.Get("Strict-Transport-Security") != ""
 	h3 = strings.Contains(altSvc, "h3=") || strings.Contains(altSvc, "h3-29=")
@@ -1503,4 +1504,31 @@ func scanPinnedDoQPrimary(ctx context.Context, workDeadline time.Time, host stri
 		obs.Limitations = append(obs.Limitations, "Scan time budget was reached during optional Phase-2 checks; response is marked non-cacheable.")
 	}
 	return obs, nil
+}
+
+// sanitizeHTTPHeaderValue strips ANSI escape sequences and control characters from untrusted HTTP response headers.
+func sanitizeHTTPHeaderValue(s string, maxLen int) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == 0x1b && i+1 < len(s) && s[i+1] == '[' {
+			i += 2
+			for i < len(s) && !(s[i] >= 0x40 && s[i] <= 0x7e) {
+				i++
+			}
+			continue
+		}
+		if c < 0x20 || c == 0x7f {
+			if c == '\t' {
+				b.WriteByte(' ')
+			}
+			continue
+		}
+		b.WriteByte(c)
+		if maxLen > 0 && b.Len() >= maxLen {
+			break
+		}
+	}
+	return strings.TrimSpace(b.String())
 }

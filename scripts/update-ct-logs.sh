@@ -11,7 +11,7 @@ TMP_RAW="$(mktemp)"
 trap 'rm -f "$TMP_RAW"' EXIT
 
 echo "Fetching official Chrome CT Log List v3 from ${SRC_URL}..."
-curl -fsSL "${SRC_URL}" -o "${TMP_RAW}"
+curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 60 "${SRC_URL}" -o "${TMP_RAW}"
 
 python3 - "${TMP_RAW}" "${OUT_JSON}" "${SRC_URL}" <<'PY'
 import base64, hashlib, json, sys

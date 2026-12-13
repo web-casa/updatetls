@@ -43,8 +43,9 @@ func BuildSARIF210(r *HostAuditReport) map[string]any {
 		if uri == "" || uri == "N/A" {
 			uri = f.ID
 		}
-		// Keep SARIF artifactLocation URI normalized and safe
-		uri = strings.TrimPrefix(uri, "/")
+		// Keep SARIF artifactLocation URI normalized and safe (POSIX forward slashes)
+		uri = strings.ReplaceAll(uri, "\\", "/")
+		uri = strings.TrimLeft(uri, "/")
 		if uri == "" {
 			uri = f.ID
 		}
@@ -153,12 +154,13 @@ func sarifRuleName(f AuditFinding) string {
 	parts := strings.Fields(f.Category + " " + strings.ReplaceAll(f.EvidenceState, "_", " "))
 	var out strings.Builder
 	for _, p := range parts {
-		if len(p) == 0 {
+		runes := []rune(p)
+		if len(runes) == 0 {
 			continue
 		}
-		out.WriteString(strings.ToUpper(p[:1]))
-		if len(p) > 1 {
-			out.WriteString(strings.ToLower(p[1:]))
+		out.WriteString(strings.ToUpper(string(runes[0])))
+		if len(runes) > 1 {
+			out.WriteString(strings.ToLower(string(runes[1:])))
 		}
 	}
 	if out.Len() == 0 {

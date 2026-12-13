@@ -21,9 +21,17 @@ const reqSvc = Astro.url.searchParams.get('service') ?? 'nginx';
 const reqTopo = Astro.url.searchParams.get('topology') ?? 'cloudflare';
 const reqPol = Astro.url.searchParams.get('policy') ?? 'pqc-preferred';
 const reqCustomBuild = Astro.url.searchParams.get('custom_openssl') === '1';
-const rawCustomTrack = Astro.url.searchParams.get('custom_track') ?? '';
-const ALLOWED_CUSTOM_TRACKS = new Set(['openssl-35', 'aws-lc', 'boringssl']);
-const reqCustomTrack = ALLOWED_CUSTOM_TRACKS.has(rawCustomTrack) ? rawCustomTrack : '';
+const rawCustomTrack = (Astro.url.searchParams.get('custom_track') ?? '').trim().toLowerCase();
+const CUSTOM_TRACK_ALIAS: Record<string, string> = {
+  openssl35: 'openssl35',
+  'openssl-35': 'openssl35',
+  awslc: 'awslc',
+  'aws-lc': 'awslc',
+  boringssl: 'boringssl',
+  'repo-isolated': 'repo-isolated',
+  'repo-haproxy-awslc': 'repo-haproxy-awslc',
+};
+const reqCustomTrack = CUSTOM_TRACK_ALIAS[rawCustomTrack] ?? '';
 if (Astro.url.search.length > 0) {
   Astro.response.headers.set('Cache-Control', 'no-store');
 }

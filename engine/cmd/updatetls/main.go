@@ -256,7 +256,7 @@ func main() {
 		}
 		h, portStr, err := net.SplitHostPort(strings.TrimSpace(*target))
 		if err != nil {
-			h = strings.TrimSpace(*target)
+			h = strings.Trim(strings.TrimSpace(*target), "[]")
 			portStr = "443"
 		}
 		portNum, err := strconv.Atoi(portStr)
@@ -328,7 +328,7 @@ func main() {
 		} else {
 			obs := tlcp.ProbeWithOptions(ctx, opts)
 			_ = enc.Encode(obs)
-			if obs.Status == "probe_failed" {
+			if obs.Status == "probe_failed" || obs.Status == "adapter_required" {
 				os.Exit(1)
 			}
 			if *strict && !obs.CertVerified {
@@ -705,10 +705,11 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|serve-scanner|tlcp-probe|gm-cert|image-scan|import-cbom|fleet-summary|check-version|recipe|mcp|version> [flags]")
+	fmt.Fprintln(os.Stderr, "Usage: updatetls <probe|diff|scan|observe|serve-scanner|tlcp-probe|gm-cert|image-scan|import-cbom|fleet-summary|check-version|recipe|mcp|version> [flags]")
 	fmt.Fprintln(os.Stderr, "  probe          Offline host-local PQC/GM discovery & bounded loopback protocol observation (TLS/SSH/PG/MySQL/SMTP/IMAP/Redis/TLCP/GM-TLS13)")
 	fmt.Fprintln(os.Stderr, "  diff           Compare before/after offline report.json files (exit: 0=same, 1=changed, 2=error, 3=incomparable)")
 	fmt.Fprintln(os.Stderr, "  scan           Online public domain PQC TLS/QUIC observation (HTTPS/DoT/DoQ/SMTPS/SMTP-STARTTLS/IMAPS/IMAP-STARTTLS/POP3S + DNS crypto + dual-stack)")
+	fmt.Fprintln(os.Stderr, "  observe        Batch Tranco observatory snapshot runner for public PQC adoption metrics")
 	fmt.Fprintln(os.Stderr, "  serve-scanner  Run isolated Bearer-authenticated HTTP worker for egress-separated public scanning")
 	fmt.Fprintln(os.Stderr, "  tlcp-probe     GB/T 38636 TLCP 1.1 / RFC 8998 / curveSM2MLKEM768 probe (pure-Go wire or CGO/Tongsuo 8.5.0)")
 	fmt.Fprintln(os.Stderr, "  gm-cert        Pure-Go fail-closed ASN.1 SM2 dual-certificate & KeyUsage static inspector (GB/T 38636 / RFC 8998)")

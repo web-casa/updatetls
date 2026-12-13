@@ -102,6 +102,9 @@ for (const o of policies.osProfiles) {
   for (const reqField of ['sshService', 'sshConfigPath', 'nginxConfigPath', 'apacheConfigPath', 'apacheBin', 'apacheService', 'pgConfigPath']) {
     if (!o[reqField]) throw new Error(`OS profile ${o.id} missing ${reqField}`);
   }
+  if (o.evidenceUrl && !String(o.evidenceUrl).startsWith('https://')) {
+    throw new Error(`OS profile ${o.id} evidenceUrl must use https:// (got ${o.evidenceUrl})`);
+  }
 }
 
 // Validate data/recipe-templates.json contract & allowlisted placeholders

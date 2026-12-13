@@ -137,6 +137,7 @@ func BuildFleetSummary(reports []*HostAuditReport, skipped []string) *FleetSumma
 		}
 	}
 
+	out.TotalAssets = out.HostCount + out.ContainerCount
 	out.TotalBlockers = len(out.Blockers)
 	sort.Slice(out.Hosts, func(i, j int) bool {
 		if out.Hosts[i].ClassicalOnly != out.Hosts[j].ClassicalOnly {
@@ -244,14 +245,14 @@ func FormatFleetMarkdown(s *FleetSummary) string {
 		b.WriteString("\n## Priority Classical-Only Blockers\n\n")
 		for _, bl := range s.Blockers {
 			b.WriteString(fmt.Sprintf("- **%s** (`%s`) — %s (%s): %s\n",
-				bl.Hostname, bl.OS, bl.FindingName, bl.Version, bl.Remediation))
+				escapeMDCell(bl.Hostname), escapeMDCell(bl.OS), escapeMDCell(bl.FindingName), escapeMDCell(bl.Version), escapeMDCell(bl.Remediation)))
 		}
 	}
 	return b.String()
 }
 
 func escapeMDCell(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ")
+	return escMD(s)
 }
 
 func safeCSVCell(s string) string {

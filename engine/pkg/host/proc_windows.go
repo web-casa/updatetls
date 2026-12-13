@@ -5,7 +5,7 @@ package host
 import (
 	"encoding/binary"
 	"fmt"
-	"net"
+	"net/netip"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -71,72 +71,101 @@ func queryProcessExePath(pid uint32) (string, string) {
 }
 
 func enumerateWindowsTCPListeners(family uint32) ([]ListenerEntry, error) {
+	const maxTableBytes = 16 * 1024 * 1024
 	var size uint32
 	r1, _, _ := procGetExtendedTcpTb.Call(0, uintptr(unsafe.Pointer(&size)), 1, uintptr(family), tcpTableOwnerPidListen, 0)
 	if r1 != uintptr(windows.ERROR_INSUFFICIENT_BUFFER) && r1 != 0 {
 		return nil, fmt.Errorf("GetExtendedTcpTable(%d) size query returned %d", family, r1)
 	}
-	if size == 0 || size > 16*1024*1024 {
+	if size == 0 || size > maxTableBytes {
 		return nil, nil
 	}
-	buf := make([]byte, size)
-	r1, _, _ = procGetExtendedTcpTb.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)), 1, uintptr(family), tcpTableOwnerPidListen, 0)
-	if r1 != 0 {
+
+	var buf []byte
+	for attempt := 0; attempt < 3; attempt++ {
+		allocSize := uint64(size) + 4096
+		if allocSize > maxTableBytes {
+			allocSize = maxTableBytes
+		}
+		buf = make([]byte, allocSize)
+		reqSize := uint32(len(buf))
+		r1, _, _ = procGetExtendedTcpTb.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&reqSize)), 1, uintptr(family), tcpTableOwnerPidListen, 0)
+		if r1 == 0 {
+			if int(reqSize) <= len(buf) {
+				buf = buf[:reqSize]
+			}
+			break
+		}
+		if r1 == uintptr(windows.ERROR_INSUFFICIENT_BUFFER) && reqSize > 0 && reqSize <= maxTableBytes {
+			size = reqSize
+			continue
+		}
 		return nil, fmt.Errorf("GetExtendedTcpTable(%d) returned %d", family, r1)
+	}
+	if r1 != 0 {
+		return nil, fmt.Errorf("GetExtendedTcpTable(%d) returned %d after retries", family, r1)
 	}
 	if len(buf) < 4 {
 		return nil, nil
 	}
-	count := int(binary.LittleEndian.Uint32(buf[:4]))
-	out := make([]ListenerEntry, 0, count)
+	rawCount := int(binary.LittleEndian.Uint32(buf[:4]))
 
 	if family == afInet {
 		rowSize := int(unsafe.Sizeof(mibTCPRowOwnerPID{}))
+		maxRows := (len(buf) - 4) / rowSize
+		count := rawCount
+		if count < 0 || count > maxRows {
+			count = maxRows
+		}
+		out := make([]ListenerEntry, 0, count)
 		for i := 0; i < count; i++ {
 			off := 4 + i*rowSize
-			if off+rowSize > len(buf) {
-				break
-			}
 			row := (*mibTCPRowOwnerPID)(unsafe.Pointer(&buf[off]))
 			if row.State != mibTcpStateListen {
 				continue
 			}
-			ipBytes := make([]byte, 4)
-			binary.LittleEndian.PutUint32(ipBytes, row.LocalAddr)
-			ipStr := net.IP(ipBytes).String()
+			var ipBytes [4]byte
+			binary.LittleEndian.PutUint32(ipBytes[:], row.LocalAddr)
+			ipAddr := netip.AddrFrom4(ipBytes)
+			ipStr := ipAddr.String()
 			port := ntohs(row.LocalPort)
 			out = append(out, ListenerEntry{
 				Family:   "tcp",
 				IP:       ipStr,
 				Port:     port,
 				Addr:     fmt.Sprintf("%s:%d", ipStr, port),
-				Wildcard: ipStr == "0.0.0.0",
+				Wildcard: ipAddr.IsUnspecified(),
 				Owners:   []ProcessOwner{{PID: int(row.OwningPID)}},
 			})
 		}
-	} else {
-		rowSize := int(unsafe.Sizeof(mibTCP6RowOwnerPID{}))
-		for i := 0; i < count; i++ {
-			off := 4 + i*rowSize
-			if off+rowSize > len(buf) {
-				break
-			}
-			row := (*mibTCP6RowOwnerPID)(unsafe.Pointer(&buf[off]))
-			if row.State != mibTcpStateListen {
-				continue
-			}
-			ip := net.IP(row.LocalAddr[:])
-			ipStr := ip.String()
-			port := ntohs(row.LocalPort)
-			out = append(out, ListenerEntry{
-				Family:   "tcp6",
-				IP:       ipStr,
-				Port:     port,
-				Addr:     fmt.Sprintf("[%s]:%d", ipStr, port),
-				Wildcard: ipStr == "::",
-				Owners:   []ProcessOwner{{PID: int(row.OwningPID)}},
-			})
+		return out, nil
+	}
+
+	rowSize := int(unsafe.Sizeof(mibTCP6RowOwnerPID{}))
+	maxRows := (len(buf) - 4) / rowSize
+	count := rawCount
+	if count < 0 || count > maxRows {
+		count = maxRows
+	}
+	out := make([]ListenerEntry, 0, count)
+	for i := 0; i < count; i++ {
+		off := 4 + i*rowSize
+		row := (*mibTCP6RowOwnerPID)(unsafe.Pointer(&buf[off]))
+		if row.State != mibTcpStateListen {
+			continue
 		}
+		ipAddr := netip.AddrFrom16(row.LocalAddr)
+		ipStr := ipAddr.String()
+		port := ntohs(row.LocalPort)
+		out = append(out, ListenerEntry{
+			Family:     "tcp6",
+			IP:         ipStr,
+			Port:       port,
+			Addr:       fmt.Sprintf("[%s]:%d", ipStr, port),
+			Wildcard:   ipAddr.IsUnspecified(),
+			IPv4Mapped: ipAddr.Is4In6(),
+			Owners:     []ProcessOwner{{PID: int(row.OwningPID)}},
+		})
 	}
 	return out, nil
 }

@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { validateQueryParams } from '../../../lib/apiQueryGuard';
+import { isTrustedProxyPeer } from '../../../lib/scanGate';
 
 const ALLOWED_PARAMS = new Set<string>();
 
@@ -15,7 +16,7 @@ function isHybridGroup(group: string): boolean {
   return u.includes('MLKEM') || u.includes('ML-KEM') || u.includes('KYBER') || u === '0X11EC' || u === '4588';
 }
 
-export const GET: APIRoute = async ({ request, url }) => {
+export const GET: APIRoute = async ({ request, url, clientAddress }) => {
   const queryErr = validateQueryParams(url.searchParams, ALLOWED_PARAMS);
   if (queryErr) {
     return new Response(JSON.stringify({ error: queryErr.error, code: queryErr.code }), {
@@ -26,7 +27,7 @@ export const GET: APIRoute = async ({ request, url }) => {
       },
     });
   }
-  const trustEdge = process.env.TRUST_TLS_EDGE_HEADERS === 'true';
+  const trustEdge = process.env.TRUST_TLS_EDGE_HEADERS === 'true' && isTrustedProxyPeer(request, clientAddress);
   // Lock to a single trusted header source (default: "updatetls" for Nginx/Caddy; set TRUST_TLS_EDGE_SOURCE=cloudflare for CF Worker/Edge)
   // so an un-overwritten fallback header from another namespace can never be spoofed (Codex P1-1).
   const trustSource = (process.env.TRUST_TLS_EDGE_SOURCE || 'updatetls').toLowerCase();

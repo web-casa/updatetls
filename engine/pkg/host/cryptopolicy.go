@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -152,6 +153,9 @@ func InspectSystemCryptoPolicy(hostRootDir string) *SystemCryptoPolicyResult {
 				if osslDir, dErr := root.Open(osslDirRel); dErr == nil {
 					defer osslDir.Close()
 					if entries, rErr := osslDir.ReadDir(64); rErr == nil {
+						sort.Slice(entries, func(i, j int) bool {
+							return entries[i].Name() < entries[j].Name()
+						})
 						for _, e := range entries {
 							if e.IsDir() || !strings.HasSuffix(e.Name(), ".conf") {
 								continue

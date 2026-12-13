@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -136,10 +137,16 @@ func ProbeTLCPWireWithOptions(ctx context.Context, opts ProbeOptions) TLCPObserv
 	// Read first TLS/TLCP record header (5 bytes)
 	hdr := make([]byte, 5)
 	if _, err := io.ReadFull(conn, hdr); err != nil {
-		base.Status = "not_tlcp"
 		base.HandshakeMs = time.Since(start).Milliseconds()
 		base.Error = err.Error()
-		base.Summary = fmt.Sprintf("Peer %s closed or did not return a TLCP record (%v).", addr, err)
+		var ne net.Error
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || (errors.As(err, &ne) && ne.Timeout()) {
+			base.Status = "probe_failed"
+			base.Summary = fmt.Sprintf("Timed out or canceled awaiting TLCP record from %s (%v).", addr, err)
+		} else {
+			base.Status = "not_tlcp"
+			base.Summary = fmt.Sprintf("Peer %s closed or did not return a TLCP record (%v).", addr, err)
+		}
 		return base
 	}
 

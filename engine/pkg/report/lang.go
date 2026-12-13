@@ -69,8 +69,13 @@ func CanonicalEvidenceState(state string) string {
 // sarifLevelAndKind: explicit policy non_compliant first, then classical_only, then unknown/review,
 // followed by capable, configured, and observed_live.
 func FindingSeverityRank(f AuditFinding) int {
-	if f.EvidenceModel != nil && f.EvidenceModel.PolicyResult == "non_compliant" {
-		return 0
+	if f.EvidenceModel != nil {
+		if f.EvidenceModel.PolicyResult == "non_compliant" {
+			return 0
+		}
+		if f.EvidenceModel.PolicyResult == "compliant" {
+			return 5
+		}
 	}
 	switch CanonicalEvidenceState(f.EvidenceState) {
 	case "classical_only":
@@ -89,10 +94,15 @@ func FindingSeverityRank(f AuditFinding) int {
 }
 
 // IsHighRiskFinding reports whether a finding requires priority upgrade attention
-// (matches SARIF fail conditions: policy non_compliant or classical_only).
+// (matches SARIF fail conditions: policy non_compliant, or classical_only unless explicitly policy-compliant).
 func IsHighRiskFinding(f AuditFinding) bool {
-	if f.EvidenceModel != nil && f.EvidenceModel.PolicyResult == "non_compliant" {
-		return true
+	if f.EvidenceModel != nil {
+		if f.EvidenceModel.PolicyResult == "non_compliant" {
+			return true
+		}
+		if f.EvidenceModel.PolicyResult == "compliant" {
+			return false
+		}
 	}
 	return CanonicalEvidenceState(f.EvidenceState) == "classical_only"
 }
@@ -263,7 +273,13 @@ func RenderTerminalSummary(r *HostAuditReport, lang string, useColor bool, outDi
 			fmt.Fprintf(&b, "%s\n", color("1;31", fmt.Sprintf("[!] %d high-risk / classical-only finding(s) detected — prioritize upgrading to hybrid PQC (X25519MLKEM768)", len(highRisk))))
 		}
 	case "amber":
-		if zh {
+		if r.Coverage.TotalItems == 0 {
+			if zh {
+				fmt.Fprintf(&b, "%s\n", color("1;33", "[?] 未发现可审计的加密组件或监听服务（可指定 --target 探测本地端口）"))
+			} else {
+				fmt.Fprintf(&b, "%s\n", color("1;33", "[?] No auditable cryptographic components or listeners discovered (pass --target to probe local ports)"))
+			}
+		} else if zh {
 			fmt.Fprintf(&b, "%s\n", color("1;33", fmt.Sprintf("[?] 未发现明确传统加密降级，但有 %d 项待核验（可使用 --target 实测本地端口）", r.Coverage.Unknown)))
 		} else {
 			fmt.Fprintf(&b, "%s\n", color("1;33", fmt.Sprintf("[?] No classical-only downgrade observed, but %d item(s) need verification (use --target for live loopback checks)", r.Coverage.Unknown)))
@@ -311,9 +327,18 @@ func RenderTerminalSummary(r *HostAuditReport, lang string, useColor bool, outDi
 		}
 		for i := 0; i < limit; i++ {
 			f := highRisk[i]
-			tag := color("1;31", StatePrintTag(f.EvidenceState))
-			name := SanitizeTerm(LocalizeFindingName(f.Name, lang), 80)
+			printTag := StatePrintTag(f.EvidenceState)
 			label := SanitizeTerm(LocalizeEvidenceLabel(f.EvidenceLabel, lang), 80)
+			if f.EvidenceModel != nil && f.EvidenceModel.PolicyResult == "non_compliant" {
+				printTag = "[!]"
+				if zh {
+					label = "策略不合规 · " + label
+				} else {
+					label = "Policy Non-Compliant · " + label
+				}
+			}
+			tag := color("1;31", printTag)
+			name := SanitizeTerm(LocalizeFindingName(f.Name, lang), 80)
 			rem := SanitizeTerm(LocalizeRemediation(f.Remediation, lang), 180)
 			if f.Endpoint != "" {
 				fmt.Fprintf(&b, "  %s %s (%s) — %s\n", tag, bold(name), SanitizeTerm(f.Endpoint, 64), label)

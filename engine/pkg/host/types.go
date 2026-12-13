@@ -4,6 +4,7 @@ package host
 type MappedCryptoLib struct {
 	Path            string `json:"path"`
 	DeviceInode     string `json:"deviceInode"`
+	AddrRange       string `json:"-"` // Raw /proc/<pid>/maps address range for O(1) /proc/<pid>/map_files/<range> lookup
 	Deleted         bool   `json:"deleted"`
 	LibraryKind     string `json:"libraryKind"`               // "libssl" | "libcrypto" | "libgnutls" | "libnss" | "libwolfssl"
 	ForkFamily      string `json:"forkFamily,omitempty"`      // "openssl" | "aws-lc" | "boringssl" | "libressl" | "gnutls" | "nss" | "wolfssl"

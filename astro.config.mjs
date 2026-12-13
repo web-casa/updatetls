@@ -6,7 +6,7 @@ export default defineConfig({
   site: 'https://updatetls.com',
   output: 'server',
   adapter: node({
-    mode: 'standalone',
+    mode: 'middleware',
   }),
   vite: {
     plugins: [tailwindcss()],
