@@ -4,7 +4,7 @@ kind: guide
 status: published
 topic: guides
 title: "2026 Global Top 1,000 & China Curated 500 Post-Quantum TLS, Chrome 2027 & TLCP Empirical Report"
-description: "Reproducible live handshake study comparing Global Tranco Top 1,000 (US-East) and a China Curated 500 sample (Hangzhou direct) across hybrid ML-KEM, Chrome 2027 P-256 CA risk, SC-081v3 short-lived certificates, HTTP/3, and GB/T 38636 TLCP 1.1."
+description: "Reproducible live handshake study comparing Global Tranco Top 1,000 (US-East) and a China Curated 500 sample (China Mainland direct) across hybrid ML-KEM, Chrome 2027 P-256 CA risk, SC-081v3 short-lived certificates, HTTP/3, and GB/T 38636 TLCP 1.1."
 summary: "Empirical TLS 1.3 & TLCP 1.1 findings from 1,500 public targets: 65.1% hybrid ML-KEM in Global Tranco Top 1,000 vs. 10.1% in China Curated 500, 5.5% TLCP 1.1 ServerHello observed in China, and a sharp 44.7% vs. 7.5% gap in 2027 <=100-day certificate automation readiness."
 evidence: official
 aliases:
@@ -33,11 +33,11 @@ sources:
 In December 2026, UpdateTLS conducted two independent, reproducible public TLS observation campaigns using the open-source Go 1.27.5 `updatetls observe` engine:
 
 1. **Global Tranco Top 1,000 (`list 8PNVV`, scanned `2026-12-11` from US-East)**: 716 reachable HTTPS endpoints evaluated (284 non-HTTPS infrastructure or unreachable domains excluded from percentages).
-2. **China Curated 500 (`Tranco 8PNVV` high-rank `.cn` + 8 core domestic industries, scanned `2026-12-13` from Hangzhou, China direct with zero proxy)**: 308 fully evaluated HTTPS endpoints (1 budget-exhausted, 191 non-HTTPS/unreachable), with an additional bounded pure-Go **GB/T 38636 TLCP 1.1 ServerHello** probe on the exact same pinned IP.
+2. **China Curated 500 (`Tranco 8PNVV` high-rank `.cn` + 8 core domestic industries, scanned `2026-12-13` via China Mainland direct network with zero proxy)**: 308 fully evaluated HTTPS endpoints (1 budget-exhausted, 191 non-HTTPS/unreachable), with an additional bounded pure-Go **GB/T 38636 TLCP 1.1 ServerHello** probe on the exact same pinned IP.
 
-> **Methodology Caveat**: The two datasets differ in both sample construction (global traffic ranking vs. curated China industry sample) and network vantage point (US-East vs. Hangzhou direct). Differences reflect **combined sample and vantage-point effects**, not a controlled geographic A/B test of identical domains. All raw records are published for independent verification.
+> **Methodology Caveat**: The two datasets differ in both sample construction (global traffic ranking vs. curated China industry sample) and network vantage point (US-East vs. China Mainland direct). Differences reflect **combined sample and vantage-point effects**, not a controlled geographic A/B test of identical domains. All raw records are published for independent verification.
 
-| Metric | Global Tranco Top 1,000 (US-East) | China Curated 500 (Hangzhou Direct) | Key Observation |
+| Metric | Global Tranco Top 1,000 (US-East) | China Curated 500 (China Mainland Direct) | Key Observation |
 | --- | ---: | ---: | --- |
 | Evaluated HTTPS Endpoints | **716 / 1,000** | **308 / 500** | Denominator for all percentages below |
 | Hybrid ML-KEM Key Exchange (`X25519MLKEM768`) | **65.1%** (466/716) | **10.1%** (31/308) | 6.5× gap driven by global CDN defaults |
@@ -54,7 +54,7 @@ In December 2026, UpdateTLS conducted two independent, reproducible public TLS o
 
 In the Global Tranco Top 1,000 snapshot, **Cloudflare Edge (97.7%, 129/132)**, **AWS CloudFront (100%, 78/78)**, and **Fastly CDN (80.4%, 41/51)** account for the majority of `X25519MLKEM768` adoption. Sites without detected major global CDN headers still reach **43.0% (178/414)** hybrid ML-KEM adoption.
 
-In contrast, across the **308 evaluated China Curated 500 endpoints** probed directly from Hangzhou:
+In contrast, across the **308 evaluated China Curated 500 endpoints** probed directly from China Mainland:
 - **68.8% (212/308)** negotiated classical `X25519`, **21.1% (65/308)** negotiated `secp256r1 (P-256)`, and only **10.1% (31/308)** negotiated `X25519MLKEM768`.
 - Notable China endpoints negotiating `X25519MLKEM768` live include `douban.com`, `huya.com`, `dewu.com`, `mirrors.ustc.edu.cn`, `people.com.cn`, `csdn.net`, `dji.com`, `lenovo.com.cn`, `tongsuo.net`, `smics.com`, `amazonaws.com.cn`, `azure.cn`, `apple.com.cn`, and `icloud.com.cn`.
 

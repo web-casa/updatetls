@@ -1,0 +1,400 @@
+---
+import AxnixLayout from '../../../layouts/AxnixLayout.astro';
+import { buildCanonicalPath, normalizeSiteBase, parseLang } from '../../../i18n/config';
+import ResearchCitationCard from '../../../components/ResearchCitationCard.astro';
+import globalObservatoryData from '../../../../data/editions/2026-12-14-global.json';
+import cnObservatoryData from '../../../../data/editions/2026-12-14-cn.json';
+import { REPORT_EDITIONS } from '../../../data/reportEditions';
+import { formatCategoryLabel, isTlcpServerHelloObserved } from '../../../lib/observatoryTone';
+
+const lang = parseLang(Astro.params.lang);
+if (!lang) return new Response('Not Found', { status: 404 });
+const isZh = lang === 'zh';
+
+const gMeta = globalObservatoryData.metadata;
+const gSum = globalObservatoryData.summary;
+const gBreak = globalObservatoryData.breakdowns;
+
+const cMeta = cnObservatoryData.metadata;
+const cSum = cnObservatoryData.summary;
+const cBreak = cnObservatoryData.breakdowns;
+
+const editionDate = '2026-12-14';
+const title = isZh
+  ? '2026 全球与中国后量子 TLS（PQC）态势实测报告 — 2026年12月14日测试版本'
+  : '2026 Global & China Post-Quantum TLS (PQC) Empirical Report — 2026-12-14 Test Edition';
+const desc = isZh
+  ? `2026年12月14日测试版本：实测全球 Top ${gMeta.targetCount}（ML-KEM ${gSum.pqcHybrid.pct}%）与国内直连中国精选 ${cMeta.targetCount} 站点（ML-KEM ${cSum.pqcHybrid.pct}%、国密 TLCP 1.1 ${cSum.tlcpServerHelloObserved.pct}%），附 2026-12-31 至 2027-03-15 持续追踪排期、全量明细分页与 PCafe 完整版 PDF。`
+  : `2026-12-14 Test Edition: empirical study of Global Top ${gMeta.targetCount} (${gSum.pqcHybrid.pct}% ML-KEM) and China Curated ${cMeta.targetCount} (${cSum.pqcHybrid.pct}% ML-KEM, ${cSum.tlcpServerHelloObserved.pct}% TLCP 1.1), with bi-weekly tracking schedule through 2027-03-15 and PCafe HTML/PDF report.`;
+
+const siteBase = normalizeSiteBase(Astro.site, Astro.url.origin);
+const pageUrl = `${siteBase}/${lang}/reports/2026-12-14/`;
+const homeUrl = `${siteBase}/${lang}/`;
+const pcafeHtmlUrl = '/reports/pqc-report-2026-12-14.html';
+const pcafePdfUrl = '/reports/pqc-report-2026-12-14.pdf';
+
+function fmtPct(v: number | null | undefined): string {
+  return typeof v === 'number' ? `${v.toFixed(1)}%` : 'N/A';
+}
+
+function barClass(pct: number | null | undefined): string {
+  if (typeof pct !== 'number') return 'bg-[#9CA3AF]';
+  if (pct >= 70) return 'bg-[#16A34A]';
+  if (pct >= 20) return 'bg-[#EA580C]';
+  return 'bg-[#DC2626]';
+}
+
+function pctTextClass(pct: number | null | undefined): string {
+  if (typeof pct !== 'number') return 'text-[#6B7280]';
+  if (pct >= 70) return 'text-[#15803D]';
+  if (pct >= 20) return 'text-[#C2410C]';
+  return 'text-[#B91C1C]';
+}
+
+const cnMlKemHits = cnObservatoryData.samples
+  .filter((s) => s.status === 'ok' && s.isHybridMlKem)
+  .slice(0, 14);
+const cnTlcpHits = cnObservatoryData.samples
+  .filter((s) => s.status === 'ok' && isTlcpServerHelloObserved(s.tlcpStatus))
+  .slice(0, 14);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Report',
+  name: title,
+  description: desc,
+  url: pageUrl,
+  datePublished: editionDate,
+  inLanguage: isZh ? 'zh-Hans' : 'en',
+  publisher: { '@type': 'Organization', name: 'UpdateTLS', url: homeUrl },
+};
+---
+
+<AxnixLayout
+  lang={lang}
+  title={title}
+  description={desc}
+  subPath="reports/2026-12-14"
+  activeNav="matrix"
+  jsonLd={jsonLd}
+>
+  <section class="ax-hero-bloom pt-12 pb-10 border-b border-black/6">
+    <div class="max-w-[1100px] mx-auto px-4 sm:px-6 space-y-6">
+      <div class="flex flex-wrap items-center gap-2.5 text-[12.5px] font-bold">
+        <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#141414] text-[#A5FD02]">
+          <span class="w-2 h-2 rounded-full bg-[#A5FD02]"></span>
+          {isZh ? '2026年12月14日测试版本 · 可公开分发' : '2026-12-14 Test Edition · Shareable Report'}
+        </span>
+        <span class="px-3.5 py-1 rounded-full bg-white border border-black/10 font-mono text-[#555555]">
+          {isZh ? '全球 Top 1,000 + 国内直连 500 · 1,500 域名全量实测' : 'Global Top 1,000 + China Direct 500 · 1,500 Domains'}
+        </span>
+        <a href={`/${lang}/reports/`} class="px-3.5 py-1 rounded-full bg-white border border-black/10 text-[#141414] hover:border-black/35">
+          {isZh ? '查看全部 7 期追踪排期 →' : 'View All 7 Scheduled Editions →'}
+        </a>
+      </div>
+
+      <div class="max-w-4xl space-y-3">
+        <h1 class="text-[32px] sm:text-[46px] font-extrabold tracking-[-0.035em] leading-[1.1] text-[#141414]">
+          {isZh
+            ? '2026 全球与中国后量子 TLS（PQC）态势实测报告'
+            : '2026 Global & China Post-Quantum TLS (PQC) Empirical Report'}
+        </h1>
+        <p class="text-[16px] text-[#555555] leading-relaxed">
+          {isZh
+            ? '本页为 UpdateTLS「2026年12月14日测试版本」公开分发摘要，汇总北美节点实测的全球 Tranco Top 1,000 与国内直连实测的中国精选 500 站点（同步探测 GB/T 38636 国密 TLCP 1.1），所有 1,500 条原始记录开放分页浏览与 JSON/CSV 独立复算。我们将于 12/31、01/15、01/31、02/15、03/01、03/15 持续同口径复测。'
+            : 'Shareable executive edition of the UpdateTLS 2026-12-14 Test Release, combining US-East empirical scans of Global Tranco Top 1,000 and China Mainland direct scans of China Curated 500 (including GB/T 38636 TLCP 1.1). All 1,500 raw records are browseable and downloadable for independent verification, with bi-weekly rescans scheduled through 2027-03-15.'}
+        </p>
+      </div>
+
+      <!-- Primary Distribution Actions -->
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <a
+          href={pcafeHtmlUrl}
+          target="_blank"
+          rel="noopener"
+          class="px-5 py-2.5 rounded-full bg-[#141414] text-[#A5FD02] text-[13.5px] font-bold hover:bg-[#2a2a2a] transition-colors"
+        >
+          {isZh ? '在线阅读 PCafe 完整版 PQC 报告（网页 / A4 视图） ↗' : 'Read Full PCafe PQC Report (Web / A4 View) ↗'}
+        </a>
+        <a
+          href={pcafePdfUrl}
+          target="_blank"
+          rel="noopener"
+          class="px-5 py-2.5 rounded-full bg-[#ECFCCB] border border-[#84CC16]/50 text-[#365314] text-[13.5px] font-bold hover:bg-[#D9F99D] transition-colors"
+        >
+          {isZh ? '下载 PCafe 版 PDF 报告 ↗' : 'Download PCafe PDF Report ↗'}
+        </a>
+        <button
+          id="copy-report-link"
+          type="button"
+          data-url={pageUrl}
+          class="px-4 py-2.5 rounded-full bg-white border border-black/14 text-[#141414] text-[13px] font-bold hover:border-black/40 transition-colors cursor-pointer"
+        >
+          {isZh ? '一键复制分发链接' : 'Copy Share Link'}
+        </button>
+        <button
+          id="print-report-btn"
+          type="button"
+          class="px-4 py-2.5 rounded-full bg-white border border-black/14 text-[#141414] text-[13px] font-bold hover:border-black/40 transition-colors cursor-pointer"
+        >
+          {isZh ? '打印 / 存为 PDF' : 'Print / Save PDF'}
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 text-[13px] font-bold">
+        <a href={`${buildCanonicalPath(lang, 'observatory')}#obs-directory`} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] hover:border-black/35">
+          {isZh ? '全量全球 1,000 站点分页明细 →' : 'Browse All 1,000 Global Sites →'}
+        </a>
+        <a href={`${buildCanonicalPath(lang, 'observatory')}?dataset=cn#obs-directory`} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] hover:border-black/35">
+          {isZh ? '全量国内 500 站点分页明细 →' : 'Browse All 500 China Sites →'}
+        </a>
+        <a href="/api/v1/observatory?format=csv" class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#555555] hover:border-black/35">
+          {isZh ? '全球 CSV' : 'Global CSV'}
+        </a>
+        <a href="/api/v1/observatory?dataset=cn&format=csv" class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#555555] hover:border-black/35">
+          {isZh ? '国内 CSV' : 'China CSV'}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 space-y-8">
+    <!-- Headline KPI Cards (3-tone aligned) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-[22px] bg-[#F0FDF4] border border-[#BBF7D0] p-5 space-y-1.5">
+        <div class="text-[12px] font-bold uppercase tracking-wider text-[#166534]">
+          {isZh ? '全球混合 ML-KEM' : 'Global Hybrid ML-KEM'}
+        </div>
+        <div class="text-[36px] font-extrabold font-mono text-[#15803D]">{fmtPct(gSum.pqcHybrid.pct)}</div>
+        <div class="text-[12.5px] font-mono text-[#166534]/85">{gSum.pqcHybrid.num} / {gSum.pqcHybrid.den} {isZh ? '可达站点' : 'evaluated'}</div>
+      </div>
+
+      <div class="rounded-[22px] bg-[#FEF2F2] border border-[#FECACA] p-5 space-y-1.5">
+        <div class="text-[12px] font-bold uppercase tracking-wider text-[#991B1B]">
+          {isZh ? '国内精选混合 ML-KEM' : 'China Curated ML-KEM'}
+        </div>
+        <div class="text-[36px] font-extrabold font-mono text-[#DC2626]">{fmtPct(cSum.pqcHybrid.pct)}</div>
+        <div class="text-[12.5px] font-mono text-[#991B1B]/85">{cSum.pqcHybrid.num} / {cSum.pqcHybrid.den}（{isZh ? '约 6.5× 差距' : '~6.5× gap'}）</div>
+      </div>
+
+      <div class="rounded-[22px] bg-[#EFF6FF] border border-[#BFDBFE] p-5 space-y-1.5">
+        <div class="text-[12px] font-bold uppercase tracking-wider text-[#1E40AF]">
+          {isZh ? '国内国密 TLCP 1.1' : 'China TLCP 1.1 ServerHello'}
+        </div>
+        <div class="text-[36px] font-extrabold font-mono text-[#1D4ED8]">{fmtPct(cSum.tlcpServerHelloObserved.pct)}</div>
+        <div class="text-[12.5px] font-mono text-[#1E40AF]/85">{cSum.tlcpServerHelloObserved.num} / {cSum.tlcpServerHelloObserved.den} {isZh ? '观测到 ServerHello' : 'observed'}</div>
+      </div>
+
+      <div class="rounded-[22px] bg-[#FFF7ED] border border-[#FED7AA] p-5 space-y-1.5">
+        <div class="text-[12px] font-bold uppercase tracking-wider text-[#9A3412]">
+          {isZh ? 'Chrome 2027 风险对比' : 'Chrome 2027 Risk'}
+        </div>
+        <div class="text-[28px] font-extrabold font-mono text-[#C2410C] pt-1">
+          {fmtPct(gSum.chrome2027Affected.pct)} <span class="text-[15px] text-[#787878]">vs</span> {fmtPct(cSum.chrome2027Affected.pct)}
+        </div>
+        <div class="text-[12.5px] font-mono text-[#9A3412]/85">{isZh ? '全球 106 站 · 国内仅 2 站' : 'Global 106 · China only 2'}</div>
+      </div>
+    </div>
+
+    <!-- Side-by-Side Executive Comparison -->
+    <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h2 class="text-[20px] font-extrabold text-[#141414]">
+          {isZh ? '一、全球 Top 1,000 vs 中国精选 500 核心指标总览' : '1. Global Top 1,000 vs. China Curated 500 Overview'}
+        </h2>
+        <span class="text-[12px] font-mono text-[#6E6E6E]">
+          {isZh ? '2026年12月14日测试版本 · 同口径三色评估' : '2026-12-14 Test Edition · Unified 3-Tone Criteria'}
+        </span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[13.5px]">
+          <thead>
+            <tr class="border-b border-black/10 text-[#6E6E6E] text-[12px] uppercase">
+              <th class="py-2.5 pr-3">{isZh ? '指标维度' : 'Metric'}</th>
+              <th class="py-2.5 pr-3">{isZh ? '全球 Top 1,000（北美节点）' : 'Global Top 1,000 (US-East)'}</th>
+              <th class="py-2.5 pr-3">{isZh ? '中国精选 500（国内直连）' : 'China Curated 500 (China Direct)'}</th>
+              <th class="py-2.5">{isZh ? '关键结论' : 'Key Insight'}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-black/6">
+            <tr>
+              <td class="py-2.5 pr-3 font-bold text-[#141414]">{isZh ? '有效评估分母' : 'Evaluated Denominator'}</td>
+              <td class="py-2.5 pr-3 font-mono">{gMeta.evaluatedCount} / {gMeta.targetCount}</td>
+              <td class="py-2.5 pr-3 font-mono">{cMeta.evaluatedCount} / {cMeta.targetCount}</td>
+              <td class="py-2.5 text-[#555555]">{isZh ? '全量 1,500 条记录（含不可达/超时）均可在观测站分页查看' : 'All 1,500 records (including unreachable) are inspectable in Observatory'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-bold text-[#141414]">{isZh ? '混合后量子 ML-KEM' : 'Hybrid ML-KEM (X25519MLKEM768)'}</td>
+              <td class="py-2.5 pr-3 font-mono font-bold text-[#15803D]">{fmtPct(gSum.pqcHybrid.pct)} ({gSum.pqcHybrid.num}/{gSum.pqcHybrid.den})</td>
+              <td class="py-2.5 pr-3 font-mono font-bold text-[#DC2626]">{fmtPct(cSum.pqcHybrid.pct)} ({cSum.pqcHybrid.num}/{cSum.pqcHybrid.den})</td>
+              <td class="py-2.5 text-[#555555]">{isZh ? '全球受 Cloudflare / Google / Akamai 默认开启拉动；国内主要集中于少数外资云及前沿站点' : 'Global led by Cloudflare/Google/Akamai defaults; China early adopters concentrated in select edges'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-bold text-[#141414]">{isZh ? 'Chrome 2027 P-256 根停信风险' : 'Chrome 2027 P-256 CA Risk'}</td>
+              <td class="py-2.5 pr-3 font-mono font-bold text-[#DC2626]">{fmtPct(gSum.chrome2027Affected.pct)} ({gSum.chrome2027Affected.num})</td>
+              <td class="py-2.5 pr-3 font-mono font-bold text-[#15803D]">{fmtPct(cSum.chrome2027Affected.pct)} ({cSum.chrome2027Affected.num})</td>
+              <td class="py-2.5 text-[#555555]">{isZh ? '国内站点受影响面极小，但 25.3% 仍使用 1 年期证书，面临 2027-03-15 短周期改造压力' : 'Minimal Chrome 2027 impact in China, but 25.3% still use 1-year certs ahead of 2027-03-15'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-bold text-[#141414]">{isZh ? 'SC-081v3 短周期（≤200d / ≤100d）' : 'SC-081v3 Short-Lived (≤200d / ≤100d)'}</td>
+              <td class="py-2.5 pr-3 font-mono">{fmtPct(gSum.lifecycleReady200d.pct)} / {fmtPct(gSum.lifecycleReady100d.pct)}</td>
+              <td class="py-2.5 pr-3 font-mono">{fmtPct(cSum.lifecycleReady200d.pct)} / {fmtPct(cSum.lifecycleReady100d.pct)}</td>
+              <td class="py-2.5 text-[#555555]">{isZh ? '国内 ≤100 天证书渗透仅 7.5%，自动续签（ACME）普及迫在眉睫' : 'Only 7.5% of China sites currently meet the ≤100-day threshold'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-bold text-[#141414]">{isZh ? 'HTTP/3 (UDP QUIC)' : 'HTTP/3 (UDP QUIC)'}</td>
+              <td class="py-2.5 pr-3 font-mono">{fmtPct(gSum.http3Negotiated.pct)} ({gSum.http3Negotiated.num})</td>
+              <td class="py-2.5 pr-3 font-mono">{fmtPct(cSum.http3Negotiated.pct)} ({cSum.http3Negotiated.num})</td>
+              <td class="py-2.5 text-[#555555]">{isZh ? '国内直连环境下 QUIC 协商率明显偏低' : 'QUIC negotiation remains sparse under China Mainland direct scans'}</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 pr-3 font-bold text-[#141414]">{isZh ? 'GB/T 38636 国密 TLCP 1.1' : 'GB/T 38636 TLCP 1.1 ServerHello'}</td>
+              <td class="py-2.5 pr-3 font-mono text-[#787878]">N/A</td>
+              <td class="py-2.5 pr-3 font-mono font-bold text-[#1D4ED8]">{fmtPct(cSum.tlcpServerHelloObserved.pct)} ({cSum.tlcpServerHelloObserved.num}/{cSum.tlcpServerHelloObserved.den})</td>
+              <td class="py-2.5 text-[#555555]">{isZh ? '金融、政务与云厂商门户呈现明显国密双证书特征，但与国际 ML-KEM 路线尚未合流' : 'Concentrated in banking, gov, and cloud portals; currently orthogonal to IETF ML-KEM'}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Breakdown Grid: Global CDN vs China Industry -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 space-y-4">
+        <h2 class="text-[18px] font-extrabold text-[#141414]">
+          {isZh ? '二、全球 Top 1,000：CDN 混合 ML-KEM 渗透率' : '2. Global Top 1,000: ML-KEM Rate by Inferred CDN'}
+        </h2>
+        <div class="space-y-3">
+          {gBreak.byCdn.slice(0, 7).map((item) => (
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[13px]">
+                <span class="font-bold text-[#141414]">{item.key}</span>
+                <span class="font-mono text-[#555555]">
+                  <strong class={pctTextClass(item.pqcPct)}>{fmtPct(item.pqcPct)}</strong> · {item.pqcHybrid ?? 0}/{item.count}
+                </span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-black/6 overflow-hidden">
+                <div class={`h-full rounded-full ${barClass(item.pqcPct)}`} style={`width: ${Math.min(100, item.pqcPct ?? 0)}%`}></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 space-y-4">
+        <h2 class="text-[18px] font-extrabold text-[#141414]">
+          {isZh ? '三、中国精选 500：各行业混合 ML-KEM 渗透率' : '3. China Curated 500: ML-KEM Rate by Industry'}
+        </h2>
+        <div class="space-y-3">
+          {cBreak.byCategory.map((item) => (
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[13px]">
+                <span class="font-bold text-[#141414]">{formatCategoryLabel(item.key, isZh)}</span>
+                <span class="font-mono text-[#555555]">
+                  <strong class={pctTextClass(item.pqcPct)}>{fmtPct(item.pqcPct)}</strong> · {item.pqcHybrid ?? 0}/{item.count}
+                </span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-black/6 overflow-hidden">
+                <div class={`h-full rounded-full ${barClass(item.pqcPct)}`} style={`width: ${Math.min(100, item.pqcPct ?? 0)}%`}></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <!-- Representative Observed Domains -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 space-y-3">
+        <h3 class="text-[16.5px] font-extrabold text-[#141414]">
+          {isZh ? '国内实测已开启混合 ML-KEM 代表站点（部分）' : 'Notable China Hybrid ML-KEM Adopters (Sample)'}
+        </h3>
+        <div class="flex flex-wrap gap-2">
+          {cnMlKemHits.map((s) => (
+            <a href={`/${lang}/?domain=${encodeURIComponent(s.host)}`} class="px-3 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[#166534] font-mono text-[12px] font-bold hover:bg-[#BBF7D0]">
+              {s.host}
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="rounded-[24px] bg-white border border-black/8 p-6 space-y-3">
+        <h3 class="text-[16.5px] font-extrabold text-[#141414]">
+          {isZh ? '国内实测观测到国密 TLCP 1.1 代表站点（部分）' : 'Notable China TLCP 1.1 ServerHello Sites (Sample)'}
+        </h3>
+        <div class="flex flex-wrap gap-2">
+          {cnTlcpHits.map((s) => (
+            <a href={`/${lang}/?domain=${encodeURIComponent(s.host)}`} class="px-3 py-1 rounded-full bg-[#DBEAFE] border border-[#93C5FD] text-[#1E40AF] font-mono text-[12px] font-bold hover:bg-[#BFDBFE]">
+              {s.host}
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <!-- Bi-Weekly Tracking Schedule -->
+    <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h2 class="text-[20px] font-extrabold text-[#141414]">
+          {isZh ? '四、后续双周持续追踪排期（2026-12-14 → 2027-03-15）' : '4. Bi-Weekly Rescan Schedule (2026-12-14 → 2027-03-15)'}
+        </h2>
+        <span class="text-[12px] font-mono text-[#6E6E6E]">{isZh ? '共 7 期 · 固定样本同口径复测' : '7 Editions · Fixed-Cohort Rescans'}</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {REPORT_EDITIONS.map((ed) => {
+          const isCurrent = ed.slug === '2026-12-14';
+          return (
+            <div class={`rounded-2xl border p-4 space-y-1.5 ${isCurrent ? 'bg-[#141414] text-white border-[#141414]' : 'bg-[#FAFBF9] border-black/8 text-[#141414]'}`}>
+              <div class="flex items-center justify-between gap-2 text-[12px] font-mono font-bold">
+                <span>{ed.date}</span>
+                <span class={`px-2 py-0.5 rounded-full text-[11px] ${isCurrent ? 'bg-[#A5FD02] text-[#141414]' : 'bg-white border border-black/10 text-[#6E6E6E]'}`}>
+                  {isCurrent ? (isZh ? '本期已发布' : 'Published') : (isZh ? '待复测' : 'Planned')}
+                </span>
+              </div>
+              <div class={`text-[13px] font-bold ${isCurrent ? 'text-white' : 'text-[#141414]'}`}>
+                {isZh ? ed.editionLabel.zh : ed.editionLabel.en}
+              </div>
+              <p class={`text-[12px] leading-relaxed ${isCurrent ? 'text-white/75' : 'text-[#5E5E5E]'}`}>
+                {isZh ? ed.milestoneNote.zh : ed.milestoneNote.en}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+
+    <ResearchCitationCard
+      lang={lang}
+      title={title}
+      bibtexKey="updatetls_pqc_report_2026_12_14"
+      datasetId="updatetls-observatory-v2"
+      version="2026-12-14-test-edition"
+      snapshotDate={editionDate}
+      canonicalUrl={pageUrl}
+      jsonUrl={`${siteBase}/api/v1/observatory?dataset=cn`}
+      csvUrl={`${siteBase}/api/v1/observatory?dataset=cn&format=csv`}
+      note={isZh
+        ? '2026年12月14日测试版本：汇总北美节点 Tranco Top 1,000 与国内直连中国精选 500 站点实测。欢迎社区、媒体与安全团队自由转载并注明来源。'
+        : '2026-12-14 Test Edition combining US-East Tranco Top 1,000 and China Mainland direct China Curated 500 datasets. Open for sharing and citation.'}
+    />
+  </section>
+
+  <script>
+    const copyBtn = document.getElementById('copy-report-link') as HTMLButtonElement | null;
+    copyBtn?.addEventListener('click', async () => {
+      const url = copyBtn.dataset.url || window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = document.documentElement.lang.startsWith('zh') ? '已复制链接 ✓' : 'Copied ✓';
+        setTimeout(() => {
+          if (orig) copyBtn.textContent = orig;
+        }, 1800);
+      } catch {
+        window.prompt('Copy URL:', url);
+      }
+    });
+    const printBtn = document.getElementById('print-report-btn');
+    printBtn?.addEventListener('click', () => window.print());
+  </script>
+</AxnixLayout>

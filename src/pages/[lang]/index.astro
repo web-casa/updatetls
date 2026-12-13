@@ -7,6 +7,14 @@ import ScannerWorkbench from '../../components/scanner/ScannerWorkbench.astro';
 import QuickExamplesBar from '../../components/scanner/QuickExamplesBar.astro';
 import { DEFAULT_SCAN_HOST, getScanProtocols } from '../../components/scanner/scannerConfig';
 
+const rawDomainParam = (Astro.url.searchParams.get('domain') ?? '').trim().toLowerCase();
+const initialScanHost =
+  rawDomainParam.length > 0 &&
+  rawDomainParam.length <= 253 &&
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(rawDomainParam)
+    ? rawDomainParam
+    : DEFAULT_SCAN_HOST;
+
 const lang = parseLang(Astro.params.lang);
 if (!lang) return new Response('Not Found', { status: 404 });
 const isZh = lang === 'zh';
@@ -239,7 +247,7 @@ const jsonLd = {
                 id="scan-host-input"
                 data-sc-input
                 type="text"
-                value={DEFAULT_SCAN_HOST}
+                value={initialScanHost}
                 placeholder={DEFAULT_SCAN_HOST}
                 autocomplete="off"
                 spellcheck="false"

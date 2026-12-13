@@ -9,6 +9,7 @@ import {
   formatCategoryLabel,
   formatChrome2027Label,
   formatTlcpLabel,
+  isTlcpServerHelloObserved,
   type ObservatoryRowTone,
 } from '../../lib/observatoryTone';
 
@@ -18,6 +19,27 @@ const isZh = lang === 'zh';
 
 const rawDataset = (Astro.url.searchParams.get('dataset') ?? 'global').trim().toLowerCase();
 const activeDataset: 'global' | 'cn' = rawDataset === 'cn' ? 'cn' : 'global';
+
+const ALLOWED_PER_PAGE = [30, 60, 120, 200] as const;
+const rawPerPage = Number.parseInt(Astro.url.searchParams.get('perPage') ?? '60', 10);
+const perPage: number = (ALLOWED_PER_PAGE as readonly number[]).includes(rawPerPage) ? rawPerPage : 60;
+
+const rawStatus = (Astro.url.searchParams.get('status') ?? 'all').trim().toLowerCase();
+const statusFilter: 'all' | 'ok' | 'incomplete' | 'failed' =
+  rawStatus === 'ok' || rawStatus === 'incomplete' || rawStatus === 'failed' ? rawStatus : 'all';
+
+const rawTone = (Astro.url.searchParams.get('tone') ?? 'all').trim().toLowerCase();
+const toneFilter: 'all' | ObservatoryRowTone =
+  rawTone === 'safe' || rawTone === 'warn' || rawTone === 'danger' || rawTone === 'unknown'
+    ? rawTone
+    : 'all';
+
+const rawTlcp = (Astro.url.searchParams.get('tlcp') ?? 'all').trim().toLowerCase();
+const tlcpFilter: 'all' | 'observed' = activeDataset === 'cn' && rawTlcp === 'observed' ? 'observed' : 'all';
+
+const searchQuery = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
+const searchLower = searchQuery.toLowerCase();
+
 if (Astro.url.search.length > 0 && rawDataset !== 'cn' && rawDataset !== 'global') {
   Astro.response.headers.set('Cache-Control', 'no-store');
 }
@@ -25,28 +47,115 @@ if (Astro.url.search.length > 0 && rawDataset !== 'cn' && rawDataset !== 'global
 const activeData = activeDataset === 'cn' ? cnObservatoryData : globalObservatoryData;
 const { metadata, summary, breakdowns, samples } = activeData as typeof cnObservatoryData;
 const isCn = activeDataset === 'cn';
-const okSamples = samples.filter((s) => s.status === 'ok').slice(0, 120);
+
+const enrichedSamples = samples.map((s) => {
+  const posture = classifyObservatorySampleTone(s);
+  const catLabel = s.category ? formatCategoryLabel(s.category, isZh) : '';
+  return { sample: s, posture, catLabel };
+});
+
+const incompleteCount = samples.filter((s) => s.status === 'budget_exhausted').length;
+const failedOnlyCount = samples.filter((s) => s.status !== 'ok' && s.status !== 'budget_exhausted').length;
+const tlcpObservedTotalCount = samples.filter((s) => isTlcpServerHelloObserved(s.tlcpStatus)).length;
+
+const filteredSamples = enrichedSamples.filter(({ sample: s, posture, catLabel }) => {
+  if (statusFilter === 'ok' && s.status !== 'ok') return false;
+  if (statusFilter === 'incomplete' && s.status !== 'budget_exhausted') return false;
+  if (statusFilter === 'failed' && (s.status === 'ok' || s.status === 'budget_exhausted')) return false;
+  if (toneFilter !== 'all' && posture.tone !== toneFilter) return false;
+  if (tlcpFilter === 'observed' && !isTlcpServerHelloObserved(s.tlcpStatus)) return false;
+  if (searchLower) {
+    const hay = `${s.rank} ${s.host} ${s.negotiatedGroup || ''} ${s.cdnDetected || ''} ${s.chrome2027Status || ''} ${s.category || ''} ${catLabel} ${s.tlcpStatus || ''} ${s.error || ''}`.toLowerCase();
+    if (!hay.includes(searchLower)) return false;
+  }
+  return true;
+});
+
+const totalFiltered = filteredSamples.length;
+const totalPages = Math.max(1, Math.ceil(totalFiltered / perPage));
+const rawPage = Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10);
+const currentPage = Number.isFinite(rawPage) ? Math.min(Math.max(1, rawPage), totalPages) : 1;
+const startIndex = (currentPage - 1) * perPage;
+const pageItems = filteredSamples.slice(startIndex, startIndex + perPage);
+const displayStart = totalFiltered === 0 ? 0 : startIndex + 1;
+const displayEnd = Math.min(startIndex + perPage, totalFiltered);
+
+const hasCustomDirectoryQuery =
+  currentPage > 1 ||
+  perPage !== 60 ||
+  statusFilter !== 'all' ||
+  toneFilter !== 'all' ||
+  tlcpFilter !== 'all' ||
+  searchQuery.length > 0;
+if (hasCustomDirectoryQuery) {
+  Astro.response.headers.set('X-Robots-Tag', 'noindex, follow');
+}
+
+const baseObservatoryPath = buildCanonicalPath(lang, 'observatory');
+function buildDirectoryHref(overrides: {
+  dataset?: 'global' | 'cn';
+  page?: number;
+  perPage?: number;
+  status?: 'all' | 'ok' | 'incomplete' | 'failed';
+  tone?: 'all' | ObservatoryRowTone;
+  tlcp?: 'all' | 'observed';
+  q?: string;
+}, anchor = true): string {
+  const ds = overrides.dataset ?? activeDataset;
+  const st = overrides.status ?? statusFilter;
+  const tn = overrides.tone ?? toneFilter;
+  const tl = ds === 'cn' ? (overrides.tlcp ?? tlcpFilter) : 'all';
+  const pp = overrides.perPage ?? perPage;
+  const pg = overrides.page ?? currentPage;
+  const qq = overrides.q !== undefined ? overrides.q : searchQuery;
+  const params = new URLSearchParams();
+  if (ds === 'cn') params.set('dataset', 'cn');
+  if (st !== 'all') params.set('status', st);
+  if (tn !== 'all') params.set('tone', tn);
+  if (tl !== 'all') params.set('tlcp', tl);
+  if (pp !== 60) params.set('perPage', String(pp));
+  if (qq) params.set('q', qq);
+  if (pg > 1) params.set('page', String(pg));
+  const qs = params.toString();
+  return `${baseObservatoryPath}${qs ? `?${qs}` : ''}${anchor ? '#obs-directory' : ''}`;
+}
+
+function visiblePageNumbers(cur: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 9) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: (number | 'ellipsis')[] = [1];
+  const left = Math.max(2, cur - 2);
+  const right = Math.min(total - 1, cur + 2);
+  if (left > 2) pages.push('ellipsis');
+  for (let p = left; p <= right; p += 1) pages.push(p);
+  if (right < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
+
+const pageNumbers = visiblePageNumbers(currentPage, totalPages);
 
 const title = isZh
   ? isCn
-    ? `中国主流 ${metadata.targetCount} 站点 TLS、后量子与国密观测报告（杭州直连实测）`
+    ? `中国主流 ${metadata.targetCount} 站点 TLS、后量子与国密观测报告（国内直连实测）`
     : `全球 TLS 与后量子观测站（Tranco Top ${metadata.targetCount} + 中国 ${cnObservatoryData.metadata.targetCount} 实测）`
   : isCn
-    ? `China Curated ${metadata.targetCount} TLS, PQC & TLCP Observatory (Hangzhou Direct)`
+    ? `China Curated ${metadata.targetCount} TLS, PQC & TLCP Observatory (China Mainland Direct)`
     : `Global TLS & PQC Observatory (Tranco Top ${metadata.targetCount} + China ${cnObservatoryData.metadata.targetCount})`;
 
 const desc = isZh
   ? isCn
-    ? `杭州直连节点实测中国主流 ${metadata.targetCount} 站点（完整评估 ${metadata.evaluatedCount} 个）：混合 ML-KEM ${summary.pqcHybrid.pct}%、国密 TLCP 1.1 ServerHello ${summary.tlcpServerHelloObserved?.pct ?? 0}%、Chrome 2027 风险 ${summary.chrome2027Affected.pct}%，开放 JSON/CSV 数据集。`
-    : `独立实测全球 Tranco Top ${globalObservatoryData.metadata.targetCount}（混合 ML-KEM ${globalObservatoryData.summary.pqcHybrid.pct}%）与中国精选 ${cnObservatoryData.metadata.targetCount} 站点（混合 ML-KEM ${cnObservatoryData.summary.pqcHybrid.pct}%、国密 TLCP ${cnObservatoryData.summary.tlcpServerHelloObserved?.pct ?? 0}%），开放 JSON/CSV 数据集。`
+    ? `国内直连实测中国主流 ${metadata.targetCount} 站点（完整评估 ${metadata.evaluatedCount} 个）：混合 ML-KEM ${summary.pqcHybrid.pct}%、国密 TLCP 1.1 ServerHello ${summary.tlcpServerHelloObserved?.pct ?? 0}%、Chrome 2027 风险 ${summary.chrome2027Affected.pct}%，支持 500 站点全量分页检索与 JSON/CSV 开放下载。`
+    : `独立实测全球 Tranco Top ${globalObservatoryData.metadata.targetCount}（混合 ML-KEM ${globalObservatoryData.summary.pqcHybrid.pct}%）与中国精选 ${cnObservatoryData.metadata.targetCount} 站点（混合 ML-KEM ${cnObservatoryData.summary.pqcHybrid.pct}%、国密 TLCP ${cnObservatoryData.summary.tlcpServerHelloObserved?.pct ?? 0}%），支持全量分页检索与开放 JSON/CSV 下载。`
   : isCn
-    ? `Direct Hangzhou scan of ${metadata.targetCount} curated China domains (${metadata.evaluatedCount} evaluated): ${summary.pqcHybrid.pct}% hybrid ML-KEM, ${summary.tlcpServerHelloObserved?.pct ?? 0}% TLCP 1.1 ServerHello observed, ${summary.chrome2027Affected.pct}% Chrome 2027 risk, open JSON/CSV dataset.`
+    ? `China Mainland direct scan of ${metadata.targetCount} curated China domains (${metadata.evaluatedCount} evaluated): ${summary.pqcHybrid.pct}% hybrid ML-KEM, ${summary.tlcpServerHelloObserved?.pct ?? 0}% TLCP 1.1 ServerHello observed, ${summary.chrome2027Affected.pct}% Chrome 2027 risk, full paginated directory & open JSON/CSV.`
     : `Empirical TLS & PQC observatory comparing Global Tranco Top ${globalObservatoryData.metadata.targetCount} (${globalObservatoryData.summary.pqcHybrid.pct}% hybrid ML-KEM) and China Curated ${cnObservatoryData.metadata.targetCount} (${cnObservatoryData.summary.pqcHybrid.pct}% hybrid ML-KEM, ${cnObservatoryData.summary.tlcpServerHelloObserved?.pct ?? 0}% TLCP ServerHello).`;
 
 const siteBase = normalizeSiteBase(Astro.site, Astro.url.origin);
 const pageUrl = `${siteBase}/${lang}/observatory/${isCn ? '?dataset=cn' : ''}`;
 const homeUrl = `${siteBase}/${lang}/`;
+const shareReportUrl = `/${lang}/reports/2026-12-14/`;
 const reportGuideUrl = `/${lang}/docs/guides/global-china-pqc-tls-observatory-report/`;
+const pcafeReportHtmlUrl = '/reports/pqc-report-2026-12-14.html';
 const apiJsonUrl = isCn ? '/api/v1/observatory?dataset=cn' : '/api/v1/observatory';
 const apiCsvUrl = isCn ? '/api/v1/observatory?dataset=cn&format=csv' : '/api/v1/observatory?format=csv';
 
@@ -162,11 +271,11 @@ const cMeta = cnObservatoryData.metadata;
         <p class="text-[16px] text-[#555555] leading-relaxed">
           {isZh
             ? isCn
-              ? `基于杭州直连节点独立实测中国主流 ${metadata.targetCount} 站点精选样本（完整评估 ${metadata.evaluatedCount} 个公网 HTTPS 端点，失败/非 HTTPS ${metadata.failedCount} 个），同步统计混合 ML-KEM、Chrome 2027 停信风险、短周期证书与 GB/T 38636 国密 TLCP 1.1 ServerHello。`
-              : `独立复现观测 Tranco Top ${metadata.targetCount} 全球域名（成功评估 ${metadata.evaluatedCount} 个公网 HTTPS 端点，失败/非 HTTPS ${metadata.failedCount} 个），并与杭州直连实测的中国主流 ${cMeta.targetCount} 站点精选样本同页对照。`
+              ? `基于国内直连网络独立实测中国主流 ${metadata.targetCount} 站点精选样本（完整评估 ${metadata.evaluatedCount} 个公网 HTTPS 端点，失败/非 HTTPS ${metadata.failedCount} 个），同步统计混合 ML-KEM、Chrome 2027 停信风险、短周期证书与 GB/T 38636 国密 TLCP 1.1 ServerHello。`
+              : `独立复现观测 Tranco Top ${metadata.targetCount} 全球域名（成功评估 ${metadata.evaluatedCount} 个公网 HTTPS 端点，失败/非 HTTPS ${metadata.failedCount} 个），并与国内直连实测的中国主流 ${cMeta.targetCount} 站点精选样本同页对照。`
             : isCn
-              ? `Direct Hangzhou observation of a curated ${metadata.targetCount}-domain China-focused sample (${metadata.evaluatedCount} evaluated HTTPS endpoints, ${metadata.failedCount} unreachable/non-HTTPS), measuring hybrid ML-KEM, Chrome 2027 risk, short-lived certs, and GB/T 38636 TLCP 1.1 ServerHello.`
-              : `Reproducible empirical observation of Tranco Top ${metadata.targetCount} global domains (${metadata.evaluatedCount} evaluated HTTPS endpoints, ${metadata.failedCount} unreachable/non-HTTPS), paired with our direct Hangzhou China Curated ${cMeta.targetCount} dataset.`}
+              ? `Direct China Mainland observation of a curated ${metadata.targetCount}-domain China-focused sample (${metadata.evaluatedCount} evaluated HTTPS endpoints, ${metadata.failedCount} unreachable/non-HTTPS), measuring hybrid ML-KEM, Chrome 2027 risk, short-lived certs, and GB/T 38636 TLCP 1.1 ServerHello.`
+              : `Reproducible empirical observation of Tranco Top ${metadata.targetCount} global domains (${metadata.evaluatedCount} evaluated HTTPS endpoints, ${metadata.failedCount} unreachable/non-HTTPS), paired with our China Mainland direct China Curated ${cMeta.targetCount} dataset.`}
         </p>
       </div>
 
@@ -194,22 +303,36 @@ const cMeta = cnObservatoryData.metadata;
               : 'bg-white text-[#141414] border-black/14 hover:border-black/35'
           }`}
         >
-          {isZh ? `中国精选 ${cMeta.targetCount} 站点（杭州直连 + 国密 TLCP）` : `China Curated ${cMeta.targetCount} (Hangzhou Direct + TLCP)`}
+          {isZh ? `中国精选 ${cMeta.targetCount} 站点（国内直连 + 国密 TLCP）` : `China Curated ${cMeta.targetCount} (China Direct + TLCP)`}
         </a>
         <a
-          href={reportGuideUrl}
+          href={shareReportUrl}
           class="px-5 py-2.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] text-[13.5px] font-bold hover:bg-[#FDE68A] transition-colors"
         >
-          {isZh ? '阅读深度对比分析报告 →' : 'Read Full Analysis Report →'}
+          {isZh ? '2026-12-14 专题分发报告 →' : '2026-12-14 Shareable Report →'}
+        </a>
+        <a
+          href={pcafeReportHtmlUrl}
+          target="_blank"
+          rel="noopener"
+          class="px-5 py-2.5 rounded-full bg-[#ECFCCB] border border-[#84CC16]/50 text-[#365314] text-[13.5px] font-bold hover:bg-[#D9F99D] transition-colors"
+        >
+          {isZh ? 'PCafe 完整版 PQC 报告 (HTML/PDF) ↗' : 'PCafe Full PQC Report (HTML/PDF) ↗'}
         </a>
       </div>
 
       <div class="flex flex-wrap gap-3">
+        <a href="#obs-directory" class="px-4 py-2 rounded-full bg-[#141414] text-white text-[13px] font-bold hover:bg-[#2a2a2a] transition-colors">
+          {isZh ? `浏览全量 ${metadata.targetCount} 站点明细（分页） ↓` : `Browse All ${metadata.targetCount} Sites (Paginated) ↓`}
+        </a>
         <a href={apiJsonUrl} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] text-[13px] font-bold hover:border-black/30 transition-colors">
           {isZh ? `下载当前数据集 (JSON · ${isCn ? '中国 500' : '全球 1000'})` : `Download Dataset (JSON · ${isCn ? 'CN 500' : 'Global 1000'})`}
         </a>
         <a href={apiCsvUrl} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] text-[13px] font-bold hover:border-black/30 transition-colors">
           {isZh ? '下载明细表格 (CSV)' : 'Download Spreadsheet (CSV)'}
+        </a>
+        <a href={reportGuideUrl} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] text-[13px] font-bold hover:border-black/30 transition-colors">
+          {isZh ? '文档深度解读 →' : 'Docs Analysis →'}
         </a>
         <a href={buildCanonicalPath(lang, 'vendors')} class="px-4 py-2 rounded-full bg-white border border-black/12 text-[#141414] text-[13px] font-bold hover:border-black/30 transition-colors">
           {isZh ? '查看 10 家云厂商就绪度追踪 →' : 'View 10 Cloud Vendor Tracker →'}
@@ -227,8 +350,8 @@ const cMeta = cnObservatoryData.metadata;
         </h2>
         <span class="text-[12px] text-[#6E6E6E]">
           {isZh
-            ? `北美节点 (${gMeta.evaluatedCount}/${gMeta.targetCount}) · 杭州直连 (${cMeta.evaluatedCount}/${cMeta.targetCount}) · 差异同时反映样本构成与观测视角`
-            : `US-East (${gMeta.evaluatedCount}/${gMeta.targetCount}) · Hangzhou Direct (${cMeta.evaluatedCount}/${cMeta.targetCount}) · Reflects both sample & vantage differences`}
+            ? `北美节点 (${gMeta.evaluatedCount}/${gMeta.targetCount}) · 国内直连 (${cMeta.evaluatedCount}/${cMeta.targetCount}) · 差异同时反映样本构成与观测视角`
+            : `US-East (${gMeta.evaluatedCount}/${gMeta.targetCount}) · China Mainland Direct (${cMeta.evaluatedCount}/${cMeta.targetCount}) · Reflects both sample & vantage differences`}
         </span>
       </div>
       <div class="overflow-x-auto">
@@ -374,34 +497,128 @@ const cMeta = cnObservatoryData.metadata;
           <strong>{isZh ? '方法论与证据边界：' : 'Methodology & Evidence Caveat: '}</strong>
           {isZh
             ? isCn
-              ? `本样本共 ${metadata.targetCount} 个中国主流域名（融合 Tranco ${metadata.trancoListId} 高排名 .cn 域名与 8 大核心行业代表，非全国流量排名），于 ${metadata.generatedAt.slice(0, 10)} 从杭州直连节点单视角实测。TLCP 1.1 仅记录纯 Go 握手 ServerHello 响应（不含完整双证书密码学验签）；CDN 归因基于观测响应头推断。`
+              ? `本样本共 ${metadata.targetCount} 个中国主流域名（融合 Tranco ${metadata.trancoListId} 高排名 .cn 域名与 8 大核心行业代表，非全国流量排名），于 ${metadata.generatedAt.slice(0, 10)} 从国内直连网络单视角实测。TLCP 1.1 仅记录纯 Go 握手 ServerHello 响应（不含完整双证书密码学验签）；CDN 归因基于观测响应头推断。`
               : `本快照基于 Tranco ${metadata.trancoListId} 前 ${metadata.targetCount} 个域名，从单一北美节点实测。其中 ${metadata.failedCount} 个为非 HTTPS 基础设施或不可达域名，已从分母剔除；CDN 归因基于观测到的响应头推断。`
             : metadata.methodologyNote}
         </div>
       </div>
     </div>
 
-    <!-- Searchable Sample Table (Top 120 reachable shown; full dataset in JSON/CSV) -->
-    <div class="rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+    <!-- Full Paginated Dataset Directory (All 1,000 Global / All 500 China records) -->
+    <div id="obs-directory" class="scroll-mt-24 rounded-[24px] bg-white border border-black/8 p-6 sm:p-7 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div class="space-y-1">
           <h2 class="text-[19px] font-extrabold text-[#141414]">
             {isZh
-              ? `实测站点样本明细（展示前 ${okSamples.length} 个可达站点）`
-              : `Observed Site Samples (Top ${okSamples.length} Reachable Shown)`}
+              ? `全量 ${metadata.targetCount} 站点实测明细浏览器`
+              : `Full ${metadata.targetCount}-Site Empirical Directory`}
           </h2>
           <p class="text-[13px] text-[#6E6E6E]">
             {isZh
-              ? `完整 ${metadata.targetCount} 条记录（含不可达与超时域名）请通过上方 JSON / CSV 开放数据集下载。三色语义：绿 = PQC 安全且 Chrome 2027 正常；橙 = 仅传统密钥交换；红 = 受 Chrome 2027 影响或双重风险。`
-              : `Download all ${metadata.targetCount} records via JSON/CSV above. Badges: Green = Hybrid PQC + Chrome 2027 clear; Orange = Classical KEX only; Red = Chrome 2027 affected or dual risk.`}
+              ? `当前展示第 ${displayStart}–${displayEnd} 条，筛选命中 ${totalFiltered} 条（数据集总计 ${samples.length} 条，含可达与不可达/超时记录）。三色语义：绿 = PQC 安全且 Chrome 2027 正常；橙 = 仅传统密钥交换；红 = 受 Chrome 2027 影响或双重高危；灰 = 不可达或未验证。`
+              : `Showing ${displayStart}–${displayEnd} of ${totalFiltered} matching records (${samples.length} total in dataset, including unreachable/timeout hosts). Badges: Green = Hybrid PQC + Chrome 2027 clear; Orange = Classical KEX only; Red = Chrome 2027 affected or dual risk; Gray = Unreachable / unverified.`}
           </p>
         </div>
-        <input
-          id="obs-search"
-          type="search"
-          placeholder={isZh ? '筛选域名 / 行业 / 算法...' : 'Filter domain / category / group...'}
-          class="px-4 py-2 rounded-full bg-[#FAFBF9] border border-black/12 text-[13.5px] font-mono outline-none focus:border-black/40 sm:w-64"
-        />
+
+        <form method="get" action={`${baseObservatoryPath}#obs-directory`} class="flex flex-wrap items-center gap-2.5">
+          {isCn && <input type="hidden" name="dataset" value="cn" />}
+          {statusFilter !== 'all' && <input type="hidden" name="status" value={statusFilter} />}
+          {toneFilter !== 'all' && <input type="hidden" name="tone" value={toneFilter} />}
+          {tlcpFilter !== 'all' && <input type="hidden" name="tlcp" value={tlcpFilter} />}
+          <input
+            id="obs-search"
+            type="search"
+            name="q"
+            value={searchQuery}
+            placeholder={isZh ? '搜索全部域名 / 行业 / 算法 / CDN...' : 'Search all domains / category / group...'}
+            class="px-4 py-2 rounded-full bg-[#FAFBF9] border border-black/14 text-[13px] font-mono outline-none focus:border-black/45 w-56 sm:w-64"
+          />
+          <label class="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#555555]">
+            <span>{isZh ? '每页' : 'Per page'}</span>
+            <select
+              id="obs-per-page"
+              name="perPage"
+              class="px-3 py-2 rounded-full bg-[#FAFBF9] border border-black/14 text-[13px] font-mono font-bold text-[#141414] outline-none focus:border-black/45"
+            >
+              {ALLOWED_PER_PAGE.map((n) => (
+                <option value={n} selected={n === perPage}>
+                  {isZh ? `${n} 条` : `${n}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-full bg-[#141414] text-[#A5FD02] text-[12.5px] font-bold hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+          >
+            {isZh ? '筛选' : 'Apply'}
+          </button>
+          {(statusFilter !== 'all' || toneFilter !== 'all' || tlcpFilter !== 'all' || searchQuery) && (
+            <a
+              href={buildDirectoryHref({ status: 'all', tone: 'all', tlcp: 'all', q: '', page: 1 })}
+              class="px-3.5 py-2 rounded-full bg-[#F3F4F6] text-[#4B5563] text-[12.5px] font-bold hover:bg-[#E5E7EB]"
+            >
+              {isZh ? '重置' : 'Reset'}
+            </a>
+          )}
+        </form>
+      </div>
+
+      <!-- Quick Filter Pills -->
+      <div class="flex flex-wrap items-center gap-2 text-[12px] font-bold">
+        <a
+          href={buildDirectoryHref({ status: 'all', page: 1 })}
+          class={`px-3 py-1 rounded-full border transition-colors ${statusFilter === 'all' ? 'bg-[#141414] text-white border-[#141414]' : 'bg-white text-[#555555] border-black/12 hover:border-black/35'}`}
+        >
+          {isZh ? `全部 (${samples.length})` : `All (${samples.length})`}
+        </a>
+        <a
+          href={buildDirectoryHref({ status: 'ok', page: 1 })}
+          class={`px-3 py-1 rounded-full border transition-colors ${statusFilter === 'ok' ? 'bg-[#141414] text-white border-[#141414]' : 'bg-white text-[#555555] border-black/12 hover:border-black/35'}`}
+        >
+          {isZh ? `仅看可达 (${metadata.evaluatedCount})` : `Reachable (${metadata.evaluatedCount})`}
+        </a>
+        <a
+          href={buildDirectoryHref({ status: 'failed', page: 1 })}
+          class={`px-3 py-1 rounded-full border transition-colors ${statusFilter === 'failed' ? 'bg-[#141414] text-white border-[#141414]' : 'bg-white text-[#555555] border-black/12 hover:border-black/35'}`}
+        >
+          {isZh ? `不可达 / 超时 (${failedOnlyCount})` : `Unreachable / Timeout (${failedOnlyCount})`}
+        </a>
+        {incompleteCount > 0 && (
+          <a
+            href={buildDirectoryHref({ status: 'incomplete', page: 1 })}
+            class={`px-3 py-1 rounded-full border transition-colors ${statusFilter === 'incomplete' ? 'bg-[#141414] text-white border-[#141414]' : 'bg-white text-[#555555] border-black/12 hover:border-black/35'}`}
+          >
+            {isZh ? `预算截断 (${incompleteCount})` : `Budget-Limited (${incompleteCount})`}
+          </a>
+        )}
+        <span class="text-black/20 px-1">|</span>
+        <a
+          href={buildDirectoryHref({ tone: toneFilter === 'safe' ? 'all' : 'safe', page: 1 })}
+          class={`px-3 py-1 rounded-full border transition-colors ${toneFilter === 'safe' ? 'bg-[#166534] text-white border-[#166534]' : 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'}`}
+        >
+          {isZh ? '绿 · PQC 安全' : 'Green · PQC Ready'}
+        </a>
+        <a
+          href={buildDirectoryHref({ tone: toneFilter === 'warn' ? 'all' : 'warn', page: 1 })}
+          class={`px-3 py-1 rounded-full border transition-colors ${toneFilter === 'warn' ? 'bg-[#9A3412] text-white border-[#9A3412]' : 'bg-[#FFEDD5] text-[#9A3412] border-[#FDBA74]'}`}
+        >
+          {isZh ? '橙 · 传统加密' : 'Orange · Classical KEX'}
+        </a>
+        <a
+          href={buildDirectoryHref({ tone: toneFilter === 'danger' ? 'all' : 'danger', page: 1 })}
+          class={`px-3 py-1 rounded-full border transition-colors ${toneFilter === 'danger' ? 'bg-[#991B1B] text-white border-[#991B1B]' : 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]'}`}
+        >
+          {isZh ? '红 · Chrome 2027 风险' : 'Red · Chrome 2027 Risk'}
+        </a>
+        {isCn && (
+          <a
+            href={buildDirectoryHref({ tlcp: tlcpFilter === 'observed' ? 'all' : 'observed', page: 1 })}
+            class={`px-3 py-1 rounded-full border transition-colors ${tlcpFilter === 'observed' ? 'bg-[#1E40AF] text-white border-[#1E40AF]' : 'bg-[#DBEAFE] text-[#1E40AF] border-[#93C5FD]'}`}
+          >
+            {isZh ? `国密 TLCP 1.1 (${tlcpObservedTotalCount})` : `TLCP 1.1 Observed (${tlcpObservedTotalCount})`}
+          </a>
+        )}
       </div>
 
       <div class="overflow-x-auto">
@@ -411,7 +628,7 @@ const cMeta = cnObservatoryData.metadata;
               <th class="py-2.5 pr-3">#</th>
               <th class="py-2.5 pr-3">{isZh ? '域名' : 'Domain'}</th>
               <th class="py-2.5 pr-3">{isZh ? '综合状态' : 'Posture'}</th>
-              <th class="py-2.5 pr-3">{isZh ? '密钥交换' : 'Key Exchange'}</th>
+              <th class="py-2.5 pr-3">{isZh ? '密钥交换 / 失败原因' : 'Key Exchange / Error'}</th>
               <th class="py-2.5 pr-3">Chrome 2027</th>
               <th class="py-2.5 pr-3">{isZh ? '证书周期' : 'Cert Span'}</th>
               {isCn ? (
@@ -428,48 +645,114 @@ const cMeta = cnObservatoryData.metadata;
             </tr>
           </thead>
           <tbody id="obs-tbody" class="divide-y divide-black/6">
-            {okSamples.map((s) => {
-              const rowPosture = classifyObservatorySampleTone(s);
-              const c27 = formatChrome2027Label(s.chrome2027Status, isZh);
-              const tlcp = formatTlcpLabel(s.tlcpStatus, isZh);
-              const catLabel = s.category ? formatCategoryLabel(s.category, isZh) : '—';
-              return (
-                <tr data-obs-row={`${s.host} ${s.negotiatedGroup || ''} ${s.cdnDetected || ''} ${s.chrome2027Status || ''} ${s.category || ''} ${catLabel} ${s.tlcpStatus || ''}`.toLowerCase()}>
-                  <td class="py-2.5 pr-3 font-mono text-[#787878]">{s.rank}</td>
-                  <td class="py-2.5 pr-3 font-mono font-bold text-[#141414]">{s.host}</td>
-                  <td class="py-2.5 pr-3">
-                    <span class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-bold whitespace-nowrap ${toneBadgeClass(rowPosture.tone)}`}>
-                      {isZh ? rowPosture.badgeText.zh : rowPosture.badgeText.en}
-                    </span>
-                  </td>
-                  <td class="py-2.5 pr-3 font-mono">
-                    <span class={`px-2.5 py-0.5 rounded-full text-[11.5px] font-bold ${s.isHybridMlKem ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FFEDD5] text-[#9A3412]'}`}>
-                      {s.negotiatedGroup || 'unknown'}
-                    </span>
-                  </td>
-                  <td class="py-2.5 pr-3 text-[12px]">
-                    <span class={toneTextClass(c27.tone)}>{c27.text}</span>
-                  </td>
-                  <td class="py-2.5 pr-3 font-mono text-[12px]">{s.issuedValidityDays ? `${s.issuedValidityDays}d` : '—'}</td>
-                  {isCn ? (
-                    <>
-                      <td class="py-2.5 pr-3 text-[12px]">
-                        <span class={toneTextClass(tlcp.tone)}>{tlcp.text}</span>
-                      </td>
-                      <td class="py-2.5 text-[12px] text-[#5E5E5E]">{catLabel}</td>
-                    </>
-                  ) : (
-                    <>
-                      <td class="py-2.5 pr-3 font-mono text-[12px]">{s.http3Status === 'negotiated' ? 'h3' : '—'}</td>
-                      <td class="py-2.5 text-[12px] text-[#5E5E5E]">{s.cdnDetected || '—'}</td>
-                    </>
-                  )}
-                </tr>
-              );
-            })}
+            {pageItems.length === 0 ? (
+              <tr>
+                <td colspan="8" class="py-10 text-center text-[#6E6E6E]">
+                  {isZh ? '当前筛选条件下没有匹配的站点，请点击上方“重置”查看全部记录。' : 'No sites match the current filter. Click Reset above to view all records.'}
+                </td>
+              </tr>
+            ) : (
+              pageItems.map(({ sample: s, posture: rowPosture, catLabel }) => {
+                const isOk = s.status === 'ok';
+                const isBudgetLimited = s.status === 'budget_exhausted';
+                const c27 = formatChrome2027Label(s.chrome2027Status, isZh);
+                const tlcp = formatTlcpLabel(s.tlcpStatus, isZh);
+                return (
+                  <tr class={isOk ? '' : 'bg-[#FAFAFA] text-[#6B7280]'}>
+                    <td class="py-2.5 pr-3 font-mono text-[#787878]">{s.rank}</td>
+                    <td class="py-2.5 pr-3 font-mono font-bold text-[#141414]">
+                      <a href={`/${lang}/?domain=${encodeURIComponent(s.host)}`} class="hover:underline" title={isZh ? '点击跳转首页预填并实时检测' : 'Click to prefill live scanner'}>
+                        {s.host}
+                      </a>
+                    </td>
+                    <td class="py-2.5 pr-3">
+                      <span class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-bold whitespace-nowrap ${toneBadgeClass(rowPosture.tone)}`}>
+                        {isOk
+                          ? (isZh ? rowPosture.badgeText.zh : rowPosture.badgeText.en)
+                          : isBudgetLimited
+                            ? (isZh ? '部分完成（预算截断）' : 'Partial (Budget Limit)')
+                            : (isZh ? '不可达 / 超时' : 'Unreachable')}
+                      </span>
+                    </td>
+                    <td class="py-2.5 pr-3 font-mono">
+                      {isOk ? (
+                        <span class={`px-2.5 py-0.5 rounded-full text-[11.5px] font-bold ${s.isHybridMlKem ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FFEDD5] text-[#9A3412]'}`}>
+                          {s.negotiatedGroup || 'unknown'}
+                        </span>
+                      ) : (
+                        <span class="text-[11.5px] text-[#6B7280] block max-w-[240px] truncate" title={s.error || s.status}>
+                          {s.error || s.status}
+                        </span>
+                      )}
+                    </td>
+                    <td class="py-2.5 pr-3 text-[12px]">
+                      <span class={toneTextClass(c27.tone)}>{s.chrome2027Status ? c27.text : '—'}</span>
+                    </td>
+                    <td class="py-2.5 pr-3 font-mono text-[12px]">{s.issuedValidityDays ? `${s.issuedValidityDays}d` : '—'}</td>
+                    {isCn ? (
+                      <>
+                        <td class="py-2.5 pr-3 text-[12px]">
+                          <span class={toneTextClass(tlcp.tone)}>{s.tlcpStatus ? tlcp.text : '—'}</span>
+                        </td>
+                        <td class="py-2.5 text-[12px] text-[#5E5E5E]">{catLabel || '—'}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td class="py-2.5 pr-3 font-mono text-[12px]">{s.http3Status === 'negotiated' ? 'h3' : '—'}</td>
+                        <td class="py-2.5 text-[12px] text-[#5E5E5E]">{s.cdnDetected || '—'}</td>
+                      </>
+                    )}
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
+
+      <!-- Pagination Controls -->
+      <nav aria-label={isZh ? '站点列表分页导航' : 'Directory pagination'} class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-black/8">
+        <div class="text-[12.5px] font-mono text-[#6E6E6E]">
+          {isZh
+            ? `第 ${currentPage} / ${totalPages} 页 · 每页 ${perPage} 条 · 显示 ${displayStart}–${displayEnd} / 共 ${totalFiltered} 条`
+            : `Page ${currentPage} of ${totalPages} · ${perPage}/page · Showing ${displayStart}–${displayEnd} of ${totalFiltered}`}
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-[12.5px] font-mono font-bold">
+          {currentPage > 1 ? (
+            <a href={buildDirectoryHref({ page: currentPage - 1 })} class="px-3 py-1.5 rounded-full bg-white border border-black/14 text-[#141414] hover:border-black/40">
+              {isZh ? '← 上一页' : '← Prev'}
+            </a>
+          ) : (
+            <span class="px-3 py-1.5 rounded-full bg-[#F5F5F5] border border-black/6 text-[#A3A3A3]">
+              {isZh ? '← 上一页' : '← Prev'}
+            </span>
+          )}
+
+          {pageNumbers.map((item) =>
+            item === 'ellipsis' ? (
+              <span class="px-2 py-1 text-[#8C8C8C]">…</span>
+            ) : item === currentPage ? (
+              <span aria-current="page" class="px-3 py-1.5 rounded-full bg-[#141414] text-[#A5FD02]">
+                {item}
+              </span>
+            ) : (
+              <a href={buildDirectoryHref({ page: item })} class="px-3 py-1.5 rounded-full bg-white border border-black/12 text-[#141414] hover:border-black/40">
+                {item}
+              </a>
+            )
+          )}
+
+          {currentPage < totalPages ? (
+            <a href={buildDirectoryHref({ page: currentPage + 1 })} class="px-3 py-1.5 rounded-full bg-white border border-black/14 text-[#141414] hover:border-black/40">
+              {isZh ? '下一页 →' : 'Next →'}
+            </a>
+          ) : (
+            <span class="px-3 py-1.5 rounded-full bg-[#F5F5F5] border border-black/6 text-[#A3A3A3]">
+              {isZh ? '下一页 →' : 'Next →'}
+            </span>
+          )}
+        </div>
+      </nav>
     </div>
 
     <!-- Reproducible Research Citation -->
@@ -490,14 +773,9 @@ const cMeta = cnObservatoryData.metadata;
   </section>
 
   <script>
-    const input = document.getElementById('obs-search') as HTMLInputElement | null;
-    const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('#obs-tbody tr[data-obs-row]'));
-    input?.addEventListener('input', () => {
-      const q = input.value.trim().toLowerCase();
-      for (const row of rows) {
-        const hay = row.dataset.obsRow || '';
-        row.style.display = !q || hay.includes(q) ? '' : 'none';
-      }
+    const perPageSelect = document.getElementById('obs-per-page') as HTMLSelectElement | null;
+    perPageSelect?.addEventListener('change', () => {
+      perPageSelect.form?.submit();
     });
   </script>
 </AxnixLayout>

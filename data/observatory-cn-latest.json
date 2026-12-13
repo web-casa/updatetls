@@ -4,7 +4,7 @@
     "generatedAt": "2026-12-13T16:46:51Z",
     "engineVersion": "2.19.0",
     "rulesVersion": "updatetls.rules.2026-12-12.1",
-    "scannerRegion": "Hangzhou, China (Direct CN)",
+    "scannerRegion": "China Mainland (Direct)",
     "sourceDataset": "UpdateTLS China Curated 500 (Tranco 8PNVV + CN Industries)",
     "trancoListId": "8PNVV",
     "trancoListUrl": "https://tranco-list.eu/list/8PNVV",

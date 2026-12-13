@@ -5,7 +5,9 @@ import {
   formatCategoryLabel,
   formatChrome2027Label,
   formatTlcpLabel,
+  isTlcpServerHelloObserved,
 } from '../src/lib/observatoryTone.ts';
+import cnObservatoryData from '../data/observatory-cn-latest.json' with { type: 'json' };
 
 test('classifyObservatorySampleTone enforces exhaustive 3-tone + unknown truth table', () => {
   // Green: hybrid PQC + verified clear
@@ -76,4 +78,16 @@ test('observatory label helpers localize Chrome 2027, category, and TLCP honestl
   assert.equal(formatCategoryLabel('finance', true), '银行与金融支付');
   assert.equal(formatTlcpLabel('observed_server_hello', true).tone, 'safe');
   assert.equal(formatTlcpLabel('rejected_or_closed', false).tone, 'unknown');
+});
+
+test('isTlcpServerHelloObserved matches real CN dataset ok and total observations', () => {
+  const okObserved = cnObservatoryData.samples.filter(
+    (s) => s.status === 'ok' && isTlcpServerHelloObserved(s.tlcpStatus)
+  ).length;
+  const totalObserved = cnObservatoryData.samples.filter((s) =>
+    isTlcpServerHelloObserved(s.tlcpStatus)
+  ).length;
+  assert.equal(okObserved, cnObservatoryData.summary.tlcpServerHelloObserved.num);
+  assert.ok(okObserved > 0, 'expected non-zero ok TLCP observations');
+  assert.ok(totalObserved >= okObserved, 'total observed must be >= ok observed');
 });

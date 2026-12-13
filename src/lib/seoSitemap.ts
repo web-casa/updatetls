@@ -7,6 +7,8 @@ export const STATIC_SITEMAP_PATHS = [
   'chrome-2027/check-chain',
   'certificate-readiness',
   'observatory',
+  'reports',
+  'reports/2026-12-14',
   'benchmarks',
   'vendors',
   'vendors/cloudflare',
@@ -83,7 +85,9 @@ const KNOWN_STATIC_LASTMOD: Partial<Record<(typeof STATIC_SITEMAP_PATHS)[number]
   'docs/guides/acme-short-lived-cert-automation': '2026-12-12',
   'docs/guides/cloud-cdn-pqc-edge-to-origin': '2026-12-12',
   'docs/guides/gm-tlcp-dual-cert-troubleshooting': '2026-12-12',
-  'docs/guides/global-china-pqc-tls-observatory-report': '2026-12-13',
+  'docs/guides/global-china-pqc-tls-observatory-report': '2026-12-14',
+  'reports': '2026-12-14',
+  'reports/2026-12-14': '2026-12-14',
   'guides/nist-ir-8547': '2026-12-12',
 };
 

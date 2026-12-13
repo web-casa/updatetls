@@ -57,6 +57,7 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
   '.sh': 'text/x-shellscript; charset=utf-8',
+  '.pdf': 'application/pdf',
 };
 
 function applySecurityHeaders(res, pathname, ext = '') {
@@ -65,13 +66,14 @@ function applySecurityHeaders(res, pathname, ext = '') {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-  const isWikiHtml =
+  const isStaticInlineHtml =
     ext === '.html' &&
     (pathname === '/en/docs' ||
       pathname === '/zh/docs' ||
       pathname.startsWith('/en/docs/') ||
-      pathname.startsWith('/zh/docs/'));
-  res.setHeader('Content-Security-Policy', isWikiHtml ? WIKI_CSP : DEFAULT_CSP);
+      pathname.startsWith('/zh/docs/') ||
+      pathname.startsWith('/reports/'));
+  res.setHeader('Content-Security-Policy', isStaticInlineHtml ? WIKI_CSP : DEFAULT_CSP);
 
   if ((pathname.startsWith('/en/docs/') || pathname.startsWith('/zh/docs/')) && pathname.endsWith('.md')) {
     const htmlCanonical = `${SITE_BASE}${pathname.slice(0, -3)}/`;

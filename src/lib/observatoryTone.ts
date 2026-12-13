@@ -103,9 +103,15 @@ export function formatCategoryLabel(cat: string, isZh: boolean): string {
   return isZh ? hit.zh : hit.en;
 }
 
+export const TLCP_OBSERVED_STATUS = 'observed_server_hello' as const;
+
+export function isTlcpServerHelloObserved(status?: string | null): boolean {
+  return status === TLCP_OBSERVED_STATUS;
+}
+
 export function formatTlcpLabel(status: string | undefined, isZh: boolean): { text: string; tone: ObservatoryRowTone } {
   switch (status) {
-    case 'observed_server_hello':
+    case TLCP_OBSERVED_STATUS:
       return { text: isZh ? '观测到 TLCP 1.1' : 'TLCP ServerHello', tone: 'safe' };
     case 'rejected_or_closed':
       return { text: isZh ? '未响应 TLCP' : 'No TLCP', tone: 'unknown' };
