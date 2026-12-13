@@ -12,8 +12,8 @@ aliases:
   - postgres
   - pg
   - postgresql-server
-lastReviewed: 2026-12-03
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: prerequisite
@@ -138,3 +138,7 @@ updatetls probe --target "postgres://127.0.0.1:5432?mode=sslrequest" --target "p
 
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-13)
+
+- **Debian 13 KVM VM (`PostgreSQL 17` dynamically linked to `OpenSSL 3.5.10`)**: `updatetls probe --target "postgres://127.0.0.1:5432?mode=auto"` negotiated classical **`secp256r1 (P-256)`** (`TLS_AES_256_GCM_SHA384`, `classical_only`) over `SSLRequest`. Even on an OpenSSL 3.5.10 host, PostgreSQL 17 does not negotiate ML-KEM — upgrade to PostgreSQL 18+ with explicit `ssl_groups = 'X25519MLKEM768:X25519'` or terminate PQC TLS in front of PostgreSQL.

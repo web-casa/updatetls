@@ -9,9 +9,9 @@ summary: OVH-PVE 真机实测：Rocky 9 2026 年底更新已回移 OpenSSL 3.5.9
 evidence: live_tested
 aliases:
   - rocky-linux-9
-lastReviewed: 2026-12-09
-translatedFrom: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+translatedFrom: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: related
@@ -75,3 +75,9 @@ cat /etc/crypto-policies/state/current && updatetls probe --target "ssh://127.0.
 - [[openssl-3-5]]（related）
 - [[openssh]]（related）
 - [[nginx]]（related）
+
+## OVH-PVE 真机实测记录（2026-12-13）
+
+在 **Rocky Linux 9.9（`5.14.0-741.22.1.el9_9.x86_64`，`OpenSSL 3.5.10 1 Dec 2026` + `OpenSSH 9.9p1`）** KVM 真机上完成多服务同机对照实测：
+- **受 `DEFAULT` crypto-policy 约束的系统服务全线传统协商**：即使 `httpd`、`mariadbd 10.5.29`、`valkey-server 8.1.12` 与 `sshd` 均已动态链接 `libssl.so.3.5.10`，实测 `https://127.0.0.1:443`、`mysql://127.0.0.1:3306`、`rediss://127.0.0.1:6380` 与 `ssh://127.0.0.1:22` 全部降级为传统 **`X25519`** / 经典 SSH KEX（`classical_only`）。
+- **静态编译与独立 Go 二进制绕过系统策略**：同一台主机上，源码静态编译的 `nginx/1.28.0 --with-openssl=openssl-3.5.0`（`8443`）与官方 `caddy 2.11.9`（Go 1.26.4，`9443`）均实测协商 **`X25519MLKEM768`**（`observed_live`）。

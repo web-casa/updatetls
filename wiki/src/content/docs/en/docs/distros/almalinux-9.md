@@ -9,8 +9,8 @@ summary: RHEL 9 ABI-compatible enterprise distro tracking EL9 OpenSSL/OpenSSH se
 evidence: official
 aliases:
   - almalinux-9
-lastReviewed: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: related
@@ -105,3 +105,9 @@ update-crypto-policies --show && updatetls probe --target "ssh://127.0.0.1:22"
 - [[openssl-3-5]] (related)
 - [[openssh]] (related)
 - [[nginx]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-13)
+
+KVM verification on **AlmaLinux 9.9 (`5.14.0-741.27.1.el9_9.x86_64`, `OpenSSL 3.5.10 1 Dec 2026` + `OpenSSH 9.9p1`)**:
+- The system `DEFAULT` `crypto-policy` pins OpenSSL TLS to classical groups (`opensslTlsState=classical_pinned`), keeping live `ssh://127.0.0.1:22` on classical KEX (`classical_only`).
+- After `dnf update` upgraded `openssl-libs` from `3.5.9` to `3.5.10`, un-restarted daemons (`sshd`, `systemd`, `rpcbind`) continued mapping `/usr/lib64/libcrypto.so.3.5.9 (deleted)` in `/proc/<pid>/maps` — always restart TLS/SSH daemons after OpenSSL package updates before re-auditing.

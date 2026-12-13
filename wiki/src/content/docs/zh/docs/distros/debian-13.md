@@ -9,9 +9,9 @@ summary: 官方仓库直接内置 OpenSSL 3.5 与 OpenSSH 10.0，是 Debian 系�
 evidence: live_tested
 aliases:
   - debian-13
-lastReviewed: 2026-12-09
-translatedFrom: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+translatedFrom: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: related
@@ -78,3 +78,11 @@ openssl version && openssl list -kem-algorithms | grep -i ML-KEM
 - [[openssh]]（related）
 - [[nginx]]（related）
 - [[postgresql]]（related）
+
+## OVH-PVE 真机实测记录（2026-12-13）
+
+在 **Debian 13 Trixie（`6.12.121+deb13-cloud-amd64`，`OpenSSL 3.5.10 1 Dec 2026` + `OpenSSH_10.0p2 Debian-7+deb13u4`）** KVM 真机上完成多协议正负对照实测：
+- **Nginx 同机对照**：`443` 端口配置 `ssl_ecdh_curve X25519MLKEM768:X25519` 实测协商 **`X25519MLKEM768`**（`observed_live`）；`8443` 端口显式锁定 `ssl_ecdh_curve X25519` 立即降级为传统 **`X25519`**（`classical_only`）。
+- **OpenSSH 10.0p2 (`22`)**：实时 `SSH_MSG_KEXINIT` 首选算法为 **`mlkem768x25519-sha256`**（`observed_live`）。
+- **PostgreSQL 17 (`5432`)**：即使动态链接 `OpenSSL 3.5.10`，实测 `SSLRequest` 仍仅协商 **`secp256r1 (P-256)`**（`classical_only`）。
+- **Node.js v24.11.1 (`9443`)**：官方静态二进制（内置 `OpenSSL 3.5.4`）零额外配置直接协商 **`X25519MLKEM768`**（`observed_live`）。

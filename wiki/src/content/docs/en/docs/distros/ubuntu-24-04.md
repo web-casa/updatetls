@@ -9,8 +9,8 @@ summary: Currently the most common cloud VPS OS, but stock OpenSSL 3.0.13 predat
 evidence: live_tested
 aliases:
   - ubuntu-24-04
-lastReviewed: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: related
@@ -113,3 +113,9 @@ openssl version && updatetls probe --target 127.0.0.1:443
 - [[openssh]] (related)
 - [[nginx]] (related)
 - [[legacy-os-custom-openssl]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-13, HestiaCP Full Stack)
+
+KVM verification on **Ubuntu 24.04.5 LTS (`6.8.0-155-generic`)** running a full **HestiaCP** control panel stack (Nginx + Apache2 + MariaDB + Exim4 + Dovecot + Bind9):
+- **Split posture between panel UI and system-linked daemons**: the bundled `hestia-nginx` admin listener (`8083`) negotiated PQC (`observed_live`), whereas every system OpenSSL 3.0 daemon — `MariaDB (3306)`, `Exim4 (465 / 587 STARTTLS)`, and `Dovecot (993 / 143 STARTTLS)` — negotiated classical **`X25519`** or **`secp256r1 (P-256)`** (`classical_only`).
+- Always probe each listening protocol with `updatetls probe --target` on panel-managed Ubuntu 24.04 hosts rather than extrapolating from the admin UI port.

@@ -581,3 +581,9 @@ Traditional vulnerability scanners inspect only `rpm -q openssl` or `/usr/bin/op
 # Option B: Download and inspect probe.sh locally first (probe.sh verifies the release archive against SHA256SUMS before running)
 curl -fsSLO https://updatetls.com/probe.sh && less ./probe.sh && sh ./probe.sh
 ```
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-13)
+
+- **Rocky Linux 9.9 same-host contrast**: on one KVM VM, policy-bound `httpd (443)`, `MariaDB (3306)`, and `Valkey 8.1.12 (6380)` all negotiated classical **`X25519`** under `DEFAULT` `crypto-policy`, whereas source-compiled `nginx/1.28.0 --with-openssl=openssl-3.5.0` (`8443`) and standalone `caddy 2.11.9` (`9443`) bypassed host policy and negotiated **`X25519MLKEM768`** live (`hint:openssl-static-with-mlkem:3.5.0`).
+- **Debian 12 (`OpenSSL 3.0.22`) + Caddy 2.11.9**: host OpenSSL 3.0 reported `classical_only`, while local `caddy (443)` independently negotiated **`X25519MLKEM768`** via Go 1.26 stdlib.
+- **macOS 14.8.9 (`darwin/amd64`)**: stock `LibreSSL 3.3.6` reported `classical_only`, while local `OpenSSH 9.9p2` (`22`) advertised **`sntrup761x25519-sha512`** live.

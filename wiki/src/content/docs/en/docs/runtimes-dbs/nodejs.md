@@ -10,8 +10,8 @@ evidence: live_tested
 aliases:
   - nodejs
   - node
-lastReviewed: 2026-12-12
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: prerequisite
@@ -119,6 +119,7 @@ node -p "process.versions.node + ' / OpenSSL ' + process.versions.openssl"
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
 
-## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12 / 2026-12-13)
 
-Verified on Ubuntu 26.04 LTS (`CT 257`, `Node.js v22.22.1` dynamically linked with `OpenSSL 3.5.5`): `https.createServer` negotiated **`X25519MLKEM768`** at **0.68 ms P50** (1,789 handshakes/s @ 4 workers; see [Benchmarks](/en/benchmarks/)). Note that `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` are not enabled by default.
+- **Debian 13 KVM VM (official upstream `Node.js v24.11.1` binary, statically bundled `OpenSSL 3.5.4`, 2026-12-13)**: default `node:https` with zero custom curve config negotiated **`X25519MLKEM768`** (`TLS_AES_256_GCM_SHA384`) against `updatetls probe --target https://127.0.0.1:9443`.
+- **Ubuntu 26.04 LTS (`CT 257`, `Node.js v22.22.1` dynamically linked with `OpenSSL 3.5.5`, 2026-12-12)**: `https.createServer` negotiated **`X25519MLKEM768`** at **0.68 ms P50** (1,789 handshakes/s @ 4 workers; see [Benchmarks](/en/benchmarks/)). Note that `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` are not enabled by default.

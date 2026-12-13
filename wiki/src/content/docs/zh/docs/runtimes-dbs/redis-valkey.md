@@ -11,9 +11,9 @@ aliases:
   - redis-valkey
   - redis
   - valkey
-lastReviewed: 2026-12-12
-translatedFrom: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+translatedFrom: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: prerequisite
@@ -74,6 +74,7 @@ updatetls probe --target "tls://127.0.0.1:6379"
 - [[openssl-3-5]]（prerequisite）
 - [[debian-13]]（related）
 
-## OVH-PVE 真机实测记录（2026-12-12）
+## OVH-PVE 真机实测记录（2026-12-12 / 2026-12-13）
 
-在 Debian 13（`CT 252`，`Redis server v=8.0.2` 动态链接 `OpenSSL 3.5.10`）实测：开启 `--tls-port` 与 `TLSv1.3` 后直接协商 **`X25519MLKEM768`**（`TLS_AES_256_GCM_SHA384`）。
+- **Debian 13（`CT 252`，`Redis server v=8.0.2` 动态链接 `OpenSSL 3.5.10`）**：开启 `--tls-port` 与 `TLSv1.3` 后直接协商 **`X25519MLKEM768`**（`TLS_AES_256_GCM_SHA384`）。
+- **Rocky Linux 9.9（KVM 真机，`Valkey 8.1.12` 动态链接 `libssl.so.3.5.10`，2026-12-13）**：启用 `tls-port 6380` 时实测暴露两处典型生产坑：① 默认 SELinux `Enforcing` 策略会拒绝 `valkey-server` 绑定非默认端口 `6380`（需使用 `semanage port` 放行）；② 即使 `valkey-server` 运行时已映射 `OpenSSL 3.5.10`，受 EL9 系统 `DEFAULT` crypto-policy 约束，`updatetls probe --target rediss://127.0.0.1:6380` 实测仍降级为传统 **`X25519`**（`TLS_AES_128_GCM_SHA256`）。

@@ -12,9 +12,9 @@ aliases:
   - postgres
   - pg
   - postgresql-server
-lastReviewed: 2026-12-03
-translatedFrom: 2026-12-03
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+translatedFrom: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: prerequisite
@@ -75,3 +75,7 @@ updatetls probe --target "postgres://127.0.0.1:5432?mode=sslrequest" --target "p
 
 - [[openssl-3-5]]（prerequisite）
 - [[debian-13]]（related）
+
+## OVH-PVE 真机实测记录（2026-12-13）
+
+- **Debian 13 KVM 真机（`PostgreSQL 17` 动态链接 `OpenSSL 3.5.10`）**：执行 `updatetls probe --target "postgres://127.0.0.1:5432?mode=auto"` 实测通过 `SSLRequest` 仅协商出传统 **`secp256r1 (P-256)`**（`TLS_AES_256_GCM_SHA384`，判定 `classical_only`），印证 PG 17 即使运行在 OpenSSL 3.5.10 宿主机上也不会自动启用混合 ML-KEM，需升级至 PostgreSQL 18+ 并显式配置 `ssl_groups = 'X25519MLKEM768:X25519'`，或在前端由支持 PQC 的代理终结 TLS。

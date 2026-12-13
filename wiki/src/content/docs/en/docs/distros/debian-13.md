@@ -9,8 +9,8 @@ summary: Ships OpenSSL 3.5 and OpenSSH 10.0 out of the box, making it the cleane
 evidence: live_tested
 aliases:
   - debian-13
-lastReviewed: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: related
@@ -115,3 +115,11 @@ openssl version && openssl list -kem-algorithms | grep -i ML-KEM
 - [[openssh]] (related)
 - [[nginx]] (related)
 - [[postgresql]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-13)
+
+Multi-protocol KVM verification on **Debian 13 Trixie (`6.12.121+deb13-cloud-amd64`, `OpenSSL 3.5.10 1 Dec 2026` + `OpenSSH_10.0p2 Debian-7+deb13u4`)**:
+- **Nginx positive/negative contrast**: port `443` (`ssl_ecdh_curve X25519MLKEM768:X25519`) negotiated **`X25519MLKEM768`** (`observed_live`), while port `8443` (`ssl_ecdh_curve X25519`) downgraded to classical **`X25519`** (`classical_only`).
+- **OpenSSH 10.0p2 (`22`)**: live `SSH_MSG_KEXINIT` advertised **`mlkem768x25519-sha256`** first (`observed_live`).
+- **PostgreSQL 17 (`5432`)**: despite linking `OpenSSL 3.5.10`, `SSLRequest` negotiated classical **`secp256r1 (P-256)`** (`classical_only`).
+- **Node.js v24.11.1 (`9443`)**: official static binary (bundled `OpenSSL 3.5.4`) negotiated **`X25519MLKEM768`** (`observed_live`) with zero custom curve config.

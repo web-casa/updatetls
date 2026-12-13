@@ -581,3 +581,9 @@ global
 # 方式 B：先下载审阅引导脚本再执行（probe.sh 内部会在运行二进制前对发行包强制校验 SHA256SUMS）
 curl -fsSLO https://updatetls.com/probe.sh && less ./probe.sh && sh ./probe.sh
 ```
+
+## OVH-PVE 真机实测对照记录（2026-12-13）
+
+- **Rocky Linux 9.9 同机对照**：在同一台 KVM 虚拟机上，受系统 `DEFAULT` crypto-policy 约束的 `httpd (443)`、`MariaDB (3306)`、`Valkey 8.1.12 (6380)` 均仅协商 **`X25519`**；而使用 `--with-openssl=openssl-3.5.0` 静态编译的 `nginx/1.28.0 (8443)` 与独立二进制 `caddy 2.11.9 (9443)` 完全绕过系统策略，均实测协商 **`X25519MLKEM768`**，且探针准确输出 `hint:openssl-static-with-mlkem:3.5.0`。
+- **Debian 12（OpenSSL 3.0.22）+ Caddy 2.11.9**：系统 OpenSSL 3.0 判定为 `classical_only`，但同机 `caddy (443)` 独立通过 Go 1.26 标准库实测协商 **`X25519MLKEM768`**。
+- **macOS 14.8.9 (`darwin/amd64`)**：系统默认 `LibreSSL 3.3.6` 判定 `classical_only`，但内置 `OpenSSH 9.9p2`（`22`）已实测通告 **`sntrup761x25519-sha512`**。

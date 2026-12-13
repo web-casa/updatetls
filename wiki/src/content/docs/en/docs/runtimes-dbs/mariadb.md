@@ -9,8 +9,8 @@ summary: Distro-packaged MariaDB links dynamically against system OpenSSL, inher
 evidence: live_tested
 aliases:
   - mariadb
-lastReviewed: 2026-12-12
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: prerequisite
@@ -112,6 +112,8 @@ ldd "$(which mariadbd)" | grep -E "ssl|crypto"
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
 
-## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12 / 2026-12-13)
 
-Verified on Debian 13 (`CT 252`, `mariadbd 11.8.9-MariaDB-0+deb13u1` dynamically linked to `OpenSSL 3.5.10`): `openssl s_client -starttls mysql -tls1_3 -groups X25519MLKEM768:X25519` negotiated **`X25519MLKEM768`** (`TLS_AES_256_GCM_SHA384`).
+- **Debian 13 (`CT 252`, `mariadbd 11.8.9-MariaDB-0+deb13u1` dynamically linked to `OpenSSL 3.5.10`)**: `openssl s_client -starttls mysql -tls1_3 -groups X25519MLKEM768:X25519` negotiated **`X25519MLKEM768`** (`TLS_AES_256_GCM_SHA384`).
+- **Rocky Linux 9.9 (KVM VM, `mariadbd 10.5.29-MariaDB` dynamically linked to `libssl.so.3.5.10`, 2026-12-13)**: even though the process maps `OpenSSL 3.5.10`, the EL9 `DEFAULT` system `crypto-policy` pins OpenSSL to classical groups — `updatetls probe --target mysql://127.0.0.1:3306` negotiated classical **`X25519`** (`TLS_AES_128_GCM_SHA256`). Linking OpenSSL 3.5 on EL9 does not guarantee MariaDB PQC without adjusting `crypto-policies` and verifying live.
+- **Ubuntu 24.04 + HestiaCP (KVM VM, OpenSSL 3.0, 2026-12-13)**: `updatetls probe --target mysql://127.0.0.1:3306` negotiated classical **`X25519`**.

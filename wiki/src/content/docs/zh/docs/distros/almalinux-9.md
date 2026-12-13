@@ -9,9 +9,9 @@ summary: 与 RHEL 9 ABI 兼容的企业级发行版，跟随 EL9 OpenSSL/OpenSSH
 evidence: official
 aliases:
   - almalinux-9
-lastReviewed: 2026-12-09
-translatedFrom: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+translatedFrom: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: related
@@ -74,3 +74,9 @@ update-crypto-policies --show && updatetls probe --target "ssh://127.0.0.1:22"
 - [[openssl-3-5]]（related）
 - [[openssh]]（related）
 - [[nginx]]（related）
+
+## OVH-PVE 真机实测记录（2026-12-13）
+
+在 **AlmaLinux 9.9（`5.14.0-741.27.1.el9_9.x86_64`，`OpenSSL 3.5.10 1 Dec 2026` + `OpenSSH 9.9p1`）** KVM 真机实测：
+- 系统 `DEFAULT` crypto-policy 同样将 OpenSSL TLS 策略锁定为传统组（`opensslTlsState=classical_pinned`），`ssh://127.0.0.1:22` 仅通告传统 KEX（`classical_only`）。
+- 实测 `dnf update` 将 `openssl-libs` 从 `3.5.9` 升级至 `3.5.10` 后，未重启的 `sshd`、`systemd`、`rpcbind` 仍会在内存中映射已删除的旧库 `/usr/lib64/libcrypto.so.3.5.9 (deleted)`，升级后需重启相关守护进程再复测。

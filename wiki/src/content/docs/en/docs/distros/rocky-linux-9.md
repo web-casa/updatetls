@@ -9,8 +9,8 @@ summary: "Live-tested on OVH-PVE: Rocky 9 late-2026 updates backported OpenSSL 3
 evidence: live_tested
 aliases:
   - rocky-linux-9
-lastReviewed: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: related
@@ -112,3 +112,9 @@ cat /etc/crypto-policies/state/current && updatetls probe --target "ssh://127.0.
 - [[openssl-3-5]] (related)
 - [[openssh]] (related)
 - [[nginx]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-13)
+
+Multi-stack KVM verification on **Rocky Linux 9.9 (`5.14.0-741.22.1.el9_9.x86_64`, `OpenSSL 3.5.10 1 Dec 2026` + `OpenSSH 9.9p1`)**:
+- **System-policy-bound daemons all downgraded to classical**: even though `httpd`, `mariadbd 10.5.29`, `valkey-server 8.1.12`, and `sshd` dynamically mapped `libssl.so.3.5.10`, the `DEFAULT` `crypto-policy` forced `https://127.0.0.1:443`, `mysql://127.0.0.1:3306`, `rediss://127.0.0.1:6380`, and `ssh://127.0.0.1:22` to negotiate classical **`X25519`** / classical SSH KEX (`classical_only`).
+- **Static OpenSSL 3.5 & standalone Go bypassed system policy**: on the exact same VM, source-compiled `nginx/1.28.0 --with-openssl=openssl-3.5.0` (`8443`) and prebuilt `caddy 2.11.9` (Go 1.26.4, `9443`) both negotiated **`X25519MLKEM768`** live (`observed_live`).

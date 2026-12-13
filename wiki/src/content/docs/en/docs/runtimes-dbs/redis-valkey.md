@@ -11,8 +11,8 @@ aliases:
   - redis-valkey
   - redis
   - valkey
-lastReviewed: 2026-12-12
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: prerequisite
@@ -117,6 +117,11 @@ updatetls probe --target "tls://127.0.0.1:6379"
 
 - [[openssl-3-5]] (prerequisite)
 - [[debian-13]] (related)
+
+## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12 / 2026-12-13)
+
+- **Debian 13 (`CT 252`, `Redis server v=8.0.2` dynamically linked to `OpenSSL 3.5.10`)**: with `--tls-port` and `TLSv1.3` enabled, live handshake negotiated **`X25519MLKEM768`** (`TLS_AES_256_GCM_SHA384`).
+- **Rocky Linux 9.9 (KVM VM, `Valkey 8.1.12` dynamically linked to `libssl.so.3.5.10`, 2026-12-13)**: two real-world caveats observed when enabling `tls-port 6380`: (1) SELinux `Enforcing` blocks `valkey-server` from binding non-default port `6380` unless labeled via `semanage port`; (2) despite mapping `OpenSSL 3.5.10`, the EL9 `DEFAULT` `crypto-policy` pins classical groups so `updatetls probe --target rediss://127.0.0.1:6380` still negotiated classical **`X25519`** (`TLS_AES_128_GCM_SHA256`).
 
 ## Live-Tested Lab Evidence (`ovh-pve`, 2026-12-12)
 

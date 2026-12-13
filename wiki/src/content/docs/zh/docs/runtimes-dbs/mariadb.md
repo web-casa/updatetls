@@ -9,9 +9,9 @@ summary: 发行版打包的 MariaDB 动态链接系统 OpenSSL，在 OpenSSL 3.5
 evidence: live_tested
 aliases:
   - mariadb
-lastReviewed: 2026-12-12
-translatedFrom: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+translatedFrom: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: prerequisite
@@ -72,6 +72,8 @@ ldd "$(which mariadbd)" | grep -E "ssl|crypto"
 - [[openssl-3-5]]（prerequisite）
 - [[debian-13]]（related）
 
-## OVH-PVE 真机实测记录（2026-12-12）
+## OVH-PVE 真机实测记录（2026-12-12 / 2026-12-13）
 
-在 Debian 13（`CT 252`，`mariadbd 11.8.9-MariaDB-0+deb13u1` 动态链接 `OpenSSL 3.5.10`）实测：通过 `openssl s_client -starttls mysql -tls1_3` 成功协商 **`X25519MLKEM768`**（`TLS_AES_256_GCM_SHA384`）。
+- **Debian 13（`CT 252`，`mariadbd 11.8.9-MariaDB-0+deb13u1` 动态链接 `OpenSSL 3.5.10`）**：通过 `openssl s_client -starttls mysql -tls1_3` 成功协商 **`X25519MLKEM768`**（`TLS_AES_256_GCM_SHA384`）。
+- **Rocky Linux 9.9（KVM 真机，`mariadbd 10.5.29-MariaDB` 动态链接 `libssl.so.3.5.10`，2026-12-13）**：尽管进程已映射 `OpenSSL 3.5.10`，但 EL9 默认系统加密策略 `DEFAULT` 禁用了 OpenSSL PQC，导致 `updatetls probe --target mysql://127.0.0.1:3306` 实测仍仅协商传统 **`X25519`**（`TLS_AES_128_GCM_SHA256`）。可见在 EL9 系发行版上仅凭链接 OpenSSL 3.5 并不保证 MariaDB 自动启用 PQC，需同步调整 `crypto-policies` 或实测核验。
+- **Ubuntu 24.04 + HestiaCP（KVM 真机，OpenSSL 3.0，2026-12-13）**：`updatetls probe --target mysql://127.0.0.1:3306` 实测协商传统 **`X25519`**。

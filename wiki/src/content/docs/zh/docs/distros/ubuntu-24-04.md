@@ -9,9 +9,9 @@ summary: 当前云主机存量最大的 LTS 发行版，但自带 OpenSSL 3.0.13
 evidence: live_tested
 aliases:
   - ubuntu-24-04
-lastReviewed: 2026-12-09
-translatedFrom: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+translatedFrom: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: related
@@ -76,3 +76,9 @@ openssl version && updatetls probe --target 127.0.0.1:443
 - [[openssh]]（related）
 - [[nginx]]（related）
 - [[legacy-os-custom-openssl]]（related）
+
+## OVH-PVE 真机实测记录（2026-12-13，HestiaCP 控制面板多协议栈）
+
+在 **Ubuntu 24.04.5 LTS（`6.8.0-155-generic`）** KVM 真机部署完整 **HestiaCP**（Nginx + Apache2 + MariaDB + Exim4 + Dovecot + Bind9）实测：
+- **面板管理端与业务协议栈出现明显分层**：独立打包的 `hestia-nginx`（`8083`）实测已支持后量子协商（`observed_live`）；但依赖系统 OpenSSL 3.0 的全部业务端口——`MariaDB (3306)`、`Exim4 (465 / 587 STARTTLS)` 与 `Dovecot (993 / 143 STARTTLS)` 全部协商传统 **`X25519`** 或 **`secp256r1 (P-256)`**（`classical_only`）。
+- 建议对运行在 Ubuntu 24.04 上的面板主机逐端口执行 `updatetls probe --target`，不要仅凭管理后台端口结果推断邮件与数据库已就绪。

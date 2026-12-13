@@ -10,9 +10,9 @@ evidence: live_tested
 aliases:
   - nodejs
   - node
-lastReviewed: 2026-12-12
-translatedFrom: 2026-12-09
-upstreamCheckedAt: 2026-12-10
+lastReviewed: 2026-12-13
+translatedFrom: 2026-12-13
+upstreamCheckedAt: 2026-12-13
 reviewEvery: 180
 relations:
   - type: prerequisite
@@ -74,6 +74,7 @@ node -p "process.versions.node + ' / OpenSSL ' + process.versions.openssl"
 - [[openssl-3-5]]（prerequisite）
 - [[debian-13]]（related）
 
-## OVH-PVE 真机实测记录（2026-12-12）
+## OVH-PVE 真机实测记录（2026-12-12 / 2026-12-13）
 
-在 Ubuntu 26.04 LTS（`CT 257`，系统包 `Node.js v22.22.1` 动态链接 `OpenSSL 3.5.5`）实测：`https.createServer` 成功协商 **`X25519MLKEM768`**，P50 延迟 **0.68 ms**（4 并发 **1,789 次握手/秒**，详见 [性能基准](/zh/benchmarks/)）；`SecP256r1MLKEM768` 与 `SecP384r1MLKEM1024` 默认未启用。
+- **Debian 13 KVM 真机（官方二进制 `Node.js v24.11.1`，静态内置 `OpenSSL 3.5.4`，2026-12-13）**：默认 `node:https` 零额外曲线配置，实测 `updatetls probe --target https://127.0.0.1:9443` 直接协商 **`X25519MLKEM768`**（`TLS_AES_256_GCM_SHA384`），且静态 ELF 二进制准确归因为 `OpenSSL 3.5.4`。
+- **Ubuntu 26.04 LTS（`CT 257`，系统包 `Node.js v22.22.1` 动态链接 `OpenSSL 3.5.5`，2026-12-12）**：`https.createServer` 成功协商 **`X25519MLKEM768`**，P50 延迟 **0.68 ms**（4 并发 **1,789 次握手/秒**，详见 [性能基准](/zh/benchmarks/)）；`SecP256r1MLKEM768` 与 `SecP384r1MLKEM1024` 默认未启用。
