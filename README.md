@@ -87,7 +87,7 @@ Every observation is reproducible from open JSON/CSV datasets and browsable acro
 | **Standards-Compliant Reports & Diff** | Emits `report.json`, **`cbom.cyclonedx.json` (CycloneDX 1.7 default, `--cbom-spec 1.6` compat)**, `report.sarif.json`, `report.md`, and zero-external-link `report.html`; offline `updatetls diff` (`0` unchanged, `1` changed, `2` error, `3` incomparable) + Trivy / CBOMkit / cdxgen CBOM import |
 | **Knowledge Base, Recipes & MCP** | 64-entry bilingual KB (`updatetls check-version`), 24 OS × 10 Services tested recipe engine with preflight & rollback, **9 read-only MCP tools** (`updatetls mcp`), plain-Markdown `.md` twins & `/llms.txt` |
 
-**7 Static Release Targets (`CGO_ENABLED=0`, CI-verified `0 NEEDED`, `GOAMD64=v1`)**: Linux (`amd64`, `arm64`, `loong64` — Rocky/Alma/RHEL 8–10, Ubuntu 20.04–26.04, Debian 11–13, Alpine, openEuler, Kylin, UOS), macOS (`arm64`, `amd64`), and Windows / Windows Server 2016–2025 (`amd64`, `arm64`).
+**7 Static Release Targets (`CGO_ENABLED=0`, CI-verified `0 NEEDED`, `GOAMD64=v1`)**: Linux (`amd64`, `arm64`, `loong64` — Rocky/Alma/RHEL 8–10, Ubuntu 20.04–26.04, Debian 11–13, Alpine, openEuler, Kylin, UOS), macOS (`arm64`, `amd64`), and Windows 10 / 11 / Windows Server 2016–2025 (`amd64`, `arm64`, NT `10.0+`). Legacy NT `6.x` systems (**Windows 7 / 8 / 8.1 / Windows Server 2008 R2 / 2012 / 2012 R2**) are not supported by the Go 1.27 static binary (`MajorSubsystemVersion=10.0`); evaluate those hosts remotely via `updatetls scan`.
 
 ---
 

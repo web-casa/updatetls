@@ -735,5 +735,8 @@ func stdoutSupportsColor() bool {
 	if err != nil {
 		return false
 	}
-	return (fi.Mode() & os.ModeCharDevice) != 0
+	if (fi.Mode() & os.ModeCharDevice) == 0 {
+		return false
+	}
+	return enablePlatformVT()
 }

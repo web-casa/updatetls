@@ -87,7 +87,7 @@ curl -fsSL https://updatetls.com/probe.sh | sh
 | **标准合规报告与离线 Diff** | 一键导出 `report.json`、**`cbom.cyclonedx.json`（默认 CycloneDX 1.7，兼容 `--cbom-spec 1.6`）**、`report.sarif.json`、`report.md` 及零外链离线 `report.html`；支持离线前后对比 `updatetls diff` 及 Trivy / CBOMkit / cdxgen CBOM 导入 |
 | **知识库、配置生成与 MCP** | 64 项双语升级知识库（`updatetls check-version`）、24 OS × 10 服务实测配置生成引擎（含语法预检与回滚）、**9 个只读 MCP 工具**（`updatetls mcp`）、纯 Markdown `.md` 镜像与 `/llms.txt` |
 
-**7 平台静态发布包（`CGO_ENABLED=0`，CI 校验 `0 NEEDED` 与 `GOAMD64=v1`）**：Linux（`amd64`、`arm64`、`loong64` — 覆盖 Rocky/Alma/RHEL 8–10、Ubuntu 20.04–26.04、Debian 11–13、Alpine、openEuler、银河麒麟、统信 UOS）、macOS（`arm64`、`amd64`）与 Windows / Windows Server 2016–2025（`amd64`、`arm64`）。
+**7 平台静态发布包（`CGO_ENABLED=0`，CI 校验 `0 NEEDED` 与 `GOAMD64=v1`）**：Linux（`amd64`、`arm64`、`loong64` — 覆盖 Rocky/Alma/RHEL 8–10、Ubuntu 20.04–26.04、Debian 11–13、Alpine、openEuler、银河麒麟、统信 UOS）、macOS（`arm64`、`amd64`）与 Windows 10 / 11 / Windows Server 2016–2025（`amd64`、`arm64`，NT `10.0+`）。旧版 NT `6.x` 系统（**Windows 7 / 8 / 8.1 / Windows Server 2008 R2 / 2012 / 2012 R2**）因 Go 1.27 PE 子系统硬要求（`MajorSubsystemVersion=10.0`）无法本地运行，建议通过公网/外部节点使用 `updatetls scan` 远程评估。
 
 ---
 
