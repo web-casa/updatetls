@@ -12,11 +12,11 @@ const PORT = Number.parseInt(process.env.PORT || '4321', 10);
 
 const DEFAULT_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+  "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://analytics.hicyou.de",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
-  "img-src 'self' data:",
-  "connect-src 'self' https://challenges.cloudflare.com",
+  "img-src 'self' data: https://analytics.hicyou.de",
+  "connect-src 'self' https://challenges.cloudflare.com https://analytics.hicyou.de",
   "frame-src https://challenges.cloudflare.com",
   "object-src 'none'",
   "frame-ancestors 'none'",
@@ -28,11 +28,11 @@ const DEFAULT_CSP = [
 // theme switcher, sidebar collapse, search shortcuts) and zero user-controlled reflection.
 const WIKI_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://analytics.hicyou.de",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
-  "img-src 'self' data:",
-  "connect-src 'self'",
+  "img-src 'self' data: https://analytics.hicyou.de",
+  "connect-src 'self' https://analytics.hicyou.de",
   "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",

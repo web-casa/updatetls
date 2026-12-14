@@ -81,6 +81,7 @@ export default defineConfig({
 				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
 				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
 				{ tag: 'meta', attrs: { name: 'twitter:image', content: `${SITE}/og-card.png` } },
+				{ tag: 'script', attrs: { src: '/js/matomo-init.js', defer: true } },
 			],
 			expressiveCode: {
 				themes: ['github-dark-high-contrast'],
