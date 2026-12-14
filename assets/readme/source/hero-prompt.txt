@@ -1,5 +1,0 @@
-Asset type: Matched-background 3D editorial hardware/cryptography visual subject for UpdateTLS GitHub README Hero
-Subject: A sleek, architectural floating 3D crystalline cryptographic lattice prism made of smoked optical glass and matte dark anodized titanium, with fine geometric module-lattice facets inside and crisp electric lime (#A5FD02) laser-etched edge highlights and subtle studio rim light.
-Composition/framing: Square 1:1 composition, 3/4 isometric studio angle, single centered sculptural object with generous flat dark negative space around all four edges.
-Background: Uniform matte dark obsidian (#141615) matching the SVG hero canvas, no floor plane, no horizon, no grid, no border.
-Constraints: Zero text, zero letters, zero numbers, zero logos, zero watermarks, zero UI elements.

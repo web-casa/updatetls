@@ -27,15 +27,24 @@ const maxChBytes = Math.max(...benchmarksData.wireSizes.map((w) => w.clientHello
 const siteBase = normalizeSiteBase(Astro.site, Astro.url.origin);
 const pageUrl = `${siteBase}/${lang}/benchmarks/`;
 
+const homeUrl = `${siteBase}/${lang}/`;
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Dataset',
   name: title,
   description: desc,
   url: pageUrl,
+  inLanguage: isZh ? 'zh-Hans' : 'en',
+  isAccessibleForFree: true,
   dateModified: benchmarksData.metadata.generatedAt,
   license: 'https://opensource.org/licenses/MIT',
-  creator: { '@id': 'https://updatetls.com/#organization' },
+  creator: {
+    '@type': 'Organization',
+    name: 'UpdateTLS',
+    url: homeUrl,
+    logo: 'https://updatetls.com/og-card.png',
+  },
   distribution: [
     {
       '@type': 'DataDownload',

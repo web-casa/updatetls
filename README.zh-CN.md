@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://updatetls.com/zh/">
-    <img src="./assets/readme/zh/hero.png" width="100%" alt="UpdateTLS v2.19.0：单文件静态 Go 引擎驱动的后量子 TLS 检测与零上传离线主机审计平台。">
+    <img src="./assets/readme/zh/screenshot-home.png" width="100%" alt="UpdateTLS v2.19.0 在线实时检测首页：输入任意域名 3 秒核验混合后量子 ML-KEM、Chrome 2027 停信风险与 100 天短周期证书状态。">
   </a>
 </p>
 
@@ -42,8 +42,14 @@ curl -fsSL https://updatetls.com/probe.sh | sh
 ## 实测证据：全球 Top 1,000 与中国精选 500 站点对照
 
 <p align="center">
-  <a href="https://updatetls.com/zh/reports/2026-12-14/">
-    <img src="./assets/readme/zh/observatory-proof.svg" width="100%" alt="UpdateTLS 2026年12月14日实测证据总览：全球 Top 1,000 与国内精选 500 站点的混合 ML-KEM、100天短周期证书、Chrome 2027 风险与国密 TLCP 1.1 对比。">
+  <a href="https://updatetls.com/zh/observatory/?dataset=cn">
+    <img src="./assets/readme/zh/screenshot-observatory.png" width="100%" alt="UpdateTLS 全球与中国 TLS / 后量子观测站实拍：全球 Top 1,000 与国内直连中国精选 500 站点核心指标对照与全量分页明细浏览器。">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://updatetls.com/reports/pqc-report-2026-12-14.html">
+    <img src="./assets/readme/zh/screenshot-report.png" width="100%" alt="UpdateTLS 2026年12月14日测试版本 PCafe 综合实测报告实拍：支持网页阅读、A4 分页视图与 PDF 导出。">
   </a>
 </p>
 

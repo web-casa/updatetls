@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://updatetls.com/">
-    <img src="./assets/readme/en/hero.png" width="100%" alt="UpdateTLS v2.19.0: Post-Quantum TLS readiness platform powered by a single static Go binary for ML-KEM, Chrome 2027 CA risk, SC-081v3 100-day certificates, and GB/T 38636 TLCP with zero bytes uploaded.">
+  <a href="https://updatetls.com/en/">
+    <img src="./assets/readme/en/screenshot-home.png" width="100%" alt="UpdateTLS v2.19.0 live web workbench: enter any domain to verify post-quantum ML-KEM, Chrome 2027 CA distrust risk, and 100-day SC-081v3 certificate readiness across 8 protocols.">
   </a>
 </p>
 
@@ -42,8 +42,14 @@ Or scan any public domain right from your terminal or browser at **[updatetls.co
 ## Empirical Proof: 1,500-Site Global & China Observatory
 
 <p align="center">
+  <a href="https://updatetls.com/en/observatory/">
+    <img src="./assets/readme/en/screenshot-observatory.png" width="100%" alt="UpdateTLS Global & China TLS / PQC Observatory: side-by-side comparison of Global Tranco Top 1,000 and China Curated 500 across ML-KEM, Chrome 2027, SC-081v3, HTTP/3, and TLCP 1.1.">
+  </a>
+</p>
+
+<p align="center">
   <a href="https://updatetls.com/en/reports/2026-12-14/">
-    <img src="./assets/readme/en/observatory-proof.svg" width="100%" alt="Empirical proof comparing Global Tranco Top 1,000 and China Curated 500 across Hybrid ML-KEM (65.1% vs 10.1%), SC-081v3 100-day certificates (44.7% vs 7.5%), Chrome 2027 risk (14.8% vs 0.7%), and GB/T 38636 TLCP 1.1 (5.5%).">
+    <img src="./assets/readme/en/screenshot-report.png" width="100%" alt="UpdateTLS 2026-12-14 Test Edition shareable PQC empirical report with executive KPI cards, bi-weekly tracking schedule through 2027-03-15, and PDF download.">
   </a>
 </p>
 
