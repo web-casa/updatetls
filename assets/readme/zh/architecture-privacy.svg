@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="UpdateTLS 单文件静态 Go 引擎架构与零上传隐私边界。">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect x="4" y="4" width="1192" height="392" rx="28" fill="#F8FAF8" stroke="#D7E0D7" stroke-width="2"/>
+
+  <text x="44" y="54" class="sans" font-size="18" font-weight="700" fill="#15803D">架构与隐私边界</text>
+  <text x="44" y="92" class="sans" font-size="30" font-weight="800" fill="#141414">单文件静态 Go 引擎（CGO_ENABLED=0）· 三大隔离工作模式</text>
+
+  <!-- Column 1 -->
+  <rect x="44" y="122" width="352" height="234" rx="20" fill="#FFFFFF" stroke="#BBF7D0" stroke-width="2"/>
+  <rect x="66" y="144" width="160" height="30" rx="15" fill="#DCFCE7"/>
+  <text x="82" y="165" class="sans" font-size="16" font-weight="700" fill="#166534">0 字节数据上传</text>
+  <text x="66" y="206" class="sans" font-size="24" font-weight="800" fill="#141414">离线主机与容器探针</text>
+  <text x="66" y="238" class="mono" font-size="18" fill="#4B5563">updatetls probe --redact</text>
+  <text x="66" y="274" class="sans" font-size="18" fill="#374151">• 支持 Linux / macOS / Windows / 镜像</text>
+  <text x="66" y="304" class="sans" font-size="18" fill="#374151">• 输出 CycloneDX 1.7 + SARIF + HTML</text>
+  <text x="66" y="334" class="sans" font-size="18" fill="#374151">• 仅探测本机环回口（127.0.0.1）</text>
+
+  <!-- Column 2 -->
+  <rect x="424" y="122" width="352" height="234" rx="20" fill="#FFFFFF" stroke="#FED7AA" stroke-width="2"/>
+  <rect x="446" y="144" width="150" height="30" rx="15" fill="#FFEDD5"/>
+  <text x="462" y="165" class="sans" font-size="16" font-weight="700" fill="#9A3412">SSRF 严格防护</text>
+  <text x="446" y="206" class="sans" font-size="24" font-weight="800" fill="#141414">8 协议公网实时扫描</text>
+  <text x="446" y="238" class="mono" font-size="18" fill="#4B5563">updatetls scan --host ...</text>
+  <text x="446" y="274" class="sans" font-size="18" fill="#374151">• HTTPS / HTTP/3 / DoT / DoQ / 邮件</text>
+  <text x="446" y="304" class="sans" font-size="18" fill="#374151">• ML-KEM + Chrome 2027 + 短周期证书</text>
+  <text x="446" y="334" class="sans" font-size="18" fill="#374151">• Pinned IP + IPv4/IPv6 双栈对比</text>
+
+  <!-- Column 3 -->
+  <rect x="804" y="122" width="352" height="234" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="826" y="144" width="166" height="30" rx="15" fill="#141414"/>
+  <text x="842" y="165" class="sans" font-size="16" font-weight="700" fill="#A5FD02">9 个只读 MCP 工具</text>
+  <text x="826" y="206" class="sans" font-size="24" font-weight="800" fill="#141414">AI 助手与配置引擎</text>
+  <text x="826" y="238" class="mono" font-size="18" fill="#4B5563">updatetls mcp / diff</text>
+  <text x="826" y="274" class="sans" font-size="18" fill="#374151">• 64 项双语 OS / 服务 / 加密库知识库</text>
+  <text x="826" y="304" class="sans" font-size="18" fill="#374151">• 24 OS × 10 服务实测升级配置生成</text>
+  <text x="826" y="334" class="sans" font-size="18" fill="#374151">• 离线前后 Diff + Trivy / CBOMkit 导入</text>
+</svg>
